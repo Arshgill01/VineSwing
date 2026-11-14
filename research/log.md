@@ -108,8 +108,10 @@ https://developers.reddit.com/docs/guides/launch/feature-guide ·
 
 In priority order. The first three would most improve `03-what-wins.md`.
 
-1. **Games with a Hook winners post (r/Devvit):** https://www.reddit.com/r/Devvit/comments/1vfog10/games_with_a_hook_hackathon_winners/ (URL from Phaser). Include the comment thread; that's where participants reacted.
-2. **Daily Games 2026 winners post (r/Devvit):** URL unknown. Search r/Devvit for "Daily Games Hackathon winners", around Feb 26 2026. Include the comments.
+**Update:** items 1 and 2 were pasted by the user as full Reddit JSON (post plus all comments) and are read in `04-reddit-winner-posts.md`. The Daily Games post is https://www.reddit.com/r/Devvit/comments/1rffubl/announcing_the_reddit_daily_games_hackathon/
+
+1. ~~**Games with a Hook winners post (r/Devvit):**~~ (done) https://www.reddit.com/r/Devvit/comments/1vfog10/games_with_a_hook_hackathon_winners/ (URL from Phaser). Include the comment thread; that's where participants reacted.
+2. ~~**Daily Games 2026 winners post (r/Devvit):**~~ (done) URL unknown. Search r/Devvit for "Daily Games Hackathon winners", around Feb 26 2026. Include the comments.
 3. **Game of the Day kickoff post on r/Devvit** (Nov 2026): URL unknown. Check for any judging guidance not on Devpost.
 4. Hack Reddit winners post: https://www.reddit.com/r/Devvit/comments/1jwwzsq/announcing_the_winners_of_hack_reddit/ (URL from Reddit's Honk blog).
 5. Games & Puzzles winners post: https://www.reddit.com/r/Devvit/comments/1hvz8s8/announcing_the_games_and_puzzles_hackathon_winners/ (URL from Reddit's blog).

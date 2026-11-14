@@ -5,8 +5,8 @@
 - Size: 3,062 registered (Phaser says 3,071); **706 projects** in the gallery (my scrape). Phaser reports
   Reddit called this "a record entry count for one of its hackathons".
 - Prize pool $40,000 (+ helper/feedback). Winners were due Jul 29, delayed to Aug 4 "due to the overwhelming number of submissions".
-- Reddit's winner post: https://www.reddit.com/r/Devvit/comments/1vfog10/games_with_a_hook_hackathon_winners/
-  (URL from Phaser's article). **Not reached** (Reddit blocked). See `log.md`.
+- Reddit's winner post (read; pasted by the user): https://www.reddit.com/r/Devvit/comments/1vfog10/games_with_a_hook_hackathon_winners/
+  Full quotes are in `../04-reddit-winner-posts.md`. Note: Reddit's post names the retention winner **"Dictionary Fills"** (r/DictionaryFills). Devpost calls it Reddictionary.
 
 ## Brief, verbatim where it matters
 
@@ -49,13 +49,17 @@ Sub-challenges: Best Use of Phaser; **Best Use of Retention Mechanisms** ("Reddi
 
 ## What was said about why
 
-- **Stated by Reddit:** nothing game-specific reached (Reddit post blocked). Reddit did not answer the forum thread asking for justification (below).
+- **Stated by Reddit:** the winner post gives no per-game reasons. After complaints, the admin (u/Rarer_Air_Error) posted a general explanation: "The area that most submissions struggle on is the "Reddit-y" category … experiences that encourage communities to interact with each other, create conversations, contribute over time, or make people want to come back and see what's happening tend to score well here. More traditional games with longer play sessions … often have a harder time demonstrating those community qualities … we try to evaluate the potential of an idea as well." "The submissions that stood out were the ones that made judges curious enough to explore the rest of the subreddit … concepts that felt like they could grow alongside a community beyond the daily components." https://www.reddit.com/r/Devvit/comments/1vfog10/games_with_a_hook_hackathon_winners/p1xlatp/ Reddit did not answer the Devpost forum thread or the follow-up requests for scores.
 - **Stated by Phaser (partner judge panel, editorial)**, on the five Phaser winners: "All five shipped something finished." "They tested, then recut." "Thirty seconds is the unit of design. These games are opened mid-scroll, on a phone, by somebody who has read nothing about them." "Something new every day … On Reddit the thing that brings players back is also the thing that puts a game in front of new ones." https://phaser.io/news/2026/08/games-with-a-hook-hackathon-phaser-winners
 - **Stated by developer (Sketchy Solutions):** "I wanted to create a game where the primary input was more than just a button press or a comment, but still drove discussions and community engagement … containing all submissions to a single post while allowing users to come up with their own ideas." "Drawing as the primary input is hard. Many hours spent tweaking the invention editor to make it low friction for any user to create what they are imagining." https://devpost.com/software/sketchy-solutions
 - **Stated by developer (Hearthvale, HM), via Phaser:** "every retention hook worked better shown than explained"; they cut two finished features after playtests and rebuilt the tutorial three times.
 - **Stated by developer (Cattack!), Phaser interview:** pivoted from a space runner because "the core loop just was not delivering that addictive itch … I kept asking myself: why would someone want to come back to this?" https://phaser.io/news/2026/08/cattack-phaser-reddit-hackathon-interview
 
 ## Participant reaction to the results
+
+**On r/Devvit** (see `../04-reddit-winner-posts.md` §B): the top comment (29 points) asked whether the winner was "a one-time "drop a shitty drawing and never think about it again" *game*". Others said "Catchy UI is all that these judges are looking for", "the winners have consistently been sketching or word-guessing games", and that complex or long games were passed over. Several entrants doubted their games were played; their Journeys evidence is weak, because unreviewed apps emit no events.
+
+**On the Devpost forum:**
 
 Forum thread "Suspicious results was it fixed?" (9 comments, no Reddit reply):
 https://redditgameswithahook.devpost.com/forum_topics/44705-suspicious-results-was-it-fixed

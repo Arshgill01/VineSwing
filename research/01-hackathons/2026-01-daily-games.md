@@ -4,9 +4,8 @@
 - Partner: GameMaker. Judges: "Reddit Panel" and "GameMaker Panel".
 - Size: 2,975 registered; **522 projects** in the public gallery (my scrape).
 - Prize pool $40,000. Winners announced around Feb 26, 2026.
-- Reddit's own winner post on r/Devvit: **not reached** (Reddit blocked). See `log.md`. The Devpost
-  "And the winner is…" update lists only the helper and feedback awardees:
-  https://redditdailygames2026.devpost.com/updates/41175-and-the-winner-is
+- Reddit's winner post (read; pasted by the user): https://www.reddit.com/r/Devvit/comments/1rffubl/announcing_the_reddit_daily_games_hackathon/
+  Full quotes are in `../04-reddit-winner-posts.md`.
 
 **Why this one matters most:** it has the same theme and almost the same criteria as ours, the same $15k
 top prize, and the same 10 honorable mentions.
@@ -56,13 +55,15 @@ Identical to Game of the Day except the fourth is called "Recurring Content" (sa
 
 ## What Reddit said about why
 
-- **Stated by Reddit:** nothing game-specific that I could reach. The judging notice says "we do not release our scoring for these events publicly". https://redditdailygames2026.devpost.com/updates/41871-a-few-reminders-as-we-start-judging-the-devvit-daily-games-hackathon
+- **Stated by Reddit (winner post, u/Togapr33, Admin):** "The winning games stood out for their ingenuity, unique concepts, delightful designs, and recurring gameplay mechanics." On BridgeDit: "We were blown away by the thoughtful user experience, original take on daily gameplay, ease AND intricacy, and the potential to build community through bridges (and the other way around)." The three category winners were "three of our highest scoring games". Sneakle: "brings together many mechanics users love into a unique daily challenge". SerpenTiles: "a deeper, solo-first experience … drag-and-drop gameplay and simple tapping, which made mobile play delightful and easy". krawlings: "post it for the community. Other users can treat it or even give it a cheeky eye-poke." No reasons were given for the HMs.
+- **Stated by Reddit (judging notice):** "we do not release our scoring for these events publicly". https://redditdailygames2026.devpost.com/updates/41871-a-few-reminders-as-we-start-judging-the-devvit-daily-games-hackathon
+- **Entrant reaction:** mostly congratulatory. Complaints: "seems to me the games who win are for children!" (u/Keen_bit); requests for judge feedback; three HMs briefly vanished from the post and the admin restored them without explanation.
 - **Stated by Reddit (indirectly, later):** the next brief, Games with a Hook (June 2026), lists **r/bridgedit** and **r/kraw** among "Examples of games on Reddit that bring users back day over day". So Reddit was still pointing to the Daily Games winner and the UGC winner as retention exemplars four months later. https://redditgameswithahook.devpost.com/
 - **Stated by the developer (BridgeDit):** "Embrace user-generated content - since creating daily puzzles for the game would be more convenient with a level editor anyway, I realised it would be sensible to polish it up for users to use too, enabling full user-generated content and refreshing new puzzles every day!" Also "Building a whole bridge-building puzzle physics simulator game with modern 3D graphics in just 2 weeks!" and "first-class support for both mobile and desktop". https://devpost.com/software/bridgedit-cosy-bridge-building
 
 ## Observations (inference)
 
-- **The grand-prize winner is the most ambitious game on the list**: 3D, physics simulation, a full in-game level editor, themes, earthquakes, two leaderboard metrics. It is also a clear riff on an existing commercial game (Poly Bridge), the "clone apps of popular games" pattern the Game of the Day brief now warns against. **Contrary evidence to the "simple and tight wins" hypothesis.**
+- **Reddit's reason for the grand prize was ease plus depth, not ambition** ("ease AND intricacy"). **The grand-prize winner is still the most ambitious game on the list**: 3D, physics simulation, a full in-game level editor, themes, earthquakes, two leaderboard metrics. It is also a clear riff on an existing commercial game (Poly Bridge), the "clone apps of popular games" pattern the Game of the Day brief now warns against. **Contrary evidence to the "simple and tight wins" hypothesis.**
 - **The honorable mentions skew the other way**: small, single-mechanic daily puzzles (Quipit, Totalled, Spectrum 6, Just Golf It, Sneakle, Fully Packed). Several are openly derivative (KenKen, Kami, LinkedIn Zip, chess). So "simple and tight" was enough for an HM here, but not for first.
 - Both "community" winners (BridgeDit, krawlings) pair daily content with **user-created levels**. Since this year's brief has no separate UGC prize, *inference:* UGC now has to earn its points inside Reddit-y and Daily Content.
 - 6 of the 12 winners with a visible Devpost team had entered an earlier Reddit hackathon, against 12% of non-winners (see `03-what-wins.md` §2).
