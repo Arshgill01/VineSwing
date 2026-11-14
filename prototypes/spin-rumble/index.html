@@ -1,0 +1,521 @@
+<title>Spin Rumble</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>
+  /* Single deliberate dark look: a lit toy-stadium at night. Plain shapes only (prototype). */
+  :root {
+    --bg: #12141b; --floor: #1d2130; --rim: #3a4157; --ink: #e9ecf5; --muted: #8b93ab;
+    --you: #ffb340; --champ: #5fc7ff; --hit: #fff2c4; --bad: #ff5d6c; --good: #7be495;
+    --ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; }
+  body { font-family: var(--ui); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .hud { position: fixed; left: 0; right: 0; pointer-events: none; display: flex; flex-direction: column; gap: 6px;
+    padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  .top { top: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+  .bottom { bottom: 0; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  .row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  button { pointer-events: auto; font: 600 13px/1 var(--ui); color: var(--ink); background: var(--floor);
+    border: 1px solid var(--rim); border-radius: 999px; padding: 9px 12px; min-height: 36px; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  button.part { border-radius: 10px; min-width: 96px; text-align: left; }
+  button.part small { display: block; font-weight: 500; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  button[aria-pressed="true"] small { color: var(--bg); }
+  .champ { text-align: center; font-size: 12px; color: var(--muted); }
+  .champ b { color: var(--champ); font-weight: 600; }
+  .hint { text-align: center; font-size: 12px; color: var(--muted); min-height: 16px; }
+  button:focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
+</style>
+
+<canvas id="c"></canvas>
+<div class="hud top">
+  <div class="row" id="days"></div>
+  <div class="champ" id="champ"></div>
+</div>
+<div class="hud bottom">
+  <div class="hint" id="hint">Pull back anywhere and let go to launch</div>
+  <div class="row" id="parts"></div>
+</div>
+
+<script>
+// Spin Rumble — deterministic top physics. Runs in the browser (window.SpinSim) and in Node (module.exports).
+// Units: bowl radius = 1. y points down (screen space). Fixed timestep. No Math.random inside the sim.
+(function (root) {
+  const DT = 1 / 120;
+  const MAX_AFTER_RELEASE = 30; // seconds
+  let KNOCK = 2.6, RECOIL = 0.4;
+
+  const TIPS = {
+    sharp:  { name: 'Sharp',  drive: 0.10, damp: 0.75, decay: 0.025, bounce: 0.00, grip: 1.55 },
+    flat:   { name: 'Flat',   drive: 1.10, damp: 1.30, decay: 0.040, bounce: 0.00, grip: 0.85 },
+    ball:   { name: 'Ball',   drive: 0.50, damp: 1.00, decay: 0.031, bounce: 0.00, grip: 1.05 },
+    rubber: { name: 'Rubber', drive: 0.75, damp: 2.10, decay: 0.044, bounce: 0.30, grip: 0.65 },
+  };
+  const RINGS = {
+    attack:  { name: 'Attack',  mass: 1.00, hit: 1.75, recoil: 0.050, decayMult: 1.00, rad: 0.115 },
+    defense: { name: 'Defense', mass: 1.65, hit: 0.75, recoil: 0.026, decayMult: 1.05, rad: 0.120 },
+    stamina: { name: 'Stamina', mass: 0.74, hit: 0.70, recoil: 0.034, decayMult: 0.72, rad: 0.105 },
+    wobble:  { name: 'Wobble',  mass: 1.10, hit: 0.00, recoil: 0.042, decayMult: 0.95, rad: 0.115 }, // hit depends on phase
+  };
+  const CORES = {
+    rOuter:  { name: 'R · Outer',  dir: 1,  inertia: 1.15, driveMult: 0.80, agility: 0.8 },
+    rCenter: { name: 'R · Center', dir: 1,  inertia: 1.02, driveMult: 1.25, agility: 1.4 },
+    lOuter:  { name: 'L · Outer',  dir: -1, inertia: 1.15, driveMult: 0.80, agility: 0.8 },
+    lCenter: { name: 'L · Center', dir: -1, inertia: 1.02, driveMult: 1.25, agility: 1.4 },
+  };
+  const TIP_KEYS = Object.keys(TIPS), RING_KEYS = Object.keys(RINGS), CORE_KEYS = Object.keys(CORES);
+
+  // Three bowls = three "days".
+  const BOWLS = [
+    { id: 'classic', name: 'Day 1 · Classic', slope: 2.2, gaps: [[Math.PI * 0.5, 0.5], [Math.PI * 7 / 6, 0.5], [-Math.PI / 6, 0.5]],
+      ridge: null, tilt: [0, 0], ice: null },
+    { id: 'ridge', name: 'Day 2 · Ridgeback', slope: 1.8, gaps: [[0, 0.62], [Math.PI, 0.62]],
+      ridge: { r: 0.55, w: 0.075, k: 3.2 }, tilt: [0, 0], ice: null },
+    { id: 'tilt', name: 'Day 3 · Tilted Ice', slope: 1.55, gaps: [[0, 0.95]],
+      ridge: null, tilt: [0.55, 0], ice: { x0: -2, x1: 0.05, damp: 0.30, drive: 0.35 } },
+  ];
+
+  function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+  function inGap(bowl, x, y) {
+    const a = Math.atan2(y, x);
+    for (const [c, w] of bowl.gaps) if (Math.abs(angDiff(a, c)) < w / 2) return true;
+    return false;
+  }
+
+  function makeTop(build, x, y, vx, vy, w, seed) {
+    const tip = TIPS[build.tip], ring = RINGS[build.ring], core = CORES[build.core];
+    return { build, tip, ring, core, x, y, vx, vy, w, dir: core.dir, phase: seed * 1.7, seed,
+      m: ring.mass * (core.inertia > 1 ? 1.08 : 1), rad: ring.rad, alive: true, out: false, released: true };
+  }
+
+  // Launch: angle in radians (screen space), power 0..1.15. Returns initial speed and spin.
+  function launchParams(power) {
+    const p = Math.max(0, Math.min(1.15, power));
+    const speed = 0.35 + 2.1 * p;
+    let w = 1 - 2.4 * (p - 0.85) * (p - 0.85);
+    if (p > 0.95) w -= (p - 0.95) * 2.6; // over-pull: the rip slips
+    w = Math.max(0.35, Math.min(1, w));
+    return { speed, w };
+  }
+
+  function ringHit(top) {
+    if (top.ring.hit > 0) return top.ring.hit;
+    const s = Math.max(0, Math.sin(top.phase * 3));
+    return 0.55 + 1.9 * s * s * s * s; // wobble: spikes when the lobe lines up
+  }
+
+  // Create a match. champion: {build, launch:{angle,power}}; challenger: {build, launch:{angle,power,releaseTick}}
+  function createMatch(bowlIndex, champion, challenger) {
+    const bowl = BOWLS[bowlIndex];
+    const cl = launchParams(champion.launch.power);
+    const ca = champion.launch.angle;
+    const champ = makeTop(champion.build, 0, -0.86, Math.cos(ca) * cl.speed, Math.sin(ca) * cl.speed, cl.w, 1);
+    const chal = makeTop(challenger.build, 0, 0.86, 0, 0, 0, 2);
+    chal.released = false;
+    return { bowl, tops: [champ, chal], tick: 0, releaseTick: challenger.launch.releaseTick | 0,
+      chalLaunch: challenger.launch, done: false, winner: -1, how: '', tAfter: 0, events: [] };
+  }
+
+  function step(M, steer) { // steer: [sx, sy] for challenger (index 1), magnitude <= 1, or null
+    if (M.done) return;
+    const bowl = M.bowl;
+    M.events.length = 0;
+    const [A, B] = M.tops;
+    if (!B.released && M.tick >= M.releaseTick) {
+      const lp = launchParams(M.chalLaunch.power);
+      const a = M.chalLaunch.angle;
+      B.vx = Math.cos(a) * lp.speed; B.vy = Math.sin(a) * lp.speed; B.w = lp.w; B.released = true;
+      M.events.push({ type: 'launch' });
+    }
+    const live = B.released;
+    for (let i = 0; i < 2; i++) {
+      const T = M.tops[i];
+      if (!T.released || !T.alive) continue;
+      let ax = 0, ay = 0;
+      const r = Math.hypot(T.x, T.y) || 1e-6;
+      const rx = T.x / r, ry = T.y / r;
+      // bowl slope pulls inward
+      ax -= bowl.slope * T.x; ay -= bowl.slope * T.y;
+      // ridge hump
+      if (bowl.ridge) {
+        const d = r - bowl.ridge.r;
+        if (Math.abs(d) < bowl.ridge.w) {
+          const f = Math.sign(d) * bowl.ridge.k * (1 - Math.abs(d) / bowl.ridge.w);
+          ax += rx * f; ay += ry * f;
+        }
+      }
+      ax += bowl.tilt[0]; ay += bowl.tilt[1];
+      let dampM = 1, driveM = 1;
+      if (bowl.ice && T.x > bowl.ice.x0 && T.x < bowl.ice.x1) { dampM = bowl.ice.damp; driveM = bowl.ice.drive; }
+      // tip drive: spinning tip grips the floor and orbits
+      const drive = T.tip.drive * T.core.driveMult * driveM * T.w;
+      ax += drive * T.dir * -ry; ay += drive * T.dir * rx;
+      // floor friction
+      ax -= T.tip.damp * dampM * T.vx; ay -= T.tip.damp * dampM * T.vy;
+      // low-spin wobble (deterministic)
+      if (T.w < 0.35) {
+        const k = (0.35 - T.w) * 1.6, t = M.tick * DT;
+        ax += k * Math.sin(t * 7.1 + T.seed * 3); ay += k * Math.cos(t * 5.3 + T.seed * 5);
+      }
+      // steering (challenger only, after release)
+      if (i === 1 && steer && live) {
+        const sm = Math.min(1, Math.hypot(steer[0], steer[1]));
+        if (sm > 0.02) { const ag = 1.5 * T.core.agility; ax += ag * steer[0]; ay += ag * steer[1]; T.w -= 0.07 * sm * DT; }
+      }
+      T.vx += ax * DT; T.vy += ay * DT;
+      T.x += T.vx * DT; T.y += T.vy * DT;
+      T.phase += T.dir * (8 + 40 * T.w) * DT;
+      // spin decay (champion idles without decay until the challenger is released)
+      if (i === 1 || live) {
+        const sp = Math.hypot(T.vx, T.vy);
+        T.w -= DT * T.tip.decay * T.ring.decayMult / T.core.inertia * (1 + 0.25 * sp);
+      }
+      // wall / gaps
+      const r2 = Math.hypot(T.x, T.y);
+      if (r2 > 1 - T.rad) {
+        if (live && inGap(bowl, T.x, T.y)) {
+          if (r2 > 1 + T.rad * 0.3) { T.alive = false; T.out = true; M.events.push({ type: 'ringout', i }); }
+        } else {
+          const nx = T.x / r2, ny = T.y / r2;
+          const vn = T.vx * nx + T.vy * ny;
+          if (vn > 0) {
+            T.vx -= (1 + 0.55) * vn * nx; T.vy -= (1 + 0.55) * vn * ny;
+            T.w -= 0.010 * vn / T.core.inertia;
+            if (vn > 0.4) M.events.push({ type: 'wall', i, x: nx, y: ny, mag: vn });
+          }
+          T.x = nx * (1 - T.rad); T.y = ny * (1 - T.rad);
+        }
+      }
+      if (T.alive && T.w <= 0.05) { T.alive = false; T.w = 0; M.events.push({ type: 'topple', i }); }
+    }
+    // collision
+    if (live && A.alive && B.alive) {
+      const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), minD = A.rad + B.rad;
+      if (d < minD && d > 1e-6) {
+        const nx = dx / d, ny = dy / d;
+        const vrel = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny;
+        const same = A.dir === B.dir;
+        if (vrel < 0.05) {
+          const e = 0.45 + A.tip.bounce + B.tip.bounce;
+          const inv = 1 / A.m + 1 / B.m;
+          const j = -(1 + e) * Math.min(vrel, 0) / inv;
+          A.vx -= j / A.m * nx; A.vy -= j / A.m * ny; B.vx += j / B.m * nx; B.vy += j / B.m * ny;
+          const f = same ? 1.25 : 0.85;
+          const kA = ringHit(A) * A.w * KNOCK * f, kB = ringHit(B) * B.w * KNOCK * f;
+          B.vx += nx * kA * B.tip.grip / B.m; B.vy += ny * kA * B.tip.grip / B.m; A.vx -= nx * kB * A.tip.grip / A.m; A.vy -= ny * kB * A.tip.grip / A.m;
+          const impact = Math.abs(Math.min(vrel, 0)) + 0.5 * (kA + kB);
+          A.w -= RECOIL * (A.ring.recoil * impact + (same ? 0 : 0.035 * impact)) / A.core.inertia;
+          B.w -= RECOIL * (B.ring.recoil * impact + (same ? 0 : 0.035 * impact)) / B.core.inertia;
+          M.events.push({ type: 'hit', x: A.x + nx * A.rad, y: A.y + ny * A.rad, mag: impact, same });
+        } else if (!same) { // grinding contact drains both
+          A.w -= 0.02 * DT * 60 / A.core.inertia * 0.1; B.w -= 0.02 * DT * 60 / B.core.inertia * 0.1;
+        }
+        const over = minD - d, inv = 1 / A.m + 1 / B.m;
+        A.x -= nx * over * (1 / A.m) / inv; A.y -= ny * over * (1 / A.m) / inv;
+        B.x += nx * over * (1 / B.m) / inv; B.y += ny * over * (1 / B.m) / inv;
+      }
+    }
+    M.tick++;
+    if (live) M.tAfter += DT;
+    // outcome
+    if (live) {
+      if (!A.alive || !B.alive) {
+        M.done = true;
+        if (!A.alive && !B.alive) { M.winner = A.w >= B.w ? 0 : 1; M.how = 'double'; }
+        else { M.winner = A.alive ? 0 : 1; const L = A.alive ? B : A; M.how = L.out ? 'ringout' : 'topple'; }
+      } else if (M.tAfter >= MAX_AFTER_RELEASE) {
+        M.done = true; M.winner = A.w >= B.w ? 0 : 1; M.how = 'outlast';
+      }
+    } else if (!A.alive) { // champion fell out while idling: shouldn't happen, but be safe
+      M.done = true; M.winner = 1; M.how = 'forfeit';
+    }
+  }
+
+  function run(bowlIndex, champion, challenger, steerFn) {
+    const M = createMatch(bowlIndex, champion, challenger);
+    while (!M.done) step(M, steerFn ? steerFn(M) : null);
+    return { winner: M.winner, how: M.how, t: M.tAfter, w: [M.tops[0].w, M.tops[1].w] };
+  }
+
+  function allBuilds() {
+    const out = [];
+    for (const tip of TIP_KEYS) for (const ring of RING_KEYS) for (const core of CORE_KEYS) out.push({ tip, ring, core });
+    return out;
+  }
+  function buildName(b) { return TIPS[b.tip].name + ' / ' + RINGS[b.ring].name + ' / ' + CORES[b.core].name; }
+
+  // The hardcoded reigning champion (fake community data).
+  const CHAMPION = {
+    user: 'u/gearhead_mo', reign: 14,
+    build: { tip: 'ball', ring: 'defense', core: 'lOuter' },
+    launch: { angle: Math.PI / 2 + 0.35, power: 0.86 },
+  };
+
+  root.SpinSim = { DT, TIPS, RINGS, CORES, TIP_KEYS, RING_KEYS, CORE_KEYS, BOWLS, CHAMPION,
+    createMatch, step, run, setKnock: (k, r) => { KNOCK = k; if (r != null) RECOIL = r; }, launchParams, allBuilds, buildName, inGap, ringHit };
+})(typeof module !== 'undefined' ? module.exports : window);
+
+</script>
+<script>
+(function () {
+  const S = window.SpinSim;
+  const cv = document.getElementById('c'), cx = cv.getContext('2d');
+  const daysEl = document.getElementById('days'), champEl = document.getElementById('champ');
+  const hintEl = document.getElementById('hint'), partsEl = document.getElementById('parts');
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const COL = { bg: css('--bg'), floor: css('--floor'), rim: css('--rim'), ink: css('--ink'), muted: css('--muted'),
+    you: css('--you'), champ: css('--champ'), hit: css('--hit'), bad: css('--bad'), good: css('--good') };
+
+  let W = 0, H = 0, DPR = 1, scale = 1, ox = 0, oy = 0;
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * DPR; cv.height = H * DPR; cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    scale = Math.min(W * 0.44, (H - 220) * 0.46); ox = W / 2; oy = H / 2 + 10;
+  }
+  addEventListener('resize', resize); resize();
+  const P = (x, y) => [ox + x * scale, oy + y * scale];
+
+  // ---------- state ----------
+  let day = 0;
+  const build = { tip: 'flat', ring: 'attack', core: 'rCenter' };
+  let M = null, phase = 'aim'; // aim | battle | over
+  let pull = null; // {sx, sy, x, y}
+  let steer = null; // {sx, sy, x, y}
+  let acc = 0, last = performance.now(), hitStop = 0, shake = 0, slowmo = 0;
+  const sparks = [], trails = [[], []];
+  let result = null, resultAt = 0, lastLaunch = null;
+
+  function newMatch() {
+    M = S.createMatch(day, S.CHAMPION, { build: { ...build }, launch: { angle: -Math.PI / 2, power: 0.8, releaseTick: 1e9 } });
+    phase = 'aim'; result = null; sparks.length = 0; trails[0].length = 0; trails[1].length = 0; slowmo = 0;
+    hintEl.textContent = 'Pull back anywhere and let go to launch. Watch where the champion is.';
+    renderHud();
+  }
+
+  // ---------- HUD ----------
+  function renderHud() {
+    daysEl.innerHTML = '';
+    S.BOWLS.forEach((b, i) => {
+      const el = document.createElement('button'); el.textContent = b.name; el.setAttribute('aria-pressed', i === day);
+      el.onclick = () => { day = i; newMatch(); }; daysEl.appendChild(el);
+    });
+    const c = S.CHAMPION;
+    champEl.innerHTML = 'Champion <b>' + c.user + '</b> · ' + S.buildName(c.build) + ' · reign ' + c.reign;
+    partsEl.innerHTML = '';
+    [['tip', S.TIP_KEYS, S.TIPS], ['ring', S.RING_KEYS, S.RINGS], ['core', S.CORE_KEYS, S.CORES]].forEach(([k, keys, tbl]) => {
+      const el = document.createElement('button'); el.className = 'part';
+      el.innerHTML = '<small>' + k + '</small>' + tbl[build[k]].name + ' ▸';
+      el.disabled = phase === 'battle';
+      el.onclick = () => { build[k] = keys[(keys.indexOf(build[k]) + 1) % keys.length]; newMatch(); };
+      partsEl.appendChild(el);
+    });
+  }
+
+  // ---------- input ----------
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    if (phase === 'over') { if (performance.now() - resultAt > 500) newMatch(); return; }
+    if (phase === 'aim') pull = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY };
+    else if (phase === 'battle') steer = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY };
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (pull) { pull.x = e.clientX; pull.y = e.clientY; }
+    if (steer) { steer.x = e.clientX; steer.y = e.clientY; }
+  });
+  const endPtr = () => {
+    if (pull && phase === 'aim') {
+      const p = pullVec();
+      if (p.len > 0.12) {
+        lastLaunch = { angle: p.angle, power: p.power };
+        M.releaseTick = M.tick; M.chalLaunch = { angle: p.angle, power: p.power, releaseTick: M.tick };
+        phase = 'battle'; hintEl.textContent = 'Drag to lean your top. Leaning costs spin.'; renderHud();
+      }
+    }
+    pull = null; steer = null;
+  };
+  cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+
+  function pullVec() {
+    const dx = pull.sx - pull.x, dy = pull.sy - pull.y; // launch opposite to the drag
+    const len = Math.hypot(dx, dy) / (scale * 0.95);
+    return { angle: Math.atan2(dy, dx), power: Math.min(1.15, len), len };
+  }
+  function steerVec() {
+    if (!steer) return null;
+    const dx = (steer.x - steer.sx) / 55, dy = (steer.y - steer.sy) / 55, m = Math.hypot(dx, dy);
+    return m > 1 ? [dx / m, dy / m] : [dx, dy];
+  }
+
+  // ---------- loop ----------
+  function frame(now) {
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (hitStop > 0) { hitStop -= dt; dt = 0; }
+    if (slowmo > 0) { slowmo -= dt; dt *= 0.3; }
+    if (phase !== 'over') {
+      acc += dt;
+      while (acc >= S.DT) {
+        acc -= S.DT;
+        S.step(M, phase === 'battle' ? steerVec() : null);
+        for (const ev of M.events) onEvent(ev);
+        if (M.done) { finish(); break; }
+        if (hitStop > 0) { acc = 0; break; }
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const T = M.tops[i]; if (!T.released) continue;
+      trails[i].push([T.x, T.y]); if (trails[i].length > 26) trails[i].shift();
+    }
+    for (let k = sparks.length - 1; k >= 0; k--) {
+      const s = sparks[k]; s.life -= Math.max(dt, 0.004); s.x += s.vx * Math.max(dt, 0.004); s.y += s.vy * Math.max(dt, 0.004); s.vx *= 0.92; s.vy *= 0.92;
+      if (s.life <= 0) sparks.splice(k, 1);
+    }
+    shake *= 0.86;
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function onEvent(ev) {
+    if (ev.type === 'hit') {
+      const m = Math.min(3, ev.mag);
+      hitStop = 0.03 + 0.05 * m; shake = Math.min(14, 3 + 5 * m);
+      for (let k = 0; k < 8 + m * 10; k++) {
+        const a = Math.random() * Math.PI * 2, v = (0.4 + Math.random() * 1.4) * (0.6 + m * 0.5);
+        sparks.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.25 + Math.random() * 0.35 });
+      }
+      if (navigator.vibrate) try { navigator.vibrate(Math.round(10 + m * 12)); } catch (_) {}
+    } else if (ev.type === 'wall') { shake = Math.max(shake, 2 + ev.mag * 2); }
+    else if (ev.type === 'ringout' || ev.type === 'topple') { slowmo = 0.9; shake = 10; }
+  }
+
+  function finish() {
+    phase = 'over'; resultAt = performance.now();
+    const won = M.winner === 1;
+    const how = { ringout: won ? 'Knocked out of the bowl' : 'Knocked out of the bowl', topple: won ? 'Out-spun' : 'Spun out', outlast: 'Outlasted at the bell', double: 'Both fell, closest spin wins', forfeit: 'Champion fell' }[M.how] || M.how;
+    result = { won, how, t: M.tAfter };
+    hintEl.textContent = 'Tap to fight again · change a part below';
+    renderHud();
+  }
+
+  // ---------- draw ----------
+  function draw() {
+    cx.save();
+    cx.fillStyle = COL.bg; cx.fillRect(0, 0, W, H);
+    if (shake > 0.3) cx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    const bowl = M.bowl;
+    // floor with depth rings
+    for (let k = 6; k >= 1; k--) {
+      cx.beginPath(); cx.arc(ox, oy, scale * k / 6, 0, Math.PI * 2);
+      cx.fillStyle = shadeFloor(k / 6); cx.fill();
+    }
+    if (bowl.ice) {
+      cx.save(); cx.beginPath(); cx.arc(ox, oy, scale, 0, Math.PI * 2); cx.clip();
+      cx.fillStyle = 'rgba(150,210,255,0.10)'; cx.fillRect(ox - scale, oy - scale, (bowl.ice.x1 + 1) * scale, scale * 2);
+      cx.restore();
+    }
+    if (bowl.ridge) {
+      cx.beginPath(); cx.arc(ox, oy, bowl.ridge.r * scale, 0, Math.PI * 2);
+      cx.strokeStyle = COL.rim; cx.lineWidth = bowl.ridge.w * scale * 1.2; cx.globalAlpha = 0.7; cx.stroke(); cx.globalAlpha = 1;
+    }
+    if (bowl.tilt[0] || bowl.tilt[1]) { // downhill arrow
+      cx.strokeStyle = 'rgba(233,236,245,0.18)'; cx.lineWidth = 3; cx.beginPath();
+      cx.moveTo(ox - scale * 0.35, oy); cx.lineTo(ox + scale * 0.35, oy); cx.lineTo(ox + scale * 0.25, oy - scale * 0.08);
+      cx.moveTo(ox + scale * 0.35, oy); cx.lineTo(ox + scale * 0.25, oy + scale * 0.08); cx.stroke();
+    }
+    // wall with gaps
+    cx.lineWidth = 7; cx.lineCap = 'round';
+    const gaps = bowl.gaps.map(([c, w]) => [c - w / 2, c + w / 2]).sort((a, b) => a[0] - b[0]);
+    cx.strokeStyle = COL.rim;
+    let a0 = gaps[gaps.length - 1][1] - Math.PI * 2;
+    for (const [g0, g1] of gaps) { cx.beginPath(); cx.arc(ox, oy, scale, a0, g0); cx.stroke(); a0 = g1; }
+    for (const [g0, g1] of gaps) { cx.beginPath(); cx.arc(ox, oy, scale * 1.04, g0, g1); cx.strokeStyle = 'rgba(255,93,108,0.55)'; cx.lineWidth = 3; cx.stroke(); }
+    // trails
+    for (let i = 0; i < 2; i++) {
+      const tr = trails[i]; if (tr.length < 2) continue;
+      cx.beginPath(); tr.forEach(([x, y], k) => { const [px, py] = P(x, y); k ? cx.lineTo(px, py) : cx.moveTo(px, py); });
+      cx.strokeStyle = i ? 'rgba(255,179,64,0.25)' : 'rgba(95,199,255,0.25)'; cx.lineWidth = 3; cx.stroke();
+    }
+    // tops
+    M.tops.forEach((T, i) => drawTop(T, i));
+    // sparks
+    for (const s of sparks) { const [px, py] = P(s.x, s.y); cx.fillStyle = COL.hit; cx.globalAlpha = Math.min(1, s.life * 3); cx.fillRect(px - 1.5, py - 1.5, 3, 3); }
+    cx.globalAlpha = 1;
+    // aiming UI
+    if (phase === 'aim') drawAim();
+    if (phase === 'battle' && steer) {
+      cx.strokeStyle = 'rgba(255,179,64,0.5)'; cx.lineWidth = 2;
+      cx.beginPath(); cx.arc(steer.sx, steer.sy, 55, 0, Math.PI * 2); cx.stroke();
+      const v = steerVec(); cx.beginPath(); cx.arc(steer.sx + v[0] * 55, steer.sy + v[1] * 55, 14, 0, Math.PI * 2); cx.fillStyle = 'rgba(255,179,64,0.6)'; cx.fill();
+    }
+    if (phase === 'battle') drawTimer();
+    cx.restore();
+    if (result) drawResult();
+  }
+  function shadeFloor(f) { const l = 14 + (1 - f) * 10; return 'hsl(228,22%,' + l + '%)'; }
+
+  function drawTop(T, i) {
+    if (!T.released) { // challenger waiting at the launch spot
+      const [px, py] = P(0, 0.86);
+      cx.globalAlpha = 0.55; cx.beginPath(); cx.arc(px, py, T.rad * scale, 0, Math.PI * 2); cx.fillStyle = COL.you; cx.fill(); cx.globalAlpha = 1;
+      return;
+    }
+    if (!T.alive && T.out) return;
+    const [px, py] = P(T.x, T.y), r = T.rad * scale, col = i ? COL.you : COL.champ;
+    // spin meter
+    cx.beginPath(); cx.arc(px, py, r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, T.w));
+    cx.strokeStyle = col; cx.globalAlpha = 0.6; cx.lineWidth = 3; cx.stroke(); cx.globalAlpha = 1;
+    // body: ring shape hints at the part
+    cx.save(); cx.translate(px, py); cx.rotate(T.phase);
+    cx.beginPath();
+    if (T.build.ring === 'attack') { for (let k = 0; k < 3; k++) { const a = k * 2.094; cx.lineTo(Math.cos(a) * r * 1.12, Math.sin(a) * r * 1.12); cx.lineTo(Math.cos(a + 1.05) * r * 0.78, Math.sin(a + 1.05) * r * 0.78); } cx.closePath(); }
+    else if (T.build.ring === 'wobble') { cx.ellipse(r * 0.12, 0, r * 1.08, r * 0.82, 0, 0, Math.PI * 2); }
+    else if (T.build.ring === 'defense') { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; cx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } cx.closePath(); }
+    else cx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+    cx.fillStyle = col; cx.globalAlpha = T.alive ? 1 : 0.4; cx.fill();
+    cx.strokeStyle = COL.bg; cx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) { const a = k * 2.094; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); cx.stroke(); }
+    cx.beginPath(); cx.arc(0, 0, r * 0.25, 0, Math.PI * 2); cx.fillStyle = COL.bg; cx.fill();
+    cx.restore(); cx.globalAlpha = 1;
+  }
+
+  function drawAim() {
+    const [lx, ly] = P(0, 0.86);
+    if (!pull) {
+      cx.fillStyle = COL.muted; cx.font = '12px ' + css('--ui'); cx.textAlign = 'center';
+      cx.fillText('your top', lx, ly + scale * 0.2);
+      return;
+    }
+    const p = pullVec();
+    const lp = S.launchParams(p.power);
+    const len = 30 + p.power * scale * 0.5;
+    cx.strokeStyle = COL.you; cx.lineWidth = 4; cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(lx, ly); cx.lineTo(lx + Math.cos(p.angle) * len, ly + Math.sin(p.angle) * len); cx.stroke();
+    // rip meter: 0..1.15 with sweet spot shading
+    const mx = W / 2 - 110, my = oy + scale + 34, mw = 220;
+    cx.fillStyle = COL.floor; cx.fillRect(mx, my, mw, 10);
+    cx.fillStyle = 'rgba(123,228,149,0.35)'; cx.fillRect(mx + mw * 0.72 / 1.15, my, mw * 0.23 / 1.15, 10);
+    cx.fillStyle = p.power > 0.95 ? COL.bad : COL.you; cx.fillRect(mx, my, mw * Math.min(1, p.power / 1.15), 10);
+    cx.fillStyle = COL.muted; cx.font = '11px ' + css('--ui'); cx.textAlign = 'center';
+    cx.fillText('rip ' + Math.round(lp.w * 100) + '% spin · ' + (p.power > 0.95 ? 'over-pulled' : p.power < 0.6 ? 'weak' : 'good'), W / 2, my + 26);
+  }
+  function drawTimer() {
+    cx.fillStyle = COL.muted; cx.font = '12px ' + css('--ui'); cx.textAlign = 'center';
+    cx.fillText(M.tAfter.toFixed(1) + 's', ox, oy - scale - 14);
+  }
+  function drawResult() {
+    cx.fillStyle = 'rgba(18,20,27,0.78)'; cx.fillRect(0, oy - 60, W, 120);
+    cx.textAlign = 'center';
+    cx.fillStyle = result.won ? COL.good : COL.bad; cx.font = '700 26px ' + css('--ui');
+    cx.fillText(result.won ? 'You beat ' + S.CHAMPION.user : 'Champion holds', W / 2, oy - 12);
+    cx.fillStyle = COL.ink; cx.font = '14px ' + css('--ui');
+    cx.fillText(result.how + ' · ' + result.t.toFixed(1) + 's' + (result.won ? ' · your top would be the new champion' : ' · reign ' + (S.CHAMPION.reign + 1)), W / 2, oy + 16);
+    cx.fillStyle = COL.muted; cx.font = '12px ' + css('--ui');
+    if (lastLaunch) cx.fillText('launch: power ' + lastLaunch.power.toFixed(2) + ' · angle ' + Math.round(lastLaunch.angle * 180 / Math.PI) + '°', W / 2, oy + 40);
+  }
+
+  newMatch();
+  requestAnimationFrame(frame);
+})();
+
+</script>

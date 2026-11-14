@@ -1,0 +1,247 @@
+{
+ "champion": {
+  "user": "u/gearhead_mo",
+  "reign": 14,
+  "build": {
+   "tip": "ball",
+   "ring": "defense",
+   "core": "lOuter"
+  },
+  "launch": {
+   "angle": 1.9207963267948966,
+   "power": 0.86
+  }
+ },
+ "noise": {
+  "angle": 0.07,
+  "power": 0.06,
+  "rel": 9
+ },
+ "launchesPerMatchup": 1500,
+ "rows": [
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Ball / Defense / L · Outer",
+   "random": 0.059,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.065,
+   "withSteerBot": 0.025
+  },
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Flat / Wobble / R · Outer",
+   "random": 0.017,
+   "bestNoisy": 0.3,
+   "worstNoisy": 0,
+   "noSteer": 0.015,
+   "withSteerBot": 0.02
+  },
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Rubber / Defense / L · Outer",
+   "random": 0.007,
+   "bestNoisy": 0.7,
+   "worstNoisy": 0,
+   "noSteer": 0.01,
+   "withSteerBot": 0.015
+  },
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Ball / Stamina / L · Outer",
+   "random": 0.388,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.39,
+   "withSteerBot": 0
+  },
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Sharp / Stamina / L · Center",
+   "random": 0.122,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.15,
+   "withSteerBot": 0.015
+  },
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Ball / Attack / R · Center",
+   "random": 0.019,
+   "bestNoisy": 0.8,
+   "worstNoisy": 0,
+   "noSteer": 0.025,
+   "withSteerBot": 0.11
+  },
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Flat / Attack / R · Center",
+   "random": 0.025,
+   "bestNoisy": 0.7,
+   "worstNoisy": 0,
+   "noSteer": 0.025,
+   "withSteerBot": 0.095
+  },
+  {
+   "bowl": "Day 1 · Classic",
+   "build": "Ball / Defense / L · Center",
+   "random": 0.012,
+   "bestNoisy": 0.8,
+   "worstNoisy": 0,
+   "noSteer": 0.015,
+   "withSteerBot": 0.04
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Rubber / Defense / L · Center",
+   "random": 0.019,
+   "bestNoisy": 0.9,
+   "worstNoisy": 0,
+   "noSteer": 0.025,
+   "withSteerBot": 0.035
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Flat / Wobble / L · Outer",
+   "random": 0.021,
+   "bestNoisy": 0.7,
+   "worstNoisy": 0,
+   "noSteer": 0.02,
+   "withSteerBot": 0.045
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Sharp / Wobble / L · Center",
+   "random": 0.243,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.265,
+   "withSteerBot": 0.065
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Rubber / Stamina / R · Outer",
+   "random": 0.168,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.14,
+   "withSteerBot": 0.01
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Ball / Wobble / L · Center",
+   "random": 0.019,
+   "bestNoisy": 0.5,
+   "worstNoisy": 0,
+   "noSteer": 0.005,
+   "withSteerBot": 0.045
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Flat / Attack / L · Center",
+   "random": 0.071,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.045,
+   "withSteerBot": 0.12
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Sharp / Wobble / R · Outer",
+   "random": 0.347,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.41,
+   "withSteerBot": 0.025
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "build": "Ball / Attack / R · Outer",
+   "random": 0.078,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.085,
+   "withSteerBot": 0.09
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Ball / Stamina / L · Center",
+   "random": 0.177,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.18,
+   "withSteerBot": 0.14
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Ball / Defense / L · Center",
+   "random": 0.051,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.03,
+   "withSteerBot": 0.3
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Sharp / Attack / R · Outer",
+   "random": 0.139,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.115,
+   "withSteerBot": 0.225
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Flat / Wobble / L · Outer",
+   "random": 0.057,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.075,
+   "withSteerBot": 0.115
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Rubber / Defense / R · Center",
+   "random": 0.043,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.055,
+   "withSteerBot": 0.205
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Sharp / Attack / L · Center",
+   "random": 0.185,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.185,
+   "withSteerBot": 0.295
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Ball / Defense / R · Center",
+   "random": 0.073,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.1,
+   "withSteerBot": 0.225
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "build": "Sharp / Attack / L · Outer",
+   "random": 0.201,
+   "bestNoisy": 1,
+   "worstNoisy": 0,
+   "noSteer": 0.175,
+   "withSteerBot": 0.275
+  }
+ ],
+ "averages": {
+  "random": 0.106,
+  "bestNoisy": 0.892,
+  "worstNoisy": 0,
+  "noSteer": 0.109,
+  "withSteerBot": 0.106
+ },
+ "matchupsWithNoWinningLaunch": 0
+}

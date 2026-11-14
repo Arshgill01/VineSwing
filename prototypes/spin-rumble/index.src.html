@@ -1,0 +1,42 @@
+<title>Spin Rumble</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>
+  /* Single deliberate dark look: a lit toy-stadium at night. Plain shapes only (prototype). */
+  :root {
+    --bg: #12141b; --floor: #1d2130; --rim: #3a4157; --ink: #e9ecf5; --muted: #8b93ab;
+    --you: #ffb340; --champ: #5fc7ff; --hit: #fff2c4; --bad: #ff5d6c; --good: #7be495;
+    --ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; }
+  body { font-family: var(--ui); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .hud { position: fixed; left: 0; right: 0; pointer-events: none; display: flex; flex-direction: column; gap: 6px;
+    padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  .top { top: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+  .bottom { bottom: 0; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  .row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  button { pointer-events: auto; font: 600 13px/1 var(--ui); color: var(--ink); background: var(--floor);
+    border: 1px solid var(--rim); border-radius: 999px; padding: 9px 12px; min-height: 36px; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  button.part { border-radius: 10px; min-width: 96px; text-align: left; }
+  button.part small { display: block; font-weight: 500; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  button[aria-pressed="true"] small { color: var(--bg); }
+  .champ { text-align: center; font-size: 12px; color: var(--muted); }
+  .champ b { color: var(--champ); font-weight: 600; }
+  .hint { text-align: center; font-size: 12px; color: var(--muted); min-height: 16px; }
+  button:focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
+</style>
+
+<canvas id="c"></canvas>
+<div class="hud top">
+  <div class="row" id="days"></div>
+  <div class="champ" id="champ"></div>
+</div>
+<div class="hud bottom">
+  <div class="hint" id="hint">Pull back anywhere and let go to launch</div>
+  <div class="row" id="parts"></div>
+</div>
+
+<!--INLINE:sim.js-->
+<!--INLINE:game.js-->

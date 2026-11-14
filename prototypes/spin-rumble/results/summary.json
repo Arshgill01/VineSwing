@@ -1,0 +1,627 @@
+{
+ "trials": 24,
+ "bowls": [
+  {
+   "bowl": "Day 1 · Classic",
+   "hows": {
+    "ringout": 26602,
+    "double": 291,
+    "topple": 71006,
+    "outlast": 405
+   },
+   "spread": {
+    "best": 0.729166666666667,
+    "median": 0.5003306878306879,
+    "worst": 0.25793650793650796
+   },
+   "top": [
+    {
+     "build": "Sharp / Defense / L · Outer",
+     "mean": 0.729,
+     "worstMatchup": 0.438
+    },
+    {
+     "build": "Sharp / Defense / R · Outer",
+     "mean": 0.728,
+     "worstMatchup": 0.5
+    },
+    {
+     "build": "Ball / Defense / R · Outer",
+     "mean": 0.679,
+     "worstMatchup": 0.313
+    },
+    {
+     "build": "Ball / Defense / L · Outer",
+     "mean": 0.671,
+     "worstMatchup": 0.25
+    },
+    {
+     "build": "Sharp / Defense / L · Center",
+     "mean": 0.657,
+     "worstMatchup": 0.271
+    },
+    {
+     "build": "Sharp / Defense / R · Center",
+     "mean": 0.656,
+     "worstMatchup": 0.167
+    },
+    {
+     "build": "Ball / Attack / R · Outer",
+     "mean": 0.649,
+     "worstMatchup": 0.333
+    },
+    {
+     "build": "Ball / Attack / L · Outer",
+     "mean": 0.635,
+     "worstMatchup": 0.271
+    }
+   ],
+   "bottom": [
+    {
+     "build": "Flat / Wobble / R · Center",
+     "mean": 0.297
+    },
+    {
+     "build": "Rubber / Defense / L · Center",
+     "mean": 0.297
+    },
+    {
+     "build": "Flat / Wobble / L · Center",
+     "mean": 0.292
+    },
+    {
+     "build": "Flat / Defense / L · Center",
+     "mean": 0.27
+    },
+    {
+     "build": "Flat / Defense / R · Center",
+     "mean": 0.258
+    }
+   ],
+   "dominant": [],
+   "counters": [
+    {
+     "build": "Sharp / Defense / L · Outer",
+     "mean": 0.729166666666667,
+     "counter": "Sharp / Defense / R · Outer",
+     "counterWinRate": 0.5625
+    },
+    {
+     "build": "Sharp / Defense / R · Outer",
+     "mean": 0.7278439153439153,
+     "counter": "Sharp / Attack / R · Outer",
+     "counterWinRate": 0.5
+    },
+    {
+     "build": "Ball / Defense / R · Outer",
+     "mean": 0.6785714285714285,
+     "counter": "Sharp / Defense / R · Outer",
+     "counterWinRate": 0.6875
+    },
+    {
+     "build": "Ball / Defense / L · Outer",
+     "mean": 0.6712962962962962,
+     "counter": "Sharp / Defense / R · Outer",
+     "counterWinRate": 0.75
+    },
+    {
+     "build": "Sharp / Defense / L · Center",
+     "mean": 0.6574074074074074,
+     "counter": "Sharp / Defense / L · Outer",
+     "counterWinRate": 0.7291666666666666
+    }
+   ],
+   "part": {
+    "tip": {
+     "sharp": 0.570374503968254,
+     "flat": 0.41061094576719576,
+     "ball": 0.5808531746031746,
+     "rubber": 0.4381613756613757
+    },
+    "ring": {
+     "attack": 0.5005166997354498,
+     "defense": 0.5051876653439155,
+     "stamina": 0.5238715277777779,
+     "wobble": 0.4704241071428571
+    },
+    "core": {
+     "rOuter": 0.5592551256613756,
+     "rCenter": 0.4402281746031747,
+     "lOuter": 0.5599578373015873,
+     "lCenter": 0.4405588624338624
+    }
+   },
+   "rank": [
+    "Sharp / Defense / L · Outer",
+    "Sharp / Defense / R · Outer",
+    "Ball / Defense / R · Outer",
+    "Ball / Defense / L · Outer",
+    "Sharp / Defense / L · Center",
+    "Sharp / Defense / R · Center",
+    "Ball / Attack / R · Outer",
+    "Ball / Attack / L · Outer",
+    "Ball / Stamina / L · Outer",
+    "Ball / Wobble / L · Outer",
+    "Ball / Wobble / R · Outer",
+    "Sharp / Attack / R · Outer",
+    "Rubber / Stamina / R · Outer",
+    "Ball / Stamina / R · Outer",
+    "Rubber / Stamina / L · Outer",
+    "Sharp / Attack / L · Outer",
+    "Sharp / Wobble / L · Outer",
+    "Sharp / Wobble / R · Outer",
+    "Flat / Stamina / R · Outer",
+    "Flat / Stamina / L · Outer",
+    "Ball / Stamina / R · Center",
+    "Ball / Stamina / L · Center",
+    "Sharp / Attack / L · Center",
+    "Sharp / Attack / R · Center",
+    "Ball / Defense / L · Center",
+    "Sharp / Wobble / L · Center",
+    "Sharp / Wobble / R · Center",
+    "Ball / Defense / R · Center",
+    "Rubber / Attack / L · Outer",
+    "Rubber / Attack / R · Outer",
+    "Ball / Attack / L · Center",
+    "Ball / Wobble / R · Center",
+    "Ball / Attack / R · Center",
+    "Flat / Attack / L · Outer",
+    "Ball / Wobble / L · Center",
+    "Sharp / Stamina / L · Outer",
+    "Flat / Attack / R · Outer",
+    "Rubber / Stamina / R · Center",
+    "Sharp / Stamina / R · Outer",
+    "Rubber / Wobble / R · Outer",
+    "Rubber / Stamina / L · Center",
+    "Rubber / Wobble / L · Outer",
+    "Flat / Defense / L · Outer",
+    "Flat / Stamina / R · Center",
+    "Flat / Wobble / R · Outer",
+    "Rubber / Defense / L · Outer",
+    "Flat / Wobble / L · Outer",
+    "Flat / Defense / R · Outer",
+    "Flat / Stamina / L · Center",
+    "Sharp / Stamina / L · Center",
+    "Rubber / Defense / R · Outer",
+    "Sharp / Stamina / R · Center",
+    "Rubber / Attack / R · Center",
+    "Rubber / Attack / L · Center",
+    "Rubber / Wobble / L · Center",
+    "Flat / Attack / R · Center",
+    "Rubber / Wobble / R · Center",
+    "Flat / Attack / L · Center",
+    "Rubber / Defense / R · Center",
+    "Flat / Wobble / R · Center",
+    "Rubber / Defense / L · Center",
+    "Flat / Wobble / L · Center",
+    "Flat / Defense / L · Center",
+    "Flat / Defense / R · Center"
+   ]
+  },
+  {
+   "bowl": "Day 2 · Ridgeback",
+   "hows": {
+    "topple": 77682,
+    "outlast": 3026,
+    "ringout": 17485,
+    "double": 111
+   },
+   "spread": {
+    "best": 0.7364417989417988,
+    "median": 0.486441798941799,
+    "worst": 0.22949735449735456
+   },
+   "top": [
+    {
+     "build": "Sharp / Defense / L · Outer",
+     "mean": 0.736,
+     "worstMatchup": 0.333
+    },
+    {
+     "build": "Sharp / Defense / R · Outer",
+     "mean": 0.733,
+     "worstMatchup": 0.479
+    },
+    {
+     "build": "Ball / Stamina / R · Outer",
+     "mean": 0.69,
+     "worstMatchup": 0.396
+    },
+    {
+     "build": "Sharp / Attack / L · Outer",
+     "mean": 0.687,
+     "worstMatchup": 0.375
+    },
+    {
+     "build": "Ball / Stamina / L · Outer",
+     "mean": 0.687,
+     "worstMatchup": 0.417
+    },
+    {
+     "build": "Sharp / Attack / R · Outer",
+     "mean": 0.66,
+     "worstMatchup": 0.375
+    },
+    {
+     "build": "Sharp / Wobble / R · Outer",
+     "mean": 0.656,
+     "worstMatchup": 0.292
+    },
+    {
+     "build": "Sharp / Defense / L · Center",
+     "mean": 0.655,
+     "worstMatchup": 0.292
+    }
+   ],
+   "bottom": [
+    {
+     "build": "Rubber / Wobble / R · Center",
+     "mean": 0.283
+    },
+    {
+     "build": "Flat / Defense / R · Center",
+     "mean": 0.259
+    },
+    {
+     "build": "Flat / Defense / L · Center",
+     "mean": 0.256
+    },
+    {
+     "build": "Rubber / Defense / L · Center",
+     "mean": 0.235
+    },
+    {
+     "build": "Rubber / Defense / R · Center",
+     "mean": 0.229
+    }
+   ],
+   "dominant": [],
+   "counters": [
+    {
+     "build": "Sharp / Defense / L · Outer",
+     "mean": 0.7364417989417988,
+     "counter": "Ball / Stamina / R · Outer",
+     "counterWinRate": 0.6666666666666666
+    },
+    {
+     "build": "Sharp / Defense / R · Outer",
+     "mean": 0.7328042328042328,
+     "counter": "Sharp / Attack / R · Outer",
+     "counterWinRate": 0.5208333333333334
+    },
+    {
+     "build": "Ball / Stamina / R · Outer",
+     "mean": 0.6904761904761905,
+     "counter": "Sharp / Attack / R · Outer",
+     "counterWinRate": 0.6041666666666666
+    },
+    {
+     "build": "Sharp / Attack / L · Outer",
+     "mean": 0.6868386243386243,
+     "counter": "Sharp / Defense / R · Outer",
+     "counterWinRate": 0.625
+    },
+    {
+     "build": "Ball / Stamina / L · Outer",
+     "mean": 0.6868386243386243,
+     "counter": "Ball / Stamina / R · Outer",
+     "counterWinRate": 0.5833333333333334
+    }
+   ],
+   "part": {
+    "tip": {
+     "sharp": 0.626818783068783,
+     "flat": 0.40044229497354494,
+     "ball": 0.5754381613756613,
+     "rubber": 0.3973007605820106
+    },
+    "ring": {
+     "attack": 0.49239417989418005,
+     "defense": 0.4614128637566138,
+     "stamina": 0.5771742724867724,
+     "wobble": 0.4690186838624338
+    },
+    "core": {
+     "rOuter": 0.5574776785714287,
+     "rCenter": 0.441488921957672,
+     "lOuter": 0.5572709986772487,
+     "lCenter": 0.4437624007936508
+    }
+   },
+   "rank": [
+    "Sharp / Defense / L · Outer",
+    "Sharp / Defense / R · Outer",
+    "Ball / Stamina / R · Outer",
+    "Sharp / Attack / L · Outer",
+    "Ball / Stamina / L · Outer",
+    "Sharp / Attack / R · Outer",
+    "Sharp / Wobble / R · Outer",
+    "Sharp / Defense / L · Center",
+    "Sharp / Wobble / L · Outer",
+    "Ball / Attack / L · Outer",
+    "Sharp / Defense / R · Center",
+    "Ball / Wobble / R · Outer",
+    "Ball / Attack / R · Outer",
+    "Rubber / Stamina / R · Outer",
+    "Ball / Stamina / L · Center",
+    "Rubber / Stamina / L · Outer",
+    "Ball / Stamina / R · Center",
+    "Ball / Wobble / L · Outer",
+    "Ball / Defense / L · Outer",
+    "Flat / Stamina / L · Outer",
+    "Ball / Defense / R · Outer",
+    "Flat / Stamina / R · Outer",
+    "Sharp / Stamina / L · Outer",
+    "Sharp / Attack / R · Center",
+    "Sharp / Stamina / R · Outer",
+    "Sharp / Wobble / L · Center",
+    "Sharp / Attack / L · Center",
+    "Sharp / Wobble / R · Center",
+    "Sharp / Stamina / R · Center",
+    "Sharp / Stamina / L · Center",
+    "Ball / Attack / L · Center",
+    "Ball / Attack / R · Center",
+    "Ball / Wobble / R · Center",
+    "Rubber / Stamina / L · Center",
+    "Ball / Defense / L · Center",
+    "Rubber / Stamina / R · Center",
+    "Flat / Stamina / R · Center",
+    "Flat / Stamina / L · Center",
+    "Rubber / Attack / R · Outer",
+    "Ball / Wobble / L · Center",
+    "Rubber / Attack / L · Outer",
+    "Ball / Defense / R · Center",
+    "Flat / Attack / L · Outer",
+    "Flat / Attack / R · Outer",
+    "Flat / Wobble / R · Outer",
+    "Flat / Wobble / L · Outer",
+    "Rubber / Wobble / R · Outer",
+    "Rubber / Wobble / L · Outer",
+    "Flat / Defense / L · Outer",
+    "Flat / Defense / R · Outer",
+    "Rubber / Defense / R · Outer",
+    "Rubber / Defense / L · Outer",
+    "Rubber / Attack / L · Center",
+    "Rubber / Attack / R · Center",
+    "Flat / Attack / L · Center",
+    "Flat / Wobble / R · Center",
+    "Flat / Attack / R · Center",
+    "Rubber / Wobble / L · Center",
+    "Flat / Wobble / L · Center",
+    "Rubber / Wobble / R · Center",
+    "Flat / Defense / R · Center",
+    "Flat / Defense / L · Center",
+    "Rubber / Defense / L · Center",
+    "Rubber / Defense / R · Center"
+   ]
+  },
+  {
+   "bowl": "Day 3 · Tilted Ice",
+   "hows": {
+    "ringout": 46153,
+    "topple": 51868,
+    "double": 120,
+    "outlast": 163
+   },
+   "spread": {
+    "best": 0.674272486772487,
+    "median": 0.5089285714285715,
+    "worst": 0.3356481481481482
+   },
+   "top": [
+    {
+     "build": "Ball / Defense / R · Outer",
+     "mean": 0.674,
+     "worstMatchup": 0.375
+    },
+    {
+     "build": "Ball / Defense / L · Outer",
+     "mean": 0.643,
+     "worstMatchup": 0.333
+    },
+    {
+     "build": "Rubber / Stamina / L · Outer",
+     "mean": 0.638,
+     "worstMatchup": 0.271
+    },
+    {
+     "build": "Rubber / Stamina / R · Outer",
+     "mean": 0.621,
+     "worstMatchup": 0.313
+    },
+    {
+     "build": "Flat / Stamina / R · Outer",
+     "mean": 0.617,
+     "worstMatchup": 0.292
+    },
+    {
+     "build": "Ball / Attack / R · Outer",
+     "mean": 0.616,
+     "worstMatchup": 0.396
+    },
+    {
+     "build": "Ball / Wobble / R · Outer",
+     "mean": 0.61,
+     "worstMatchup": 0.292
+    },
+    {
+     "build": "Ball / Defense / R · Center",
+     "mean": 0.59,
+     "worstMatchup": 0.271
+    }
+   ],
+   "bottom": [
+    {
+     "build": "Sharp / Stamina / R · Outer",
+     "mean": 0.356
+    },
+    {
+     "build": "Sharp / Stamina / R · Center",
+     "mean": 0.354
+    },
+    {
+     "build": "Flat / Wobble / L · Center",
+     "mean": 0.349
+    },
+    {
+     "build": "Sharp / Stamina / L · Center",
+     "mean": 0.345
+    },
+    {
+     "build": "Flat / Defense / L · Center",
+     "mean": 0.336
+    }
+   ],
+   "dominant": [],
+   "counters": [
+    {
+     "build": "Ball / Defense / R · Outer",
+     "mean": 0.674272486772487,
+     "counter": "Ball / Stamina / L · Outer",
+     "counterWinRate": 0.625
+    },
+    {
+     "build": "Ball / Defense / L · Outer",
+     "mean": 0.6425264550264551,
+     "counter": "Ball / Stamina / R · Outer",
+     "counterWinRate": 0.6666666666666666
+    },
+    {
+     "build": "Rubber / Stamina / L · Outer",
+     "mean": 0.6375661375661374,
+     "counter": "Ball / Stamina / R · Outer",
+     "counterWinRate": 0.7291666666666666
+    },
+    {
+     "build": "Rubber / Stamina / R · Outer",
+     "mean": 0.620701058201058,
+     "counter": "Ball / Stamina / L · Outer",
+     "counterWinRate": 0.6875
+    },
+    {
+     "build": "Flat / Stamina / R · Outer",
+     "mean": 0.61739417989418,
+     "counter": "Sharp / Defense / L · Outer",
+     "counterWinRate": 0.7083333333333334
+    }
+   ],
+   "part": {
+    "tip": {
+     "sharp": 0.4516575727513228,
+     "flat": 0.47734788359788366,
+     "ball": 0.5702711640211641,
+     "rubber": 0.5007233796296297
+    },
+    "ring": {
+     "attack": 0.5146536044973545,
+     "defense": 0.5113467261904762,
+     "stamina": 0.5007440476190477,
+     "wobble": 0.47325562169312174
+    },
+    "core": {
+     "rOuter": 0.5504712301587302,
+     "rCenter": 0.4703827711640213,
+     "lOuter": 0.5319113756613757,
+     "lCenter": 0.4472346230158731
+    }
+   },
+   "rank": [
+    "Ball / Defense / R · Outer",
+    "Ball / Defense / L · Outer",
+    "Rubber / Stamina / L · Outer",
+    "Rubber / Stamina / R · Outer",
+    "Flat / Stamina / R · Outer",
+    "Ball / Attack / R · Outer",
+    "Ball / Wobble / R · Outer",
+    "Ball / Defense / R · Center",
+    "Flat / Attack / R · Outer",
+    "Flat / Stamina / L · Outer",
+    "Ball / Wobble / L · Outer",
+    "Ball / Attack / L · Outer",
+    "Sharp / Defense / R · Outer",
+    "Rubber / Attack / L · Outer",
+    "Rubber / Attack / R · Outer",
+    "Ball / Stamina / R · Outer",
+    "Ball / Stamina / R · Center",
+    "Flat / Attack / L · Outer",
+    "Sharp / Defense / L · Outer",
+    "Ball / Attack / R · Center",
+    "Ball / Wobble / R · Center",
+    "Ball / Defense / L · Center",
+    "Flat / Defense / R · Outer",
+    "Rubber / Stamina / R · Center",
+    "Sharp / Defense / L · Center",
+    "Sharp / Defense / R · Center",
+    "Flat / Wobble / R · Outer",
+    "Ball / Stamina / L · Outer",
+    "Rubber / Stamina / L · Center",
+    "Ball / Stamina / L · Center",
+    "Rubber / Wobble / R · Outer",
+    "Rubber / Wobble / L · Outer",
+    "Flat / Defense / L · Outer",
+    "Ball / Wobble / L · Center",
+    "Ball / Attack / L · Center",
+    "Rubber / Defense / L · Outer",
+    "Flat / Wobble / L · Outer",
+    "Rubber / Defense / R · Outer",
+    "Sharp / Attack / R · Outer",
+    "Rubber / Attack / R · Center",
+    "Rubber / Attack / L · Center",
+    "Flat / Stamina / R · Center",
+    "Flat / Attack / R · Center",
+    "Sharp / Attack / L · Outer",
+    "Sharp / Attack / R · Center",
+    "Sharp / Wobble / R · Outer",
+    "Sharp / Attack / L · Center",
+    "Flat / Attack / L · Center",
+    "Flat / Stamina / L · Center",
+    "Sharp / Wobble / R · Center",
+    "Sharp / Wobble / L · Outer",
+    "Sharp / Wobble / L · Center",
+    "Rubber / Defense / R · Center",
+    "Rubber / Wobble / L · Center",
+    "Rubber / Wobble / R · Center",
+    "Rubber / Defense / L · Center",
+    "Flat / Wobble / R · Center",
+    "Sharp / Stamina / L · Outer",
+    "Flat / Defense / R · Center",
+    "Sharp / Stamina / R · Outer",
+    "Sharp / Stamina / R · Center",
+    "Flat / Wobble / L · Center",
+    "Sharp / Stamina / L · Center",
+    "Flat / Defense / L · Center"
+   ]
+  }
+ ],
+ "crossBowl": {
+  "top5PerBowl": [
+   [
+    "Sharp / Defense / L · Outer",
+    "Sharp / Defense / R · Outer",
+    "Ball / Defense / R · Outer",
+    "Ball / Defense / L · Outer",
+    "Sharp / Defense / L · Center"
+   ],
+   [
+    "Sharp / Defense / L · Outer",
+    "Sharp / Defense / R · Outer",
+    "Ball / Stamina / R · Outer",
+    "Sharp / Attack / L · Outer",
+    "Ball / Stamina / L · Outer"
+   ],
+   [
+    "Ball / Defense / R · Outer",
+    "Ball / Defense / L · Outer",
+    "Rubber / Stamina / L · Outer",
+    "Rubber / Stamina / R · Outer",
+    "Flat / Stamina / R · Outer"
+   ]
+  ],
+  "inTop5Everywhere": [],
+  "rankOfDay1BestOnOtherDays": [
+   1,
+   1,
+   19
+  ]
+ }
+}
