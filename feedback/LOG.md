@@ -72,6 +72,12 @@ Details: `feedback/lab/11-http-allowlist/README.md`.
 
 Details: `feedback/lab/12-post-data/README.md`.
 
+## 2026-11-25 17:19 UTC — Lab 13 cache helper
+
+The page's `cache()` call returned `testsub` twice and ran the loader once. `ttl: 0` and `ttl: 1` warn that the TTL cannot be less than 5 seconds, store an expiry 5000ms out, and still return the first value two seconds later. About eight seconds after the `ttl: 0` call, the loader runs again. The page states no value size, so there was no size case. The route around the sample still depends on `postId`, which is F7, so the test called `cache()` directly. Filed as F18. Ratings unchanged. No upload.
+
+Details: `feedback/lab/13-cache/README.md`.
+
 ## Next step
 
-Lab 13. Cache helper. Fetch the current cache-helper doc. Run the documented get-or-set sample in the test harness, then a TTL of 0 and a value past any size the page states. File a finding only if the sample throws, a stated limit is not applied, or an expired key is still returned. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 14. Media. Fetch the current media-uploads doc. Run the documented upload or display sample through the test harness. File a finding only if the sample throws, a URL that is not on Reddit is accepted as displayable media, or a stated size or type limit is not applied. No upload to Reddit. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

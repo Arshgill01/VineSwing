@@ -24,7 +24,8 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 14 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
 | 15 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
 | 16 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 17 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 17 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 18 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -255,6 +256,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a pixel board, save file, or other post-scoped blob can pass local tests at sizes the page says are illegal. The developer finds the limit at playtest, or not at all if the host does not enforce it either.
 - Suggested fix: measure the UTF-8 size of the serialized `developerData` in `setPostData` and `submitCustomPost`, reject anything over 2048 bytes, and use that same error in the harness. Say whether 2KB means 2000 or 2048, and whether the splash wrapper counts.
 - Acceptance test: 2048 UTF-8 bytes of JSON round-trips. 2049 throws an error that includes `2048` or `2KB`. The stored value is unchanged after the rejected write.
+
+## F18 — A cache TTL under 5 seconds is rewritten to 5 seconds
+
+- Surface: `cache()` from `@devvit/cache`, which live scores and shared reads use to avoid a fetch per player.
+- Severity: moderate. The page says a TTL of about one second is the short case. The client serves that value for five seconds and does not throw.
+- Status: confirmed, twice, on `@devvit/cache@0.15.6` through the test harness. A search of the 2026-11-25 Discord export found no `Cache TTL`. The host was not asked.
+- Lab: [lab/13-cache](lab/13-cache/README.md).
+- Minimal repro: `cache(loader, { key, ttl: 1 })`, call it again two seconds later.
+- Expected: the second call runs the loader. The page says the cached response is voided when the TTL passes, and that a one-second TTL is the short case. A `ttl` of 0 does not return the first value again.
+- Actual: both calls warn `Cache TTL cannot be less than 5 seconds! Updating ttl value to 5 seconds.` The stored `expires` is 5000ms after the call. Two seconds later the first value is still returned and the loader has not run again. The same happens for `ttl: 0`. About eight seconds after the `ttl: 0` call, the loader runs and the new value is returned, so a key past the rewritten five seconds is not kept. The page's one-day sample returned `testsub` twice from one loader call. `PromiseCache.cache` multiplies `ttl` by 1000 and replaces anything under 5000 with 5000. The published JSDoc example uses `ttl: 24 * 60 * 60 * 1000` and says that expires after one day. The type says seconds, so that number is 1000 days, and the snippet is `return await` in a non-async function. The page states no maximum value size.
+- Impact: a score, price, or presence cache that asks for one second is five seconds stale, and the only signal is a console warning. Copying the JSDoc example asks for 1000 days.
+- Suggested fix: honor a one-second TTL, or change the page so the minimum is five seconds and `cache()` throws if the caller passes less. Fix the JSDoc example to `ttl: 24 * 60 * 60` inside an async function.
+- Acceptance test: `ttl: 1` runs the loader again on a call made two seconds later. `ttl: 24 * 60 * 60` still returns the cached value one minute later. The JSDoc example typechecks.
 
 ## Fixed since the July 2026 report
 

@@ -1,0 +1,22 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/cache-helper.md
+Client: @devvit/cache@0.15.6 PromiseCache.cache. minTtlMsValue is 5000.
+The page states no byte size. No size case was run.
+
+Two vitest processes. Both passed.
+
+Documented cache() call, key current_subreddit_lab13, ttl 86400:
+closure ran once, both reads returned "testsub".
+
+TTL 0 and TTL 1, real clock. Run 1:
+{"first":"ttl-zero-1","second":"ttl-zero-1","afterTwo":"ttl-zero-1","one":"ttl-one-2","oneAfterTwo":"ttl-one-2","afterFloor":"ttl-zero-3","calls":3,"valueTtlMs":5001,"expireAt":1795627165,"warnings":["Cache TTL cannot be less than 5 seconds! Updating ttl value to 5 seconds."]}
+Six warnings, one per cache() call with ttl 0 or 1.
+
+Run 2:
+{"first":"ttl-zero-1","second":"ttl-zero-1","afterTwo":"ttl-zero-1","one":"ttl-one-2","oneAfterTwo":"ttl-one-2","afterFloor":"ttl-zero-3","calls":3,"valueTtlMs":5000,"expireAt":1795627174}
+
+A ttl of 0 or 1 is still the first value two seconds later. The stored entry's expires field is 5000ms after the call. About eight seconds after the ttl 0 call, the closure runs again.
+
+expireAt is the redis expireTime unix second. It is not compared with Date.now() here because those units differ.
+
+No upload. Discord export 2026-11-25 has no "Cache TTL" match.
