@@ -20,13 +20,14 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 10 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
 | 11 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
 | 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 13 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 14 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 15 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 16 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 17 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 18 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 19 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 13 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 14 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 15 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 16 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 17 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 18 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 19 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 20 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -283,6 +284,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a local test will green-light a PDF, a file over the stated cap, and an off-Reddit image. The developer finds the real rejection at playtest, or not at all if the host does not enforce it either.
 - Suggested fix: reject a type other than `image` and `gif` unless video is documented. Reject a data URL whose payload is over 20 MB, and name that limit. Reject an image `mediaUrl` whose host is not a Reddit media host. Make the harness fail the same cases.
 - Acceptance test: the documented PNG upload still returns an `i.redd.it` URL. `type: 'pdf'` throws. A data URL of 20,971,521 bytes throws an error that includes `20`. `mediaUrl: 'https://example.com/not-reddit.png'` throws an error that says the image must be hosted on Reddit.
+
+## F20 — The payments sample is not JSON, and the product schema skips the page's limits
+
+- Surface: `devvit.json` payments config and `products.json`. Every app that sells a product starts here.
+- Severity: moderate. The product example itself parses. The published `devvit.json` sample does not, and several products the page forbids parse cleanly.
+- Status: confirmed, twice, with CLI 0.15.6 `parseAppConfigJson` and `validateProductsJSON`. A search of the 2026-11-25 Discord export for `products.json`, `accountingType`, and `fulfillOrder` found no thread. Host review was not run.
+- Lab: [lab/15-payments](lab/15-payments/README.md).
+- Minimal repro: pass the payments add page's `devvit.json` block, including its `//` comment, to `parseAppConfig`. Then parse a product whose description is 150 `a` characters, whose metadata key is `devvit-flag`, and a second product with the same sku.
+- Expected: the sample parses. A description of 150 characters fails and the error names 150. A display name of 50 characters fails. Metadata key `devvit-flag`, a key or value longer than 30 characters, and a key containing a space fail. Two products with sku `god_mode` fail. An icon path ending in `.jpg` fails. The page's gold prices still fail when they are not in the list.
+- Actual: `parseAppConfig` throws `cannot parse config JSON` at the comment. After the comment is removed and the block is given a `name` and `server`, `productsFile: "./products.json"` loads sku `god_mode`. The inline example parses too. The schema then accepts a 150-character and a 250-character description (251 fails; the schema maximum is 250, the page says fewer than 150), a 50-character display name (51 fails; the page says fewer than 50), metadata key `devvit-flag`, a 31-character key, a 31-character value, a key containing a space, two `god_mode` products, a product with no description, and `products/extra_life_icon.jpg`. Eleven metadata keys fail. Prices 10 and 2501 fail with the gold enum. The attribute table's `image` is rejected as an additional property; the example's `images` is the name that parses.
+- Impact: copying the payments block into `devvit.json` fails before any product check. A product that violates the published length, metadata, uniqueness, and PNG rules still passes the schema a developer runs locally. The rejection, if it happens, waits until review.
+- Suggested fix: publish the `devvit.json` sample as JSON, with no comment. Set description `maxLength` to 149 and display name `maxLength` to 49. Reject a metadata key or value outside 30 characters, outside `[A-Za-z0-9-]`, or starting with `devvit-`. Reject a repeated sku. Require `description`, or mark it optional on the page. Reject an icon path that does not end in `.png`. Keep the gold enum and the 10-key cap, which already match the page.
+- Acceptance test: the uncommented product example still parses. `parseAppConfig` of the published sample does not throw a JSON syntax error. A 150-character description fails with an error that includes `150`. Metadata key `devvit-flag` fails and the error names that prefix. A second product with the same sku fails. `products/extra_life_icon.jpg` fails. Price 10 still fails.
 
 ## Fixed since the July 2026 report
 

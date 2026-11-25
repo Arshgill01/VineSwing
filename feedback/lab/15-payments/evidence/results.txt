@@ -1,0 +1,31 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/earn-money/payments/payments_add.md
+Parser: CLI 0.15.6 parseAppConfig / parseAppConfigJson and validateProductsJSON.
+Schema: https://developers.reddit.com/schema/products.json (maxLength description 250, displayName 50, metadata maxProperties 10, patternProperties ^.*$, price enum, no sku uniqueness).
+
+Two processes. Output identical. "Loaded N products from payments config." is the parser's own log before each successful AppPaymentsConfig return.
+
+FAIL literal-devvit-json-with-comment cannot parse config JSON :: Expected double-quoted property name in JSON at position 61 (line 4 column 5)
+OK products-file-example products=1 skus=god_mode
+OK inline-example products=1 skus=god_mode
+OK validate-products-file-shape products=1
+OK description-150 products=1 skus=god_mode
+OK description-250 products=1 skus=god_mode
+FAIL description-251 payments.products[0].description does not meet maximum length of 250
+OK display-name-49 products=1 skus=god_mode
+OK display-name-50 products=1 skus=god_mode
+FAIL display-name-51 payments.products[0].displayName does not meet maximum length of 50
+OK metadata-devvit-prefix products=1 skus=god_mode
+OK metadata-key-31 products=1 skus=god_mode
+OK metadata-value-31 products=1 skus=god_mode
+OK metadata-space products=1 skus=god_mode
+FAIL metadata-11-keys payments.products[0].metadata does not meet maximum property length of 10
+OK duplicate-sku products=2 skus=god_mode,god_mode
+OK missing-description products=1 skus=god_mode
+FAIL table-image-not-images payments.products[0] is not allowed to have the additional property "image"
+OK jpg-icon products=1 skus=god_mode
+FAIL price-10 payments.products[0].price is not one of enum values: 5,25,...,2500
+OK price-5 products=1 skus=god_mode
+FAIL price-2501 same price enum rejection
+
+No product was created. No payment API was called. Review was not run.

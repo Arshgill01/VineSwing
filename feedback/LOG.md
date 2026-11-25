@@ -84,6 +84,12 @@ Details: `feedback/lab/13-cache/README.md`.
 
 Details: `feedback/lab/14-media/README.md`.
 
+## 2026-11-25 17:49 UTC — Lab 15 payments config
+
+The payments add page's `devvit.json` sample contains a `//` comment. `parseAppConfig` throws `cannot parse config JSON`. With the comment removed, the product example loads sku `god_mode`. The schema accepts a 150-character description, a 50-character display name, metadata key `devvit-flag`, a 31-character key and value, a key with a space, two products with the same sku, a product with no description, and a `.jpg` icon. Eleven metadata keys and a price of 10 are rejected. Filed as F20. Ratings unchanged. No product was created and no payment API was called.
+
+Details: `feedback/lab/15-payments/README.md`.
+
 ## Next step
 
-Lab 15. Payments config. Fetch the current payments add doc. Parse each documented products or `devvit.json` example with `parseAppConfigJson`. File a finding only if a documented example fails the schema, or the schema accepts a shape the page says is invalid. Do not create a product, do not call a payment API, and do not upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 16. Reddit API reads. Fetch the current Reddit API doc. Run one documented read (current user, current subreddit, or a get-by-id) through the test harness. File a finding only if that sample throws, or the returned object is missing a field the page says is present. Do not submit, comment, vote, or message. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
