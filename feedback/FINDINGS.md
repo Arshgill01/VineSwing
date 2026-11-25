@@ -22,8 +22,9 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
 | 13 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
 | 14 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 15 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 16 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 15 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 16 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 17 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -241,6 +242,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a config the page says is valid does not validate, and a config the page says is invalid does. Server code can hand the plugin an `http://` URL or a host that was never listed. Client code can call an external URL, and a same-origin path outside `/api/` still receives the app bearer token.
 - Suggested fix: accept `http: true` or remove that sentence. Reject domain strings that are not bare hostnames. Before the server plugin call, require `https` and a host in the app list or the global list. In the webview wrapper, refuse a different origin and a same-origin path that does not start with `/api/`.
 - Acceptance test: `permissions.http: true` parses, or the page no longer says it does. `*.example.com`, `https://api.example.com`, and `api.example.com/webhooks` fail `parseAppConfigJson`. The server polyfill does not call `Fetch` for `http://example.com` or for a host absent from the app list and the global list. The webview `fetch` does not call through for `https://external-api.com/data` or for a same-origin `/user-data`.
+
+## F17 — Post data of 2049 bytes is stored
+
+- Surface: `reddit.submitCustomPost` / `post.setPostData`. Interactive posts use this for state that ships with the post.
+- Severity: moderate. The page says the maximum is 2KB. The client stores 2049 bytes and does not throw.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6` through the test harness. The host was not asked, so a hosted post may still reject the write.
+- Lab: [lab/12-post-data](lab/12-post-data/README.md).
+- Minimal repro: `submitCustomPost` a post, then `setPostData` with a JSON object whose UTF-8 `JSON.stringify` length is 2049, then `getPostData`.
+- Expected: the write throws, and the error names the 2KB limit. 2048 is kept.
+- Actual: 2048 and 2049 are both stored and read back at those sizes. `Post.setPostData` sends `developerData` to `EditCustomPost` with no length check. The harness mock stores it with no length check. The create sample `{ challengeNumber: 42 }` also round-trips, so the sample itself does not throw. The only `2048` constant in the published packages, outside generated protos, is `maxAdPayloadBytes` for an ad payload.
+- Impact: a pixel board, save file, or other post-scoped blob can pass local tests at sizes the page says are illegal. The developer finds the limit at playtest, or not at all if the host does not enforce it either.
+- Suggested fix: measure the UTF-8 size of the serialized `developerData` in `setPostData` and `submitCustomPost`, reject anything over 2048 bytes, and use that same error in the harness. Say whether 2KB means 2000 or 2048, and whether the splash wrapper counts.
+- Acceptance test: 2048 UTF-8 bytes of JSON round-trips. 2049 throws an error that includes `2048` or `2KB`. The stored value is unchanged after the rejected write.
 
 ## Fixed since the July 2026 report
 

@@ -66,6 +66,12 @@ Details: `feedback/lab/10-settings/README.md`.
 
 Details: `feedback/lab/11-http-allowlist/README.md`.
 
+## 2026-11-25 17:05 UTC — Lab 12 post data
+
+`submitCustomPost` with `{ challengeNumber: 42 }` read back that object. `setPostData` stored a 2048-byte JSON object and a 2049-byte JSON object. Neither write threw. `Post.setPostData` and the harness mock have no length check. The only `2048` constant outside generated protos is the ad payload cap. Filed as F17. The host was not asked. Ratings unchanged. No upload.
+
+Details: `feedback/lab/12-post-data/README.md`.
+
 ## Next step
 
-Lab 12. Post data. Fetch the current post-data doc. Find the published client that writes post data and the 2KB limit it describes. Write 2048 bytes and 2049 bytes through that client, twice. File a finding only if the limit is a different size, the extra byte is stored, the write throws a message that does not name the limit, or the documented sample throws. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 13. Cache helper. Fetch the current cache-helper doc. Run the documented get-or-set sample in the test harness, then a TTL of 0 and a value past any size the page states. File a finding only if the sample throws, a stated limit is not applied, or an expired key is still returned. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

@@ -1,0 +1,13 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/post-data.md
+Client: @devvit/reddit@0.15.6 Post.setPostData. No byte-length check in that function.
+The only 2048 constant under @devvit outside generated protos is maxAdPayloadBytes in @devvit/shared-types/client/ad-payload.js. That constant is the ad payload, not post data.
+Harness mock: LinksAndCommentsPluginMock.EditCustomPost stores request.postData.developerData with no size check.
+
+Two vitest processes. Each passed:
+  submitCustomPost with { challengeNumber: 42 } reads back that object.
+  setPostData of a JSON object whose UTF-8 encoding is 2048 bytes reads back 2048 bytes.
+  setPostData of 2049 bytes reads back 2049 bytes.
+  Neither write threw.
+
+No upload. The host's 2KB check was not measured.
