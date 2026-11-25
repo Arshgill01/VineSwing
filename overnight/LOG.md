@@ -27,7 +27,7 @@ Times are UTC. The last entry always names the exact next step.
   verbatim Reddit staff statements; RUBRIC §7 was updated to match.
 - **Next:** Phase 2, writing `overnight/concepts.md` (≥40 concepts, diverse axes, gates with recorded reasons).
 
-## 2026-11-25 16:55 — Phases 2–3 done: 44 concepts, 8 survivors, bracket, gauntlet, red team
+## 2026-11-25 16:28 — Phases 2–3 done: 44 concepts, 8 survivors, bracket, gauntlet, red team
 - `overnight/concepts.md`: 44 concepts across 6 axes. 36 cut with recorded gate reasons; 8 pass.
 - Write-ups in `overnight/writeups/` (template, ≤420 words). Note: the four bottom seeds' write-ups are shorter
   (200–320 words). Mobile still beat Forgery with the shorter write-up, so length bias isn't dominant.
@@ -37,3 +37,13 @@ Times are UTC. The last entry always names the exact next step.
 - **Next:** Phase 5 round 1. Write a challenger combining House Rules' daily intrigue + Stormcraft's survive-to-publish
   UGC + One Wall's light authoring, fixing the red-team issues (distinct non-space core, capped law slots,
   test-drive). Judge it against Stormcraft (crown match), and batch it against House Rules, One Wall and Pollen.
+
+## 2026-11-25 16:35 — Rounds 1–2 done; One Hedge is champion (red team open)
+- Round 1: Physics Parliament (combination). It beat Stormcraft 3–0 but lost to One Wall 3–0. The crown passed to One Wall.
+- Round 2: One Hedge (One Wall + swipe-to-roll run). It beat One Wall 3–0, PP 2–1, HR 3–0, Stormcraft 3–0, and all of
+  Spin Rumble, Echo Deep, Paper Plane, Shepherd's Trial and Pollen 3–0.
+- Red team on One Hedge: R1 45% (ice-slide plus bolt-ons, structural), R2 40%, R3 35%. Mutation needed before it is final.
+- Tooling: `judge-kit/tally.py` tallies a match from its manifest; `save.sh` copies verdicts into `verdicts/`.
+- Interim MORNING.md written.
+- **Next:** (a) launch three background prototype builders: one-hedge, physics-parliament, pollen. (b) Round 3:
+  a load-bearing / same-session-payoff mutation of One Hedge, judged against One Hedge.

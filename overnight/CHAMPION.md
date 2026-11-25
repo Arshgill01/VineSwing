@@ -1,6 +1,6 @@
 # CHAMPION
 
-## Standing (after Phase 3, 2026-11-25 ~16:55 UTC)
+## Standing (after Phase 3, 2026-11-25 16:28 UTC)
 
 **No clean champion yet.** The first bracket produced a cycle:
 
@@ -23,4 +23,24 @@ under the procedure.
 - Scope that can't break during the no-update judging week (combinatorial laws and art volume lose Polish).
 
 ## Challenger log
-_(Phase 5 rounds are appended below.)_
+
+### Round 1 (Phase 5): Physics Parliament (House Rules + Stormcraft's survive-to-publish + One Wall's light authoring)
+| Match | Result | Votes |
+|---|---|---|
+| m5 crown vs Stormcraft (holder) | **Physics Parliament** | 3–0 |
+| m6 check | PP > House Rules 3–0 · PP > Pollen 2–1 · **One Wall > PP 3–0** | |
+Every judge: One Wall's "every player's single action changes what everyone plays tomorrow" beats PP on Reddit-y,
+Daily Content and Polish, while PP wins UX ("flick-and-shatter is fun the moment I touch it"). One Wall's weak spot is
+its finger-traced run. → The crown passes to One Wall (beat the new holder 3–0).
+
+### Round 2: One Hedge (One Wall's structure + a snappy swipe-to-roll run)
+| Match | Result | Votes |
+|---|---|---|
+| m7 crown vs One Wall (holder) | **One Hedge** | 3–0 |
+| m8 check | One Hedge > Physics Parliament 2–1 (J2 dissent: PP's flick is the more delightful first 10 s) · > House Rules 3–0 · > Stormcraft 3–0 | |
+| m9 gauntlet | One Hedge > Spin Rumble, Echo Deep, Paper Plane, Shepherd's Trial, Pollen, all 3–0 | |
+| red team | R1 "reads as an ice-slide maze plus bolt-ons" 45% (structural) · R2 "the payoff is a day late and the judge never sees it" 40% (fixable) · R3 "cluttered, adversarial mazes" 35% (partly fixable) | `verdicts/redteam-one-hedge.md` |
+
+**Current champion: One Hedge**, 23–1 across matches 7–9. It beat all five old concepts 3–0. **It has not passed the red team**
+(R1 at 45% has no retirement plan), so per RUBRIC §4 it goes back for a mutation: score planters by how many racers'
+routes actually stop on their hedge ("load-bearing"), and pay that off in the same session.
