@@ -132,6 +132,12 @@ The overview has no code sample, so the best-practices samples were used. `optIn
 
 Details: `feedback/lab/22-notifications/README.md`.
 
+## 2026-11-25 19:01 UTC — Lab 23 streak day length
+
+The adding-streaks expression divides age by `1000 * 60 * 60 * 26` and skips the update when the ceiling is greater than 1. Ages of 23, 24, 25, and 26 hours all produce `diffDays` 1 and are not skipped. 27 hours produces `diffDays` 2 and is skipped. A post created 25 hours earlier is still treated as current. A post from the last 24 hours is not skipped. Filed as F25. Ratings unchanged. No notification was sent.
+
+Details: `feedback/lab/23-streak-day/README.md`.
+
 ## Next step
 
-Lab 23. Streak day length. The adding-streaks page divides an age by `1000 * 60 * 60 * 26` and skips the update when that value is greater than 1. Evaluate that expression for a post created 25 hours earlier and for a post created 27 hours earlier. File a finding only if a post the comment calls an old post is still treated as current, or a post from the last 24 hours is skipped. Do not send a notification. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 24. Toasts. Fetch the current toasts doc. Call `showToast` with the documented string and the documented object. File a finding only if a documented call throws, or an appearance other than `neutral` or `success` is accepted. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

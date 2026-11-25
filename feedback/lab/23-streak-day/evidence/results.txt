@@ -1,0 +1,14 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/notifications/adding-streaks.md
+Expression: Math.ceil(diffTime / (1000 * 60 * 60 * 26)), skip when diffDays > 1.
+1000 * 60 * 60 * 26 is 93600000 ms. A 24-hour day is 86400000 ms.
+
+Two processes. Output identical.
+
+{"ageHours":23,"diffDays":1,"skipped":false}
+{"ageHours":24,"diffDays":1,"skipped":false}
+{"ageHours":25,"diffDays":1,"skipped":false}
+{"ageHours":26,"diffDays":1,"skipped":false}
+{"ageHours":27,"diffDays":2,"skipped":true}
+
+No notification was sent.

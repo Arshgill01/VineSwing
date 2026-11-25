@@ -26,12 +26,13 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 16 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
 | 17 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
 | 18 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 19 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 20 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 21 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 22 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 23 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 24 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 19 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 20 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 21 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 22 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 23 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 24 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 25 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -353,6 +354,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: the list sample cannot be copied into a test. A developer cannot page opted-in users with the cursor the page prints.
 - Suggested fix: default the list request to `{}`. Treat a missing or unknown cursor as the start of the list. Accept the documented cursor string. Do not require `after` itself to be a `t2_` id.
 - Acceptance test: after `optInCurrentUser`, `listOptedInUsers()` returns that user and does not throw. `listOptedInUsers({ after: '1764876078573:t2_ltrlsg7l', limit: 100 })` does not throw. An unknown cursor still includes the earliest opted-in user.
+
+## F25 — The streak sample treats a 25-hour-old post as still current
+
+- Surface: the adding-streaks page's "old posts" guard. Games that copy it decide whether a finished post still changes today's streak.
+- Severity: moderate. A post from the last 24 hours is not skipped. A post created 25 hours earlier is not skipped either.
+- Status: confirmed, twice, by evaluating the published expression. No notification was sent.
+- Lab: [lab/23-streak-day](lab/23-streak-day/README.md).
+- Minimal repro: `Math.ceil((25 * 60 * 60 * 1000) / (1000 * 60 * 60 * 26))`.
+- Expected: that value is greater than 1, so the update returns. A 23-hour-old post and a 24-hour-old post stay on the update path. A 27-hour-old post returns.
+- Actual: 23, 24, 25, and 26 hours all produce `diffDays` 1, and `1 > 1` is false, so the update continues. 27 hours produces `diffDays` 2 and returns. The divisor is 93,600,000 ms, which is 26 hours. A 24-hour day is 86,400,000 ms. The first skipped age is just past 26 hours.
+- Impact: a game that copies the sample can still change today's streak from a post that is already a day old, for up to two extra hours.
+- Suggested fix: divide by `1000 * 60 * 60 * 24`.
+- Acceptance test: a 25-hour-old post produces a value greater than 1 and is skipped. A 23-hour-old post and a 24-hour-old post are not skipped. A post one millisecond older than 24 hours is skipped.
 
 ## Fixed since the July 2026 report
 
