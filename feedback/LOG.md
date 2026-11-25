@@ -126,6 +126,12 @@ The YouTube URL and both Reddit URLs are posted unchanged when `parent.postMessa
 
 Details: `feedback/lab/21-navigation/README.md`.
 
+## 2026-11-25 18:47 UTC — Lab 22 notifications
+
+The overview has no code sample, so the best-practices samples were used. `optInCurrentUser` returns success. `listOptedInUsers()` throws `TypeError: Cannot read properties of undefined (reading 'after')` before and after opt-in. The page's cursor throws `Expected account id to start with t2_`. `enqueue` of the three documented recipients does not throw and returns three opt-in failures. Filed as F24. Ratings unchanged. No notification was sent to a real user.
+
+Details: `feedback/lab/22-notifications/README.md`.
+
 ## Next step
 
-Lab 22. Notifications. Fetch the current notifications overview. Run one documented send or registration sample through the test harness. File a finding only if that sample throws, or the result is missing a field the page says is present. Do not send a notification to a real user. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 23. Streak day length. The adding-streaks page divides an age by `1000 * 60 * 60 * 26` and skips the update when that value is greater than 1. Evaluate that expression for a post created 25 hours earlier and for a post created 27 hours earlier. File a finding only if a post the comment calls an old post is still treated as current, or a post from the last 24 hours is skipped. Do not send a notification. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

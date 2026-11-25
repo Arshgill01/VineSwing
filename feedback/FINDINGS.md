@@ -25,12 +25,13 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 15 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
 | 16 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
 | 17 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 18 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 19 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 20 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 21 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 22 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 23 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 18 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 19 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 20 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 21 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 22 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 23 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 24 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -339,6 +340,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: the client will ask the host to open a URL the page says is not allowed. Whether the host shows the external-link dialog or follows a `javascript:` URL was not measured.
 - Suggested fix: before emitting the effect, reject a URL whose protocol is not `http:` or `https:`, and reject a URL with an empty host. Name that rule in the error.
 - Acceptance test: the three documented https URLs are still emitted. `navigateTo('ftp://example.com/file')` and `navigateTo('javascript:alert(1)')` throw an error that includes `https`. `http://` still throws.
+
+## F24 — The notification list samples throw before they return users
+
+- Surface: `notifications.listOptedInUsers`. Games that send reminders page the opted-in audience with this call.
+- Severity: moderate. Opt-in succeeds. Both documented list calls throw. The documented `enqueue` returns opt-in failures and does not throw.
+- Status: confirmed, twice, on `@devvit/notifications@0.15.6` through the test harness. No notification was sent. A search of the 2026-11-25 Discord export for `listOptedInUsers()` found no thread. The notifications overview has no code sample; these calls are the best-practices page's samples.
+- Lab: [lab/22-notifications](lab/22-notifications/README.md).
+- Minimal repro: call `notifications.listOptedInUsers()`. Then call `notifications.listOptedInUsers({ after: '1764876078573:t2_ltrlsg7l', limit: 100 })`.
+- Expected: the no-argument call returns the first opted-in users, at most 1000. The cursor call returns the following page, or starts at the earliest opt-in when the cursor is unknown, and does not throw.
+- Actual: both the no-argument call and the same call after a successful `optInCurrentUser` throw `TypeError: Cannot read properties of undefined (reading 'after')`. The client passes the missing argument through. The harness reads `request.after`. The page's cursor throws `Expected account id to start with t2_, got 1764876078573:t2_ltrlsg7l` because the harness wraps `after` in `T2()`. `enqueue` of the three documented recipients returns `successCount` 0 and `failureCount` 3, each with `user has not opted in to receive push notifications`.
+- Impact: the list sample cannot be copied into a test. A developer cannot page opted-in users with the cursor the page prints.
+- Suggested fix: default the list request to `{}`. Treat a missing or unknown cursor as the start of the list. Accept the documented cursor string. Do not require `after` itself to be a `t2_` id.
+- Acceptance test: after `optInCurrentUser`, `listOptedInUsers()` returns that user and does not throw. `listOptedInUsers({ after: '1764876078573:t2_ltrlsg7l', limit: 100 })` does not throw. An unknown cursor still includes the earliest opted-in user.
 
 ## Fixed since the July 2026 report
 

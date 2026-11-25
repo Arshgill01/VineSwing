@@ -1,0 +1,8 @@
+Retrieved 2026-11-25.
+Overview: https://developers.reddit.com/docs/capabilities/notifications/notifications-overview.md
+The overview has no code sample. The send and list samples are on https://developers.reddit.com/docs/capabilities/notifications/pn-best-practices.md
+Client and harness: @devvit/notifications@0.15.6. No notification left the process.
+
+Two vitest processes. The JSON line was the same.
+
+{"noArg":"TypeError: Cannot read properties of undefined (reading 'after')","optedIn":{"success":true,"message":""},"afterOptIn":"TypeError: Cannot read properties of undefined (reading 'after')","unknownCursor":"Error: Expected account id to start with t2_, got 1764876078573:t2_ltrlsg7l","queued":"{\"successCount\":0,\"failureCount\":3,\"errors\":[{\"userId\":\"t2_abc123\",\"message\":\"user has not opted in to receive push notifications\"},{\"userId\":\"t2_def456\",\"message\":\"user has not opted in to receive push notifications\"},{\"userId\":\"t2_ghi789\",\"message\":\"user has not opted in to receive push notifications\"}]}"}
