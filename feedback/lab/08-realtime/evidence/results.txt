@@ -1,0 +1,31 @@
+Retrieved 2026-11-25.
+Docs: https://developers.reddit.com/docs/capabilities/realtime/overview.md
+      https://developers.reddit.com/docs/guides/tools/devvit_test.md
+Packages: @devvit/realtime@0.15.6, @devvit/web@0.15.6, @devvit/test@0.15.6
+Client filter: @devvit/realtime/client/realtime.js connectRealtime and Connection.onMessage
+
+Harness sends (vitest, lab 03 node_modules, file later moved here).
+Four tests passed. Repeated as two processes before this cleanup, and once more on the committed test file. Each process:
+
+  ✓ 50 sends keep order and count, run 1
+  ✓ 50 sends keep order and count, run 2
+  ✓ guide sample channel is stored as data.msg
+  ✓ jsdoc one-argument send does not use a channel string
+  Test Files  1 passed (1)
+
+50 sends on channel "board" came back in order 0..49, length 50, no duplicates.
+Guide sample realtime.send("my-channel", { foo: "bar" }) stored data.msg { foo: "bar" }.
+realtime.send({ x: 1, y: 2, t2 }) stored that object as the channel and data.msg undefined.
+
+Client delivery, node client-channel.mjs, two processes, identical JSON:
+
+{"shortFirst":{"room":[{"n":1},{"n":2},{"n":3}],"gameroom":[]},"longFirst":{"gameroom":[{"n":1}],"room":[{"n":1},{"n":2},{"n":3}]},"docChannels":{"my-channel":"invalid channel name \"my-channel\"; channels may only contain letters, numbers, and underscores","user-updates":"invalid channel name \"user-updates\"; channels may only contain letters, numbers, and underscores","live-chat":"invalid channel name \"live-chat\"; channels may only contain letters, numbers, and underscores","game-updates":"invalid channel name \"game-updates\"; channels may only contain letters, numbers, and underscores","notifications":"accepted","scores":"accepted"},"postId":"accepted","listenerCount":0}
+
+Messages delivered: n=1 is channel gameroom, n=2 is channel room, n=3 is channel darkroom.
+shortFirst subscribes room, then gameroom. longFirst subscribes gameroom, then room.
+
+JSDoc example copied to jsdoc-send.ts. tsc 7.0.2 --noEmit --skipLibCheck --strict:
+jsdoc-send.ts(5,16): error TS2554: Expected 2 arguments, but got 1.
+
+Discord export 2026-11-25: no match for connectRealtime or "invalid channel name".
+No upload. No iframe.

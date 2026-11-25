@@ -42,6 +42,12 @@ Did not upload. `devvit list apps` shows `fallstack`, `ReviewLock`, and `modmirr
 
 `redis.set` with a Date ten seconds in the past still returns the value and sets a 1-second TTL. The clamp is in `RedisClient.set` before the plugin call. `expire(0)` and `expire(-1)` delete the key in the mock only. Score `zRange` of 1005 members returns 1000 unless the caller passes a limit. Rank `zRange` returns 1005. Both repeated. Filed as F10 and F11.
 
+## 2026-11-25 16:52 UTC — Lab 08 realtime
+
+Fifty `realtime.send` calls on one channel came back in order, twice, and the testing-guide sample stored `data.msg`. That half is not a finding. `connectRealtime` throws on the overview's hyphenated samples (`my-channel`, `user-updates`, `live-chat`, `game-updates`) and delivers by `endsWith`, so a `room` listener takes `gameroom` and `darkroom` messages and can leave `gameroom` with none. The `send` JSDoc example is one argument and does not typecheck. Filed as F12. Docs rating stays 2/5. No upload.
+
+Details: `feedback/lab/08-realtime/README.md`.
+
 ## Next step
 
-Lab 08. In the same harness, send 50 realtime messages on one channel via `realtime.send`, read them back from `mocks.realtime`, and check order, duplicates, and any silent cap. Run twice. Write `feedback/lab/08-realtime/`. File a finding only if order breaks, messages disappear, or the guide's sample throws. Do not upload. Commit and push.
+Lab 09. Forms, menu actions, and triggers. Fetch the current forms, menu-actions, and triggers docs. Parse each documented `devvit.json` example with the same `parseAppConfigJson` used in lab 04. File a finding only if a documented example fails the schema, or the schema accepts a shape those pages say is invalid. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

@@ -12,13 +12,14 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
 | 3 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
 | 4 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
-| 5 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
-| 6 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
-| 7 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 8 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 9 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 10 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 11 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 5 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
+| 6 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
+| 7 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 8 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 9 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 10 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 11 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 12 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -171,6 +172,20 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: omit the limit unless the caller passed one. If a default cap stays, throw when the set is larger, or return a cursor. Do not drop the tail.
 - Acceptance test: 1005 members, `zRange` by score from `-inf` to `+inf` with no limit, returns 1005. The same call with an explicit limit still honors that limit.
 
+## F12 — Realtime client rejects the documented channel names and steals suffix channels
+
+- Surface: `@devvit/realtime` `connectRealtime`, which live posts use to receive `realtime.send`.
+- Severity: high. The overview samples throw before a socket exists. Two channels where one name ends with the other can cross-deliver, and the longer channel can miss its own message.
+- Status: confirmed on 0.15.6, twice, by calling the published client. The testing-guide send sample does work. A search of the 2026-11-25 Discord export found no `connectRealtime` and no `invalid channel name`. Not filed as known-elsewhere.
+- Lab: [lab/08-realtime](lab/08-realtime/README.md). Raw runs: [results.txt](lab/08-realtime/evidence/results.txt).
+- Minimal repro: import `connectRealtime` from `@devvit/realtime@0.15.6` `client/realtime.js`. Call it with `my-channel`. Then subscribe to `room` and `gameroom`, and deliver one message event whose channel is `gameroom`.
+- Expected: `my-channel` connects. The overview only forbids `:`. A `gameroom` message is delivered to the `gameroom` listener and not to `room`.
+- Actual: `my-channel`, `user-updates`, `live-chat`, and `game-updates` throw `invalid channel name "..."; channels may only contain letters, numbers, and underscores`. `notifications`, `scores`, and `t3_abc123` are accepted. Server `realtime.send('my-channel', { foo: 'bar' })` still stores that payload, so the documented pair cannot meet. The client keeps an event when `event.channel.endsWith(subscribedName)` and then sets `event.channel = subscribedName` on that event. Subscribe `room` then `gameroom`: `room` receives the `gameroom` payload, the `darkroom` payload, and its own; `gameroom` receives nothing. The other registration order delivers the `gameroom` payload to both listeners. The `RealtimeClient.send` JSDoc calls `send` with one argument. Copied out, `tsc` reports `Expected 2 arguments, but got 1`. At runtime that call stores the object as the channel and leaves `data.msg` undefined.
+- 50 `realtime.send` calls on one channel came back in order with no duplicates. That is the in-memory mock. It is not this defect.
+- Impact: every copy of the realtime overview fails on the client. A live board that uses both `room` and `gameroom`, or any shorter name that is a suffix of another, mixes those streams and can drop the longer channel when the shorter listener was registered first.
+- Suggested fix: match the subscribed name exactly, or match a known namespace prefix plus a delimiter, and copy the channel instead of writing it back onto the shared event. Accept the character set the overview describes, or change the overview and every sample to letters, digits, and underscores. Change the JSDoc to `realtime.send(channel, msg)`.
+- Acceptance test: `connectRealtime({ channel: 'my-channel', onMessage() {} })` returns a connection, or the overview samples use a name that call accepts. With listeners on `room` and `gameroom` in either order, a message on `gameroom` reaches only `gameroom`, and a message on `room` reaches only `room`. The JSDoc example typechecks.
+
 ## Fixed since the July 2026 report
 
 - App name length. The configuration page and the schema both say 3–20. Length 20 parses. Length 21 fails with `name does not meet maximum length of 20`. Do not resubmit the 16-vs-20 finding.
@@ -180,4 +195,4 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 
 ## Not yet findings
 - Docs say unpublished Redis installs cap at 100 MB and published installs at 5 GB. A separate quota notice in the November support export cited 7 GB. Not reproduced here, and the raw message is not part of this repo.
-- Hosted playtest, log streaming, scheduler, and realtime are untested. No logged-in browser session is available for iframe checks.
+- Hosted playtest, log streaming, and a real WebSocket are untested. No logged-in browser session is available for iframe checks. The in-memory `realtime.send` path and the client `connectRealtime` filter were exercised in lab 08. Host delivery of those messages was not.
