@@ -1,0 +1,32 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/settings-and-secrets.md
+Parser: parseAppConfigJson from CLI 0.15.6.
+Client: @devvit/settings@0.15.6 SettingsClient.cleanAppSettings.
+Harness: @devvit/test@0.15.6 createDevvitTest.
+
+Schema, two processes, identical:
+
+FAIL intro-global-and-subreddit
+settings.global.apiKey is not exactly one from <#/$defs/GlobalStringSetting>,<#/$defs/ParagraphSetting>,<#/$defs/NumberSetting>,<#/$defs/BooleanSetting>,<#/$defs/SelectSetting>,<#/$defs/MultiSelectSetting>
+OK help-text
+OK validation-number
+FAIL complete-example
+settings.global.openaiApiKey is not exactly one from <#/$defs/GlobalStringSetting>,<#/$defs/ParagraphSetting>,<#/$defs/NumberSetting>,<#/$defs/BooleanSetting>,<#/$defs/SelectSetting>,<#/$defs/MultiSelectSetting>
+OK intro-without-secret-default
+OK secret-false-with-empty-default
+OK secret-without-default
+
+The intro sample and the complete example both set isSecret true and defaultValue "". Removing defaultValue from that intro makes it parse. isSecret false with defaultValue "" parses. A secret with no defaultValue parses.
+
+GlobalStringSetting if/then: when isSecret is true, defaultValue must not be present.
+
+Harness settings.get, two vitest processes, each passed:
+apiKey sk-test, welcomeMessage "Welcome to our community!", enabledFeatures ["welcome"].
+
+cleanAppSettings, two node processes, identical. Input fieldType STRING (0). Output fieldType 3 is BOOLEAN, 2 is NUMBER.
+
+[{"stringValue":"false","fieldType":3,"boolValue":true},{"stringValue":"true","fieldType":3,"boolValue":true},{"stringValue":"0","fieldType":3,"boolValue":true},{"stringValue":"","fieldType":3,"boolValue":false},{"stringValue":"150","fieldType":2,"numberValue":150},{"stringValue":"nope","fieldType":2,"numberValue":"NaN"}]
+
+The assignment is boolValue = Boolean(stringValue). "false", "true", and "0" all become true. "" becomes false. Number("nope") is NaN.
+
+No upload. The host's actual settings payload was not captured. The function comment says app settings come back as strings for booleans and numbers.

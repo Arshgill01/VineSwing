@@ -14,13 +14,15 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 4 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
 | 5 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
 | 6 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
-| 7 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
-| 8 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 9 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 10 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 11 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 12 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 13 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 7 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed (client). Host payload not captured |
+| 8 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 9 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
+| 10 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 11 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 12 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 13 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 14 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -199,6 +201,32 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: the first thing the menu page tells you to paste is not a valid menu item. The property table on that page does not mention `label` either.
 - Suggested fix: add `label` to the first sample and to the property table. When `location` fails, name the allowed values instead of the subschema indexes.
 - Acceptance test: the first sample on `https://developers.reddit.com/docs/capabilities/client/menu-actions` parses with `parseAppConfigJson`. A `location` of `feed` fails with a message that lists `comment`, `post`, and `subreddit`.
+
+## F14 — The settings page's secret examples do not parse
+
+- Surface: `devvit.json` `settings.global`, which apps use for API keys.
+- Severity: high. The first settings block on the page fails, and so does the complete example. The error lists subschemas and does not name the rule.
+- Status: confirmed. Two parses with CLI 0.15.6 `parseAppConfigJson`.
+- Lab: [lab/10-settings](lab/10-settings/README.md).
+- Minimal repro: parse the page's first `settings` object. `apiKey` is `type: "string"`, `isSecret: true`, `defaultValue: ""`.
+- Expected: the sample parses. The page tells you to copy it, including the empty default.
+- Actual: `settings.global.apiKey is not exactly one from` the six setting subschemas. The same object parses when `defaultValue` is removed. `isSecret: false` with `defaultValue: ""` parses. A secret with no default parses. The help-text sample and the number sample parse. `GlobalStringSetting` has `if isSecret const true` / `then not required defaultValue`, so a secret is not allowed to carry a default. The complete example's `openaiApiKey` fails the same way.
+- Impact: an app that copies the settings page fails config validation before upload, and the message does not say to remove `defaultValue`.
+- Suggested fix: remove `defaultValue` from the secret samples and say that secrets have no default, or allow an empty default. Name that rule in the error instead of the subschema list.
+- Acceptance test: the first `settings` block on `https://developers.reddit.com/docs/capabilities/server/settings-and-secrets` parses with `parseAppConfigJson`. A secret that still includes `defaultValue` fails with a message that contains `defaultValue`.
+
+## F15 — `cleanAppSettings` turns the string `"false"` into `true`
+
+- Surface: `@devvit/settings` `cleanAppSettings`, which rewrites global app settings the plugin returned as strings.
+- Severity: high for any global boolean. `"false"`, `"true"`, and `"0"` all become `true`.
+- Status: confirmed on the published 0.15.6 function, twice. The function comment says app settings come back as strings for booleans and numbers. This lab did not capture a host payload. A November support export describes a global boolean setting; the raw message is not in this repo.
+- Lab: [lab/10-settings](lab/10-settings/README.md).
+- Minimal repro: call `cleanAppSettings` with an app definition `{ name: "enabled", type: "boolean" }` and a STRING field whose `stringValue` is `"false"`.
+- Expected: `boolValue` is `false`.
+- Actual: `boolValue` is `true`, because the code assigns `Boolean(stringValue)`. Any non-empty string is `true`, including `"false"` and `"0"`. `""` becomes `false`. A number field `"150"` becomes `150`. `"nope"` becomes `NaN`. The harness `settings.get` path did return the strings and the array the page reads. That part is not this defect.
+- Impact: a global kill switch, feature flag, or moderation toggle stored as the string `"false"` is read as on. The client applies this before the app sees the value.
+- Suggested fix: map `"true"` / `"1"` to `true` and `"false"` / `"0"` / `""` to `false`. Leave any other string unchanged or throw. Do not call `Boolean()` on the string.
+- Acceptance test: a STRING field `"false"` on a boolean app setting becomes `boolValue: false`. `"true"` becomes `true`. `"0"` becomes `false`.
 
 ## Fixed since the July 2026 report
 

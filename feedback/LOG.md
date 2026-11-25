@@ -54,6 +54,12 @@ The five forms maps and the triggers sample parse. The menu-actions page's secon
 
 Details: `feedback/lab/09-forms-menu-triggers/README.md`.
 
+## 2026-11-25 16:58 UTC — Lab 10 settings
+
+The settings page's help-text and number samples parse. The opening sample and the complete example do not: `isSecret: true` together with `defaultValue: ""` fails the oneOf, and the message does not mention `defaultValue`. Removing the default makes the opening sample parse. `settings.get` in the harness returned the configured string, welcome text, and feature array. `cleanAppSettings` assigns `Boolean(stringValue)`, so `"false"`, `"true"`, and `"0"` all become `true`. Filed as F14 and F15. Ratings stay 6/10, 2/5, 2/5, 3/5. No upload.
+
+Details: `feedback/lab/10-settings/README.md`.
+
 ## Next step
 
-Lab 10. Settings. Fetch the current settings doc. Parse each documented `devvit.json` settings example with `parseAppConfigJson`. Then run the doc's first settings read or write through `@devvit/test` if the page shows one. File a finding only if a documented example fails the schema or the sample throws. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 11. HTTP allowlist. Fetch the current HTTP docs. Read the published HTTP client. In the test harness, request one domain the sample allows and one it does not. File a finding only if an allowed domain is blocked, a domain outside the list is sent, or the documented sample throws. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
