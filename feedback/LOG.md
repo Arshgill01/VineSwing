@@ -96,6 +96,12 @@ Details: `feedback/lab/15-payments/README.md`.
 
 Details: `feedback/lab/16-reddit-read/README.md`.
 
+## 2026-11-25 18:01 UTC — Lab 17 search posts
+
+`subreddit.searchPosts` and `reddit.searchPosts` with the page's announcement options both return a `Listing`. The first `for await` step throws `Reddit API plugin Listings is not implemented in the test harness`. The testing guide already says Listings is not yet supported. Not filed. No post id or title was returned. Ratings unchanged. No submit, comment, vote, or message.
+
+Details: `feedback/lab/17-search-posts/README.md`.
+
 ## Next step
 
-Lab 17. Search posts. Fetch the current Reddit API doc's search sample and the testing guide note on listings. Run `subreddit.searchPosts` or `reddit.searchPosts` through the test harness and read `post.id` and `post.title` from the first result. File a finding only if the call throws for a reason other than an empty listing, or a returned post is missing `id` or `title`. If the throw is the harness "not implemented" error and the testing guide already says listings are unimplemented, record that and do not file. Do not submit, comment, vote, or message. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 18. Text fallback. Fetch the current text-fallback doc. Parse the documented `permissions` samples. Inspect `submitCustomPost` and `setTextFallback` for the documented text, markdown, and rich-text shapes and for the stated 40,000-character cap. File a finding only if a documented permissions sample fails the schema, a documented fallback shape throws before a plugin call, or the client accepts a fallback longer than 40,000 characters. Do not submit a post and do not call the plugin. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

@@ -1,0 +1,10 @@
+Retrieved 2026-11-25.
+Reddit API doc: https://developers.reddit.com/docs/capabilities/server/reddit-api.md
+Testing guide: https://developers.reddit.com/docs/guides/tools/devvit_test.md
+The guide's Reddit API table says Listings is "Not yet supported".
+
+Two vitest processes. The JSON line was the same:
+
+{"returnedBeforeConsume":"Listing","clientReturnedBeforeConsume":"Listing","subredditResult":{"threw":true,"message":"Reddit API plugin Listings is not implemented in the test harness.\nFor more information, visit https://developers.reddit.com/docs/guides/tools/devvit_test"},"clientResult":{"threw":true,"message":"Reddit API plugin Listings is not implemented in the test harness.\nFor more information, visit https://developers.reddit.com/docs/guides/tools/devvit_test"}}
+
+No submit, comment, vote, or message. No post id or title was returned, because the fetch never ran.
