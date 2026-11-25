@@ -1,0 +1,11 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/reddit-api.md
+Harness: @devvit/test@0.15.6. Default subreddit t5_testsub / testsub.
+
+Two vitest processes. The JSON line was the same. Durations differed.
+
+{"subreddit":{"id":"t5_testsub","name":"testsub","title":"testsub"},"unseededPost":"no post t3_abc123","post":{"id":"t3_abc123","title":"Hello"},"comment":"not found"}
+
+permissions.reddit true, one process: OK reddit-true {"enable":true,"scope":"user","asUser":[]}
+
+No submit, comment, vote, or message.

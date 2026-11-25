@@ -90,6 +90,12 @@ The payments add page's `devvit.json` sample contains a `//` comment. `parseAppC
 
 Details: `feedback/lab/15-payments/README.md`.
 
+## 2026-11-25 17:51 UTC — Lab 16 Reddit API reads
+
+`getCurrentSubreddit()` returned `id` `t5_testsub` and `name` `testsub`. `getPostById('t3_abc123')` threw `no post t3_abc123` before the harness seed and returned `id` `t3_abc123` and `title` `Hello` after it. `getCommentById('t1_xyz789')` threw `not found`. The harness stores posts only, so `parentId` was not observed. `permissions.reddit: true` parses. Not filed: the page's ids are placeholders, and the seeded post has the fields the page uses. Ratings unchanged. No submit, comment, vote, or message.
+
+Details: `feedback/lab/16-reddit-read/README.md`.
+
 ## Next step
 
-Lab 16. Reddit API reads. Fetch the current Reddit API doc. Run one documented read (current user, current subreddit, or a get-by-id) through the test harness. File a finding only if that sample throws, or the returned object is missing a field the page says is present. Do not submit, comment, vote, or message. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 17. Search posts. Fetch the current Reddit API doc's search sample and the testing guide note on listings. Run `subreddit.searchPosts` or `reddit.searchPosts` through the test harness and read `post.id` and `post.title` from the first result. File a finding only if the call throws for a reason other than an empty listing, or a returned post is missing `id` or `title`. If the throw is the harness "not implemented" error and the testing guide already says listings are unimplemented, record that and do not file. Do not submit, comment, vote, or message. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
