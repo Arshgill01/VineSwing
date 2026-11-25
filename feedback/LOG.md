@@ -48,6 +48,12 @@ Fifty `realtime.send` calls on one channel came back in order, twice, and the te
 
 Details: `feedback/lab/08-realtime/README.md`.
 
+## 2026-11-25 16:55 UTC — Lab 09 forms, menu, triggers
+
+The five forms maps and the triggers sample parse. The menu-actions page's second sample parses. Its first sample has `description` and no `label`, and the schema answers `menu.items[0] requires property "label"`. Adding `label` makes it parse. Locations, user types, endpoints, and trigger names the pages exclude are rejected. Filed as F13. Docs rating stays 2/5. No upload.
+
+Details: `feedback/lab/09-forms-menu-triggers/README.md`.
+
 ## Next step
 
-Lab 09. Forms, menu actions, and triggers. Fetch the current forms, menu-actions, and triggers docs. Parse each documented `devvit.json` example with the same `parseAppConfigJson` used in lab 04. File a finding only if a documented example fails the schema, or the schema accepts a shape those pages say is invalid. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 10. Settings. Fetch the current settings doc. Parse each documented `devvit.json` settings example with `parseAppConfigJson`. Then run the doc's first settings read or write through `@devvit/test` if the page shows one. File a finding only if a documented example fails the schema or the sample throws. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

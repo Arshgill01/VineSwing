@@ -16,10 +16,11 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 6 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
 | 7 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
 | 8 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 9 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 10 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 11 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 12 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 9 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 10 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 11 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 12 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 13 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -185,6 +186,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: every copy of the realtime overview fails on the client. A live board that uses both `room` and `gameroom`, or any shorter name that is a suffix of another, mixes those streams and can drop the longer channel when the shorter listener was registered first.
 - Suggested fix: match the subscribed name exactly, or match a known namespace prefix plus a delimiter, and copy the channel instead of writing it back onto the shared event. Accept the character set the overview describes, or change the overview and every sample to letters, digits, and underscores. Change the JSDoc to `realtime.send(channel, msg)`.
 - Acceptance test: `connectRealtime({ channel: 'my-channel', onMessage() {} })` returns a connection, or the overview samples use a name that call accepts. With listeners on `room` and `gameroom` in either order, a message on `gameroom` reaches only `gameroom`, and a message on `room` reaches only `room`. The JSDoc example typechecks.
+
+## F13 — The menu-actions page's first sample omits `label`
+
+- Surface: `devvit.json` `menu.items`, which installed apps use to add post, comment, and subreddit actions.
+- Severity: moderate. The first sample on the menu page does not parse. The error names the missing field. The second sample on the same page parses.
+- Status: confirmed. Two parses with CLI 0.15.6 `parseAppConfigJson`. An older Discord thread said this page's `forUserType` default was everyone. The page retrieved 2026-11-25 says `moderator`, and the schema default is `moderator`. That older mismatch is not a current finding.
+- Lab: [lab/09-forms-menu-triggers](lab/09-forms-menu-triggers/README.md).
+- Minimal repro: parse the menu-actions page's first `menu.items` object, wrapped with a name and `server: {}`. The item has `description`, `endpoint`, and `location: "post"`.
+- Expected: the sample parses. A developer can copy the first block on the page.
+- Actual: `menu.items[0] requires property "label"`. The same item with `label` added parses. The page's second sample, which includes `label`, parses. All five `forms` maps on the forms page parse. The triggers sample parses. `feed`, `admin`, a non-`/internal/` endpoint, an unknown trigger name, and a form key starting with a digit are rejected. A bad `location` is rejected as `not exactly one from [subschema 0],[subschema 1]` and the message does not list `comment`, `post`, or `subreddit`.
+- Impact: the first thing the menu page tells you to paste is not a valid menu item. The property table on that page does not mention `label` either.
+- Suggested fix: add `label` to the first sample and to the property table. When `location` fails, name the allowed values instead of the subschema indexes.
+- Acceptance test: the first sample on `https://developers.reddit.com/docs/capabilities/client/menu-actions` parses with `parseAppConfigJson`. A `location` of `feed` fails with a message that lists `comment`, `post`, and `subreddit`.
 
 ## Fixed since the July 2026 report
 

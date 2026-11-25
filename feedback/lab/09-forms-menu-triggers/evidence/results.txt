@@ -1,0 +1,36 @@
+Retrieved 2026-11-25.
+Docs: https://developers.reddit.com/docs/capabilities/client/forms.md
+      https://developers.reddit.com/docs/capabilities/client/menu-actions.md
+      https://developers.reddit.com/docs/capabilities/server/triggers.md
+Parser: parseAppConfigJson from CLI 0.15.6
+  @devvit/shared-types/schemas/config-file.v1.js
+Each fragment was wrapped with name "breaklab-cfg" and server {} so the file meets the schema's required name and post/server/blocks rule. Triggers also require server.
+
+Two processes, identical output:
+
+OK forms-name-and-review
+OK forms-dynamic
+OK forms-steps
+OK forms-everything
+OK forms-image
+FAIL menu-basic-as-documented
+menu.items[0] requires property "label"
+OK menu-basic-plus-label
+OK menu-server-processing
+OK triggers-doc
+FAIL menu-location-feed
+menu.items[0].location is not exactly one from [subschema 0],[subschema 1]
+FAIL menu-for-user-admin
+menu.items[0].forUserType is not one of enum values: moderator,user
+FAIL menu-endpoint-not-internal
+menu.items[0].endpoint does not match pattern "^/internal/.+"
+FAIL trigger-unknown
+triggers is not allowed to have the additional property "onNope"
+FAIL form-endpoint-not-internal
+forms.nameForm does not match pattern "^/internal/.+"
+FAIL form-key-starts-with-digit
+forms is not allowed to have the additional property "1bad"
+
+The five forms samples and the triggers sample parse. The menu page's second sample parses. The menu page's first sample does not, until label is added. Values the menu and triggers pages exclude are rejected. A bad location is rejected with a subschema message that does not list comment, post, or subreddit.
+
+No upload.
