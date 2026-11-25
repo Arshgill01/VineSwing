@@ -1,0 +1,10 @@
+Retrieved 2026-11-25.
+Wiki doc: https://developers.reddit.com/docs/capabilities/server/wiki.md
+Testing guide: https://developers.reddit.com/docs/guides/tools/devvit_test.md
+The guide's Reddit API table says Wiki is "Not yet supported".
+
+Two vitest processes. The JSON line was the same.
+
+{"subredditName":"testsub","enrollment":{"threw":true,"message":"Reddit API plugin Wiki is not implemented in the test harness.\nFor more information, visit https://developers.reddit.com/docs/guides/tools/devvit_test"},"v2":{"threw":true,"message":"Reddit API plugin Wiki is not implemented in the test harness.\nFor more information, visit https://developers.reddit.com/docs/guides/tools/devvit_test"},"v1":{"threw":true,"message":"Reddit API plugin Wiki is not implemented in the test harness.\nFor more information, visit https://developers.reddit.com/docs/guides/tools/devvit_test"}}
+
+No page was returned, so content and revisionAuthorId were not observed. No wiki page was created, edited, or deleted.

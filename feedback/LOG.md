@@ -114,6 +114,12 @@ The documented `externalEndpoints` object parses. `onCommentProcessed` hydrates 
 
 Details: `feedback/lab/19-external-endpoints/README.md`.
 
+## 2026-11-25 18:31 UTC — Lab 20 wiki reads
+
+`context.subredditName` is `testsub`. `isWikiV2Enabled`, `getWikiPage` with `wikiVersion: 'v2'`, and the two-argument v1 read each throw `Reddit API plugin Wiki is not implemented in the test harness`. The testing guide already says Wiki is not yet supported. Not filed. No page content was returned. Ratings unchanged. No wiki page was created, edited, or deleted.
+
+Details: `feedback/lab/20-wiki-read/README.md`.
+
 ## Next step
 
-Lab 20. Wiki reads. Fetch the current wiki doc and the testing guide's wiki row. Run one documented read through the test harness. File a finding only if the call throws for a reason other than the guide's "not yet supported" error, or the returned page is missing a field the doc says is present. If the throw is the harness error and the guide already says wiki is unimplemented, record that and do not file. Do not create, edit, or delete a wiki page. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 21. Navigation. Fetch the current navigation doc. Call `navigateTo` with one documented URL and with one URL the page says is invalid (not http or https, or a URL with no domain). File a finding only if a documented URL throws, or an invalid URL is accepted. Do not open a browser and do not navigate to Reddit. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
