@@ -120,6 +120,12 @@ Details: `feedback/lab/19-external-endpoints/README.md`.
 
 Details: `feedback/lab/20-wiki-read/README.md`.
 
+## 2026-11-25 18:33 UTC — Lab 21 navigation
+
+The YouTube URL and both Reddit URLs are posted unchanged when `parent.postMessage` is stubbed. `ftp://example.com/file` and `javascript:alert(1)` are posted too. `http://` and `not a url` throw `TypeError: Invalid URL`. Filed as F23. The host dialog was not observed. Ratings unchanged. No browser was opened.
+
+Details: `feedback/lab/21-navigation/README.md`.
+
 ## Next step
 
-Lab 21. Navigation. Fetch the current navigation doc. Call `navigateTo` with one documented URL and with one URL the page says is invalid (not http or https, or a URL with no domain). File a finding only if a documented URL throws, or an invalid URL is accepted. Do not open a browser and do not navigate to Reddit. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 22. Notifications. Fetch the current notifications overview. Run one documented send or registration sample through the test harness. File a finding only if that sample throws, or the result is missing a field the page says is present. Do not send a notification to a real user. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

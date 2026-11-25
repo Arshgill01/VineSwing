@@ -1,0 +1,13 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/client/navigation.md
+Client: @devvit/client navigateTo. parent.postMessage was stubbed. No browser was opened.
+
+Two processes. Output identical.
+
+OK youtube sent=https://www.youtube.com/watch?v=dQw4w9WgXcQ newMessage=true
+OK reddit-post sent=https://www.reddit.com/r/movies/comments/tzxev3/ newMessage=true
+OK reddit-sub sent=https://www.reddit.com/r/webdev newMessage=true
+OK ftp sent=ftp://example.com/file newMessage=true
+OK javascript sent=javascript:alert(1) newMessage=true
+FAIL http-no-host TypeError: Invalid URL: http://
+FAIL not-a-url TypeError: Invalid URL: not a url

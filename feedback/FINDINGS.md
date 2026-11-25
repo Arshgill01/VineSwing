@@ -27,9 +27,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 17 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
 | 18 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
 | 19 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 20 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 21 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 22 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 20 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 21 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 22 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 23 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -325,6 +326,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a failed callback or managed-token call surfaces as a missing variable. The status and body the sample was written to report are never read.
 - Suggested fix: change each `msg.text()` to `rsp.text()`.
 - Acceptance test: when `rsp.ok` is false, the sample throws an error whose message includes `500` and does not throw `ReferenceError`.
+
+## F23 — `navigateTo` does not enforce http, https, or a domain
+
+- Surface: `navigateTo` from `@devvit/web/client`. Apps use it to open Reddit pages and external sites.
+- Severity: moderate. The documented https URLs are emitted. An ftp URL and a `javascript:` URL are emitted as well.
+- Status: confirmed, twice, with `parent.postMessage` stubbed. No browser was opened. A support thread already reports `navigateTo` returning without error for an https Reddit comment URL while the webview stays put. That host result was not re-run.
+- Lab: [lab/21-navigation](lab/21-navigation/README.md).
+- Minimal repro: call `navigateTo('javascript:alert(1)')` and `navigateTo('ftp://example.com/file')` where `parent.postMessage` records the effect.
+- Expected: the YouTube URL and the two Reddit URLs are emitted unchanged. `ftp://example.com/file` and `javascript:alert(1)` throw, and the error says the URL must be http or https and must have a domain. `http://` and `not a url` throw.
+- Actual: the three documented https URLs are posted unchanged. `ftp://example.com/file` and `javascript:alert(1)` are posted too. `navigateTo` only checks that `new URL` can parse the string. `http://` and `not a url` throw `TypeError: Invalid URL`. A `javascript:` URL has an empty host and is still emitted.
+- Impact: the client will ask the host to open a URL the page says is not allowed. Whether the host shows the external-link dialog or follows a `javascript:` URL was not measured.
+- Suggested fix: before emitting the effect, reject a URL whose protocol is not `http:` or `https:`, and reject a URL with an empty host. Name that rule in the error.
+- Acceptance test: the three documented https URLs are still emitted. `navigateTo('ftp://example.com/file')` and `navigateTo('javascript:alert(1)')` throw an error that includes `https`. `http://` still throws.
 
 ## Fixed since the July 2026 report
 
