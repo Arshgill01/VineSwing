@@ -1,0 +1,29 @@
+Retrieved 2026-11-25.
+Docs: https://developers.reddit.com/docs/capabilities/server/http-fetch.md
+      https://developers.reddit.com/docs/capabilities/http-fetch.md
+The two global-allowlist sets are the same 33 hostnames. Order differs.
+
+Parser: parseAppConfigJson, CLI 0.15.6. Two processes, identical:
+
+OK documented-domains
+FAIL http-true
+permissions.http is not of a type(s) object
+OK wildcard
+OK protocol
+OK path
+OK empty-domain
+OK enable-without-domains
+
+Server fetch polyfill with a recording plugin, two processes, identical.
+example.com is on the global list. not-on-the-list.example is not.
+http://example.com is not https.
+
+{"server":[{"url":"https://example.com/api/data","status":204,"sent":{"url":"https://example.com/api/data","method":"GET"}},{"url":"https://not-on-the-list.example/x","status":204,"sent":{"url":"https://not-on-the-list.example/x","method":"GET"}},{"url":"http://example.com/api/data","status":204,"sent":{"url":"http://example.com/api/data","method":"GET"}}],"client":[{"url":"https://external-api.com/data","authorization":null},{"url":"https://webview.reddit.com/user-data","authorization":"Bearer breaklab-token"},{"url":"https://webview.reddit.com/api/user-data","authorization":"Bearer breaklab-token"}]}
+
+Harness, two vitest processes. Both passed.
+fetch("https://example.com/api/data") and fetch("https://not-on-the-list.example/x")
+throw the same "HTTP requests are not allowed in tests" error.
+The testing guide already says every fetch throws until it is mocked.
+
+No upload. Host review and webview CSP were not measured.
+Support threads already say review rejects wildcards. That review step was not re-run here.

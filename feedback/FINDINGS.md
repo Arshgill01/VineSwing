@@ -15,14 +15,15 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 5 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
 | 6 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
 | 7 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed (client). Host payload not captured |
-| 8 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
-| 9 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
-| 10 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 11 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 12 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 13 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 14 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 8 | F16 | HTTP allowlist rules are not what the schema or the fetch clients enforce | High | Confirmed (client and schema). Host review not measured |
+| 9 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 10 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
+| 11 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 13 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 14 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 15 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 16 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -227,6 +228,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a global kill switch, feature flag, or moderation toggle stored as the string `"false"` is read as on. The client applies this before the app sees the value.
 - Suggested fix: map `"true"` / `"1"` to `true` and `"false"` / `"0"` / `""` to `false`. Leave any other string unchanged or throw. Do not call `Boolean()` on the string.
 - Acceptance test: a STRING field `"false"` on a boolean app setting becomes `boolValue: false`. `"true"` becomes `true`. `"0"` becomes `false`.
+
+## F16 — The HTTP allowlist is not enforced where the page says it is
+
+- Surface: `permissions.http` and `fetch`, which apps use for webhooks and third-party APIs.
+- Severity: high. The form the page still documents does not parse. The client wrappers forward the requests the page says are forbidden.
+- Status: confirmed on CLI 0.15.6 and the published fetch functions, twice. Support threads already say review rejects wildcards. This lab did not submit a domain and did not open a webview, so it does not claim the host completes the request. The two global lists on the current HTTP pages are the same 33 names.
+- Lab: [lab/11-http-allowlist](lab/11-http-allowlist/README.md).
+- Minimal repro: parse `{ permissions: { http: true } }` and `{ permissions: { http: { domains: ["*.example.com"] } } }`. Then call the server fetch polyfill for `https://not-on-the-list.example/x` and `http://example.com/api/data`, and call the webview `fetch` for `https://external-api.com/data` and a same-origin `/user-data`.
+- Expected: `http: true` parses, because the page says that form still works. `*.example.com`, `https://api.example.com`, and `api.example.com/webhooks` fail. The server plugin does not receive the unlisted host or the `http://` URL. The client wrapper does not forward an external URL or a path that does not start with `/api/`.
+- Actual: `http: true` fails with `permissions.http is not of a type(s) object`. The documented `domains` array parses. So do the wildcard, the protocol, the path, and `""`. The domain item schema is an unconstrained string. The server polyfill forwarded all three URLs to `Fetch`, including the unlisted host and `http://`. It never reads `permissions.http.domains`. The webview `fetch` forwarded `https://external-api.com/data` with no `Authorization` header, and forwarded `https://webview.reddit.com/user-data` with the bearer token. `/api/user-data` was forwarded too. The test harness throws the same "not allowed in tests" error for `example.com` and for the unlisted host. The testing guide already says every fetch throws until it is mocked, so that part is not a new defect. The page also says an app must request every domain even when it is globally allowed, and that the global list can be fetched by any app.
+- Impact: a config the page says is valid does not validate, and a config the page says is invalid does. Server code can hand the plugin an `http://` URL or a host that was never listed. Client code can call an external URL, and a same-origin path outside `/api/` still receives the app bearer token.
+- Suggested fix: accept `http: true` or remove that sentence. Reject domain strings that are not bare hostnames. Before the server plugin call, require `https` and a host in the app list or the global list. In the webview wrapper, refuse a different origin and a same-origin path that does not start with `/api/`.
+- Acceptance test: `permissions.http: true` parses, or the page no longer says it does. `*.example.com`, `https://api.example.com`, and `api.example.com/webhooks` fail `parseAppConfigJson`. The server polyfill does not call `Fetch` for `http://example.com` or for a host absent from the app list and the global list. The webview `fetch` does not call through for `https://external-api.com/data` or for a same-origin `/user-data`.
 
 ## Fixed since the July 2026 report
 

@@ -60,6 +60,12 @@ The settings page's help-text and number samples parse. The opening sample and t
 
 Details: `feedback/lab/10-settings/README.md`.
 
+## 2026-11-25 17:03 UTC — Lab 11 HTTP allowlist
+
+`permissions.http: true` fails with `permissions.http is not of a type(s) object`. The page says that form still works. `*.example.com`, `https://api.example.com`, `api.example.com/webhooks`, and an empty domain string all parse. The server fetch polyfill forwarded `https://example.com`, an unlisted host, and `http://example.com`. The webview `fetch` forwarded an external URL and a same-origin `/user-data`, and the latter carried the bearer token. The harness throws the same documented test error for both hosts, so that throw is not a new finding. The two global lists match. Filed as F16. Ratings unchanged. No upload.
+
+Details: `feedback/lab/11-http-allowlist/README.md`.
+
 ## Next step
 
-Lab 11. HTTP allowlist. Fetch the current HTTP docs. Read the published HTTP client. In the test harness, request one domain the sample allows and one it does not. File a finding only if an allowed domain is blocked, a domain outside the list is sent, or the documented sample throws. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 12. Post data. Fetch the current post-data doc. Find the published client that writes post data and the 2KB limit it describes. Write 2048 bytes and 2049 bytes through that client, twice. File a finding only if the limit is a different size, the extra byte is stored, the write throws a message that does not name the limit, or the documented sample throws. No upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
