@@ -1,8 +1,7 @@
 # What Reddit staff have said about judging and what they reward (verbatim)
 
 Quotes only, with no interpretation. Sources: Reddit's r/Devvit winner posts, the Reddit developer blog and Devpost
-pages (full citations in `research/03-what-wins.md` §0b and `research/04-reddit-winner-posts.md`). The Discord
-section is added after `research/07-discord-landscape.md` is complete.
+pages (full citations in `research/03-what-wins.md` §0b and `research/04-reddit-winner-posts.md`). The Discord section below comes from `research/07-discord-landscape.md` §2.
 
 ## Admin comment after the Games with a Hook results (Aug 2026, u/Rarer_Air_Error, Admin)
 
@@ -22,6 +21,12 @@ section is added after `research/07-discord-landscape.md` is complete.
 > - Sneakle, a daily word puzzle: "brings together many mechanics users love into a unique daily challenge."
 > - krawlings, a pet bird: "post it for the community. Other users can treat it or even give it a cheeky eye-poke."
 > - SerpenTiles, a daily tile puzzle: "a deeper, solo-first experience … drag-and-drop gameplay and simple tapping, which made mobile play delightful and easy."
+
+## Reddit staff on the Devvit Discord
+
+> Reddit's own focus for its Aug 2026 ScoreSpace x Reddit jam (posted by Reddit staff): "COMMUNITY EXPERIENCES. Games should encourage player interaction (comments, upvotes, UGC, multiplayer elements), not just solo experiences. Players must feel others are there, even asynchronously. ● Visible actions ● Persistent traces ● Shared state changes ● No ghosts, no parallel play"
+
+> Developer Funds change (Jan 2026, Admin): "evolving the definition of Qualified Engagers away from clickers to better represent more meaningful interactions with a game … to discourage low-effort and copycat apps"
 
 ## Other staff statements
 

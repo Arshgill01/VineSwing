@@ -107,4 +107,5 @@ using the updated write-up. A prototype that fails its question can cost a conce
 
 | Date (UTC) | Change | Reason |
 |---|---|---|
-| 2026-11-25 16:20 | Initial version | — |
+| 2026-11-25 16:08 | Initial version | — |
+| 2026-11-25 16:35 | `judge-kit/staff.md` gains Discord staff quotes (ScoreSpace jam spec; funds redefinition) | New verbatim staff evidence from Phase 1; procedure unchanged |
