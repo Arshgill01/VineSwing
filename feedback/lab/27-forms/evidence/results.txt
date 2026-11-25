@@ -1,0 +1,11 @@
+Retrieved 2026-11-25. Doc matches the copy fetched at the start of this lab.
+Doc: https://developers.reddit.com/docs/capabilities/client/forms.md
+Client: @devvit/client showForm, the browser module. parent.postMessage was stubbed and answered with no formSubmitted payload. No browser was opened.
+Field types: 0 is STRING, 7 is IMAGE.
+
+Two processes. Output identical.
+
+FAIL documented newMessage=false TypeError: fields is not iterable
+OK flat-string result={"action":"CANCELED"} newMessage=true fields=[{"fieldId":"name","fieldType":0,"label":"Name","hasRequired":true,"required":null}]
+OK required-string result={"action":"CANCELED"} newMessage=true fields=[{"fieldId":"name","fieldType":0,"label":"What's your name?","hasRequired":true,"required":true}]
+OK required-image result={"action":"CANCELED"} newMessage=true fields=[{"fieldId":"myImage","fieldType":7,"label":"Image goes here","hasRequired":true,"required":true}]

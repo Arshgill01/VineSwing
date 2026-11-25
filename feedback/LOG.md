@@ -156,6 +156,12 @@ The documented `asUser` strings parse as `[1, 2, 3]`. `submitCustomPost({ runAs:
 
 Details: `feedback/lab/26-user-actions/README.md`.
 
+## 2026-11-25 19:48 UTC — Lab 27 forms
+
+The first `showForm` sample throws `TypeError: fields is not iterable` and emits nothing. The client reads `fields` on the argument, and the sample nests them under `form`. A top-level string is emitted. A required string and the page's required image keep `required: true`, so that half of the bar was not a defect. Cancel resolves to `{ action: 'CANCELED' }`, not `null`. Filed as F29. No browser was opened. Ratings unchanged.
+
+Details: `feedback/lab/27-forms/README.md`.
+
 ## Next step
 
-Lab 27. Forms. Fetch the current forms doc. Call `showForm` with the first documented form. File a finding only if that call throws, or a field marked `required: true` is omitted from the effect. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 28. Expanded mode. Fetch the current view-modes doc. Call `requestExpandedMode` with a trusted click and the documented entry `settings`. File a finding only if that call throws when `settings` is a configured entry, or an entry name the page says is invalid is still emitted. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

@@ -20,22 +20,23 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 10 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
 | 11 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
 | 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 13 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 14 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 15 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 16 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 17 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 18 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 19 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 20 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 21 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 22 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 23 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 24 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 25 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 26 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 27 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 28 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 13 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 14 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 15 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 16 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 17 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 18 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 19 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 20 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 21 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 22 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 23 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 24 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 25 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 26 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 27 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 28 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 29 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -409,6 +410,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a developer who follows the schema, which the configuration page treats as authoritative, leaves `asUser` unset. The documented user post then throws, and the error tells them to set the field the schema said was unused.
 - Suggested fix: change the `asUser` description so it names `SUBMIT_POST`, `SUBMIT_COMMENT`, and `SUBSCRIBE_TO_SUBREDDIT` as the values that enable `runAs: 'USER'`. Do not tell the reader to use `scope` instead.
 - Acceptance test: the documented list still parses as those three scopes. `submitCustomPost` with `runAs: 'USER'` and `userGeneratedContent` still sends `runAs` 1. The `asUser` description no longer says the field is unused. A call with no `asUser` scope still throws an error that includes `SUBMIT_POST`.
+
+## F29 — The forms page's first `showForm` sample throws `fields is not iterable`
+
+- Surface: `showForm` from `@devvit/web/client`. Apps use it to collect a name, a score, or an image before writing state.
+- Severity: moderate. The first sample throws before a form is emitted. A field passed at the top level, including `required: true` on a string and an image, is emitted.
+- Status: confirmed, twice, on the browser client. `parent.postMessage` was stubbed. No browser was opened. A search of the 2026-11-25 Discord export for `showForm(` found a thread about iOS dropping submitted values. That host behavior was not re-run, and it is not this throw.
+- Lab: [lab/27-forms](lab/27-forms/README.md).
+- Minimal repro: call `showForm` with `{ form: { fields: [{ type: 'string', name: 'name', label: 'Name' }] }, data: { name: 'Default value' } }`.
+- Expected: the call emits a form whose field id is `name`. Cancel resolves to `null`. A string and an image with `required: true` keep that flag on the effect.
+- Actual: the documented call throws `TypeError: fields is not iterable` and emits nothing. The client reads `fields` on the argument, and the sample nests them under `form`. The same string at the top level is emitted with field id `name`, type `0` (`STRING`), and label `Name`. A required string and the page's required image are emitted with `required: true`. Canceling the flat form resolves to `{ action: 'CANCELED' }`, which is truthy, so the sample's `if (result)` branch runs on cancel and `result.name` is absent.
+- Impact: copying the first client sample throws before the dialog opens. A caller who reaches the flat shape still cannot treat cancel as `null` or read the submitted name off the top-level result.
+- Suggested fix: accept the documented `{ form, data }` argument, and apply `data` as the initial field values. On cancel, resolve `null`. On submit, resolve the values object. Keep copying `required` for string and image fields.
+- Acceptance test: the first sample emits a field named `name` and does not throw. Cancel resolves to `null`. The image sample's `required: true` is still present on the effect.
 
 ## Fixed since the July 2026 report
 
