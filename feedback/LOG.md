@@ -144,6 +144,12 @@ The documented string and success object are emitted. `appearance: 'success'` is
 
 Details: `feedback/lab/24-toasts/README.md`.
 
+## 2026-11-25 19:34 UTC — Lab 25 blob path length
+
+A caller-supplied Bucket is replaced with the stubbed installation bucket. `notes/today.txt` is prefixed. A 900-byte key is forwarded as 915 bytes, and a 901-byte key is forwarded as 916 bytes. The middleware never reads the byte length. Filed as F27. `permissions.blob: true` parses. The host was not called. No object was uploaded. Ratings unchanged.
+
+Details: `feedback/lab/25-blob/README.md`.
+
 ## Next step
 
-Lab 25. Blob path length. Fetch the current blob-storage doc. Inspect the published blob client for the stated 900-byte object path limit and for the rule that a caller-supplied Bucket is overridden. File a finding only if a path longer than 900 bytes is accepted, or a supplied Bucket is left unchanged. Do not upload an object. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 26. User actions. Fetch the current user-actions doc. Parse the documented `permissions.reddit.asUser` list. Inspect `submitCustomPost` for `runAs: 'USER'` and for `userGeneratedContent`. File a finding only if the documented permission values are rejected, or `runAs: 'USER'` is dropped before the plugin call. Do not submit a post or comment. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

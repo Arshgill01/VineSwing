@@ -34,6 +34,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 24 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 | 25 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
 | 26 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 27 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -381,6 +382,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a typo or an unsupported appearance still shows a gray toast. The caller gets no error telling them the only styles are neutral and success.
 - Suggested fix: accept only `neutral` and `success`. Reject any other appearance, and name those two values in the error.
 - Acceptance test: the documented string and success object are still emitted. `showToast({ text: 'Saved', appearance: 'error' })` throws an error that includes `success`. `appearance: 'neutral'` still emits neutral.
+
+## F27 — A 901-byte blob key is forwarded with no 900-byte check
+
+- Surface: `@devvit/blob` `newS3Client`. Apps that store replays, saves, or logs use the object key as a path.
+- Severity: moderate. A short key is prefixed, and a caller-supplied Bucket is replaced. A key longer than 900 bytes is forwarded too.
+- Status: confirmed, twice, on `@devvit/blob@0.15.6`. GetConfig was stubbed. The S3 send was stopped before the network. No object was uploaded. A search of the 2026-11-25 Discord export for the 900-byte limit and for `newS3Client` found no defect thread. `permissions.blob: true` parses. The FAQ says that permission could cause a build failure, and the schema does not reject it, so that is not a separate finding.
+- Lab: [lab/25-blob](lab/25-blob/README.md).
+- Minimal repro: send `PutObject` with Bucket `caller-supplied-bucket` and a key of 901 `a` characters. Record the command input after the blob middleware and throw before the HTTP handler.
+- Expected: the Bucket is the installation bucket. The key is prefixed with the install path. A key of 901 bytes throws, and the error includes `900`. `notes/today.txt` is still prefixed.
+- Actual: the Bucket becomes `reddit-owned-bucket`. `notes/today.txt` is forwarded as 30 bytes and starts with `install-prefix/`. A 900-byte key is forwarded as 915 bytes. A 901-byte key is forwarded as 916 bytes. The middleware assigns `input.Bucket = config.bucket` and prepends the path prefix. It does not read the byte length.
+- Impact: a path over the published 900-byte limit is handed to S3 with the install prefix added. The caller gets no error that names the limit. This run does not show whether S3 would reject the key.
+- Suggested fix: after prefixing, reject a Key or Prefix whose UTF-8 byte length is greater than 900, and include `900` in the error. Keep replacing Bucket.
+- Acceptance test: a 901-byte key throws an error that includes `900`. `notes/today.txt` is still prefixed. A caller-supplied Bucket is still replaced with the installation bucket.
 
 ## Fixed since the July 2026 report
 

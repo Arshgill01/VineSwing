@@ -1,0 +1,16 @@
+Retrieved 2026-11-25. Doc matches the copy fetched at the start of this lab.
+Doc: https://developers.reddit.com/docs/capabilities/server/blob-storage.md
+Client: @devvit/blob@0.15.6. GetConfig was stubbed. The S3 send was stopped before the network. No object was uploaded.
+Prefix used by the stub: install-prefix/ (15 bytes).
+
+Two processes. Output identical.
+
+CAPTURE {"bucket":"reddit-owned-bucket","keyBytes":30,"prefixBytes":0,"keyHasInstallPrefix":true,"prefixHasInstallPrefix":false}
+OK short-key STOP_BEFORE_NETWORK
+CAPTURE {"bucket":"reddit-owned-bucket","keyBytes":915,"prefixBytes":0,"keyHasInstallPrefix":true,"prefixHasInstallPrefix":false}
+OK key-900 STOP_BEFORE_NETWORK
+CAPTURE {"bucket":"reddit-owned-bucket","keyBytes":916,"prefixBytes":0,"keyHasInstallPrefix":true,"prefixHasInstallPrefix":false}
+OK key-901 STOP_BEFORE_NETWORK
+CAPTURE {"bucket":"reddit-owned-bucket","keyBytes":0,"prefixBytes":21,"keyHasInstallPrefix":false,"prefixHasInstallPrefix":true}
+OK list-prefix STOP_BEFORE_NETWORK
+OK blob-permission true
