@@ -1,0 +1,41 @@
+# npm audit on clean installs of the current starters
+# Node v22.23.5, npm 10.9.9, 2026-11-25
+# Clones: react a080d869, phaser 537cb845, bare 51e9aab
+# Each package.json name was rewritten to breaklab-<dir> so npm would accept it.
+# Devvit dependency versions were left at the template pins (0.15.4).
+
+bare:  6 vulnerabilities (2 low, 2 moderate, 2 high, 0 critical)
+react: 14 vulnerabilities (2 low, 10 moderate, 2 high, 0 critical)
+phaser: 14 vulnerabilities (2 low, 10 moderate, 2 high, 0 critical)
+
+Shared high findings, including on bare, which does not depend on eslint:
+- tmp <=0.2.5 high. Installed tmp@0.0.33.
+  GHSA-ph9p-34f9-6g65 path traversal via prefix/postfix.
+  Also low GHSA-52f5-9888-hmc6.
+  Path: devvit@0.15.4 > @devvit/cli@0.15.4 > inquirer@9.1.4 > external-editor@3.1.0 > tmp@0.0.33
+- isomorphic-git <=1.38.5 high. Installed isomorphic-git@1.33.1.
+  GHSA-9qw7-j9xw-fv9c arbitrary file write via directory symlink on checkout.
+  Plus three moderate isomorphic-git advisories.
+  Path: devvit@0.15.4 > @devvit/cli@0.15.4 > isomorphic-git@1.33.1
+
+npm audit fixAvailable for devvit, @devvit/cli, and isomorphic-git:
+  devvit@1.0.0 isSemVerMajor true
+devvit@1.0.0 was published 2022-02-15. It is older than 0.15.x and sorts higher.
+
+Registry latest that is outside the advisory ranges:
+  tmp@0.2.7
+  isomorphic-git@1.44.19
+inquirer fixAvailable was true (the advisory range includes 9.0.0-9.3.7; installed is 9.1.4).
+
+The same two packages are present in the global CLI, which is newer than the templates:
+  devvit@0.15.6 > @devvit/cli@0.15.6 > inquirer@9.1.4 > external-editor@3.1.0 > tmp@0.0.33
+  devvit@0.15.6 > @devvit/cli@0.15.6 > isomorphic-git@1.33.1
+
+React and Phaser add moderate minimatch (GHSA-g3hv-75wg-m249) through eslint@10.14.0
+and typescript-eslint@8.72.2. Those are the templates' own devDependencies.
+The two highs are the CLI path above, not eslint.
+
+Only isomorphic-git call site under @devvit/cli/dist: commands/init.js git.init()
+for a local directory when .git is missing. No git.clone or git.checkout call
+was found in that dist. The checkout advisory is therefore not a demonstrated
+exploit of `devvit new`. It is a high advisory on every clean install.

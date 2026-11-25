@@ -1,0 +1,113 @@
+# Findings
+
+Ranked by (impact on a broad class of apps) × (strength of evidence). Re-checked on Devvit 0.15.6, Linux, Node v22.23.5, 2026-11-25. July 2026 Fallstack notes are leads, not results.
+
+Evidence boundary: this VM has no logged-in Reddit browser session. Nothing below depends on an in-Reddit iframe.
+
+## Rank
+
+| Rank | ID | One line | Severity | Status |
+| --- | --- | --- | --- | --- |
+| 1 | F1 | Transaction reads discard the value the guide tells you to parse | High | Confirmed |
+| 2 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
+| 3 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 4 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 5 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 6 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+
+## F1 — `TxClient` read methods drop the plugin response
+
+- Surface: `@devvit/redis` transactions, which shared-state games use for balances, inventory, votes, and single-winner claims.
+- Severity: high. A TypeScript app fails to compile the documented example. A JavaScript app follows it and writes `NaN`.
+- Status: confirmed on 0.15.6. Same defect as the July 2026 report. Not fixed.
+- Lab: [lab/01-contract-recheck](lab/01-contract-recheck/README.md). Raw runs: [txn-get-repro.txt](lab/01-contract-recheck/evidence/txn-get-repro.txt).
+- Minimal repro: install `@devvit/redis@0.15.6`, construct `TxClient` with a plugin whose `Get` returns `{ value: "42" }`, call `txn.get(key)`, then `Number.parseInt` the result the way the [Redis guide](https://developers.reddit.com/docs/capabilities/server/redis) balance example does. Repeat once. Both runs return the client object, and the parse is `NaN`. `hGet` and `mGet` do the same. The published `get` is `await plugin.Get(...); return this`. The declaration says `get(key: string): Promise<this>` on `TxClient` and `Promise<string | undefined>` on `RedisClient`. The same `Promise<this>` pattern covers the other transaction reads (`hGet`, `mGet`, `zScore`, `zRange`, `hGetAll`, and the rest of `TxClient` in `RedisClient.d.ts`).
+- Expected: `await txn.get(key)` is the current string, so a balance of `"42"` parses as `42`.
+- Actual: the RPC runs, the response is ignored, and the caller receives the transaction client. `Number.parseInt` of that object is `NaN`.
+- Impact: the official read-check-write example cannot be copied into a working app. Every game that spends points, claims a unique reward, or enforces one action per user is aimed at this API.
+- Suggested fix: before `multi()`, return the decoded plugin value from transaction reads, using the same shapes as `RedisClient`. If reads are only meant to arrive via `exec()`, change the return type so the example cannot typecheck, and show the supported pattern in the guide. Do not leave a guide that parses the client object.
+- Acceptance test: with a fake or local plugin that stores `user:1:balance = "42"`, the guide's `deductBalance` snippet typechecks, observes `42`, and after a successful `exec` the stored balance is `"32"` for a cost of `10`. A second call with cost `50` returns false and leaves `"42"` in place. `hGet` and `mGet` return their values too.
+
+## F2 — The new-app golden path contradicts itself
+
+- Surface: first app creation. React, Phaser, and bare templates, plus the quickstart.
+- Severity: high for a new developer. None of these stop a determined install, and together they make the documented first hour untrustworthy.
+- Status: confirmed. The Express-vs-Hono and `type-check` mismatches were already reported in July. The Node version split is new.
+- Lab: [lab/01-contract-recheck](lab/01-contract-recheck/README.md). Script evidence: [template-scripts.txt](lab/01-contract-recheck/evidence/template-scripts.txt).
+- Pins: `reddit/devvit-template-react` `a080d869` (2026-11-17), `devvit-template-phaser` `537cb845`, `devvit-template-bare` `51e9aab`. All three `package.json` files require `node >=24.0.0` and pin the Devvit packages at 0.15.4.
+- Expected: one Node version, one server stack, and every command the README names exists and does what it says.
+- Actual:
+  - Quickstart requires Node **24.18.0+** and says the React example uses **Express**.
+  - React and Phaser READMEs say **Node 22** and **Hono**. Their dependencies include `hono`, not `express`.
+  - `engines.node` on all three templates is **>=24.0.0**. The installed CLI engines field is **>=20**, and the CLI only enforces that. This VM is Node 22.23.5, which the READMEs request and the template engines reject.
+  - React and Phaser READMEs say `npm run type-check` type-checks, lints, and prettifies. npm reports `Missing script: "type-check"`. `test:types` is `tsc --build` only.
+  - React and Phaser still set `"inline": true`. The schema says that field is deprecated and has no effect.
+- Lab 02 addition: on Node v22.23.5, `npm install` warns `EBADENGINE` and then `test:types` and `build` exit 0 for React, Phaser, and bare. The engines field does not describe a build that fails. It describes a build that succeeds with a warning. See [lab/02-template-install](lab/02-template-install/README.md).
+- Impact: every new web app starts from these templates. A developer on the Node version the README names is outside the engines range the package declares, and the validation command the README names does not exist. The install still builds.
+- Suggested fix: generate the quickstart stack paragraph, the README command list, and `engines` from the template repo in CI. Delete `inline` from the templates or stop calling it deprecated. Pin templates to the same stable version the changelog documents.
+- Acceptance test: a clean clone of each current template on the Node version its README names completes `npm install`, `npm run type-check` (or the README names the real script), and `npm run build`. The quickstart names only frameworks present in that template's dependencies.
+
+## F3 — Redis guide menu example is not valid `devvit.json`
+
+- Surface: copying the Redis guide into an app config.
+- Severity: moderate. The failure is immediate and the message is clear, but the first server example on the Redis page does not validate.
+- Status: confirmed against the schema bundled in CLI 0.15.6.
+- Lab: [schema-validation.txt](lab/01-contract-recheck/evidence/schema-validation.txt).
+- Minimal repro: `parseAppConfigJson` on a config whose only extra field is the guide's `menuActions` array (`label`, `endpoint`, `forUserType`, `location`).
+- Expected: the documented example validates, or the page shows `menu.items`.
+- Actual: `config is not allowed to have the additional property "menuActions"`. The same item under `menu.items` validates.
+- Impact: anyone wiring a menu-triggered Redis check from the current guide hits a schema error before the Redis call exists.
+- Suggested fix: render guide samples through the published schema. Replace `menuActions` with `menu.items`.
+- Acceptance test: the JSON object in the Redis guide's menu section passes `parseAppConfigJson` from the matching CLI version.
+
+## F4 — Transaction concurrency is 30 in prose and 20 in the table
+
+- Surface: Redis capacity planning for any app that uses `watch` / `multi` / `exec`.
+- Severity: moderate. Developers cannot tell which limit to design for. The true cap was not measured in this pass.
+- Status: confirmed documentation contradiction. Runtime value unknown.
+- Lab: [lab/01-contract-recheck](lab/01-contract-recheck/README.md). Source page: [Redis](https://developers.reddit.com/docs/capabilities/server/redis), retrieved 2026-11-25.
+- Expected: one limit.
+- Actual: the shared-state section says "30 concurrent transaction blocks per installation". The platform-limits table says "20 concurrent transaction blocks". The `multi` row says "Max concurrent transactions per installation: 20 (default)".
+- Impact: games that protect every spend or vote with a transaction will either over-limit themselves or hit a cap they did not budget for. Which one is not knowable from the page.
+- Suggested fix: publish a single constant, and make the guide quote it. Add the overflow error text to the page.
+- Acceptance test: the string "30 concurrent" no longer appears unless a test opens 30 transactions and documents the result. The table, the `multi` row, and the prose match.
+
+## F5 — Stable 0.15.6 is not in the changelog
+
+- Surface: upgrade decisions. The quickstart and CLI both say to move to latest.
+- Severity: moderate. 0.15.6 is one stable release ahead of the page (0.15.5 was never published). This is smaller than the July gap, and the old gap is partly fixed.
+- Status: confirmed.
+- Lab: [changelog-and-versions.txt](lab/01-contract-recheck/evidence/changelog-and-versions.txt).
+- Expected: `devvit@0.15.6`, published 2026-11-23, has a changelog entry, even if the entry says there were no developer-facing changes.
+- Actual: the current [changelog](https://developers.reddit.com/docs/changelog) headings run 0.15.0 through 0.15.4 (16 November 2026). `https://developers.reddit.com/docs/0.15/changelog` returns 404. Older lines do exist: `/docs/0.13/changelog` includes 0.13.7–0.13.11 and `/docs/0.14/changelog` includes 0.14.0–0.14.8. A developer who only opens the current page cannot see those, and cannot see 0.15.6 at all.
+- Impact: templates still pin 0.15.4. Latest is 0.15.6 with no release notes, so "update to latest" has no migration story. The July claim that the changelog ended at 0.13.6 should not be resubmitted.
+- Suggested fix: publish the 0.15.6 note, and link the versioned 0.11–0.14 changelogs from the current page. Fail the release if the registry version has no matching heading.
+- Acceptance test: `npm view devvit version` is one of the release headings on `https://developers.reddit.com/docs/changelog`.
+
+## F6 — Current starters install with two high advisories through the CLI
+
+- Surface: `npm install` of every current first-party web starter, and the global CLI.
+- Severity: high for any project with a zero-high audit gate. The vulnerable packages are CLI code, not the uploaded game bundle. Players do not execute `inquirer` or `git.init`.
+- Status: confirmed. The `tmp` path is the July finding, still present on template pin 0.15.4 and on CLI 0.15.6. `isomorphic-git` is an additional high on both.
+- Lab: [lab/02-template-install](lab/02-template-install/README.md). Summary: [audit-summary.txt](lab/02-template-install/evidence/audit-summary.txt).
+- Minimal repro: clone `reddit/devvit-template-bare` at `51e9aab`, `npm install`, `npm audit`. Then `npm ls tmp isomorphic-git --prefix` the global `devvit@0.15.6` install.
+- Expected: a starter the docs tell new developers to use installs with no high advisory, and `npm audit fix` does not point at an ancient major.
+- Actual: bare reports 2 high, 2 moderate, 2 low. React and Phaser report the same two highs plus moderate `minimatch` via their eslint devDependencies (14 total).
+  - `tmp@0.0.33` (GHSA-ph9p-34f9-6g65) through `inquirer@9.1.4 > external-editor@3.1.0`. `inquirer` is imported by `devvit init`.
+  - `isomorphic-git@1.33.1` (GHSA-9qw7-j9xw-fv9c, range `<=1.38.5`) through `@devvit/cli`. The only dist call site is `git.init()` when a new project has no `.git`. No clone or checkout call was found, so this is not a demonstrated checkout exploit.
+  - `npm audit fix --force` resolves the CLI findings to `devvit@1.0.0`, published 2022-02-15, which is semver-greater than 0.15.6 and is a downgrade.
+  - Registry versions outside the advisory ranges: `tmp@0.2.7`, `isomorphic-git@1.44.19`. Those bumps were not applied or test-run here.
+- Impact: the first install of a new app fails a high-severity audit before the developer writes code. The automated fix offered by npm would replace the current CLI with the 2022 `1.0.0` release.
+- Suggested fix: bump `inquirer` past 9.3.7 (July's targeted check used 9.3.8) and bump `isomorphic-git` past 1.38.5. Gate template CI on `npm audit --audit-level=high`. Stop suggesting `devvit@1.0.0` as the fix; that version number is a trap because it was published before 0.12.
+- Acceptance test: a clean install of the bare template and of `devvit@<current>` reports zero high advisories, `devvit --version` prints that current version, and `devvit init`'s local `git.init` still creates a repository.
+
+## Fixed since the July 2026 report
+
+- App name length. The configuration page and the schema both say 3–20. Length 20 parses. Length 21 fails with `name does not meet maximum length of 20`. Do not resubmit the 16-vs-20 finding.
+- `devvit build` is no longer recommended. The command is still absent (`Command build not found`), and so is `devvit validate`. The page now says playtest, upload, and publish validate the config. Those commands can upload. A local non-mutating validator is still missing; it is not listed as its own finding until we hit a bad config that is expensive to discover.
+
+## Not yet findings
+
+- `@devvit/test@0.15.6` no longer depends on `redis-memory-server` (it depends on `ioredis-mock`). `DevvitTestConfig` still has no `postId`, and setup still calls `Context(headers)` once. Install and a route-level check are lab 03.
+- Docs say unpublished Redis installs cap at 100 MB and published installs at 5 GB. A separate quota notice in the November support export cited 7 GB. Not reproduced here, and the raw message is not part of this repo.
+- Hosted playtest, log streaming, scheduler, and realtime are untested. No logged-in browser session is available for iframe checks.

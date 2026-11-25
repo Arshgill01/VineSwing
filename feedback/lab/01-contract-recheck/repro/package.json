@@ -1,0 +1,9 @@
+{
+  "name": "txn-get-repro",
+  "private": true,
+  "type": "module",
+  "description": "Show that @devvit/redis TxClient.get discards the plugin response and returns the client.",
+  "dependencies": {
+    "@devvit/redis": "0.15.6"
+  }
+}

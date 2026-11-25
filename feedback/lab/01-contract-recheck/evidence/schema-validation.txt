@@ -1,0 +1,7 @@
+FAIL menuActions-from-redis-guide
+config is not allowed to have the additional property "menuActions"
+OK menu.items-current
+OK name-16
+OK name-20
+FAIL name-21
+name does not meet maximum length of 20

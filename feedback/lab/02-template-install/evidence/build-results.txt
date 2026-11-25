@@ -1,0 +1,32 @@
+# Node v22.23.5 against engines.node >=24.0.0
+# npm install exited 0 on all three after EBADENGINE warnings.
+# npm run test:types (tsc --build) exited 0 on react, phaser, and bare.
+# npm run build exited 0 on react, phaser, and bare.
+
+react build log:
+  vite build
+  Build complete (454ms)
+
+bare build log:
+  esbuild client and server, exit 0
+
+phaser build log:
+  vite build
+  Build complete (856ms)
+  no file-size table
+
+phaser dist 21M
+  dist/client/game.js       1372052
+  dist/client/game.js.map  11180712
+  dist/server/index.cjs     1521298
+  dist/server/index.cjs.map 6157182
+
+react dist 9.2M
+  dist/server/index.cjs 1521298  (same byte size as the phaser server bundle)
+
+bare dist 7.6M plus public/ 116K
+  dist/server/index.js     1487866
+  dist/server/index.js.map 5881660
+
+Phaser strings in the phaser server bundle: Phaser 0, phaser 0.
+The large server bundle is not the game library being copied into the server.

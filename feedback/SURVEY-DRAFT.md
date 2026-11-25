@@ -1,0 +1,111 @@
+# Survey draft
+
+For the 2026 developer feedback form (`/home/deskline/work/data/survey-questions-2026.md`). Grounded in lab 01 on Devvit 0.15.6. Arsh sends this; nothing here has been submitted. Revise the ratings after the template audit, `@devvit/test`, and at least one Redis experiment. Do not raise them to sound more positive, and do not drop them without a new reproduction.
+
+Evidence cutoff: 2026-11-25. CLI 0.15.6. No hosted iframe session on this VM.
+
+## 1. How likely are you to recommend Reddit's Developer Platform? (1–10)
+
+**6/10**
+
+## 2. Why or why not?
+
+I would recommend it to someone building an app that needs Reddit identity, a subreddit, and a persistent shared board. The client/server split and `devvit.json` are a coherent model, and the parts of the July report that were wrong have been fixed: app names are 3–20 characters in both the configuration page and the schema, and the page no longer tells you to run `devvit build`.
+
+I would not recommend it yet for a game that spends balances, claims a single reward, or enforces one action per user. The Redis guide's example is:
+
+```ts
+const currentRaw = await txn.get(key);
+const current = currentRaw ? Number.parseInt(currentRaw, 10) : 0;
+```
+
+On `@devvit/redis@0.15.6`, `txn.get` calls the plugin and returns the transaction client. `Number.parseInt` of that object is `NaN`. The same drop happens for `hGet` and `mGet`. A typed app does not compile the example. An untyped app writes `NaN` into the balance. That is the API the guide tells every shared-state app to use. Two local runs against the published client both produced `NaN` from a plugin value of `"42"`.
+
+The first-run docs are also split. The quickstart requires Node 24.18.0+ and says the React starter uses Express. The React and Phaser READMEs say Node 22 and Hono. Their `package.json` engines say Node >=24, and `npm run type-check` is missing. The live changelog stops at 0.15.4 while npm latest is 0.15.6, published 2026-11-23 with no notes. I can work around a docs typo. I cannot trust a transaction read that throws away the value.
+
+## 3. If we ran another hackathon, what category would you like?
+
+**Shared-state games with a server-authoritative economy.** One board, inventory, or vote that many players mutate, where correctness depends on Redis transactions, idempotency, and a visible storage budget. That category forces the platform to make transaction reads, limits, and quota errors real, which is the gap this pass actually hit.
+
+## 4. How did you hear about the hackathon?
+
+Leave this for Arsh. I do not know which of the form's channels he saw, and I will not guess.
+
+## 5. Developer experience (1–5)
+
+**2/5**
+
+## 6. Why this rating?
+
+This score is the pre-upload contract, not a hosted playtest. I have not uploaded an app yet, and this VM cannot open a logged-in Reddit iframe, so I am not judging runtime playtest quality.
+
+What I did judge is the path a new app hits before upload. The Redis transaction client cannot return a read. The three current starters disagree with the quickstart on Node and on Express versus Hono, and their READMEs invoke a script that npm says is missing. On Node 22, which those READMEs name, `npm install` warns that engines require Node >=24, then `test:types` and `build` succeed anyway. The same clean installs audit high: `tmp@0.0.33` and `isomorphic-git@1.33.1` through `@devvit/cli`, on the 0.15.4 template pin and on the global 0.15.6 CLI. `npm audit fix --force` offers `devvit@1.0.0` from 2022. Templates are pinned to 0.15.4 while the CLI here is 0.15.6, and 0.15.6 has no changelog entry. Those are the first things a developer copies.
+
+A 3 would fit if the documented balance example worked and the starter commands matched the repo. A 4 or 5 needs a local test harness that can run that example, plus a playtest loop I have not exercised yet.
+
+## 7. Documentation (1–5)
+
+**2/5**
+
+## 8. Why this rating?
+
+The configuration reference is in better shape than it was in July: name length matches the schema (3–20), and the nonexistent `devvit build` instruction is gone. The schema itself rejects bad config with a specific message (`additional property "menuActions"`, `maximum length of 20`).
+
+The Redis guide is not safe to copy. It parses `txn.get` as a string, the client returns `TxClient`, and the same page lists the transaction cap as both 30 and 20. Its menu sample uses `menuActions`, which the CLI schema rejects. The quickstart still says Express. Starter READMEs describe Node 22 and `npm run type-check`. The changelog a developer opens for "what changed in latest" ends at 0.15.4.
+
+That is a 2 because the highest-traffic correctness example is wrong, not because the docs are empty. Contract-testing the guide samples, README scripts, and changelog headings against the published packages would catch every item above.
+
+## 9. Community and tech support (1–5)
+
+**3/5**
+
+## 10. Why this rating?
+
+I did not ask a question in Discord or r/Devvit. A neutral 3 is the honest score. The public support channel is active enough that a November export contains same-week threads, including Redis quota conversations, but I am not grading response time or quality from an export I did not participate in. I would move this number only after we file something and see what comes back.
+
+## 11. Do you plan on continuing to develop your project?
+
+**Maybe**
+
+## 12. Why or why not?
+
+This pass is a platform lab, not a shipped game. I would keep building on Devvit for a shared-board app, because identity, posts, and Redis are the right primitives. I would not build an economy on `txn.get` until the read returns a value or the guide shows a pattern that typechecks and round-trips. Continuing depends on that fix more than on new API surface.
+
+## 13. What database features would you like? Was Redis sufficient?
+
+Redis is the right shape for this platform, and it is not sufficient as it behaves today.
+
+The blocking gap is transactions. The guide's read-check-write example does not observe the current value: `@devvit/redis@0.15.6` `TxClient.get`, `hGet`, and `mGet` return the client after calling the plugin. Shared-state apps need those reads to return the same types as the non-transaction client, at least before `multi()`.
+
+The second gap is that the limits are not one story. Prose says 30 concurrent transaction blocks. The table says 20. Published storage is documented as 5 GB and unpublished as 100 MB, request size as 5 MB, throughput as 40,000 commands per second, and pipelining as unsupported. I have not measured those numbers yet. Please publish one table and the exact error string when a cap is hit, plus a way to read how many bytes an installation is using. Developers are already operating against a quota they cannot see from the client.
+
+Sets and lists are documented as unsupported. That is fine if hashes and sorted sets stay correct. `redisCompressed` is a reasonable answer for large JSON, as long as mixing clients on one key stays a hard error rather than a silent corrupt read.
+
+I do not need a second database. I need transaction reads that return values, one published limit, and byte usage for the installation.
+
+## 14. Open to a feedback session?
+
+**Yes**, if the session can walk through F1 (transaction reads) on 0.15.6. Arsh should confirm before anyone is booked.
+
+## 15. Username
+
+`BrightyBrainiac` is the account this lab is logged in as. Arsh should replace it if the award entry needs a different username.
+
+## 16. What would get you most excited to start a new app?
+
+A transaction client whose `get` returns the stored string, a single page of limits with the real error text, and a starter whose README commands run on the Node version it names. Next to that, `@devvit/test` that can supply a post id to a real Hono route. The July harness could not. The 0.15.6 package no longer depends on `redis-memory-server`; I have not installed it yet, so that is a hope, not a result.
+
+## 17. Anything else?
+
+Please treat the July "name length is 16" and "changelog ends at 0.13.6" notes as outdated. Names are 20. The 0.13 and 0.14 changelogs exist at their versioned URLs. What is still open, and what I can re-run:
+
+- `TxClient` reads return `this` and the guide's balance parse becomes `NaN` (`feedback/lab/01-contract-recheck`).
+- Quickstart, starter READMEs, and `engines` disagree, and `npm run type-check` is missing.
+- The Redis guide's `menuActions` example fails schema validation.
+- The same Redis page says 30 and 20 concurrent transactions.
+- `devvit@0.15.6` (2026-11-23) has no entry on the current changelog, which stops at 0.15.4.
+- Clean installs of the current React, Phaser, and bare starters (and the global 0.15.6 CLI) still resolve `inquirer@9.1.4 > tmp@0.0.33` and `isomorphic-git@1.33.1`. Both are high advisories. The only `isomorphic-git` call I found is local `git.init`, not a checkout. `npm audit fix --force` points at `devvit@1.0.0` (2022-02-15).
+
+The install work is `feedback/lab/02-template-install`. Node 22.23.5 completed `npm install`, `test:types`, and `build` for all three templates after an engines warning.
+
+The highest-leverage patch is small: return the plugin value from transaction reads, and change the guide only if that is not the intended contract. Add a test that runs the published `deductBalance` snippet.

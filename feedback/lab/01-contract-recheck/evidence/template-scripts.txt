@@ -1,0 +1,21 @@
+react a080d869f96a2500a40dbb353b41f6cd52117d51
+phaser 537cb84534dde85ae21b26912141cd525c20d86e
+bare 51e9aab668ef4cbbcb911db2ad417c4aa22670e5
+===== react type-check =====
+npm error Missing script: "type-check"
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: /home/deskline/.npm/_logs/2026-11-25T16_17_21_281Z-debug-0.log
+===== phaser type-check =====
+npm error Missing script: "type-check"
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: /home/deskline/.npm/_logs/2026-11-25T16_17_21_395Z-debug-0.log
+===== bare type-check =====
+npm error Missing script: "type-check"
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: /home/deskline/.npm/_logs/2026-11-25T16_17_21_507Z-debug-0.log

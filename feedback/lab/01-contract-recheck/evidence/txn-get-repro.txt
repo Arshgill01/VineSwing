@@ -1,0 +1,2 @@
+{"label":"run-1","pluginReturned":"42","pluginCalls":["Get","HGet","MGet"],"getReturnedConstructor":"TxClient","getReturnedSameObject":true,"hGetReturnedSameObject":true,"mGetReturnedSameObject":true,"documentedParseInt":"NaN","documentedParseIsNaN":true}
+{"label":"run-2","pluginReturned":"42","pluginCalls":["Get","HGet","MGet"],"getReturnedConstructor":"TxClient","getReturnedSameObject":true,"hGetReturnedSameObject":true,"mGetReturnedSameObject":true,"documentedParseInt":"NaN","documentedParseIsNaN":true}
