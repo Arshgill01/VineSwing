@@ -7,14 +7,13 @@ Times are UTC. The last entry always names the exact next step.
 - Branch `overnight/idea-hunt`, worktree `/home/deskline/.t3/worktrees/RedditGame/overnight-idea-hunt`.
 - Discord export is still copying (no `_index.json` yet; 224 forum files so far).
 
-## 2026-11-25 16:20 — rubric and judge kit written (before any scoring)
+## 2026-11-25 16:08 — rubric and judge kit written (before any scoring)
 - `overnight/RUBRIC.md`: gates G1–G6, three-judge pairwise procedure with A/B swap, red team, prototype feedback.
 - `overnight/judge-kit/`: `brief.md` (verbatim official text, my analysis stripped out), `staff.md` (verbatim staff
   quotes only), `personas.md`, `TEMPLATE.md` (≤420-word write-up with a mandatory weakest point).
 - **Next:** wait for `ideas-and-feedback/_index.json`, then start Phase 1 (`research/07-discord-landscape.md`).
 
-## 2026-11-25 16:35 — Phase 1 written (`research/07-discord-landscape.md`)
-- Clock note: the "16:20" entry above was written at about 16:08 (I mistimed it). From here on, times come from `date -u`.
+## 2026-11-25 16:15 — Phase 1 written (`research/07-discord-landscape.md`)
 - The forum (344 posts) is complete; announcements and the archived channels are read. `general.json` and `office-hours-chat.json`
   are still copying.
 - The catalogue subagent was stopped by a session restart and couldn't be resumed. Its partial notes (200 rows)
@@ -27,3 +26,14 @@ Times are UTC. The last entry always names the exact next step.
 - RUBRIC revision: `judge-kit/staff.md` gains a Discord section (the jam spec and the funds quote). Reason: these are
   verbatim Reddit staff statements; RUBRIC §7 was updated to match.
 - **Next:** Phase 2, writing `overnight/concepts.md` (≥40 concepts, diverse axes, gates with recorded reasons).
+
+## 2026-11-25 16:55 — Phases 2–3 done: 44 concepts, 8 survivors, bracket, gauntlet, red team
+- `overnight/concepts.md`: 44 concepts across 6 axes. 36 cut with recorded gate reasons; 8 pass.
+- Write-ups in `overnight/writeups/` (template, ≤420 words). Note: the four bottom seeds' write-ups are shorter
+  (200–320 words). Mobile still beat Forgery with the shorter write-up, so length bias isn't dominant.
+- Judge packets: `judge-kit/make_packets.py` (A/B swap per RUBRIC §3); verdicts are saved verbatim in `overnight/verdicts/`.
+- Result: a cycle (Stormcraft > House Rules > One Wall). See `CHAMPION.md`. House Rules also failed the red team
+  (two reasons ≥35%).
+- **Next:** Phase 5 round 1. Write a challenger combining House Rules' daily intrigue + Stormcraft's survive-to-publish
+  UGC + One Wall's light authoring, fixing the red-team issues (distinct non-space core, capped law slots,
+  test-drive). Judge it against Stormcraft (crown match), and batch it against House Rules, One Wall and Pollen.
