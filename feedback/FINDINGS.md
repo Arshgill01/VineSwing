@@ -25,7 +25,8 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 15 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
 | 16 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
 | 17 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 18 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 18 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 19 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -269,6 +270,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a score, price, or presence cache that asks for one second is five seconds stale, and the only signal is a console warning. Copying the JSDoc example asks for 1000 days.
 - Suggested fix: honor a one-second TTL, or change the page so the minimum is five seconds and `cache()` throws if the caller passes less. Fix the JSDoc example to `ttl: 24 * 60 * 60` inside an async function.
 - Acceptance test: `ttl: 1` runs the loader again on a call made two seconds later. `ttl: 24 * 60 * 60` still returns the cached value one minute later. The JSDoc example typechecks.
+
+## F19 — Media upload does not apply the page's type, size, or host rules
+
+- Surface: `media.upload` and rich-text images. Apps use these to show screenshots and covers.
+- Severity: moderate. The documented image upload works. A type the page does not list, a data URL over 20 MB, and an image URL that is not on Reddit are all accepted.
+- Status: confirmed, twice, on `@devvit/media@0.15.6` and `@devvit/shared-types` rich text through the test harness. The host was not asked. `permissions.media: true` parses.
+- Lab: [lab/14-media](lab/14-media/README.md).
+- Minimal repro: `media.upload({ url, type: 'pdf' })`, `media.upload` of a data URL longer than 20,971,520 bytes, and `RichTextBuilder.image({ mediaUrl: 'https://example.com/not-reddit.png' })`.
+- Expected: `pdf` throws. The oversized URL throws and the error names 20 MB. The rich-text image throws because the URL is not hosted on Reddit. The page's `type: 'image'` sample returns an `i.redd.it` URL.
+- Actual: the image sample returns `media-1` and `https://i.redd.it/bogus-for-testing/media-1.png`. `type: 'video'` returns an `.mp4` URL. The page's input type is `'image' | 'gif'`; the published options type also allows `'video'`. `type: 'pdf'` returns an `.png` URL. A 20,971,543-byte data URL is stored and returns an `i.redd.it` URL. `MediaClient.upload` forwards the options and does not measure them. The harness mock turns every upload into an `i.redd.it` URL and maps an unknown type to png. The rich-text document contains `https://example.com/not-reddit.png`. `makeImage` only checks that `mediaUrl` is non-empty.
+- Impact: a local test will green-light a PDF, a file over the stated cap, and an off-Reddit image. The developer finds the real rejection at playtest, or not at all if the host does not enforce it either.
+- Suggested fix: reject a type other than `image` and `gif` unless video is documented. Reject a data URL whose payload is over 20 MB, and name that limit. Reject an image `mediaUrl` whose host is not a Reddit media host. Make the harness fail the same cases.
+- Acceptance test: the documented PNG upload still returns an `i.redd.it` URL. `type: 'pdf'` throws. A data URL of 20,971,521 bytes throws an error that includes `20`. `mediaUrl: 'https://example.com/not-reddit.png'` throws an error that says the image must be hosted on Reddit.
 
 ## Fixed since the July 2026 report
 

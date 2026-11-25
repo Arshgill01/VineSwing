@@ -1,0 +1,16 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/media-uploads.md
+Client: @devvit/media@0.15.6 MediaClient.upload forwards the options with no size or type check.
+Harness mock: any Upload becomes https://i.redd.it/bogus-for-testing/media-N.ext. Unknown types use png.
+
+Schema, two processes: OK media-true
+
+Two vitest processes. Both passed. The documented sample returned media-1 and https://i.redd.it/bogus-for-testing/media-1.png.
+
+Run 1 and run 2 printed the same JSON except the second test's duration:
+{"video":{"mediaId":"media-1","mediaUrl":"https://i.redd.it/bogus-for-testing/media-1.mp4"},"other":{"mediaId":"media-2","mediaUrl":"https://i.redd.it/bogus-for-testing/media-2.png"},"big":{"mediaId":"media-3","mediaUrl":"https://i.redd.it/bogus-for-testing/media-3.png"},"oversizedUrlBytes":20971543,"recordedUrlBytes":20971543,"externalImage":true}
+
+20 MB is 20971520 bytes. The data URL passed through was 20971543 bytes.
+RichTextBuilder.image accepted mediaUrl https://example.com/not-reddit.png.
+
+No upload to Reddit. The host was not asked.

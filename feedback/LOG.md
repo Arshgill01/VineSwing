@@ -78,6 +78,12 @@ The page's `cache()` call returned `testsub` twice and ran the loader once. `ttl
 
 Details: `feedback/lab/13-cache/README.md`.
 
+## 2026-11-25 17:32 UTC — Lab 14 media
+
+`permissions.media: true` parses. The documented image upload returns `media-1` and an `i.redd.it` URL. `type: 'video'` and `type: 'pdf'` also return `i.redd.it` URLs. A 20,971,543-byte data URL is stored. The page's cap is 20 MB. `RichTextBuilder.image` accepts `https://example.com/not-reddit.png`. Filed as F19. The host was not asked. Ratings unchanged. No upload to Reddit.
+
+Details: `feedback/lab/14-media/README.md`.
+
 ## Next step
 
-Lab 14. Media. Fetch the current media-uploads doc. Run the documented upload or display sample through the test harness. File a finding only if the sample throws, a URL that is not on Reddit is accepted as displayable media, or a stated size or type limit is not applied. No upload to Reddit. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 15. Payments config. Fetch the current payments add doc. Parse each documented products or `devvit.json` example with `parseAppConfigJson`. File a finding only if a documented example fails the schema, or the schema accepts a shape the page says is invalid. Do not create a product, do not call a payment API, and do not upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
