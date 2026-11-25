@@ -1,0 +1,29 @@
+# 2026-11-25 Node v22.23.5 npm 10.9.9
+
+@devvit/test@0.15.6 alone (/tmp/dt-b):
+  added 153 packages, audited 154, found 0 vulnerabilities
+  tree: @devvit/test > ioredis-mock@8.13.1, vitest@5.1.2
+  no redis-memory-server, no "Downloading Redis"
+
+vitest@5.1.2 alone: exit 0, 0 vulnerabilities
+vitest@4.1.10 alone: exit 1, twice, "Cannot read properties of null (reading 'edgesOut')"
+vitest@4.1.0 alone: exit 1, same error
+@devvit/test@0.15.6 + vitest@4.1.10: exit 1, same error
+@devvit/test@0.15.6 + vitest@5.1.2: exit 0, 0 vulnerabilities
+
+This lab (vitest 5.1.2): npm install exit 0, 0 vulnerabilities.
+vitest run, two processes, both exit 0:
+
+  ✓ the guide redis fixture is absent
+  ✓ post id stays null after header mutation, run 1
+  ✓ post id stays null after header mutation, run 2
+  ✓ txn.get before multi throws, run 1
+  ✓ txn.get before multi throws, run 2
+
+Discovery run (before assertions) also printed:
+  redisFixtureType: undefined
+  mocksRedisType: RedisMock
+  header keys without devvit-post
+  routeBefore and routeAfter: {"postId":null,"userId":"t2_breaklab","username":"breaklab"}
+  clientGet: "42"
+  txnGetError: Transaction <uuid> must call multi() before executing commands

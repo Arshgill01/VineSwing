@@ -22,6 +22,12 @@ Clean `npm install` of the three current templates on Node v22.23.5. All three w
 
 Details: `feedback/lab/02-template-install/README.md`. Ranked as F6.
 
+## 2026-11-25 16:30 UTC — Lab 03 `@devvit/test`
+
+`@devvit/test@0.15.6` installs with 0 advisories and `ioredis-mock`. No Redis download. The July native-build finding is fixed. The testing guide's `{ redis }` fixture is undefined. A Hono route keeps `postId: null` after `headers['devvit-post']` is set, while username and user id from the config show up. `txn.get` before `multi()` throws in the harness. Two vitest processes agreed. `vitest@4.1.0` crashes npm 10.9.9; that is an npm peer walk, and the guide's unpinned install gets vitest 5.1.2, which works.
+
+Details: `feedback/lab/03-devvit-test/README.md`. Ranked as F7 and F8.
+
 ## Next step
 
-Lab 03. Install `@devvit/test@0.15.6` and `vitest` in `feedback/lab/03-devvit-test/`. Confirm the install does not download Redis (the package now depends on `ioredis-mock`, not `redis-memory-server`). Add a Hono route that reads `context.postId` from `@devvit/web/server`. Run it twice: once with only `createDevvitTest({ username, userId })`, and once after setting the headers fixture's post header inside the test. `DevvitTestConfig` in 0.15.6 has no `postId`, and `devvitTest.js` still calls `Context(headers)` once at setup. Record whether `context.postId` stays undefined. Write the lab README, update FINDINGS.md and SURVEY-DRAFT.md, commit, and push.
+Lab 04. Build the smallest private app whose server route runs the Redis guide's `deductBalance` (`watch`, `txn.get`, parse, `multi`, `set`, `exec`) and also the harness-shaped order (`watch`, `multi`, `get`). Upload once with `devvit upload` to the account's playtest subreddit. Do not `devvit publish`. If upload requires a browser or an interactive code and `--copy-paste` cannot proceed headlessly, stop after the error, save the redacted log, and do not loop. Then record whether the hosted plugin returns a value, returns the client, or throws `must call multi()`. Update FINDINGS.md (F1's hosted result), SURVEY-DRAFT.md, commit, and push.

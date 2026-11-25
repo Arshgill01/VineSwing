@@ -41,7 +41,9 @@ This score is the pre-upload contract, not a hosted playtest. I have not uploade
 
 What I did judge is the path a new app hits before upload. The Redis transaction client cannot return a read. The three current starters disagree with the quickstart on Node and on Express versus Hono, and their READMEs invoke a script that npm says is missing. On Node 22, which those READMEs name, `npm install` warns that engines require Node >=24, then `test:types` and `build` succeed anyway. The same clean installs audit high: `tmp@0.0.33` and `isomorphic-git@1.33.1` through `@devvit/cli`, on the 0.15.4 template pin and on the global 0.15.6 CLI. `npm audit fix --force` offers `devvit@1.0.0` from 2022. Templates are pinned to 0.15.4 while the CLI here is 0.15.6, and 0.15.6 has no changelog entry. Those are the first things a developer copies.
 
-A 3 would fit if the documented balance example worked and the starter commands matched the repo. A 4 or 5 needs a local test harness that can run that example, plus a playtest loop I have not exercised yet.
+`@devvit/test@0.15.6` is better than it was in July: a clean install audits 0 vulnerabilities and uses `ioredis-mock` instead of downloading Redis. The testing guide's first sample still throws, because the `{ redis }` fixture is undefined (`mocks.redis` is the mock). `txn.get` before `multi()` throws `must call multi()` in that harness, which is a different failure from the production client returning itself. A Hono route sees the configured username and still sees `postId: null` after the test sets `devvit-post`.
+
+A 3 would fit if the documented balance example worked and the starter commands matched the repo. A 4 or 5 needs a harness that can run that example, plus a playtest loop I have not exercised yet.
 
 ## 7. Documentation (1–5)
 
@@ -75,7 +77,7 @@ This pass is a platform lab, not a shipped game. I would keep building on Devvit
 
 Redis is the right shape for this platform, and it is not sufficient as it behaves today.
 
-The blocking gap is transactions. The guide's read-check-write example does not observe the current value: `@devvit/redis@0.15.6` `TxClient.get`, `hGet`, and `mGet` return the client after calling the plugin. Shared-state apps need those reads to return the same types as the non-transaction client, at least before `multi()`.
+The blocking gap is transactions. The guide's read-check-write example does not observe the current value: `@devvit/redis@0.15.6` `TxClient.get`, `hGet`, and `mGet` return the client after calling the plugin. In `@devvit/test` the same call throws `must call multi() before executing commands`, so the harness does not reproduce production. Plain `set`/`get` does work in the harness, and the install no longer compiles Redis. Shared-state apps need transaction reads to return the same types as the non-transaction client, at least before `multi()`, in both places.
 
 The second gap is that the limits are not one story. Prose says 30 concurrent transaction blocks. The table says 20. Published storage is documented as 5 GB and unpublished as 100 MB, request size as 5 MB, throughput as 40,000 commands per second, and pipelining as unsupported. I have not measured those numbers yet. Please publish one table and the exact error string when a cap is hit, plus a way to read how many bytes an installation is using. Developers are already operating against a quota they cannot see from the client.
 
@@ -93,7 +95,7 @@ I do not need a second database. I need transaction reads that return values, on
 
 ## 16. What would get you most excited to start a new app?
 
-A transaction client whose `get` returns the stored string, a single page of limits with the real error text, and a starter whose README commands run on the Node version it names. Next to that, `@devvit/test` that can supply a post id to a real Hono route. The July harness could not. The 0.15.6 package no longer depends on `redis-memory-server`; I have not installed it yet, so that is a hope, not a result.
+A transaction client whose `get` returns the stored string, a single page of limits with the real error text, and a starter whose README commands run on the Node version it names. `@devvit/test@0.15.6` already installs cleanly on `ioredis-mock` (0 advisories, no Redis download). It still needs a `postId` config field and a `redis` fixture that matches the testing guide. I ran that guide's first sample. The fixture is undefined.
 
 ## 17. Anything else?
 
@@ -106,6 +108,6 @@ Please treat the July "name length is 16" and "changelog ends at 0.13.6" notes a
 - `devvit@0.15.6` (2026-11-23) has no entry on the current changelog, which stops at 0.15.4.
 - Clean installs of the current React, Phaser, and bare starters (and the global 0.15.6 CLI) still resolve `inquirer@9.1.4 > tmp@0.0.33` and `isomorphic-git@1.33.1`. Both are high advisories. The only `isomorphic-git` call I found is local `git.init`, not a checkout. `npm audit fix --force` points at `devvit@1.0.0` (2022-02-15).
 
-The install work is `feedback/lab/02-template-install`. Node 22.23.5 completed `npm install`, `test:types`, and `build` for all three templates after an engines warning.
+The install work is `feedback/lab/02-template-install`. Node 22.23.5 completed `npm install`, `test:types`, and `build` for all three templates after an engines warning. The harness work is `feedback/lab/03-devvit-test`: post id stays null, the guide's `redis` fixture is missing, and `txn.get` before `multi()` throws there.
 
 The highest-leverage patch is small: return the plugin value from transaction reads, and change the guide only if that is not the intended contract. Add a test that runs the published `deductBalance` snippet.

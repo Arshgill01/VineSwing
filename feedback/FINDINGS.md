@@ -9,11 +9,13 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | Rank | ID | One line | Severity | Status |
 | --- | --- | --- | --- | --- |
 | 1 | F1 | Transaction reads discard the value the guide tells you to parse | High | Confirmed |
-| 2 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
-| 3 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
-| 4 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 5 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 6 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
+| 3 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
+| 4 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
+| 5 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 6 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 7 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 8 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -101,13 +103,39 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: bump `inquirer` past 9.3.7 (July's targeted check used 9.3.8) and bump `isomorphic-git` past 1.38.5. Gate template CI on `npm audit --audit-level=high`. Stop suggesting `devvit@1.0.0` as the fix; that version number is a trap because it was published before 0.12.
 - Acceptance test: a clean install of the bare template and of `devvit@<current>` reports zero high advisories, `devvit --version` prints that current version, and `devvit init`'s local `git.init` still creates a repository.
 
+## F7 — Test config still cannot set a post id
+
+- Surface: `@devvit/test` against a real `@devvit/web` route that reads `context.postId`.
+- Severity: high for any test of a post-scoped handler. Playtest remains the only place those routes see a post.
+- Status: confirmed on 0.15.6. Same gap as July. Re-run twice.
+- Lab: [lab/03-devvit-test](lab/03-devvit-test/README.md).
+- Minimal repro: `createDevvitTest({ username: 'breaklab', userId: 't2_breaklab' })`, request a Hono route that returns `context.postId`, then set `headers['devvit-post'] = 't3_breaklab'` and request it again.
+- Expected: the route sees `t3_breaklab`, because `Context()` already maps `Header.Post` onto `postId` when the header exists at construction.
+- Actual: both responses are `{ postId: null, userId: "t2_breaklab", username: "breaklab" }`. `DevvitTestConfig` has username, user id, subreddit, settings, and internal `appConfig` only. `setup()` calls `Context(headers)` before the test body, so a later write to the headers fixture is copied too late.
+- Impact: post-scoped saves, comments, and forms cannot be integration-tested through the public harness. User and subreddit context do work.
+- Suggested fix: add `postId` (and comment id / loid) to `DevvitTestConfig`, write them onto the headers object, and call `Context(headers)` after that. A one-line fixture mutation is not enough.
+- Acceptance test: the Hono route above returns `postId: "t3_breaklab"` when the config includes that id. Omitting it still yields null.
+
+## F8 — The testing guide's first Redis sample does not run
+
+- Surface: `@devvit/test` Redis, which the testing guide presents as a working fixture.
+- Severity: high. The first sample throws. The transaction sample the Redis guide teaches cannot be run here either, and it fails differently from production.
+- Status: confirmed. Two vitest processes, two in-process repeats of each check.
+- Lab: [lab/03-devvit-test](lab/03-devvit-test/README.md).
+- Minimal repro: install `@devvit/test@0.15.6` with the vitest it pulls (`5.1.2`). Run `test('...', async ({ redis }) => { await redis.set('my-key', 'hello world') })` as the guide shows. Separately, `await redis.set('bal','42'); const txn = await redis.watch('bal'); await txn.get('bal')`.
+- Expected: the fixture `set` stores the value. `txn.get` returns `"42"`.
+- Actual: the `{ redis }` fixture is `undefined` (`mocks.redis` is the `RedisMock`). Calling `.set` on it throws. The imported `@devvit/redis` client can `set`/`get` and returns `"42"`. `txn.get` before `multi()` rejects with `must call multi() before executing commands` because the mock's `_queueOrRun` refuses commands until `multiStarted`. Lab 01 showed the production client does not throw there: it calls the plugin and returns itself. A test that passes against this mock does not describe production, and the documented test does not run.
+- Impact: every developer who copies the testing guide's first Redis example gets a crash. Every developer who then copies the Redis guide's balance example cannot observe the balance in the harness, and would compute `NaN` against the production client.
+- Suggested fix: pass a client with `set`/`get`/`watch` as the `redis` fixture the guide names. Before `multi()`, return the stored value from transaction reads in both the client and the mock. Add the guide sample as a CI test.
+- Acceptance test: the guide's `redis.set` / `redis.get` example passes under `createDevvitTest()`. After `set('bal','42')`, `await (await redis.watch('bal')).get('bal')` equals `"42"` in the harness and against the production client.
+
 ## Fixed since the July 2026 report
 
 - App name length. The configuration page and the schema both say 3–20. Length 20 parses. Length 21 fails with `name does not meet maximum length of 20`. Do not resubmit the 16-vs-20 finding.
 - `devvit build` is no longer recommended. The command is still absent (`Command build not found`), and so is `devvit validate`. The page now says playtest, upload, and publish validate the config. Those commands can upload. A local non-mutating validator is still missing; it is not listed as its own finding until we hit a bad config that is expensive to discover.
 
-## Not yet findings
+- `@devvit/test@0.15.6` no longer downloads or vendors Redis. A clean install audits 0 vulnerabilities and uses `ioredis-mock`. Do not resubmit the July native-build or `redis-memory-server` audit findings. `vitest@4.1.0` (the package's own devDependency) and `vitest@4.1.10` crash npm 10.9.9 with `edgesOut` in a clean directory. `vitest@5.1.2`, which the `vitest: "*"` peer installs, does not. That crash is npm's peer walk, not a Devvit runtime failure. The testing guide does not pin 4.1.10.
 
-- `@devvit/test@0.15.6` no longer depends on `redis-memory-server` (it depends on `ioredis-mock`). `DevvitTestConfig` still has no `postId`, and setup still calls `Context(headers)` once. Install and a route-level check are lab 03.
+## Not yet findings
 - Docs say unpublished Redis installs cap at 100 MB and published installs at 5 GB. A separate quota notice in the November support export cited 7 GB. Not reproduced here, and the raw message is not part of this repo.
 - Hosted playtest, log streaming, scheduler, and realtime are untested. No logged-in browser session is available for iframe checks.
