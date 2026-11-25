@@ -33,6 +33,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 23 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
 | 24 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 | 25 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 26 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -367,6 +368,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a game that copies the sample can still change today's streak from a post that is already a day old, for up to two extra hours.
 - Suggested fix: divide by `1000 * 60 * 60 * 24`.
 - Acceptance test: a 25-hour-old post produces a value greater than 1 and is skipped. A 23-hour-old post and a 24-hour-old post are not skipped. A post one millisecond older than 24 hours is skipped.
+
+## F26 — `showToast` treats every appearance other than `success` as neutral
+
+- Surface: `showToast` from `@devvit/web/client`. Apps use it to confirm a save or show a failure.
+- Severity: moderate. The documented string and success object are emitted. `error` and `warning` are emitted too, as neutral.
+- Status: confirmed, twice, with `parent.postMessage` stubbed. No browser was opened. A search of the 2026-11-25 Discord export for `showToast(` found no thread. The host did not render a toast.
+- Lab: [lab/24-toasts](lab/24-toasts/README.md).
+- Minimal repro: call `showToast({ text: 'Saved', appearance: 'error' })` where `parent.postMessage` records the effect.
+- Expected: the documented string and the success object are emitted. `appearance: 'neutral'` is neutral. `appearance: 'error'` and `appearance: 'warning'` throw, and the error names `neutral` or `success`.
+- Actual: the string `'Operation completed successfully!'` is emitted with `text` and no appearance field. `appearance: 'success'` is emitted as `1` (`SUCCESS`). `appearance: 'neutral'`, `'error'`, and `'warning'` are all emitted as `0` (`NEUTRAL`). The client uses `appearance === 'success' ? 1 : 0`.
+- Impact: a typo or an unsupported appearance still shows a gray toast. The caller gets no error telling them the only styles are neutral and success.
+- Suggested fix: accept only `neutral` and `success`. Reject any other appearance, and name those two values in the error.
+- Acceptance test: the documented string and success object are still emitted. `showToast({ text: 'Saved', appearance: 'error' })` throws an error that includes `success`. `appearance: 'neutral'` still emits neutral.
 
 ## Fixed since the July 2026 report
 

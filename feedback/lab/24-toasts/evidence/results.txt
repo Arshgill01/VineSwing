@@ -1,0 +1,14 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/client/toasts.md
+Client: @devvit/client showToast. parent.postMessage was stubbed. No browser was opened.
+Appearance numbers: 0 is NEUTRAL, 1 is SUCCESS.
+
+Two processes. Output identical.
+
+OK string {"text":"Operation completed successfully!"} newMessage=true
+OK success-object {"text":"Data saved successfully!","appearance":1} newMessage=true
+OK processed {"text":"Your data has been processed!","appearance":1} newMessage=true
+OK error-string {"text":"Something went wrong. Please try again."} newMessage=true
+OK neutral {"text":"Saved","appearance":0} newMessage=true
+OK error-appearance {"text":"Saved","appearance":0} newMessage=true
+OK warning-appearance {"text":"Saved","appearance":0} newMessage=true

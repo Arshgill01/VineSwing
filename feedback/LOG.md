@@ -138,6 +138,12 @@ The adding-streaks expression divides age by `1000 * 60 * 60 * 26` and skips the
 
 Details: `feedback/lab/23-streak-day/README.md`.
 
+## 2026-11-25 19:16 UTC — Lab 24 toasts
+
+The documented string and success object are emitted. `appearance: 'success'` is `1`. `appearance: 'neutral'`, `'error'`, and `'warning'` are all `0`. The client uses `appearance === 'success' ? 1 : 0`. Filed as F26. The host did not render a toast. Ratings unchanged. No browser was opened.
+
+Details: `feedback/lab/24-toasts/README.md`.
+
 ## Next step
 
-Lab 24. Toasts. Fetch the current toasts doc. Call `showToast` with the documented string and the documented object. File a finding only if a documented call throws, or an appearance other than `neutral` or `success` is accepted. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 25. Blob path length. Fetch the current blob-storage doc. Inspect the published blob client for the stated 900-byte object path limit and for the rule that a caller-supplied Bucket is overridden. File a finding only if a path longer than 900 bytes is accepted, or a supplied Bucket is left unchanged. Do not upload an object. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
