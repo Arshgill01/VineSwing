@@ -24,10 +24,11 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 14 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
 | 15 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
 | 16 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 17 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 18 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 19 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 20 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 17 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 18 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 19 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 20 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 21 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -297,6 +298,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: copying the payments block into `devvit.json` fails before any product check. A product that violates the published length, metadata, uniqueness, and PNG rules still passes the schema a developer runs locally. The rejection, if it happens, waits until review.
 - Suggested fix: publish the `devvit.json` sample as JSON, with no comment. Set description `maxLength` to 149 and display name `maxLength` to 49. Reject a metadata key or value outside 30 characters, outside `[A-Za-z0-9-]`, or starting with `devvit-`. Reject a repeated sku. Require `description`, or mark it optional on the page. Reject an icon path that does not end in `.png`. Keep the gold enum and the 10-key cap, which already match the page.
 - Acceptance test: the uncommented product example still parses. `parseAppConfig` of the published sample does not throw a JSON syntax error. A 150-character description fails with an error that includes `150`. Metadata key `devvit-flag` fails and the error names that prefix. A second product with the same sku fails. `products/extra_life_icon.jpg` fails. Price 10 still fails.
+
+## F21 — Text fallback does not enforce the 40,000-character cap
+
+- Surface: `submitCustomPost` and `post.setTextFallback`. Custom posts use this text for old Reddit, search, and moderation.
+- Severity: moderate. The documented text, markdown, and rich-text shapes do produce a fallback string. A string longer than the page's cap is forwarded anyway.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6` `getCustomPostRichTextFallback`, the function both methods pass through immediately before the plugin call. The plugin was not called. A support thread already reports `setTextFallback` failing once with a dependency error and then accepting the same body, including a 20,000-character probe. That host failure was not re-run.
+- Lab: [lab/18-text-fallback](lab/18-text-fallback/README.md).
+- Minimal repro: call `getCustomPostRichTextFallback({ text: 'a'.repeat(40001) })`.
+- Expected: 40,000 characters is returned. 40,001 characters throws, and the error includes `40000`. The page's text and markdown strings are returned. The rich-text sample builds. Both permissions samples parse.
+- Actual: 40,000 and 40,001 characters are both returned. `submitCustomPost` and `setTextFallback` copy that string into the plugin request and do not measure it. The text and markdown samples are returned unchanged. The rich-text sample builds 187 characters and includes the heading. Its published import line only imports `reddit`, while the block uses `RichTextBuilder`. `@devvit/web/server` does export `RichTextBuilder`. `permissions.reddit: true` and `asUser: ["SUBMIT_POST"]` both parse. The hydrated `asUser` value is `[1]`, the proto value of `SUBMIT_POST`.
+- Impact: a local check cannot tell a developer that the fallback is over the stated cap. Old-Reddit and indexing consumers are the ones that hit the limit, if the host enforces it.
+- Suggested fix: reject a text fallback, and a built rich-text fallback, longer than 40,000 characters, and include `40000` in the error. Add `RichTextBuilder` to the rich-text sample's import.
+- Acceptance test: a 40,000-character string is still returned. A 40,001-character string throws an error that includes `40000`. The page's text, markdown, and rich-text shapes still produce a fallback string. The rich-text sample imports `RichTextBuilder`.
 
 ## Fixed since the July 2026 report
 

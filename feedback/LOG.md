@@ -102,6 +102,12 @@ Details: `feedback/lab/16-reddit-read/README.md`.
 
 Details: `feedback/lab/17-search-posts/README.md`.
 
+## 2026-11-25 18:04 UTC — Lab 18 text fallback
+
+The text, markdown, and rich-text shapes all produce a fallback string. A 40,000-character string and a 40,001-character string are both returned. `submitCustomPost` and `setTextFallback` pass that string to the plugin with no length check. The plugin was not called. Both permissions samples parse. Filed as F21. Ratings unchanged. No post was submitted.
+
+Details: `feedback/lab/18-text-fallback/README.md`.
+
 ## Next step
 
-Lab 18. Text fallback. Fetch the current text-fallback doc. Parse the documented `permissions` samples. Inspect `submitCustomPost` and `setTextFallback` for the documented text, markdown, and rich-text shapes and for the stated 40,000-character cap. File a finding only if a documented permissions sample fails the schema, a documented fallback shape throws before a plugin call, or the client accepts a fallback longer than 40,000 characters. Do not submit a post and do not call the plugin. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 19. External endpoints. Fetch the current external-endpoints doc. Parse each documented `devvit.json` example with `parseAppConfigJson`. File a finding only if a documented example fails the schema, or the schema accepts a shape the page says is invalid. Do not call an external endpoint and do not upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

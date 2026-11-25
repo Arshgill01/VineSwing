@@ -1,0 +1,17 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/text_fallback.md
+Client: @devvit/reddit@0.15.6 getCustomPostRichTextFallback. submitCustomPost and setTextFallback pass that string to the plugin with no length check. The plugin was not called.
+
+Two processes. Output identical.
+
+OK reddit-true {"enable":true,"scope":"user","asUser":[]}
+OK as-user-submit-post {"enable":true,"scope":"user","asUser":[1]}
+OK text-shape chars=72
+OK markdown-shape chars=92
+OK richtext-shape {"chars":187,"hasHeading":true}
+OK text-40000 chars=40000
+OK text-40001 chars=40001
+
+asUser [1] is the proto value of SUBMIT_POST. The permissions samples parse.
+
+No post was submitted.
