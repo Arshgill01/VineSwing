@@ -28,6 +28,12 @@ Details: `feedback/lab/02-template-install/README.md`. Ranked as F6.
 
 Details: `feedback/lab/03-devvit-test/README.md`. Ranked as F7 and F8.
 
+## 2026-11-25 16:40 UTC — Lab 04 cron schema, and the upload boundary
+
+`parseAppConfigJson` accepts `cron: "not a cron"` and `cron: ""`. It rejects `/api/...` endpoints with a subschema message that does not mention `/internal/`. Strict tsc rejects the Redis guide's `Number.parseInt(await txn.get(...))` because the value is `TxClientLike`. Recorded as F9, and added to F1.
+
+Did not upload. `devvit list apps` shows `fallstack`, `ReviewLock`, and `modmirror`. Those stay untouched. `devvit new` without a portal code waits on a browser redirect to the creation wizard. This VM has no logged-in Reddit browser, so a new playtest app cannot be created tonight. `devvit create` is a hidden command and is not a headless app creator.
+
 ## Next step
 
-Lab 04. Build the smallest private app whose server route runs the Redis guide's `deductBalance` (`watch`, `txn.get`, parse, `multi`, `set`, `exec`) and also the harness-shaped order (`watch`, `multi`, `get`). Upload once with `devvit upload` to the account's playtest subreddit. Do not `devvit publish`. If upload requires a browser or an interactive code and `--copy-paste` cannot proceed headlessly, stop after the error, save the redacted log, and do not loop. Then record whether the hosted plugin returns a value, returns the client, or throws `must call multi()`. Update FINDINGS.md (F1's hosted result), SURVEY-DRAFT.md, commit, and push.
+Lab 05. Stay local. In `feedback/lab/03-devvit-test`, call `@devvit/scheduler` `runJob` through `createDevvitTest` twice: once with a cron task that has a valid schedule, once with the garbage cron the schema accepts. Record whether the harness lists the job, runs it, or throws, and compare that to the testing guide's "time does not advance" note. Do not upload. Do not call `devvit new`. Write the lab README, update FINDINGS only if the result is a new platform defect, refresh SURVEY-DRAFT if a rating changes, commit, and push.

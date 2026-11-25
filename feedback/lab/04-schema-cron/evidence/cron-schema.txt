@@ -1,0 +1,7 @@
+OK valid-five-part
+OK valid-six-part
+OK garbage-cron
+OK empty-cron
+FAIL endpoint-not-internal
+scheduler.tasks.bad is not exactly one from [subschema 0],[subschema 1],<#/$defs/InternalEndpoint>
+OK endpoint-only

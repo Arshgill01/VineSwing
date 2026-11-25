@@ -16,6 +16,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 6 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
 | 7 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
 | 8 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 9 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -25,7 +26,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Lab: [lab/01-contract-recheck](lab/01-contract-recheck/README.md). Raw runs: [txn-get-repro.txt](lab/01-contract-recheck/evidence/txn-get-repro.txt).
 - Minimal repro: install `@devvit/redis@0.15.6`, construct `TxClient` with a plugin whose `Get` returns `{ value: "42" }`, call `txn.get(key)`, then `Number.parseInt` the result the way the [Redis guide](https://developers.reddit.com/docs/capabilities/server/redis) balance example does. Repeat once. Both runs return the client object, and the parse is `NaN`. `hGet` and `mGet` do the same. The published `get` is `await plugin.Get(...); return this`. The declaration says `get(key: string): Promise<this>` on `TxClient` and `Promise<string | undefined>` on `RedisClient`. The same `Promise<this>` pattern covers the other transaction reads (`hGet`, `mGet`, `zScore`, `zRange`, `hGetAll`, and the rest of `TxClient` in `RedisClient.d.ts`).
 - Expected: `await txn.get(key)` is the current string, so a balance of `"42"` parses as `42`.
-- Actual: the RPC runs, the response is ignored, and the caller receives the transaction client. `Number.parseInt` of that object is `NaN`.
+- Actual: the RPC runs, the response is ignored, and the caller receives the transaction client. `Number.parseInt` of that object is `NaN`. Strict `tsc` on the guide's parse line reports `Argument of type 'TxClientLike' is not assignable to parameter of type 'string'` ([lab 04 typecheck](lab/04-schema-cron/evidence/deduct-typecheck.txt)).
 - Impact: the official read-check-write example cannot be copied into a working app. Every game that spends points, claims a unique reward, or enforces one action per user is aimed at this API.
 - Suggested fix: before `multi()`, return the decoded plugin value from transaction reads, using the same shapes as `RedisClient`. If reads are only meant to arrive via `exec()`, change the return type so the example cannot typecheck, and show the supported pattern in the guide. Do not leave a guide that parses the client object.
 - Acceptance test: with a fake or local plugin that stores `user:1:balance = "42"`, the guide's `deductBalance` snippet typechecks, observes `42`, and after a successful `exec` the stored balance is `"32"` for a cost of `10`. A second call with cost `50` returns false and leaves `"42"` in place. `hGet` and `mGet` return their values too.
@@ -128,6 +129,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: every developer who copies the testing guide's first Redis example gets a crash. Every developer who then copies the Redis guide's balance example cannot observe the balance in the harness, and would compute `NaN` against the production client.
 - Suggested fix: pass a client with `set`/`get`/`watch` as the `redis` fixture the guide names. Before `multi()`, return the stored value from transaction reads in both the client and the mock. Add the guide sample as a CI test.
 - Acceptance test: the guide's `redis.set` / `redis.get` example passes under `createDevvitTest()`. After `set('bal','42')`, `await (await redis.watch('bal')).get('bal')` equals `"42"` in the harness and against the production client.
+
+## F9 — A cron schedule is any string
+
+- Surface: `scheduler.tasks.*.cron` in `devvit.json`, which scheduled games rely on.
+- Severity: moderate. A bad schedule is not rejected before upload. This pass did not upload, so it does not show whether the host later drops the task.
+- Status: confirmed against the schema in CLI 0.15.6.
+- Lab: [lab/04-schema-cron](lab/04-schema-cron/README.md).
+- Minimal repro: `parseAppConfigJson` with `scheduler.tasks.bad = { endpoint: '/internal/cron/bad', cron: 'not a cron' }` and again with `cron: ''`.
+- Expected: the schema rejects values that are not five- or six-field cron. The configuration page says the CLI validates against this schema before upload.
+- Actual: both parse. `0 * * * *` and `*/30 * * * * *` also parse. `CronSchedule` has examples and no pattern. Nothing else in the CLI dist parses cron. An endpoint of `/api/cron/bad` does fail, and the message is `not exactly one from [subschema 0],[subschema 1],<#/$defs/InternalEndpoint>` rather than the `/internal/` rule.
+- Impact: a typo in a daily cleanup or economy tick is invisible at the only local validation step. The developer finds out after upload, if at all.
+- Suggested fix: give `CronSchedule` a pattern (or a small parser) for five- and six-field cron, and make oneOf failures name the field rule that failed.
+- Acceptance test: `cron: 'not a cron'` and `cron: ''` fail validation with a message that includes the task name and `cron`. `0 * * * *` and `*/30 * * * * *` still pass.
 
 ## Fixed since the July 2026 report
 

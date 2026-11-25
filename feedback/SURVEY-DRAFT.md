@@ -53,7 +53,7 @@ A 3 would fit if the documented balance example worked and the starter commands 
 
 The configuration reference is in better shape than it was in July: name length matches the schema (3–20), and the nonexistent `devvit build` instruction is gone. The schema itself rejects bad config with a specific message (`additional property "menuActions"`, `maximum length of 20`).
 
-The Redis guide is not safe to copy. It parses `txn.get` as a string, the client returns `TxClient`, and the same page lists the transaction cap as both 30 and 20. Its menu sample uses `menuActions`, which the CLI schema rejects. The quickstart still says Express. Starter READMEs describe Node 22 and `npm run type-check`. The changelog a developer opens for "what changed in latest" ends at 0.15.4.
+The schema also accepts `cron: "not a cron"` and an empty cron string. An endpoint that is not under `/internal/` fails, and the error names subschemas instead of the pattern. The Redis guide is not safe to copy. It parses `txn.get` as a string, the client returns `TxClient`, and the same page lists the transaction cap as both 30 and 20. Its menu sample uses `menuActions`, which the CLI schema rejects. The quickstart still says Express. Starter READMEs describe Node 22 and `npm run type-check`. The changelog a developer opens for "what changed in latest" ends at 0.15.4.
 
 That is a 2 because the highest-traffic correctness example is wrong, not because the docs are empty. Contract-testing the guide samples, README scripts, and changelog headings against the published packages would catch every item above.
 
