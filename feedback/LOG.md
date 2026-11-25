@@ -150,6 +150,12 @@ A caller-supplied Bucket is replaced with the stubbed installation bucket. `note
 
 Details: `feedback/lab/25-blob/README.md`.
 
+## 2026-11-25 19:37 UTC — Lab 26 user actions
+
+The documented `asUser` strings parse as `[1, 2, 3]`. `submitCustomPost({ runAs: 'USER' })` reaches the stubbed plugin with `runAs` 1. The pre-stated bar, rejected permissions or a dropped `runAs`, was not met. The schema description still says those values are not in use and tells you to set `scope` to `user`. `scope` already defaults to `user`, and an empty `asUser` list throws before the plugin. Filed as F28 because that description points developers away from the permission the client requires. The host was not called. No post was submitted. Ratings unchanged.
+
+Details: `feedback/lab/26-user-actions/README.md`.
+
 ## Next step
 
-Lab 26. User actions. Fetch the current user-actions doc. Parse the documented `permissions.reddit.asUser` list. Inspect `submitCustomPost` for `runAs: 'USER'` and for `userGeneratedContent`. File a finding only if the documented permission values are rejected, or `runAs: 'USER'` is dropped before the plugin call. Do not submit a post or comment. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 27. Forms. Fetch the current forms doc. Call `showForm` with the first documented form. File a finding only if that call throws, or a field marked `required: true` is omitted from the effect. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

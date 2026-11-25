@@ -1,0 +1,12 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/userActions.md
+Schema: config-file.v1.json asUser description, CLI 0.15.6.
+Client: submitCustomPost. The user-actions plugin was stubbed and returned no post id. No post was submitted.
+
+Two processes. Output identical.
+
+SCHEMA APIs to execute from the user account instead of the app account (`name`). These are not currently in use, please set scope to "user" instead to submit posts or comments as the user.
+OK asUser [1,2,3] scope=user
+RESULT documented calls=[{"runAs":1,"title":"Post Title","sr":"testsub","text":"Hello there! This is a new post from the user's account"}] post submission failed: 
+RESULT no-content calls=[] userGeneratedContent must be set when `runAs` is `USER`
+RESULT scope-only calls=[] To call this API with 'runAs: "USER"', set 'permissions.reddit.asUser: [ "SUBMIT_POST" ]' in your devvit.json file.

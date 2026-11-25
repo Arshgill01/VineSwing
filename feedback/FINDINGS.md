@@ -32,9 +32,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 22 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
 | 23 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
 | 24 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 25 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 26 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 27 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 25 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 26 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 27 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 28 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -395,6 +396,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a path over the published 900-byte limit is handed to S3 with the install prefix added. The caller gets no error that names the limit. This run does not show whether S3 would reject the key.
 - Suggested fix: after prefixing, reject a Key or Prefix whose UTF-8 byte length is greater than 900, and include `900` in the error. Keep replacing Bucket.
 - Acceptance test: a 901-byte key throws an error that includes `900`. `notes/today.txt` is still prefixed. A caller-supplied Bucket is still replaced with the installation bucket.
+
+## F28 — The config schema says `asUser` is unused, and `submitCustomPost` requires it
+
+- Surface: `permissions.reddit.asUser` and `reddit.submitCustomPost({ runAs: 'USER' })`. Games use this to create a post on the player's account.
+- Severity: moderate. The documented permission list parses, and `runAs: 'USER'` is forwarded. The schema tells you not to set that list.
+- Status: confirmed, twice. The user-actions plugin was stubbed. No post was submitted. Support threads already show the client error that asks for `asUser`, and separate host denials after that permission is set. Those host denials were not re-run. A search of the 2026-11-25 Discord export for the schema sentence found no thread.
+- Lab: [lab/26-user-actions](lab/26-user-actions/README.md).
+- Minimal repro: `parseAppConfigJson` on `permissions.reddit.asUser` set to `SUBMIT_POST`, `SUBMIT_COMMENT`, and `SUBSCRIBE_TO_SUBREDDIT`. Then call `submitCustomPost` with `runAs: 'USER'` and the documented `userGeneratedContent` while `getPermissions()` returns no `asUser` scopes.
+- Expected: the three strings parse. The schema description names them as the way to enable a user post. The documented call reaches the plugin with `runAs` set to the user. An empty scope list throws an error that includes `SUBMIT_POST`.
+- Actual: the three strings parse as `[1, 2, 3]`, and `scope` defaults to `user`. The schema description says the values are not currently in use and tells you to set `scope` to `user` instead. With `SUBMIT_POST` granted, the documented call reaches the plugin with `runAs` 1, the title, the subreddit, and the documented text. The stub returned no post id, so the client then threw `post submission failed`. With no `asUser` scope, the same call throws before the plugin: set `permissions.reddit.asUser` to `SUBMIT_POST`. Omitting `userGeneratedContent` also throws before the plugin.
+- Impact: a developer who follows the schema, which the configuration page treats as authoritative, leaves `asUser` unset. The documented user post then throws, and the error tells them to set the field the schema said was unused.
+- Suggested fix: change the `asUser` description so it names `SUBMIT_POST`, `SUBMIT_COMMENT`, and `SUBSCRIBE_TO_SUBREDDIT` as the values that enable `runAs: 'USER'`. Do not tell the reader to use `scope` instead.
+- Acceptance test: the documented list still parses as those three scopes. `submitCustomPost` with `runAs: 'USER'` and `userGeneratedContent` still sends `runAs` 1. The `asUser` description no longer says the field is unused. A call with no `asUser` scope still throws an error that includes `SUBMIT_POST`.
 
 ## Fixed since the July 2026 report
 
