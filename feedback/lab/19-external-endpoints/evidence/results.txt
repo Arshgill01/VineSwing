@@ -1,0 +1,22 @@
+Retrieved 2026-11-25.
+Doc: https://developers.reddit.com/docs/capabilities/server/external-endpoints.md
+Parser: CLI 0.15.6 parseAppConfigJson.
+Scope numbers: 1 is SCOPE_INSTALL, 2 is SCOPE_GLOBAL.
+
+Two schema processes. Output identical.
+
+FAIL literal-snippet Unexpected non-whitespace character after JSON at position 9 (line 1 column 10)
+OK documented-example onCommentProcessed:/external/on/comment/processed:scopes=[1] onImageGenerated:/external/on/image/generated:scopes=[2]
+FAIL endpoint-not-external server.externalEndpoints.onCommentProcessed.endpoint does not match pattern "^/external/.+"
+FAIL scope-callback server.externalEndpoints.onCommentProcessed.scopes[0] is not one of enum values: install,global
+OK empty-scopes onCommentProcessed:/external/on/comment/processed:scopes=[]
+OK both-scopes onImageGenerated:/external/on/image/generated:scopes=[1,2]
+OK omitted-scopes onCommentProcessed:/external/on/comment/processed:scopes=[1]
+FAIL name-with-space server.externalEndpoints is not allowed to have the additional property "on comment"
+FAIL external-root-only server.externalEndpoints.onCommentProcessed.endpoint does not match pattern "^/external/.+"
+
+Two error-path processes. Output identical.
+
+ReferenceError msg is not defined
+
+The page contains msg.text three times and never declares msg. The response variable in each sample is rsp. No request was sent.

@@ -29,6 +29,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 19 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
 | 20 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
 | 21 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 22 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -311,6 +312,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a local check cannot tell a developer that the fallback is over the stated cap. Old-Reddit and indexing consumers are the ones that hit the limit, if the host enforces it.
 - Suggested fix: reject a text fallback, and a built rich-text fallback, longer than 40,000 characters, and include `40000` in the error. Add `RichTextBuilder` to the rich-text sample's import.
 - Acceptance test: a 40,000-character string is still returned. A 40,001-character string throws an error that includes `40000`. The page's text, markdown, and rich-text shapes still produce a fallback string. The rich-text sample imports `RichTextBuilder`.
+
+## F22 — External-endpoint error samples call `msg.text()` on an undeclared variable
+
+- Surface: the external-endpoints page's three `fetch` samples. Apps that send work to another service copy the failure branch.
+- Severity: moderate. The success path does not use `msg`. The failure path throws `ReferenceError` and hides the HTTP status.
+- Status: confirmed, twice, by running the published failure branch. No request was sent. A search of the 2026-11-25 Discord export for `getCallbackUrl`, `external.devvit.net`, and `msg.text()` found no report of this sample. The documented `externalEndpoints` object parses. Paths outside `/external/` and a scope of `callback` are rejected.
+- Lab: [lab/19-external-endpoints](lab/19-external-endpoints/README.md).
+- Minimal repro: with `const rsp = { ok: false, status: 500, statusText: 'bad' }`, run `const text = await msg.text().catch(() => '')`.
+- Expected: the sample reads `rsp` and throws an error that includes the status code and the body.
+- Actual: all three samples declare `rsp` and then call `msg.text()`. `msg` is not defined. The evaluation throws `ReferenceError: msg is not defined` before `.catch` runs.
+- Impact: a failed callback or managed-token call surfaces as a missing variable. The status and body the sample was written to report are never read.
+- Suggested fix: change each `msg.text()` to `rsp.text()`.
+- Acceptance test: when `rsp.ok` is false, the sample throws an error whose message includes `500` and does not throw `ReferenceError`.
 
 ## Fixed since the July 2026 report
 

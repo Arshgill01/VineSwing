@@ -108,6 +108,12 @@ The text, markdown, and rich-text shapes all produce a fallback string. A 40,000
 
 Details: `feedback/lab/18-text-fallback/README.md`.
 
+## 2026-11-25 18:17 UTC — Lab 19 external endpoints
+
+The documented `externalEndpoints` object parses. `onCommentProcessed` hydrates to install and `onImageGenerated` hydrates to global. A path outside `/external/`, scope `callback`, a spaced name, and `/external/` with no path are rejected. An explicit empty `scopes` list parses; the page does not forbid it, so that was not filed. All three fetch samples call `msg.text()` when the response variable is `rsp`. Both runs throw `ReferenceError: msg is not defined`. Filed as F22. Ratings unchanged. No request was sent.
+
+Details: `feedback/lab/19-external-endpoints/README.md`.
+
 ## Next step
 
-Lab 19. External endpoints. Fetch the current external-endpoints doc. Parse each documented `devvit.json` example with `parseAppConfigJson`. File a finding only if a documented example fails the schema, or the schema accepts a shape the page says is invalid. Do not call an external endpoint and do not upload. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 20. Wiki reads. Fetch the current wiki doc and the testing guide's wiki row. Run one documented read through the test harness. File a finding only if the call throws for a reason other than the guide's "not yet supported" error, or the returned page is missing a field the doc says is present. If the throw is the harness error and the guide already says wiki is unimplemented, record that and do not file. Do not create, edit, or delete a wiki page. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
