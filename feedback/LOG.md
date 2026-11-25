@@ -34,6 +34,10 @@ Details: `feedback/lab/03-devvit-test/README.md`. Ranked as F7 and F8.
 
 Did not upload. `devvit list apps` shows `fallstack`, `ReviewLock`, and `modmirror`. Those stay untouched. `devvit new` without a portal code waits on a browser redirect to the creation wizard. This VM has no logged-in Reddit browser, so a new playtest app cannot be created tonight. `devvit create` is a hidden command and is not a headless app creator.
 
+## 2026-11-25 16:45 UTC — Lab 05 scheduler harness
+
+`scheduler.runJob` stores `not a cron` and `""` and lists them. A valid cron is listed and not executed. The testing guide already says time does not advance, so this is not a new finding. It does mean the harness will not catch F9.
+
 ## Next step
 
-Lab 05. Stay local. In `feedback/lab/03-devvit-test`, call `@devvit/scheduler` `runJob` through `createDevvitTest` twice: once with a cron task that has a valid schedule, once with the garbage cron the schema accepts. Record whether the harness lists the job, runs it, or throws, and compare that to the testing guide's "time does not advance" note. Do not upload. Do not call `devvit new`. Write the lab README, update FINDINGS only if the result is a new platform defect, refresh SURVEY-DRAFT if a rating changes, commit, and push.
+Lab 06. In the `@devvit/test` harness, call `redis.expire` and `redis.set` with TTL edge values: `0`, `-1`, `1`, and a `Date` already in the past (the production `set` implementation clamps sub-second expirations to 1 second). Run each case twice. Record the stored TTL via `expireTime` or a follow-up `get`. Write `feedback/lab/06-redis-ttl/`. Add a finding only if the client and the mock disagree, or if a documented TTL is silently changed. Do not upload. Commit and push.

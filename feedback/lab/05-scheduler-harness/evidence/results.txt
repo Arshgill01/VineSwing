@@ -1,0 +1,8 @@
+vitest 5.1.2, @devvit/test 0.15.6, two processes, both exit 0.
+
+✓ garbage cron is stored, run 1
+✓ garbage cron is stored, run 2
+✓ empty cron is stored
+✓ valid cron is listed and not invoked
+
+Not filed as its own finding. The testing guide already says jobs are listed and time does not advance. Strengthens F9: the test harness also stores "not a cron" and "".
