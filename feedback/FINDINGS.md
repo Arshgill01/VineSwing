@@ -12,11 +12,13 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
 | 3 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
 | 4 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
-| 5 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
-| 6 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 7 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 8 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 9 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 5 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
+| 6 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 7 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 8 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 9 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 10 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 11 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -142,6 +144,32 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a typo in a daily cleanup or economy tick is invisible at the only local validation step. The developer finds out after upload, if at all.
 - Suggested fix: give `CronSchedule` a pattern (or a small parser) for five- and six-field cron, and make oneOf failures name the field rule that failed.
 - Acceptance test: `cron: 'not a cron'` and `cron: ''` fail validation with a message that includes the task name and `cron`. `0 * * * *` and `*/30 * * * * *` still pass.
+
+## F10 — A past expiration Date becomes a 1-second TTL
+
+- Surface: `redis.set(key, value, { expiration: Date })`.
+- Severity: moderate. Data the caller tried to expire in the past stays readable. No error.
+- Status: confirmed, twice, on `@devvit/redis@0.15.6` through the test harness. The rewrite happens in the client before the plugin call, so the host receives 1 second too.
+- Lab: [lab/06-redis-ttl](lab/06-redis-ttl/README.md).
+- Minimal repro: `redis.set(key, 'v', { expiration: new Date(Date.now() - 10_000) })`, then `get` and `expireTime`.
+- Expected: the key is already expired, so `get` is empty, or the call throws.
+- Actual: `get` returns `"v"`. `expireTime` is about one second in the future. `RedisClient.set` does `if (expiration < 1) expiration = 1`. A one-hour Date is honored (about 3600 seconds). `expire(0)` and `expire(-1)` deleted the key in the mock only. That part is not a host claim.
+- Impact: session, offer, and cooldown code that sets an absolute expiry in the past will keep serving the value for another second, and any sub-second TTL is silently lengthened.
+- Suggested fix: if the computed TTL is below 1 second, delete the key or reject the call. Do not store it under a different TTL. Document the choice.
+- Acceptance test: a `Date` ten seconds in the past makes the following `get` return undefined, or the `set` throws. A `Date` one hour ahead still round-trips.
+
+## F11 — Score `zRange` silently stops at 1000 members
+
+- Surface: Redis sorted sets. Leaderboards and matchmaking use `zRange` by score.
+- Severity: high for any board with more than 1000 members. Rank ranges are not affected.
+- Status: confirmed. Two processes, plus two in-file repeats. `zCard` was 1005, rank `zRange(key, 0, -1)` returned 1005, score `zRange(key, '-inf', '+inf', { by: 'score' })` returned 1000. `limit: { offset: 0, count: 1005 }` returned 1005.
+- Lab: [lab/07-zrange-limit](lab/07-zrange-limit/README.md).
+- Minimal repro: `zAdd` 1005 members, then `zRange` by score across the whole range with no limit.
+- Expected: 1005 members. The caller did not set a limit.
+- Actual: 1000 members, no error. `RedisClient.zRange` defaults `count` to 1000 and sends it when `by` is `score` or `lex` and `options.limit` is omitted. The cap is applied before the plugin call.
+- Impact: a leaderboard, queue, or price book past 1000 entries looks complete and is short. Rank scans do not have this cap, so two ways of reading the same set disagree.
+- Suggested fix: omit the limit unless the caller passed one. If a default cap stays, throw when the set is larger, or return a cursor. Do not drop the tail.
+- Acceptance test: 1005 members, `zRange` by score from `-inf` to `+inf` with no limit, returns 1005. The same call with an explicit limit still honors that limit.
 
 ## Fixed since the July 2026 report
 

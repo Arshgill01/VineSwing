@@ -1,0 +1,9 @@
+{"label":"no-ttl","value":"v","expireTime":-1,"expireTimeError":null}
+{"label":"future-1h","value":"v","expireTime":1795628218,"expireTimeError":null}
+{"label":"past-10s","value":"v","expireTime":1795624619,"expireTimeError":null}
+{"label":"expire-0","value":null,"expireTime":-2,"expireTimeError":null}
+{"label":"expire-neg","value":null,"expireTime":-2,"expireTimeError":null}
+{"label":"expire-1","value":"v","expireTime":1795624619,"expireTimeError":null}
+{"label":"past-10s","value":"v","expireTime":1795624619,"expireTimeError":null}
+{"label":"expire-0","value":null,"expireTime":-2,"expireTimeError":null}
+{"label":"expire-neg","value":null,"expireTime":-2,"expireTimeError":null}

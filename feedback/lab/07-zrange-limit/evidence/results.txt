@@ -1,0 +1,5 @@
+two vitest processes plus in-file repeats, all passed
+zRange by score of 1005 members returned 1000
+zRange by rank 0,-1 returned 1005
+zCard returned 1005
+explicit limit count 1005 returned 1005

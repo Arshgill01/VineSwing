@@ -38,6 +38,10 @@ Did not upload. `devvit list apps` shows `fallstack`, `ReviewLock`, and `modmirr
 
 `scheduler.runJob` stores `not a cron` and `""` and lists them. A valid cron is listed and not executed. The testing guide already says time does not advance, so this is not a new finding. It does mean the harness will not catch F9.
 
+## 2026-11-25 16:55 UTC — Lab 06 TTL and lab 07 zRange
+
+`redis.set` with a Date ten seconds in the past still returns the value and sets a 1-second TTL. The clamp is in `RedisClient.set` before the plugin call. `expire(0)` and `expire(-1)` delete the key in the mock only. Score `zRange` of 1005 members returns 1000 unless the caller passes a limit. Rank `zRange` returns 1005. Both repeated. Filed as F10 and F11.
+
 ## Next step
 
-Lab 06. In the `@devvit/test` harness, call `redis.expire` and `redis.set` with TTL edge values: `0`, `-1`, `1`, and a `Date` already in the past (the production `set` implementation clamps sub-second expirations to 1 second). Run each case twice. Record the stored TTL via `expireTime` or a follow-up `get`. Write `feedback/lab/06-redis-ttl/`. Add a finding only if the client and the mock disagree, or if a documented TTL is silently changed. Do not upload. Commit and push.
+Lab 08. In the same harness, send 50 realtime messages on one channel via `realtime.send`, read them back from `mocks.realtime`, and check order, duplicates, and any silent cap. Run twice. Write `feedback/lab/08-realtime/`. File a finding only if order breaks, messages disappear, or the guide's sample throws. Do not upload. Commit and push.
