@@ -228,6 +228,12 @@ The `getHotPosts` example passes `timeframe: 'day'`. `tsc --strict` reports that
 
 Details: `feedback/lab/38-hot-rising-type/README.md`.
 
+## 2026-11-26 13:16 UTC — Lab 39 hot listing request
+
+`getHotPosts` with `location: 'US'` reaches `Listings.Hot` with `g` `US`, `subreddit` `memes`, and `show` `all`. A second call that also passes `timeframe: 'day'` sends the same keys. `timeframe` and `t` are absent. Not filed. Ratings unchanged. The stub returned an empty listing. No posts were fetched. No browser was opened.
+
+Details: `feedback/lab/39-hot-listing/README.md`.
+
 ## Next step
 
-Lab 39. Hot listing request. Read `Post.getHotPosts` on `@devvit/reddit@0.15.6`. Stub the listings plugin. Call `getHotPosts` with `location: 'US'` and, in a second call, with `timeframe: 'day'` passed anyway. File a finding only if `location` is omitted from the listings request, or `timeframe` is forwarded. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 40. User posts sort. `GetPostsByUserOptions` has `sort` and `timeframe`. `UserWhereRequest` has `sort` and `t`. Read `Post.getPostsByUser` on `@devvit/reddit@0.15.6`. Stub `Users.UserWhere`. Call `reddit.getPostsByUser` with `username` `spez`, `sort` `new`, and `timeframe` `day`. File a finding only if `sort` or `timeframe` is omitted from the `UserWhere` request. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

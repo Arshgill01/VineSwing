@@ -1,0 +1,7 @@
+run 1
+OK location posts=0 calls=[{"keys":["g","limit","show","subreddit"],"g":"US","hasG":true,"location":null,"hasLocation":false,"timeframe":null,"hasTimeframe":false,"t":null,"hasT":false,"subreddit":"memes","show":"all","limit":1}]
+OK timeframe posts=0 calls=[{"keys":["g","limit","show","subreddit"],"g":"US","hasG":true,"location":null,"hasLocation":false,"timeframe":null,"hasTimeframe":false,"t":null,"hasT":false,"subreddit":"memes","show":"all","limit":1}]
+
+run 2
+OK location posts=0 calls=[{"keys":["g","limit","show","subreddit"],"g":"US","hasG":true,"location":null,"hasLocation":false,"timeframe":null,"hasTimeframe":false,"t":null,"hasT":false,"subreddit":"memes","show":"all","limit":1}]
+OK timeframe posts=0 calls=[{"keys":["g","limit","show","subreddit"],"g":"US","hasG":true,"location":null,"hasLocation":false,"timeframe":null,"hasTimeframe":false,"t":null,"hasT":false,"subreddit":"memes","show":"all","limit":1}]
