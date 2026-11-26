@@ -23,29 +23,30 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 13 | F62 | `getComments` drops a comment whose depth equals the requested depth | Moderate | Confirmed (client). Plugin returned the comment |
 | 14 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
 | 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 16 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
-| 17 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
-| 18 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
-| 19 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 20 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 21 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 22 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
-| 23 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
-| 24 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
-| 25 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 26 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 27 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 28 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
-| 29 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 30 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 31 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 32 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 33 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 34 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 35 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 36 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 37 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 38 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
+| 16 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed (harness and int64 encode). Host not called |
+| 17 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
+| 18 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
+| 19 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
+| 20 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 21 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 22 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 23 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
+| 24 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
+| 25 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
+| 26 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 27 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 28 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 29 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 30 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 31 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 32 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 33 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 34 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 35 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 36 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 37 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 38 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 39 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
 
 ## Discord, top 15
 
@@ -710,6 +711,17 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 - Expected: all three comments are present. The source comment says the filter is for comments beyond the maximum depth.
 - Actual: the request sends `depth` 2. The listing contains `t1_c0` and `t1_c1`. `t1_c2` is absent. The filter is `child.data.depth >= options.depth`, so a comment at the requested depth is treated as past it.
 - Impact: an app that asks for two levels of replies gets one. F41 is the separate case of `pageSize` being sent as the per-subtree limit.
+
+## F63 — `hIncrBy` and `incrBy` store 1.5 as 1
+
+- Surface: `redis.hIncrBy` and `redis.incrBy` on `@devvit/redis`. Both take a `number`. `redis.zIncrBy` is the float score command.
+- Severity: moderate. The counter moves by 1 when the caller added 1.5, and nothing throws. The host was not called.
+- Status: confirmed, twice, on the `@devvit/test` harness in `@devvit/redis@0.15.6`. Encoding `HIncrByRequest` and `IncrByRequest` with value `1.5` and decoding them also yields `1`. A search of the 2026-11-25 Discord export found no `hIncrBy` or `incrBy` mention.
+- Lab: [lab/79-hincrby-fraction](lab/79-hincrby-fraction/README.md). `zIncrBy` of `0.5` stayed `0.5` in [lab/76-zincrby-fraction](lab/76-zincrby-fraction/README.md).
+- Minimal repro: `await redis.hIncrBy('counts', 'n', 1.5)` and `await redis.incrBy('counter', 1.5)` on `@devvit/test`.
+- Expected: the stored values are `1.5`, or the calls throw. Redis `HINCRBY` and `INCRBY` reject a non-integer.
+- Actual: `hIncrBy` returns `1` and `hGet` is `"1"`. `incrBy` returns `1` and `get` is `"1"`. `RedisClient` forwards `1.5`. `RedisMock` calls `hincrby` and `incrby`, which add `parseInt(increment, 10)`. The protobuf `value` fields are `int64`, so an encoded request is `1` as well. The mock's `hincrbyfloat` and `incrbyfloat` are not used.
+- Impact: a fractional counter update is stored as the whole number below it. Code that adds `1.5` per event undercounts, and a later read cannot tell the fraction was dropped.
 
 ## Fixed since the July 2026 report
 

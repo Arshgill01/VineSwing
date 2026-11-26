@@ -1,0 +1,8 @@
+run 1
+vitest fraction.test.js passed. hIncrBy=1 hGet="1" incrBy=1 get="1"
+
+run 2
+vitest fraction.test.js passed. hIncrBy=1 hGet="1" incrBy=1 get="1"
+
+protobuf encode/decode
+{"h":1,"n":1}

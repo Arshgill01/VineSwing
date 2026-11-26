@@ -453,9 +453,13 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 `getComments({ depth: 2 })` sends `depth` 2. The stub returned comments at depths 0, 1, and 2. The listing contains `t1_c0` and `t1_c1`. `t1_c2` is missing. Filed as F62, rank 13, moderate. The filter is `depth >= options.depth`. Host not called. Details: `feedback/lab/78-comment-depth/README.md`. Ratings unchanged.
 
+## 2026-11-26 15:32 UTC — `hIncrBy` and `incrBy` of 1.5 store 1
+
+Both calls return `1` and do not throw. `hGet` is `"1"`. `get` is `"1"`. The client forwards `1.5`. The harness `hincrby` and `incrby` add `parseInt(increment, 10)`. Protobuf encode of the same value decodes as `1` because both fields are `int64`. Filed as F63, rank 16, moderate. `zIncrBy` of `0.5` stayed `0.5` in lab 76. Host not called. No `hIncrBy` or `incrBy` mention in the export. Details: `feedback/lab/79-hincrby-fraction/README.md`. Ratings unchanged.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F62 already covers the depth comparison. F59 already covers `hMGet` of `""`.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F63 already covers `hIncrBy` and `incrBy` of a fraction. Do not add another integer-increment case unless it changes that severity.
 
-Hash increment of a fraction. On the `@devvit/test` harness, `hIncrBy` a field by `1.5`, twice. File a finding only if the call returns a whole number or the following `hGet` is not `"1.5"`, and the call does not throw. If the result is `1.5`, or the call throws, do not file. Commit and push.
+Flair richtext. Build a post through the listing stub with `linkFlairText` `Hello` and `linkFlairRichtext` `[{ e: 'text', t: 'Hello' }]`. Read `post.flair.richtext`. File a finding only if the text is missing or not `Hello`. If `elementType` is `text` and `text` is `Hello`, do not file. Commit and push.
 
