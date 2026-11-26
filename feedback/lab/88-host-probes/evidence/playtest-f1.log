@@ -1,0 +1,15 @@
+Starting the build...
+We'll create a default playtest subreddit for your app!
+Uploading new WebView assets... 7 new WebView assets uploaded.
+Finishing upload... No existing installation found.
+Installing... done
+PROBE F1 get=object:TxClient sameAsTxn=true exec=array:1:string after="42"
+Warning: This app was built with Node.js 22.23.5, which is outdated. We recommend Node.js 24.
+Updating... Success!
+Playtest ready. URL: https://www.reddit.com/r/breaklab_probe_dev/?playtest=breaklab-probe
+Version: v0.0.1.1
+PROBE F1 get=object:TxClient sameAsTxn=true exec=array:1:string after="42"
+Updating... Success!
+v0.0.1.2 https://www.reddit.com/r/breaklab_probe_dev/?playtest=breaklab-probe
+PROBE F1 get=object:TxClient sameAsTxn=true exec=array:1:["42"] after="42"
+PROBE F1 get=object:TxClient sameAsTxn=true exec=array:1:["42"] after="42"

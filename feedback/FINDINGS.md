@@ -8,7 +8,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 
 | Rank | ID | One line | Severity | Status |
 | --- | --- | --- | --- | --- |
-| 1 | F1 | Transaction reads discard the value the guide tells you to parse | High | Confirmed |
+| 1 | F1 | Transaction reads discard the value the guide tells you to parse | High | Confirmed on host 2026-11-26 |
 | 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
 | 3 | F11 | Score `zRange`, and a transaction rank range, stop at 1000 members | High | Confirmed |
 | 4 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
@@ -79,11 +79,11 @@ Checked against the 2026-11-25 Discord export. The export has no role field, so 
 
 - Surface: `@devvit/redis` transactions, which shared-state games use for balances, inventory, votes, and single-winner claims.
 - Severity: high. A TypeScript app fails to compile the documented example. A JavaScript app follows it and writes `NaN`.
-- Status: confirmed on 0.15.6. Same defect as the July 2026 report. Not fixed.
-- Lab: [lab/01-contract-recheck](lab/01-contract-recheck/README.md). Raw runs: [txn-get-repro.txt](lab/01-contract-recheck/evidence/txn-get-repro.txt).
+- Status: confirmed on host 2026-11-26, on `r/breaklab_probe_dev`, with no viewer. `await txn.get` inside `multi()` is the `TxClient`. `exec()` returns `["42"]`. The key stays `"42"`. Same result as the published client. Two host lines agreed after the log included the exec payload.
+- Lab: [lab/01-contract-recheck](lab/01-contract-recheck/README.md). Raw runs: [txn-get-repro.txt](lab/01-contract-recheck/evidence/txn-get-repro.txt). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: install `@devvit/redis@0.15.6`, construct `TxClient` with a plugin whose `Get` returns `{ value: "42" }`, call `txn.get(key)`, then `Number.parseInt` the result the way the [Redis guide](https://developers.reddit.com/docs/capabilities/server/redis) balance example does. Repeat once. Both runs return the client object, and the parse is `NaN`. `hGet` and `mGet` do the same. The published `get` is `await plugin.Get(...); return this`. The declaration says `get(key: string): Promise<this>` on `TxClient` and `Promise<string | undefined>` on `RedisClient`. The same `Promise<this>` pattern covers the other transaction reads (`hGet`, `mGet`, `zScore`, `zRange`, `hGetAll`, and the rest of `TxClient` in `RedisClient.d.ts`).
 - Expected: `await txn.get(key)` is the current string, so a balance of `"42"` parses as `42`.
-- Actual: the RPC runs, the response is ignored, and the caller receives the transaction client. `Number.parseInt` of that object is `NaN`. Strict `tsc` on the guide's parse line reports `Argument of type 'TxClientLike' is not assignable to parameter of type 'string'` ([lab 04 typecheck](lab/04-schema-cron/evidence/deduct-typecheck.txt)).
+- Actual: the RPC runs, the response is ignored, and the caller receives the transaction client. `Number.parseInt` of that object is `NaN`. On the host, `sameAsTxn` was true and `exec()` was `["42"]`, so the stored string is available from `exec()` and not from the awaited `get`. Strict `tsc` on the guide's parse line reports `Argument of type 'TxClientLike' is not assignable to parameter of type 'string'` ([lab 04 typecheck](lab/04-schema-cron/evidence/deduct-typecheck.txt)).
 - Impact: the official read-check-write example cannot be copied into a working app. Every game that spends points, claims a unique reward, or enforces one action per user is aimed at this API.
 - Suggested fix: before `multi()`, return the decoded plugin value from transaction reads, using the same shapes as `RedisClient`. If reads are only meant to arrive via `exec()`, change the return type so the example cannot typecheck, and show the supported pattern in the guide. Do not leave a guide that parses the client object.
 - Acceptance test: with a fake or local plugin that stores `user:1:balance = "42"`, the guide's `deductBalance` snippet typechecks, observes `42`, and after a successful `exec` the stored balance is `"32"` for a cost of `10`. A second call with cost `50` returns false and leaves `"42"` in place. `hGet` and `mGet` return their values too.

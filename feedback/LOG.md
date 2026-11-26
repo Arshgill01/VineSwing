@@ -491,24 +491,27 @@ Part (c) stops here. The rename experiment is not next. The next work is the hos
 
 The non-web-container path listens on localhost and puts that URL in `redirect_url`. A browser on another machine cannot reach it. The portal says it is unable to connect and does not show a code. Replaying the redirect to the VM listener finished the `breaklab-probe` init. No matching Discord message. Filed as F68, rank 11, moderate. Details: `feedback/lab/65-host-boundary/README.md`. Ratings unchanged.
 
+## 2026-11-26 16:20 UTC — F1 holds on the host
+
+`await txn.get` inside `multi()` on `r/breaklab_probe_dev` is the `TxClient`. `exec()` returns `["42"]`. The key stays `"42"`. Two detailed lines agreed. Rank stays 1. Severity stays high. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
+
 ## Next step
 
-Host checks for `breaklab-probe` only. Run `devvit upload` and `devvit playtest` from `/home/deskline/work/breaklab-host/breaklab-probe`. Playtest may use `r/breaklab-probe_dev`. Do not open a browser. Do not run `devvit publish`. Do not run `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not ban, mute, PM, or modmail. Do not post outside `r/breaklab-probe_dev`. Delete posts, flair, and keys after the result is recorded. Do not commit `node_modules`.
+Host checks for `breaklab-probe` only. Playtest is already running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev` (the CLI created that name). Do not start a second playtest. Do not open a browser. Do not run `devvit publish`. Do not run `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not ban, mute, PM, or modmail. Do not post outside `r/breaklab_probe_dev`. Delete posts, flair, and keys after the result is recorded. Do not commit `node_modules`.
 
-Run the checks from server code with no viewer: `onAppInstall`, plus a scheduler task so a later upload can re-run without reinstalling. Log one tagged line per result, `PROBE F1 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
+Run the checks from server code with no viewer. The `probe` cron is `*/30 * * * * *`. Log one tagged line per result, `PROBE F11 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
+
+F68 is filed. F1 is recorded: the awaited `get` is the `TxClient`, and `exec()` returned `["42"]`. Do not re-run those.
 
 Order, and stop after the first one that has not been recorded:
 
-1. F1. `txn.get` inside `multi()` / `exec()` on real Redis. Log what the awaited `get` returns and what `exec()` returns.
-2. F11. `zAdd` 1005 members, then score `zRange` with no limit. Log the count.
-3. F15. An app setting saved as `"false"`, set with `devvit settings set`. Log `typeof` and the value from `settings.get`. If a subreddit-scoped setting needs the install UI, record that boundary and do not open a browser.
-4. F16. Server `fetch` to a domain not in `permissions.http`, and to an `http://` URL.
-5. F12. Server `realtime.send` on `my-channel`.
-6. F17. One custom post in the test subreddit, then `setPostData` with 2048 and 2049 bytes. Delete the post after it is recorded.
-7. F10 and F18. Past-`Date` expiration and a cache TTL under 5 seconds. Check `ttl` and presence over time.
-8. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
+1. F11. `zAdd` 1005 members, then score `zRange` with no limit. Log the count. Delete the key after the line is recorded.
+2. F15. An app setting saved as `"false"`, set with `devvit settings set`. Log `typeof` and the value from `settings.get`. If a subreddit-scoped setting needs the install UI, record that boundary and do not open a browser.
+3. F16. Server `fetch` to a domain not in `permissions.http`, and to an `http://` URL.
+4. F12. Server `realtime.send` on `my-channel`.
+5. F17. One custom post in the test subreddit, then `setPostData` with 2048 and 2049 bytes. Delete the post after it is recorded.
+6. F10 and F18. Past-`Date` expiration and a cache TTL under 5 seconds. Check `ttl` and presence over time.
+7. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
 
-The lab 65 unblock is filed as F68, rank 11, moderate. Do not re-run `devvit new`.
-
-Commit and push after each check or small group. The current check is F1.
+Commit and push after each check or small group. The current check is F11.
 
