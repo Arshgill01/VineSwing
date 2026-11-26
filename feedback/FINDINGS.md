@@ -10,7 +10,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | --- | --- | --- | --- | --- |
 | 1 | F1 | Transaction reads discard the value the guide tells you to parse | High | Confirmed |
 | 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
-| 3 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
+| 3 | F11 | Score `zRange`, and a transaction rank range, stop at 1000 members | High | Confirmed |
 | 4 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
 | 5 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed (client). Host payload not captured |
 | 6 | F16 | HTTP allowlist rules are not what the schema or the fetch clients enforce | High | Confirmed (client and schema). Host review not measured |
@@ -207,12 +207,12 @@ Checked against the 2026-11-25 Discord export. The export has no role field, so 
 ## F11 — Score `zRange` silently stops at 1000 members
 
 - Surface: Redis sorted sets. Leaderboards and matchmaking use `zRange` by score.
-- Severity: high for any board with more than 1000 members. Rank ranges are not affected.
+- Severity: high for any board with more than 1000 members. A rank range on `RedisClient` is not capped. The same rank range on `TxClient` still sends `count` 1000.
 - Status: confirmed. Two processes, plus two in-file repeats. `zCard` was 1005, rank `zRange(key, 0, -1)` returned 1005, score `zRange(key, '-inf', '+inf', { by: 'score' })` returned 1000. `limit: { offset: 0, count: 1005 }` returned 1005.
-- Lab: [lab/07-zrange-limit](lab/07-zrange-limit/README.md).
+- Lab: [lab/07-zrange-limit](lab/07-zrange-limit/README.md) and [lab/68-txn-zrange](lab/68-txn-zrange/README.md).
 - Minimal repro: `zAdd` 1005 members, then `zRange` by score across the whole range with no limit.
 - Expected: 1005 members. The caller did not set a limit.
-- Actual: 1000 members, no error. `RedisClient.zRange` defaults `count` to 1000 and sends it when `by` is `score` or `lex` and `options.limit` is omitted. The cap is applied before the plugin call.
+- Actual: 1000 members, no error. `RedisClient.zRange` defaults `count` to 1000 and sends it when `by` is `score` or `lex` and `options.limit` is omitted. For a rank range it sets `count` to 0, and that call returned all 1005. `TxClient.zRange` does not clear that default. A rank range with no `by` and no `limit` reaches `ZRange` with `count` 1000 and `byScore` false, while the same call on `RedisClient` sends `count` 0. The transaction call then returns the client, which is F1. Two runs agreed. The host was not called for the transaction request.
 - Impact: a leaderboard, queue, or price book past 1000 entries looks complete and is short. Rank scans do not have this cap, so two ways of reading the same set disagree.
 - Suggested fix: omit the limit unless the caller passed one. If a default cap stays, throw when the set is larger, or return a cursor. Do not drop the tail.
 - Acceptance test: 1005 members, `zRange` by score from `-inf` to `+inf` with no limit, returns 1005. The same call with an explicit limit still honors that limit.

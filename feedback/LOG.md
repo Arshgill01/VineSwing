@@ -417,9 +417,13 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 `redis.get` of a plugin value `""` stays `""`. `redis.mGet` of `["", "kept"]` returns `null` then `"kept"`. `redis.hMGet` of `[""]` returns `null`. Both runs agreed. Filed as F59. The mapping is `value || null` on those two methods. A search of the 2026-11-25 Discord export found no `mGet` mention. Ratings unchanged. The host was not called. Details: `feedback/lab/67-mget-empty/README.md`.
 
+## 2026-11-26 14:50 UTC — Transaction rank `zRange` still sends `count` 1000
+
+`redis.zRange('board', 0, -1)` reaches `ZRange` with `count` 0 and returns the member array. The same call on the client returned by `redis.watch` reaches `ZRange` with `count` 1000 and `byScore` false, then returns the transaction client. Both runs agreed. Added to F11. No new id. The `this` return stays F1. The host was not called. Ratings unchanged. Details: `feedback/lab/68-txn-zrange/README.md`.
+
 ## Next step
 
 Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58.
 
-Transaction `zRange` by rank. `RedisClient.zRange` sets `count` to 0 unless `by` is `score` or `lex`, which is why a rank range of 1005 members returns 1005 (F11). `TxClient.zRange` keeps the default `count` of 1000 for a rank range and then returns `this`. Stub `ZRange`. Call `redis.zRange(key, 0, -1)` and `txn.zRange(key, 0, -1)` with no `by` and no `limit`. Record `count`, `byScore`, and what each call returns. Add the transaction path to F11 only if the transaction request `count` is 1000 while the non-transaction request `count` is 0. Do not create a new id for the same 1000 cap. The return of `this` is already F1. Commit and push.
+Rank `zRange` with `reverse: true`. A 2026-08-27 Discord message says `zRange(key, 0, 24, { by: 'rank', reverse: true })` returns 25 items, and `zRange(key, 25, 49, { by: 'rank', reverse: true })` returns `zCard - 25` rather than 25. Reproduce that on the `@devvit/test` harness used in lab 07, with 997 members, twice. File a finding only if the second page length is not 25. If the client sends `rev: true` and the harness returns the wrong length, say whether the bug is the client request or the mock. Do not quote the Discord message. Commit and push.
 

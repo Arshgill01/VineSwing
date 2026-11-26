@@ -1,0 +1,5 @@
+run 1
+OK plain=array:1 inside=this calls=[{"count":0,"byScore":false,"byLex":false,"offset":0,"start":"0","stop":"-1"},{"count":1000,"byScore":false,"byLex":false,"offset":0,"start":"0","stop":"-1"}]
+
+run 2
+OK plain=array:1 inside=this calls=[{"count":0,"byScore":false,"byLex":false,"offset":0,"start":"0","stop":"-1"},{"count":1000,"byScore":false,"byLex":false,"offset":0,"start":"0","stop":"-1"}]
