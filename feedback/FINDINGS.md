@@ -41,7 +41,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 31 | F44 | A subreddit ban forwards duration 0 and 1000, and a 101-character reason | Moderate | Confirmed (client). No user banned |
 | 32 | F45 | A subreddit ban forwards a 301-character note | Moderate | Confirmed (client). No user banned |
 | 33 | F46 | A user flair template forwards text of 65 characters | Moderate | Confirmed (client). No template created |
-| 34 | F47 | A user flair template forwards `maxEmojis` 11 | Moderate | Confirmed (client). No template created |
+| 34 | F47 | A user flair template forwards `maxEmojis` 0 and 11 | Moderate | Confirmed (client). No template created |
 | 35 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
 | 36 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
 | 37 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
@@ -663,18 +663,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: reject `text` longer than 64 characters before `FlairTemplate()`.
 - Acceptance test: `text` of 65 characters throws before `FlairTemplate` and the error includes `64`. `text` of 64 characters still reaches `FlairTemplate`.
 
-## F47 — A user flair template forwards `maxEmojis` 11
+## F47 — A user flair template forwards `maxEmojis` 0 and 11
 
 - Surface: `reddit.createUserFlairTemplate`. It calls `FlairTemplate.createUserFlairTemplate`, which calls `Flair.FlairTemplate`. Apps use it to cap emoji in a user flair template.
-- Severity: moderate. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. The type is `number`, so TypeScript accepts 11. The client forwards 11.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No template was created on the host. A search of the 2026-11-25 Discord export found no `maxEmojis` mention.
-- Lab: [lab/51-flair-emojis](lab/51-flair-emojis/README.md).
-- Minimal repro: call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 11.
-- Expected: the call throws before `FlairTemplate`.
-- Actual: the request `maxEmojis` is 11. `text` is `hi`. `subreddit` is `testsub`. `flairType` is `USER_FLAIR`. The client default of 10 applies only when `maxEmojis` is omitted.
-- Impact: an emoji cap the request type forbids is sent as-is. A host that rejects it fails template creation. A host that stores it allows more emoji than the documented maximum. Neither was measured.
+- Severity: moderate. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. The type is `number`, so TypeScript accepts 0 and 11. The client forwards both.
+- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. No template was created on the host. A search of the 2026-11-25 Discord export found no `maxEmojis` mention.
+- Lab: [lab/51-flair-emojis](lab/51-flair-emojis/README.md) and [lab/52-flair-emoji-zero](lab/52-flair-emoji-zero/README.md).
+- Minimal repro: call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 11. Call it again with `maxEmojis` 0.
+- Expected: both calls throw before `FlairTemplate`.
+- Actual: the first request `maxEmojis` is 11. The second is 0. Both use `text` `hi` and `subreddit` `testsub`. The client default of 10 applies only when `maxEmojis` is omitted. It does not replace 0.
+- Impact: an emoji cap outside 1–10 is sent as-is. A host that rejects it fails template creation. A host that stores 0 allows no emoji, and a host that stores 11 allows more than the documented maximum. Neither was measured.
 - Suggested fix: reject `maxEmojis` outside 1–10 before `FlairTemplate()`. Keep the default of 10.
-- Acceptance test: `maxEmojis` 11 throws before `FlairTemplate` and the error includes `10`. An omitted `maxEmojis` still sends `10`. `maxEmojis` 1 still sends `1`.
+- Acceptance test: `maxEmojis` 0 and `maxEmojis` 11 throw before `FlairTemplate`, and the error includes `1` and `10`. An omitted `maxEmojis` still sends `10`. `maxEmojis` 1 still sends `1`.
 
 ## Fixed since the July 2026 report
 

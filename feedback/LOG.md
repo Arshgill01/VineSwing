@@ -306,6 +306,12 @@ Details: `feedback/lab/50-flair-text/README.md`.
 
 Details: `feedback/lab/51-flair-emojis/README.md`.
 
+## 2026-11-26 14:01 UTC — Lab 52 flair emoji lower bound
+
+`FlairTemplate.createUserFlairTemplate` with `maxEmojis` 0 reaches `Flair.FlairTemplate` with `maxEmojis` 0. The default of 10 does not replace 0. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. Added to F47. No new finding id. Ratings unchanged. The stub returned a local template. No template was created on the host. No browser was opened.
+
+Details: `feedback/lab/52-flair-emoji-zero/README.md`.
+
 ## Next step
 
-Lab 52. Flair emoji lower bound. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. Lab 51 forwarded 11. The client default `maxEmojis = 10` replaces only `undefined`. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 0. File only by adding to F47 if the request `maxEmojis` is 0. Do not open a new finding id for the same range. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 53. Flair background color. `FlairTemplateRequest` says `background_color` is a 6-digit hex color. `CreateFlairTemplateOptions.backgroundColor` is typed as `string`. `asFlairBackgroundColor` accepts `transparent` or `#` plus six hex digits, and it runs on the response. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `backgroundColor` `nope`. File a finding only if the request `backgroundColor` is `nope`. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
