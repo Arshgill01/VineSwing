@@ -104,3 +104,10 @@ Times are UTC. The last entry always names the exact next step.
   bonks-first gives 13–28%. No exit pile-up (5–7%). The page now roots Goal-first, and its headless run shows "goal 11 ✓ hit".
 - MORNING §2 (Daily Content) and §5 risk 3 updated with this evidence.
 - **Next:** inline red-team pass on Briarwood v2 with all prototype evidence; then decide between broadening and stopping rounds.
+
+## 2026-11-26 — inline red team; standing final for this session
+- `verdicts/redteam-briarwood-v2-INLINE.md`: no new unmitigated ≥35% risk; the two structural risks are accepted and handed to Arsh.
+- MORNING reflects everything through the Goal test. Champion: **Briarwood v2**.
+- **Next (if the run continues):** a broadening round on a new verb within the "every player adds one piece to tomorrow's level + shared
+  goal" structure (the one judges keep rewarding), judged inline against Briarwood v2. Or stop here: the remaining risks need
+  real people (recruitment, playtest data), not more paper rounds.

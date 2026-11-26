@@ -57,7 +57,8 @@ simulations: `prototypes/one-hedge/FINDINGS.md`.
 2. **"The payoff is tomorrow, and the demo sub is quiet in judging week" (40%).** Recruit 20–30 real gardeners for the last 10
    days before Dec 8 (Discord feedback forum, r/Devvit Feedback Friday) so the garden has real history, goal verdicts and recorded
    runs. The live forecast
-   (tomorrow's route through your sapling) works even in an empty sub, so a solo judge still gets a payoff today. The prototype
+   (tomorrow's route through your sapling) works even in an empty sub, so a solo judge still gets a payoff today. Use 2–3 days
+   of real playtest data to check the sim's racer model against humans (all forecast and Goal numbers so far are simulated). The prototype
    proved the original "would have stopped K of today's runs" replay was noise (80–99% vs 26% actual); don't build that.
 3. **"Uncalibrated crowd mazes and a thin build" (35%).** Use the caps the sim proved (par ≤14, ~24 hedges, wilting); reject
    saplings that seal an apple or the exit. Root Goal-moving saplings first (it also breaks the frequent ties); the feared

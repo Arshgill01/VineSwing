@@ -159,3 +159,11 @@ criterion 3 times (to Spin Rumble, Echo Deep and Shepherd's Trial, J1); Stormcra
 **Briarwood v2, 3–0.** Physics Parliament kept Daily Content in 2 of 3. `verdicts/m22-rejudge-INLINE.md`.
 
 **CHAMPION: Briarwood (v2: forward forecast in planting).**
+
+### Post-prototype checks on Briarwood v2 (main thread)
+- `goal-test.js`: Goal-first rooting → exact goal hit on 53–69% of days (≥half cooperative), and no exit pile-up. The page updated to match.
+- Inline red team (`verdicts/redteam-briarwood-v2-INLINE.md`): seen-before 40% (structural), bot-made goal verdicts in a quiet demo
+  sub 35% (needs recruited people), too many nouns 30%, simulated ≠ human racers 25%. Risks 1 and 2 are accepted, mitigated and handed to
+  Arsh (MORNING §5–6).
+
+**FINAL STANDING (2026-11-26): Briarwood v2.** Runners-up: Physics Parliament (lost ground after prototyping) and Pollen.
