@@ -51,7 +51,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 41 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
 | 42 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
 | 43 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 44 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host rejects the post-data row. Other rows not measured |
+| 44 | F58 | Client SDKs forward values their own request types forbid | Moderate | Host accepted three rows on 2026-11-26. Flair `nope` came back `transparent` |
 
 ## Discord, top 15
 
@@ -636,8 +636,8 @@ Lab 63, a 501-character header title, is a row of F58. Same mechanism as lab 61.
 ## F58 — `@devvit/reddit` and the client SDKs don't validate requests against their own types or documented limits
 
 - Surface: `@devvit/reddit` and the other client SDKs, on the way into a plugin call.
-- Severity: low. Each row is the same mechanism. The client copies a caller value onto a request that documents a tighter limit or a fixed set of names. No row shows a host rejecting the value or storing it. Count this once.
-- Status: confirmed on the client, twice per row, on 0.15.6. The plugin was stubbed, or the harness stored the value. On 2026-11-26 the host rejected `setPostData` for JSON of 2048 and 2049 bytes. It reported sizes 2096 and 2097 and a limit of 2000 bytes. That row does not raise this finding. The other rows are still unmeasured on the host.
+- Severity: moderate. The client still forwards values its types forbid. On the host, `getConversations({ limit: 101 })` returned 4 conversations and did not throw, `getHotPosts` with `pageSize` 101 returned an empty page and did not throw, and a flair template with background `nope` was created with `backgroundColor` `transparent`. The template was deleted. The post-data row is the opposite: the host rejects it. These three calls are enough to move this off Low. It stays the last rank because the reads may have been clamped and the only stored change was a color rewritten to `transparent`.
+- Status: three rows confirmed on host 2026-11-26, on `r/breaklab_probe_dev`. `getConversations({ limit: 101 })` returned 4 conversations and did not throw. `getHotPosts({ pageSize: 101 })` returned 0 posts and did not throw. `createPostFlairTemplate` with `backgroundColor: 'nope'` returned `transparent`, and that template was deleted. `setPostData` of 2048 and 2049 JSON bytes was rejected, as recorded above. The other rows are still unmeasured.
 - What would raise it: a host response that accepts the bad value, or a host error the client swallows. Until then this stays low.
 - Suggested fix: check the request's own limits and enums in the client before the plugin call, and use the same checks in `@devvit/test`.
 - Acceptance test: one row below throws before the plugin and names the limit. The in-range value still reaches the plugin. Do not add a new finding id for another field on this mechanism.
@@ -653,18 +653,18 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 | F33 | `submitComment` | both bodies, and neither | `text` or `richtext`, not both | [lab/33-comment-body](lab/33-comment-body/README.md) |
 | F35 | `submitPost` | both bodies, and neither | `text` and `richtext_json` cannot both be set | [lab/36-post-body](lab/36-post-body/README.md) |
 | F39 | `Post.edit`, `Comment.edit` | both bodies, and neither | `text` or `richtext` | [lab/41-post-edit](lab/41-post-edit/README.md) |
-| F40 | `getHotPosts`, `getComments` | `pageSize` 101 as `limit` | `GetHotRequest` maximum 100 | [lab/42-listing-page-size](lab/42-listing-page-size/README.md), [lab/43-comment-page-size](lab/43-comment-page-size/README.md) |
+| F40 | `getHotPosts`, `getComments` | `pageSize` 101 as `limit` | `GetHotRequest` maximum 100. Host `getHotPosts` did not throw and returned 0 posts | [lab/42-listing-page-size](lab/42-listing-page-size/README.md), [lab/43-comment-page-size](lab/43-comment-page-size/README.md), [lab/88-host-probes](lab/88-host-probes/README.md) |
 | F42 | `tempBanConversation` | duration 1000 | maximum 999 days | [lab/45-temp-ban-duration](lab/45-temp-ban-duration/README.md) |
 | F43 | `muteConversation` | `numHours` 24 | 72, 168, or 672 | [lab/46-mute-hours](lab/46-mute-hours/README.md) |
 | F44 | `banUser` | duration 0 and 1000; reason length 101 | duration 1–999; reason at most 100 | [lab/47-ban-limits](lab/47-ban-limits/README.md), [lab/49-ban-duration-zero](lab/49-ban-duration-zero/README.md) |
 | F45 | `banUser` note | 301 characters | at most 300 | [lab/48-ban-note](lab/48-ban-note/README.md) |
 | F46 | `createUserFlairTemplate` text | 65 characters | at most 64 | [lab/50-flair-text](lab/50-flair-text/README.md) |
 | F47 | `createUserFlairTemplate` `maxEmojis` | 0 and 11 | integer 1–10 | [lab/51-flair-emojis](lab/51-flair-emojis/README.md), [lab/52-flair-emoji-zero](lab/52-flair-emoji-zero/README.md) |
-| F48 | `createUserFlairTemplate` background | `nope` | 6-digit hex or `transparent` | [lab/53-flair-color](lab/53-flair-color/README.md) |
+| F48 | `createUserFlairTemplate` background | `nope` | 6-digit hex or `transparent`. Host created the template and `backgroundColor` was `transparent`. Deleted afterwards | [lab/53-flair-color](lab/53-flair-color/README.md), [lab/88-host-probes](lab/88-host-probes/README.md) |
 | F49 | `createUserFlairTemplate` text color | `blue` | `light` or `dark` | [lab/54-flair-text-color](lab/54-flair-text-color/README.md) |
 | F50 | `sendPrivateMessage` subject | 101 characters | at most 100 | [lab/55-pm-subject](lab/55-pm-subject/README.md) |
 | F51 | `createConversation` subject | 101 characters | at most 100 | [lab/56-modmail-subject](lab/56-modmail-subject/README.md) |
-| F52 | `getConversations` limit | 0 and 101 | integer 1–100 | [lab/57-modmail-limit](lab/57-modmail-limit/README.md), [lab/58-modmail-limit-zero](lab/58-modmail-limit-zero/README.md) |
+| F52 | `getConversations` limit | 0 and 101 | integer 1–100. Host `limit: 101` did not throw and returned 4 conversations | [lab/57-modmail-limit](lab/57-modmail-limit/README.md), [lab/58-modmail-limit-zero](lab/58-modmail-limit-zero/README.md), [lab/88-host-probes](lab/88-host-probes/README.md) |
 | F53 | `getConversations` sort | `hot` | `recent`, `mod`, `user`, `unread` | [lab/59-modmail-sort](lab/59-modmail-sort/README.md) |
 | F54 | `getConversations` state | `nope` | fixed state list | [lab/60-modmail-state](lab/60-modmail-state/README.md) |
 | F55 | `updateSettings` title | 101 characters | at most 100 | [lab/61-subreddit-title](lab/61-subreddit-title/README.md) |

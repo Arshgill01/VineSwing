@@ -15,7 +15,7 @@ import {
   type IncCounterRsp,
 } from '../shared/api.ts'
 import {dbGetCounter, dbIncCounter} from './db.ts'
-import {probeF10} from './probes.ts'
+import {probeF58} from './probes.ts'
 
 type AnyRsp =
   | GetCounterRsp
@@ -96,12 +96,12 @@ async function routeMenuNewPost(): Promise<UiResponse> {
 }
 
 async function routeAppInstall(): Promise<TriggerResponse> {
-  await probeF10()
+  await probeF58()
   return {}
 }
 
 async function routeProbe(): Promise<TriggerResponse> {
-  await probeF10()
+  await probeF58()
   return {}
 }
 

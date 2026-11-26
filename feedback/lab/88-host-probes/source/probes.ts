@@ -1,47 +1,49 @@
-import {cache, redis} from '@devvit/web/server'
+import {context, reddit, redis} from '@devvit/web/server'
 
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
-}
-
-/** F10 past expiration, then F18 cache ttl of 1 second. Deletes the redis key. */
-export async function probeF10(): Promise<void> {
-  const run = await redis.incrBy('probe:f10:runs', 1)
-  if (run > 2) {
-    await redis.del('probe:f10:past')
-    console.log(`PROBE F10 skip run=${run}`)
+/** F58: three host reads. The flair template is deleted in this run. */
+export async function probeF58(): Promise<void> {
+  const run = await redis.incrBy('probe:f58:runs', 1)
+  if (run > 1) {
+    console.log(`PROBE F58 skip run=${run}`)
     return
   }
-  const key = 'probe:f10:past'
+  const sub = context.subredditName || 'breaklab_probe_dev'
   try {
-    await redis.set(key, 'v', {expiration: new Date(Date.now() - 10_000)})
-    const now = await redis.get(key)
-    const when = await redis.expireTime(key)
-    const delta = typeof when === 'number' ? when - Math.floor(Date.now() / 1000) : 'na'
-    await sleep(2000)
-    const later = await redis.get(key)
-    console.log(
-      `PROBE F10 run=${run} now=${JSON.stringify(now)} expireDelta=${delta} later=${JSON.stringify(later)}`,
-    )
+    const conv = await reddit.modMail.getConversations({limit: 101, subreddits: [sub]})
+    const count = conv.conversations ? Object.keys(conv.conversations).length : -1
+    console.log(`PROBE F58 conversations=ok count=${count}`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.log(`PROBE F10 threw ${message.slice(0, 200)}`)
+    console.log(`PROBE F58 conversations=threw ${message.slice(0, 300)}`)
   }
-  let loads = 0
   try {
-    const first = await cache(async () => {
-      loads += 1
-      return 'one'
-    }, {key: `probe:f18:${run}`, ttl: 1})
-    await sleep(2000)
-    const second = await cache(async () => {
-      loads += 1
-      return 'two'
-    }, {key: `probe:f18:${run}`, ttl: 1})
-    console.log(`PROBE F18 run=${run} first=${first} second=${second} loads=${loads}`)
+    const posts = await reddit.getHotPosts({subredditName: sub, pageSize: 101}).get(1)
+    console.log(`PROBE F58 hot=ok count=${posts.length}`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.log(`PROBE F18 threw ${message.slice(0, 200)}`)
+    console.log(`PROBE F58 hot=threw ${message.slice(0, 300)}`)
   }
-  await redis.del(key)
+  let flairId = ''
+  try {
+    const flair = await reddit.createPostFlairTemplate({
+      subredditName: sub,
+      text: 'probe',
+      backgroundColor: 'nope',
+    })
+    flairId = flair.id
+    console.log(`PROBE F58 flair=ok id=${flair.id} color=${flair.backgroundColor}`)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.log(`PROBE F58 flair=threw ${message.slice(0, 300)}`)
+  } finally {
+    if (flairId) {
+      try {
+        await reddit.deleteFlairTemplate(sub, flairId)
+        console.log(`PROBE F58 flair-deleted=${flairId}`)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        console.log(`PROBE F58 flair-delete-failed ${flairId} ${message.slice(0, 200)}`)
+      }
+    }
+  }
 }

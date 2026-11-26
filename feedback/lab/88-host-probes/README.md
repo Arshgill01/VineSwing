@@ -80,6 +80,21 @@ PROBE F18 run=1 first=one second=one loads=1
 
 `expireDelta` is `expireTime` minus the unix second. That difference equals the negative unix second, so `expireTime` was `0`. The key was readable immediately and missing after two seconds. The cache loader ran once. Rank stays 15 for F10 and 14 for F18. Severity stays moderate.
 
+## F58 — Three host requests
+
+Client result: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101, and a flair background of `nope` are forwarded. The types forbid them.
+
+Host result, once:
+
+```
+PROBE F58 conversations=ok count=4
+PROBE F58 hot=ok count=0
+PROBE F58 flair=ok id=f448e5de-e9b7-11f1-b26d-2e8a98065f47 color=transparent
+PROBE F58 flair-deleted=f448e5de-e9b7-11f1-b26d-2e8a98065f47
+```
+
+The two reads did not throw. The flair color came back `transparent`, and the template was deleted. F58 moves from low to moderate and stays rank 44.
+
 ## F17 — `setPostData` at 2048 and 2049 bytes
 
 Client result, from [lab 12](../12-post-data/README.md): both sizes were stored. Neither write threw.

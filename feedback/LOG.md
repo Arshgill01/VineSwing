@@ -519,17 +519,15 @@ A JSON object of 2048 bytes was reported as size 2096. 2049 bytes was reported a
 
 A `Date` ten seconds in the past left the key readable. `expireTime` was `0`. Two seconds later the key was missing. Two runs agreed. `cache()` with `ttl: 1` returned the first value again two seconds later, and the loader ran once. Ranks stay 15 and 14. Severity stays moderate. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
 
+## 2026-11-26 17:05 UTC — F58's three host calls
+
+`getConversations({ limit: 101 })` returned 4 conversations and did not throw. `getHotPosts` with `pageSize` 101 returned 0 posts and did not throw. A post flair template with background `nope` came back `transparent` and was deleted. F58 is now moderate and stays rank 44. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
+
+The assigned host list is recorded. Playtest should be stopped after this commit so the cron does not keep calling Reddit.
+
 ## Next step
 
-Host checks for `breaklab-probe` only. Playtest is already running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev` (the CLI created that name). Do not start a second playtest. Do not open a browser. Do not run `devvit publish`. Do not run `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not ban, mute, PM, or modmail. Do not post outside `r/breaklab_probe_dev`. Delete posts, flair, and keys after the result is recorded. Do not commit `node_modules`.
+The host list from 2026-11-26 is done. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, or the three F58 calls. Do not start a second playtest if one is still running; stop it. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`.
 
-Run the checks from server code with no viewer. The `probe` cron is `*/30 * * * * *`. Log one tagged line per result, `PROBE F58 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
-
-F68, F1, F11, F15, F16, F12, F17, F10, and F18 are recorded. Do not re-run those.
-
-Order, and stop after the first one that has not been recorded:
-
-1. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
-
-Commit and push after the check. The current check is F58.
+Next check, one only: F63 on the host. From `/home/deskline/work/breaklab-host/breaklab-probe`, `hIncrBy` and `incrBy` of `1.5` on `r/breaklab_probe_dev`. Log the returned number and the stored string. File a change only if the host stores `1.5` or throws. If it stores `1`, F63 stays as it is. Delete the keys after the line is recorded. Commit and push.
 
