@@ -392,13 +392,30 @@ Lab 64 had already run twice before this note: `updateSettings({ keyColor: 'nope
 
 The top 15 findings were checked against the 2026-11-25 Discord export. F6 is Known (npm audit high, developer message 2026-11-10, tmp override note 2026-05-22). F1, F8, F11, F12, F15, F16, F7, F2, F14, F38, F41, F18, F10, and F29 are New. Nearby messages about other zRange, HTTP, form, and TTL issues are not these bugs. The export has no role field. Details are in `feedback/FINDINGS.md` under "Discord, top 15".
 
+## 2026-11-26 14:36 UTC — Top-15 repros, except the docs and the audit
+
+Re-ran the committed scripts. No new finding id. Symlinks used to reach `feedback/lab/03-devvit-test/node_modules` were removed and not committed.
+
+- F1 matched twice. `txn.get` returns `TxClient`. The guide's parse is `NaN`.
+- F8 and F7 matched. `post-context.test.js` passed 5 tests, including `must call multi()` and `postId` null.
+- F11 matched. `zrange.test.js` passed 3 tests. Score range is 1000. Rank range is 1005.
+- F12 matched twice. Hyphenated overview names throw. A `room` listener takes `gameroom` when it subscribed first.
+- F15 matched twice. String `"false"` becomes boolean `true`.
+- F16 matched twice. `http: true` fails the schema. Wildcard, protocol, path, and empty domain strings parse. Server fetch forwards an unlisted host and an `http://` URL.
+- F14 matched once. The secret samples fail the oneOf list, and that list does not mention `defaultValue`.
+- F38 matched twice. `sort` and `timeframe` are absent on submitted, comments, and overview.
+- F41 matched twice. `pageSize` 10 arrives as `limit` 10. `truncate` is absent.
+- F10 matched. `ttl.test.js` passed 2 tests.
+- F18 matched. `cache.test.js` passed 2 tests.
+- F29 matched twice. The documented `showForm` sample throws `fields is not iterable`.
+
 ## Next step
 
-Step 2, continued. Host deployment is blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest` unless a portal code is already in hand. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`.
+Step 2, continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`.
 
-(b) Re-run each top-15 finding's repro and confirm it matches the writeup. Start with F1 (`feedback/lab/01-contract-recheck/repro/txn-get.mjs`, twice), then F8, F11, F12, F15, F16, F7, F2, F14, F6, F38, F41, F18, F10, F29. Save a one-line match or a mismatch in the log. Do not file a new id if it matches.
+Finish the two top-15 re-runs that are not a single script: F2 (quickstart, starter READMEs, `engines`, and `npm run type-check`) and F6 (`npm audit` on the three starters and the global CLI). Log match or mismatch. Do not file a new id if they match.
 
-(c) Only after those re-runs, look for new surfaces where behavior is wrong (wrong data, lost data, wrong state). Do not add another unchecked-request field to F58 unless a host response changes that severity.
+Then (c): new surfaces where behavior is wrong (wrong data, lost data, wrong state). Do not add another unchecked-request field to F58 unless a host response changes that severity.
 
-Commit and push after the re-runs.
+Commit and push after those re-runs.
 
