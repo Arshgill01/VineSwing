@@ -1,0 +1,5 @@
+run 1
+OK comments=0 calls=[{"keys":["article","comment","depth","limit","sort"],"article":"abc","limit":10,"truncate":null,"hasTruncate":false}]
+
+run 2
+OK comments=0 calls=[{"keys":["article","comment","depth","limit","sort"],"article":"abc","limit":10,"truncate":null,"hasTruncate":false}]

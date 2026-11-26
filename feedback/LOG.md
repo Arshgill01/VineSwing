@@ -258,6 +258,12 @@ Details: `feedback/lab/42-listing-page-size/README.md`.
 
 Details: `feedback/lab/43-comment-page-size/README.md`.
 
+## 2026-11-26 13:32 UTC — Lab 44 comment truncate
+
+`Comment.getComments` with `pageSize` 10 reaches `Listings.Comments` with `limit` 10. `truncate` is absent. The JSDoc says `pageSize` is the number of comments per request. `GetCommentsRequest` says `limit` is the maximum in each sub-tree and `truncate` (range 0-50) is the total. Filed as F41. The example `pageSize` of 100 cannot be `truncate`. Ratings unchanged. The stub returned an empty listing. No comments were fetched. No browser was opened.
+
+Details: `feedback/lab/44-comment-truncate/README.md`.
+
 ## Next step
 
-Lab 44. Comment truncate. `GetCommentsRequest` says `limit` is the maximum comments in each sub-tree and `truncate` (range 0-50) is the total returned. The `getComments` JSDoc says `pageSize` is the number of comments per request. Lab 43 sent `pageSize` 101 as `limit` and omitted `truncate`. Stub `Listings.Comments`. Call `Comment.getComments` with `postId` `t3_abc` and `pageSize` 10. File a new finding only if that request still omits `truncate` and sends `limit` 10. Do not fetch comments. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 45. Modmail temp ban duration. `tempBanConversation` says `duration` is in days, max 999. Read `ModMailService.tempBanConversation` on `@devvit/reddit@0.15.6`. Stub `NewModmail.TempBan`. Call `reddit.modMail.tempBanConversation({ conversationId: 'abcdef', duration: 1000 })`. File a finding only if the `TempBan` request `duration` is greater than 999. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

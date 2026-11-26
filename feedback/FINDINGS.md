@@ -37,17 +37,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 27 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
 | 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
 | 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
-| 30 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 31 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 32 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 33 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 34 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 35 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 36 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 37 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 38 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 39 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 40 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 30 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
+| 31 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 32 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 33 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 34 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 35 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 36 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 37 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 38 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 39 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 40 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 41 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -577,6 +578,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a page size above the Hot maximum is sent as-is. The comment listing sends the same uncapped page size as `limit`. A host that rejects that limit fails the fetch. A host that silently caps it returns a different page than the app asked for. Neither host was measured.
 - Suggested fix: in `Listing`, reject or clamp `pageSize` above 100 before the fetch. Keep the default of 100.
 - Acceptance test: `getHotPosts` with `pageSize` 101 throws before `Hot`, or the `Hot` request `limit` is 100. `getComments` with `pageSize` 101 does not send `limit` 101. `pageSize` 100 still sends `limit` 100.
+
+## F41 — `getComments` sends `pageSize` as the per-subtree limit and omits `truncate`
+
+- Surface: `reddit.getComments`. Apps use it to read a thread.
+- Severity: moderate. The JSDoc says `pageSize` is the number of comments per request. `GetCommentsRequest` says `limit` is the maximum in each sub-tree, and `truncate` (range 0-50) is the total. The request sets `limit` and omits `truncate`.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned an empty listing. No comments were fetched. A search of the 2026-11-25 Discord export found no `getComments` mention.
+- Lab: [lab/44-comment-truncate](lab/44-comment-truncate/README.md).
+- Minimal repro: call `Comment.getComments({ postId: 't3_abc', pageSize: 10 })` and read one page.
+- Expected: the request sets `truncate` to the total the page asked for, or the JSDoc says `pageSize` is the maximum per sub-tree.
+- Actual: the request keys are `article`, `comment`, `depth`, `limit`, and `sort`. `article` is `abc`. `limit` is `10`. `truncate` is absent. The example `pageSize` of 100 cannot be `truncate`, because that field's range stops at 50. One response can still include more than `pageSize` comments, because `limit` applies at each level. The host was not called.
+- Impact: a caller who asks for 10 comments per request does not put a total of 10 on the request. Nested replies are capped per level instead.
+- Suggested fix: change the `pageSize` description to the maximum per sub-tree. Send `truncate` only when the caller asks for a total, and keep that value in 0-50.
+- Acceptance test: the `getComments` JSDoc says `pageSize` is per sub-tree. A call with `pageSize` 10 still sends `limit` 10. A documented total, if one is added, arrives as `truncate` and is not above 50.
 
 ## Fixed since the July 2026 report
 
