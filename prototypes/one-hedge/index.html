@@ -1025,7 +1025,7 @@
       $('b-back').onclick = () => location.reload();
     } else {
       const i = plant.info;
-      if (plant.planted) hint.innerHTML = '<span class="good">Planted. It grows tonight.</span>';
+      if (plant.planted) hint.innerHTML = '<span class="good">Planted. The best ' + CAP_NIGHT + ' saplings grow tonight.</span>';
       else if (!i) hint.innerHTML = 'Drag to place your sapling. Today’s runs replay against it.';
       else if (!i.ok) hint.innerHTML = `<span class="bad">${i.why}</span>`;
       else hint.innerHTML = `<span>Your sapling would have stopped <b>${i.k} of ${i.n}</b> of today’s hedgehogs</span>`;
@@ -1058,7 +1058,7 @@
   function finalCard() {
     const p = plant.planted, r = race.result;
     mode = 'final';
-    $('card').innerHTML = `<div class="card"><h2>Your sapling grows tonight</h2>
+    $('card').innerHTML = `<div class="card"><h2>${p.rank <= CAP_NIGHT ? 'Your sapling grows tonight' : 'Sapling planted'}</h2>
       ${r ? `<div class="line">Escaped in <b>${r.swipes}</b> swipes (par ${sol.par}) · <b>#${r.rank}</b> today</div>` : ''}
       <div class="big">${p.k} <span style="font-size:20px">of ${p.n} hedgehogs</span></div>
       <div class="line">would have been stopped by it today.</div>
@@ -1094,11 +1094,12 @@
     setGhost(c);
   }
   const isUI = e => e.target.closest && (e.target.closest('button') || e.target.closest('#card'));
-  window.addEventListener('touchstart', e => { if (isUI(e)) return; const t = e.changedTouches[0]; startGesture(t.clientX, t.clientY, true); }, { passive: true });
+  let lastTouch = 0; // phones fire compatibility mouse events after a tap; ignore them
+  window.addEventListener('touchstart', e => { lastTouch = performance.now(); if (isUI(e)) return; const t = e.changedTouches[0]; startGesture(t.clientX, t.clientY, true); }, { passive: true });
   window.addEventListener('touchmove', e => { if (!isUI(e)) e.preventDefault(); const t = e.changedTouches[0]; moveGesture(t.clientX, t.clientY); }, { passive: false });
-  window.addEventListener('touchend', e => { const t = e.changedTouches[0]; endGesture(t.clientX, t.clientY); }, { passive: true });
+  window.addEventListener('touchend', e => { lastTouch = performance.now(); const t = e.changedTouches[0]; endGesture(t.clientX, t.clientY); }, { passive: true });
   let mouseDown = false;
-  window.addEventListener('mousedown', e => { if (isUI(e) || touch) return; mouseDown = true; startGesture(e.clientX, e.clientY, false); });
+  window.addEventListener('mousedown', e => { if (isUI(e) || touch || performance.now() - lastTouch < 800) return; mouseDown = true; startGesture(e.clientX, e.clientY, false); });
   window.addEventListener('mousemove', e => { if (mouseDown) moveGesture(e.clientX, e.clientY); });
   window.addEventListener('mouseup', e => { if (mouseDown) { mouseDown = false; endGesture(e.clientX, e.clientY); } });
   window.addEventListener('keydown', e => {

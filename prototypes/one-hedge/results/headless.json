@@ -30,7 +30,7 @@
   "hud": "tomorrow's par 10\nwilting tonight 9"
  },
  "bestCell": 4,
- "final": "Your sapling grows tonight\nEscaped in 11 swipes (par 11) · #1 today\n23 of 23 hedgehogs\nwould have been stopped by it today.\nTomorrow's par: 10 (no change)\n#11 of 12 saplings so far (10 tie with you, earlier planters first). 8 take root each night, best stoppers first. Hedges wilt after 3 days.\nSee it grow →",
+ "final": "Sapling planted\nEscaped in 11 swipes (par 11) · #1 today\n23 of 23 hedgehogs\nwould have been stopped by it today.\nTomorrow's par: 10 (no change)\n#11 of 12 saplings so far (10 tie with you, earlier planters first). 8 take root each night, best stoppers first. Hedges wilt after 3 days.\nSee it grow →",
  "tomorrow": {
   "hint": "Your sapling did not root (no room).",
   "sub": "Day 35 · 8 grew · 9 wilted",
@@ -40,7 +40,7 @@
   "swipes": 4,
   "pos": 115
  },
- "illegal": "A hedge already stands there tomorrow",
+ "illegal": "An apple falls there tomorrow",
  "errors": [
   "Blocked call to navigator.vibrate because user hasn't tapped on the frame or any embedded frame yet: https://www.chromestatus.com/feature/5644273861001216."
  ]
