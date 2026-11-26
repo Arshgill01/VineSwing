@@ -546,11 +546,15 @@ PROBE F66 run=2 nx="" nxStored="first" xx="OK" xxStored="second"
 
 Cleanup on `v0.0.1.29` read `probe:f66:note` and `probe:f66:absent` as `undefined` before and after `del`, twice. Ratings stay 6/10, 2/5, 2/5, 3/5. Question 13 now includes the `xx` write. The score was already held down by Redis correctness. Details: `feedback/lab/85-set-nx/README.md` and `feedback/lab/88-host-probes/README.md`.
 
+## 2026-11-26 17:38 UTC — Transaction `xx` also creates the key
+
+`v0.0.1.31`, twice. The key was deleted first. `before` was `undefined`. `exec` was `["OK"]`. The stored string was `"second"`. `TxClient.set` forwards `xx: true`. This stays F69. No new id. Cleanup on `v0.0.1.32` read `probe:f69:absent` as `undefined` before and after `del`, twice. `probe:f66:note` and `probe:f66:absent` were already absent. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
+
 ## Next step
 
-F66 and F69 are recorded. Do not repeat the non-transaction `nx`/`xx` pair. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, F63, F64, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
+F69 now includes the transaction write. Do not repeat the `xx` set, in or out of a transaction. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, F63, F64, F66, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
 
-Playtest for `breaklab-probe` is running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Log: `/tmp/breaklab-playtest-f63.log`. The loaded build is the `v0.0.1.29` cleanup. Use that session. Do not start a second one. If it has exited, start one. `probe:f66:note` and `probe:f66:absent` are already absent.
+Playtest for `breaklab-probe` is running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Log: `/tmp/breaklab-playtest-f63.log`. The loaded build is the `v0.0.1.32` cleanup. Use that session. Do not start a second one. If it has exited, start one. `probe:f69:absent` is already absent.
 
-Next check, one only: the same `xx` write inside a transaction. `watch` a key that is missing, `multi`, `set` it to `second` with `{ xx: true }`, `exec`, then `get`. Log the exec payload and the stored string. Delete the key after the lines are recorded. `RedisClient.set` and `TxClient.set` both call plugin `Set`. If the key is created, add the lines to F69 and do not file a new id. If the key stays missing, record that on F69 as well. Commit and push.
+Next check, one only: `hSetNX` on the host. `hSet` field `body` to `first`, then `hSetNX` that field to `second`. Log the return value and `hGet`. Delete the key after the lines are recorded. The harness returns `0` and leaves `first` (`feedback/lab/87-hsetnx`). File a finding only if the field changes or the return is not `0`. If it matches, record the host agreement on lab 87 and do not file. Commit and push.
 

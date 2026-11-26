@@ -156,7 +156,23 @@ PROBE F66 cleanup run=1 note=undefined absent=undefined noteAfter=undefined abse
 PROBE F66 cleanup run=2 note=undefined absent=undefined noteAfter=undefined absentAfter=undefined
 ```
 
-`source/` is the `v0.0.1.28` probe. The running app was then switched to the cleanup reads.
+`source/probes.ts` is the `v0.0.1.28` probe. The running app was then switched to the cleanup reads.
+
+The same `xx` write inside `watch` / `multi` / `exec`, twice, on `v0.0.1.31`. The key was deleted before the transaction. `TxClient.set` forwards `xx: true`.
+
+```
+PROBE F69 run=1 before=undefined exec=["OK"] stored="second"
+PROBE F69 run=2 before=undefined exec=["OK"] stored="second"
+```
+
+Same finding. The transaction created the key and `exec` was `["OK"]`. Cleanup on `v0.0.1.32`:
+
+```
+PROBE F69 cleanup run=1 before=undefined after=undefined
+PROBE F69 cleanup run=2 before=undefined after=undefined
+```
+
+`source/probe-f69-txn.ts` is that transaction probe.
 
 ## Evidence
 
@@ -177,3 +193,5 @@ PROBE F66 cleanup run=2 note=undefined absent=undefined noteAfter=undefined abse
 [evidence/playtest-f64.log](evidence/playtest-f64.log)
 
 [evidence/playtest-f66.log](evidence/playtest-f66.log)
+
+[evidence/playtest-f69.log](evidence/playtest-f69.log)

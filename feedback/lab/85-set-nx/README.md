@@ -29,7 +29,7 @@ PROBE F66 run=2 nx="" nxStored="first" xx="OK" xxStored="second"
 
 The `nx` half matches the harness: the reply is `""` and the stored string stays `"first"`. That stays F66.
 
-The `xx` half does not match the harness. The harness reply is `""` and the key is missing. The host reply is `OK` and the stored string is `"second"`. `RedisClient.set` sends `xx: true` when `nx` is not set, which is why the harness can reject the write. The host write is F69.
+The `xx` half does not match the harness. The harness reply is `""` and the key is missing. The host reply is `OK` and the stored string is `"second"`. `RedisClient.set` sends `xx: true` when `nx` is not set, which is why the harness can reject the write. The host write is F69. The same `xx` write inside `watch` / `multi` / `exec` also stored `"second"` and `exec` was `["OK"]`. That line is in [lab 88](../88-host-probes/README.md).
 
 Cleanup on `v0.0.1.29`, after those runs and the later skip-path deletes, read both keys and deleted them again:
 
