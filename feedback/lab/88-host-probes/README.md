@@ -108,6 +108,19 @@ PROBE F17 deleted=t3_1y65jn8
 
 Differ. The host rejects both. The JSON string is 48 bytes smaller than the size the host reports. The limit in the error is 2000 bytes. This stays a row of F58. It does not raise that finding.
 
+## F63 — `hIncrBy` and `incrBy` of 1.5
+
+Client result, from [lab 79](../79-hincrby-fraction/README.md): both calls return `1` and the stored strings are `"1"`.
+
+Host result, twice, on `v0.0.1.24`:
+
+```
+PROBE F63 run=1 hIncrBy=1 hGet="1" incrBy=1 get="1"
+PROBE F63 run=2 hIncrBy=1 hGet="1" incrBy=1 get="1"
+```
+
+Match. The host stores `1`. Rank stays 18. Severity stays moderate. The keys were deleted.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
@@ -121,3 +134,5 @@ Differ. The host rejects both. The JSON string is 48 bytes smaller than the size
 [evidence/playtest-f12.log](evidence/playtest-f12.log)
 
 [evidence/playtest-f17.log](evidence/playtest-f17.log)
+
+[evidence/playtest-f63.log](evidence/playtest-f63.log)

@@ -25,7 +25,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed on host 2026-11-26. `expireTime` was 0 |
 | 16 | F67 | `set` with both `nx` and `xx` overwrites the key | Moderate | Confirmed (harness). Host not called |
 | 17 | F66 | A failed `set` with `nx` or `xx` returns an empty string | Moderate | Confirmed (harness). Host not called |
-| 18 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed (harness and int64 encode). Host not called |
+| 18 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed on host 2026-11-26 |
 | 19 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Confirmed (client instance). Host not called |
 | 20 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
 | 21 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
@@ -720,9 +720,9 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 ## F63 — `hIncrBy` and `incrBy` store 1.5 as 1
 
 - Surface: `redis.hIncrBy` and `redis.incrBy` on `@devvit/redis`. Both take a `number`. `redis.zIncrBy` is the float score command.
-- Severity: moderate. The counter moves by 1 when the caller added 1.5, and nothing throws. The host was not called.
-- Status: confirmed, twice, on the `@devvit/test` harness in `@devvit/redis@0.15.6`. Encoding `HIncrByRequest` and `IncrByRequest` with value `1.5` and decoding them also yields `1`. A search of the 2026-11-25 Discord export found no `hIncrBy` or `incrBy` mention.
-- Lab: [lab/79-hincrby-fraction](lab/79-hincrby-fraction/README.md). `zIncrBy` of `0.5` stayed `0.5` in [lab/76-zincrby-fraction](lab/76-zincrby-fraction/README.md).
+- Severity: moderate. The counter moves by 1 when the caller added 1.5, and nothing throws.
+- Status: confirmed on host 2026-11-26, twice, on `r/breaklab_probe_dev`. `hIncrBy` returned `1` and `hGet` was `"1"`. `incrBy` returned `1` and `get` was `"1"`. Neither call threw. The keys were deleted. Rank stays 18.
+- Lab: [lab/79-hincrby-fraction](lab/79-hincrby-fraction/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md). `zIncrBy` of `0.5` stayed `0.5` in [lab/76-zincrby-fraction](lab/76-zincrby-fraction/README.md).
 - Minimal repro: `await redis.hIncrBy('counts', 'n', 1.5)` and `await redis.incrBy('counter', 1.5)` on `@devvit/test`.
 - Expected: the stored values are `1.5`, or the calls throw. Redis `HINCRBY` and `INCRBY` reject a non-integer.
 - Actual: `hIncrBy` returns `1` and `hGet` is `"1"`. `incrBy` returns `1` and `get` is `"1"`. `RedisClient` forwards `1.5`. `RedisMock` calls `hincrby` and `incrby`, which add `parseInt(increment, 10)`. The protobuf `value` fields are `int64`, so an encoded request is `1` as well. The mock's `hincrbyfloat` and `incrbyfloat` are not used.

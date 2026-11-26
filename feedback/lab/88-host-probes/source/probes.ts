@@ -1,49 +1,32 @@
-import {context, reddit, redis} from '@devvit/web/server'
+import {redis} from '@devvit/web/server'
 
-/** F58: three host reads. The flair template is deleted in this run. */
-export async function probeF58(): Promise<void> {
-  const run = await redis.incrBy('probe:f58:runs', 1)
-  if (run > 1) {
-    console.log(`PROBE F58 skip run=${run}`)
-    return
-  }
-  const sub = context.subredditName || 'breaklab_probe_dev'
+/** F63: hIncrBy and incrBy of 1.5. Deletes both keys after the log line. */
+export async function probeF63(): Promise<void> {
+  const hash = 'probe:f63:hash'
+  const counter = 'probe:f63:counter'
   try {
-    const conv = await reddit.modMail.getConversations({limit: 101, subreddits: [sub]})
-    const count = conv.conversations ? Object.keys(conv.conversations).length : -1
-    console.log(`PROBE F58 conversations=ok count=${count}`)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.log(`PROBE F58 conversations=threw ${message.slice(0, 300)}`)
-  }
-  try {
-    const posts = await reddit.getHotPosts({subredditName: sub, pageSize: 101}).get(1)
-    console.log(`PROBE F58 hot=ok count=${posts.length}`)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.log(`PROBE F58 hot=threw ${message.slice(0, 300)}`)
-  }
-  let flairId = ''
-  try {
-    const flair = await reddit.createPostFlairTemplate({
-      subredditName: sub,
-      text: 'probe',
-      backgroundColor: 'nope',
-    })
-    flairId = flair.id
-    console.log(`PROBE F58 flair=ok id=${flair.id} color=${flair.backgroundColor}`)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.log(`PROBE F58 flair=threw ${message.slice(0, 300)}`)
-  } finally {
-    if (flairId) {
-      try {
-        await reddit.deleteFlairTemplate(sub, flairId)
-        console.log(`PROBE F58 flair-deleted=${flairId}`)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        console.log(`PROBE F58 flair-delete-failed ${flairId} ${message.slice(0, 200)}`)
-      }
+    const run = await redis.incrBy('probe:f63:runs', 1)
+    if (run > 2) {
+      await redis.del(hash)
+      await redis.del(counter)
+      console.log(`PROBE F63 skip run=${run}`)
+      return
     }
+    await redis.del(hash)
+    await redis.del(counter)
+    const h = await redis.hIncrBy(hash, 'n', 1.5)
+    const hStored = await redis.hGet(hash, 'n')
+    const n = await redis.incrBy(counter, 1.5)
+    const nStored = await redis.get(counter)
+    console.log(
+      `PROBE F63 run=${run} hIncrBy=${h} hGet=${JSON.stringify(hStored)} incrBy=${n} get=${JSON.stringify(nStored)}`,
+    )
+    await redis.del(hash)
+    await redis.del(counter)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.log(`PROBE F63 threw ${message.slice(0, 300)}`)
+    await redis.del(hash).catch(() => undefined)
+    await redis.del(counter).catch(() => undefined)
   }
 }

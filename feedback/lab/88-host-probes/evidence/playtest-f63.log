@@ -1,0 +1,7 @@
+Version: v0.0.1.24
+Subreddit: r/breaklab_probe_dev
+
+PROBE F63 run=1 hIncrBy=1 hGet="1" incrBy=1 get="1"
+PROBE F63 run=2 hIncrBy=1 hGet="1" incrBy=1 get="1"
+
+Both keys were deleted after each line.
