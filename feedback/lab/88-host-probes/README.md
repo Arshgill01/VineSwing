@@ -16,6 +16,21 @@ PROBE F1 get=object:TxClient sameAsTxn=true exec=array:1:["42"] after="42"
 
 Match. The awaited `get` is the `TxClient`, the same object `watch` returned. `exec()` is `["42"]`. A later `redis.get` is `"42"`. The host does not give the guide's `await txn.get` a string. Status stays high. Rank stays 1.
 
+## F11 — Score `zRange` of 1005 members
+
+Client result, from [lab 07](../07-zrange-limit/README.md): `zCard` was 1005. Score `zRange` from `-inf` to `+inf` with no limit returned 1000.
+
+Host result, twice, on `v0.0.1.4`:
+
+```
+PROBE F11 run=1 added=1005 card=1005 range=1000
+PROBE F11 run=2 added=1005 card=1005 range=1000
+```
+
+Match. The sorted set held 1005 members and the unlimited score range returned 1000. The key was deleted on run 2. The transaction rank range was not re-run. Status stays high. Rank stays 3.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
+
+[evidence/playtest-f11.log](evidence/playtest-f11.log)
