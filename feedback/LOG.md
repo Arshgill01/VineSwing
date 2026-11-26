@@ -550,11 +550,15 @@ Cleanup on `v0.0.1.29` read `probe:f66:note` and `probe:f66:absent` as `undefine
 
 `v0.0.1.31`, twice. The key was deleted first. `before` was `undefined`. `exec` was `["OK"]`. The stored string was `"second"`. `TxClient.set` forwards `xx: true`. This stays F69. No new id. Cleanup on `v0.0.1.32` read `probe:f69:absent` as `undefined` before and after `del`, twice. `probe:f66:note` and `probe:f66:absent` were already absent. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
 
+## 2026-11-26 17:40 UTC — Host `hSetNX` leaves the field
+
+`v0.0.1.34`, twice. `hSetNX` returned `0` and `hGet` stayed `"first"`. That matches the harness. Not filed. Cleanup on `v0.0.1.35` read `probe:hsetnx:note` field `body` as `undefined` before and after `del`, twice. Ratings unchanged. Details: `feedback/lab/87-hsetnx/README.md`.
+
 ## Next step
 
-F69 now includes the transaction write. Do not repeat the `xx` set, in or out of a transaction. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, F63, F64, F66, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
+`hSetNX` on an existing field matched the harness. Do not repeat it. Do not repeat the `xx` set, in or out of a transaction. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, F63, F64, F66, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
 
-Playtest for `breaklab-probe` is running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Log: `/tmp/breaklab-playtest-f63.log`. The loaded build is the `v0.0.1.32` cleanup. Use that session. Do not start a second one. If it has exited, start one. `probe:f69:absent` is already absent.
+Playtest for `breaklab-probe` is running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Log: `/tmp/breaklab-playtest-f63.log`. The loaded build is the `v0.0.1.35` cleanup. Use that session. Do not start a second one. If it has exited, start one. `probe:f69:absent` and `probe:hsetnx:note` are already absent.
 
-Next check, one only: `hSetNX` on the host. `hSet` field `body` to `first`, then `hSetNX` that field to `second`. Log the return value and `hGet`. Delete the key after the lines are recorded. The harness returns `0` and leaves `first` (`feedback/lab/87-hsetnx`). File a finding only if the field changes or the return is not `0`. If it matches, record the host agreement on lab 87 and do not file. Commit and push.
+Next check, one only: F59 on the host. `set` a key to `""`, then `get` it and `mGet` it. `hSet` a field to `""`, then `hGet` it and `hMGet` it. Log each value with `JSON.stringify`. Delete both keys after the lines are recorded. The client maps `mGet` and `hMGet` with `value || null`, and `get` keeps `""` (`feedback/lab/67-mget-empty`). If the host agrees, record that on F59 and do not file a new id. If `get` of `""` is lost, or `mGet` keeps `""`, record the difference on F59. Commit and push.
 

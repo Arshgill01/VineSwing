@@ -174,6 +174,19 @@ PROBE F69 cleanup run=2 before=undefined after=undefined
 
 `source/probe-f69-txn.ts` is that transaction probe.
 
+## `hSetNX` on an existing field
+
+Harness result, from [lab 87](../87-hsetnx/README.md): the return is `0` and the field stays `first`.
+
+Host result, twice, on `v0.0.1.34`:
+
+```
+PROBE HSETNX run=1 nx=0 stored="first"
+PROBE HSETNX run=2 nx=0 stored="first"
+```
+
+Match. Not filed. Cleanup on `v0.0.1.35` read `body` as `undefined` before and after `del`, twice. The key `probe:hsetnx:note` is absent.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
