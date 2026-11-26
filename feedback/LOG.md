@@ -386,27 +386,19 @@ Step 1 is this commit. F17, F19, F21, F27, F33, F35, F39, F40, and F42–F57 are
 
 Lab 64 had already run twice before this note: `updateSettings({ keyColor: 'nope' })` reached `SiteAdmin` with `keyColor` `nope`. It was not filed. It does not change F58's severity. The script was removed.
 
+## 2026-11-26 14:40 UTC — Host deploy is blocked on the app wizard
+
+`devvit new` with no portal code, in an empty directory, prints a `developers.reddit.com/new` URL and waits. Exit was 124 after 12 seconds because the process was still waiting. Enter was not pressed. The `state` value is redacted in `feedback/lab/65-host-boundary/README.md`. This machine is not a web container, so the CLI uses the localhost redirect, not copy-paste. `devvit playtest` can create `r/[app-name]_dev`, and `devvit upload` can target a subreddit under 200 subscribers, but playtest refuses until `devvit init` has registered the app. `devvit list apps` shows only `fallstack`, `ReviewLock`, and `modmirror`. Those were not touched. No host result was recorded.
+
+The top 15 findings were checked against the 2026-11-25 Discord export. F6 is Known (npm audit high, developer message 2026-11-10, tmp override note 2026-05-22). F1, F8, F11, F12, F15, F16, F7, F2, F14, F38, F41, F18, F10, and F29 are New. Nearby messages about other zRange, HTTP, form, and TTL issues are not these bugs. The export has no role field. Details are in `feedback/FINDINGS.md` under "Discord, top 15".
+
 ## Next step
 
-Step 2. Host-side evidence. Every finding marked "Host not measured" or "client only" is a lead. Try a server-only path that does not need a browser.
+Step 2, continued. Host deployment is blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest` unless a portal code is already in hand. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`.
 
-Check `devvit --help`, `devvit upload --help`, `devvit playtest --help`, and `devvit logs --help`. Read the CLI source if the help is unclear. Decide whether the logged-in CLI (u/BrightyBrainiac) can upload a new throwaway app and install it on a private test subreddit that account moderates, without the browser wizard.
+(b) Re-run each top-15 finding's repro and confirm it matches the writeup. Start with F1 (`feedback/lab/01-contract-recheck/repro/txn-get.mjs`, twice), then F8, F11, F12, F15, F16, F7, F2, F14, F6, F38, F41, F18, F10, F29. Save a one-line match or a mismatch in the log. Do not file a new id if it matches.
 
-If it can, run the probes server-side with no viewer, from an `onAppInstall` trigger and/or a scheduler job. Capture the output with `devvit logs` and save it raw in the lab folder.
+(c) Only after those re-runs, look for new surfaces where behavior is wrong (wrong data, lost data, wrong state). Do not add another unchecked-request field to F58 unless a host response changes that severity.
 
-Priority:
-1. F1: `txn.get` value on real Redis.
-2. F11: `zRange` with no limit on 1005 members.
-3. F15: a setting stored as `"false"`, as the host actually delivers it.
-4. F16: server `fetch` to an unlisted domain and to an `http://` URL.
-5. F12: server `realtime.send` on hyphenated channel names.
-6. F17 (a row of F58): `setPostData` with 2049 bytes on a real post the app creates in the test subreddit.
-7. F10 and F18: TTL rewrites on real Redis.
-8. For F58, at most 2–3 representative harmless cases: a read-only `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record exactly what the host returns.
-
-Hard limits: do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not affect anyone other than the test account in its own test subreddit. No bans, mutes, PMs, or modmail to real users. No posting outside the test subreddit. Remove anything created once it is recorded.
-
-Time-box: about 45 minutes to learn whether host deployment works without a browser. If it does not, record the exact blocking command and output as an evidence boundary. Do not fake a host result. Then fall back to: (a) check each top-15 finding against the Discord export and mark it New or Known, with the date of the matching staff or developer message; (b) re-run each top finding's repro from a clean checkout and confirm it matches the writeup; (c) only after that, new surfaces where behavior is wrong (wrong data, lost data, wrong state), not missing validation.
-
-Do not open a browser. Do not run `devvit publish`. Commit and push after this step.
+Commit and push after the re-runs.
 

@@ -43,6 +43,27 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 33 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
 | 34 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
 
+## Discord, top 15
+
+Checked against the 2026-11-25 Discord export. The export has no role field, so a match is not marked staff. Known means a message describes this bug. A nearby mention of the same API is not Known.
+
+| Rank | ID | Result |
+| --- | --- | --- |
+| 1 | F1 | New. No `txn.get`, `TxClient`, or `deductBalance` message. |
+| 2 | F8 | New. No `must call multi` or `{ redis }` fixture message. |
+| 3 | F11 | New. A 2026-08-27 message reports `zRange` by rank with `reverse` returning the wrong page size. It does not describe a score range stopping at 1000. |
+| 4 | F12 | New. No `connectRealtime` or invalid-channel message. |
+| 5 | F15 | New. No `cleanAppSettings` message. |
+| 6 | F16 | New. Domain threads are about approval and wildcards the policy refuses. They do not describe the schema accepting those strings, or `fetch` forwarding an unlisted host and an `http://` URL. |
+| 7 | F7 | New. `postId` messages are about storing a post id. None describe `@devvit/test` leaving `context.postId` null. |
+| 8 | F2 | New. No `type-check` message. A 2026-06-22 Node 22 thread is a playtest upload timeout, not the quickstart versus README split. |
+| 9 | F14 | New. `isSecret` messages are about the field existing or being set. None describe the sample failing because `isSecret` and `defaultValue` are combined. |
+| 10 | F6 | Known. A developer on 2026-11-10 reported `npm audit` high after installing `devvit@latest`. A 2026-05-22 office-hours message already gave a `tmp` override to clear audit warnings. The export does not name `isomorphic-git`. |
+| 11 | F38 | New. No `getPostsByUser` message. |
+| 12 | F41 | New. The one `truncate` message is about community highlight titles, not `getComments`. |
+| 13 | F18 | New. No `Cache TTL` message. |
+| 14 | F10 | New. `expire` messages are about pruning and about passing milliseconds instead of seconds. None describe a past `Date` becoming a 1-second TTL. |
+| 15 | F29 | New. `showForm` messages are menu forms and an iOS submit drop. None describe `fields is not iterable`. |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
