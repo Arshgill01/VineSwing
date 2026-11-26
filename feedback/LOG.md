@@ -533,11 +533,24 @@ Both calls returned `1`. `hGet` and `get` were `"1"`. Two runs agreed. Neither t
 
 One post. After `remove(true)` and `approve()`, the same object was `spam=true`. `getPostById` was `spam=false`. The post `t3_1y65vwa` was deleted. F64 stays rank 19, moderate. A comment was not approved. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
 
+## 2026-11-26 17:34 UTC — Host `nx` returns `""`. Host `xx` creates the key
+
+`v0.0.1.28` on `r/breaklab_probe_dev`, twice:
+
+```
+PROBE F66 run=1 nx="" nxStored="first" xx="OK" xxStored="second"
+PROBE F66 run=2 nx="" nxStored="first" xx="OK" xxStored="second"
+```
+
+`nx` on an existing key matches the harness, so F66 stays moderate and moves to rank 17. `xx` on a key that was never set returned `OK` and stored `second`. The harness returns `""` and does not create the key. `RedisClient.set` sends `xx: true` when `nx` is not set, so this is the host write, and it is separate from F66's empty-string reply and from F67 clearing both flags. Filed as F69, rank 6, high. A search of the 2026-11-25 Discord export found no Redis `set` `xx` message.
+
+Cleanup on `v0.0.1.29` read `probe:f66:note` and `probe:f66:absent` as `undefined` before and after `del`, twice. Ratings stay 6/10, 2/5, 2/5, 3/5. Question 13 now includes the `xx` write. The score was already held down by Redis correctness. Details: `feedback/lab/85-set-nx/README.md` and `feedback/lab/88-host-probes/README.md`.
+
 ## Next step
 
-F63 and F64 are recorded. Do not repeat them. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
+F66 and F69 are recorded. Do not repeat the non-transaction `nx`/`xx` pair. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, F63, F64, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
 
-Playtest for `breaklab-probe` may already be running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Use that session. Do not start a second one. If it has exited, start one.
+Playtest for `breaklab-probe` is running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Log: `/tmp/breaklab-playtest-f63.log`. The loaded build is the `v0.0.1.29` cleanup. Use that session. Do not start a second one. If it has exited, start one. `probe:f66:note` and `probe:f66:absent` are already absent.
 
-Next check, one only: F66 on the host. `set` a key to `first`, then `set` it to `second` with `{ nx: true }`. Log the return value and the stored string. Do the same for `{ xx: true }` on a key that was never set. Delete the keys after the lines are recorded. Change F66 only if the return is not `""`, or the stored value changes when it should not. If the return is `""` and the values stay put, F66 stays as it is. Commit and push.
+Next check, one only: the same `xx` write inside a transaction. `watch` a key that is missing, `multi`, `set` it to `second` with `{ xx: true }`, `exec`, then `get`. Log the exec payload and the stored string. Delete the key after the lines are recorded. `RedisClient.set` and `TxClient.set` both call plugin `Set`. If the key is created, add the lines to F69 and do not file a new id. If the key stays missing, record that on F69 as well. Commit and push.
 

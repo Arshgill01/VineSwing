@@ -134,6 +134,30 @@ PROBE F64 deleted=t3_1y65vwa
 
 The same object still says spam. The fresh read does not. Rank stays 19. Severity stays moderate. A comment was not approved.
 
+## F66 and F69 — `nx` reply and `xx` on a missing key
+
+Harness result, from [lab 85](../85-set-nx/README.md): `nx` on an existing key returns `""` and leaves `first`. `xx` on a missing key returns `""` and does not create it.
+
+Host result, twice, on `v0.0.1.28`:
+
+```
+PROBE F66 run=1 nx="" nxStored="first" xx="OK" xxStored="second"
+PROBE F66 run=2 nx="" nxStored="first" xx="OK" xxStored="second"
+```
+
+The `nx` half matches. The reply is `""` and the stored string is `"first"`. F66 stays moderate. Rank is 17.
+
+The `xx` half differs. The reply is `OK` and the stored string is `"second"`. `RedisClient.set` sends `xx: true` for this call. Filed as F69, rank 6, high.
+
+Cleanup on `v0.0.1.29` read both keys, deleted them, and read them again:
+
+```
+PROBE F66 cleanup run=1 note=undefined absent=undefined noteAfter=undefined absentAfter=undefined
+PROBE F66 cleanup run=2 note=undefined absent=undefined noteAfter=undefined absentAfter=undefined
+```
+
+`source/` is the `v0.0.1.28` probe. The running app was then switched to the cleanup reads.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
@@ -151,3 +175,5 @@ The same object still says spam. The fresh read does not. Rank stays 19. Severit
 [evidence/playtest-f63.log](evidence/playtest-f63.log)
 
 [evidence/playtest-f64.log](evidence/playtest-f64.log)
+
+[evidence/playtest-f66.log](evidence/playtest-f66.log)

@@ -1,0 +1,14 @@
+Version: v0.0.1.28
+Subreddit: r/breaklab_probe_dev
+App: breaklab-probe
+Log: /tmp/breaklab-playtest-f63.log
+
+Harness (lab evidence/results.txt): nx="", stored="first", xx="", absent=undefined.
+
+Host:
+PROBE F66 run=1 nx="" nxStored="first" xx="OK" xxStored="second"
+PROBE F66 run=2 nx="" nxStored="first" xx="OK" xxStored="second"
+
+Cleanup on v0.0.1.29:
+PROBE F66 cleanup run=1 note=undefined absent=undefined noteAfter=undefined absentAfter=undefined
+PROBE F66 cleanup run=2 note=undefined absent=undefined noteAfter=undefined absentAfter=undefined
