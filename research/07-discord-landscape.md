@@ -146,12 +146,22 @@ The counts are the number of distinct forum posts where the critique appears (th
 
 ---
 
-## 6. Channels still pending
+## 6. Late channels: `general.json` (3,000 msgs, Aug 16 → Nov 25) and `office-hours-chat.json` (1,500 msgs, Jan 12 → Nov 20)
 
-`general.json` and `office-hours-chat.json` hadn't arrived when this was written (16:15 UTC). They'll be searched for
-staff statements and added here as §2b when they arrive. The `LOG.md` entry tracks it.
-
----
+Read on 2026-11-26 (they arrived after §1–5 were written).
+- **Staff:** nothing new about judging or design priorities. majorparadox's messages are support answers (direct launch
+  "opens the game in expanded mode when a user opens it from Featured, Recent, or Category surfaces", 2026-11-19), plus
+  platform limits ("we can't handle voting, reporting, or mod actions as the user right now", 2026-05-08).
+- **Entrants on this round (56 messages since Nov 11):**
+  - "Fable 5.2 can one shot a really good daily game it's crazy" (nahhdog, 11-13). Others agree it's "much quicker now
+    to get to a working version".
+  - A paid "starter kit … for building a daily game on Devvit Web … daily puzzle rotation, one answer per player,
+    percentile, streaks and a share grid" was offered (kami_33211, 11-14/15).
+  - Publishing is allowed if the game is production-ready; the admins' aim is to prevent a scramble (relayed by
+    beachbrewmaster from an admin FAQ, 11-12/18).
+  - A 18-year-old entrant and several others planned "Drawful-like (or Pixelary-ish)" drawing games (nan810, 11-13).
+- **[Judgment]** Expect many polished, AI-built, solo "daily puzzle + percentile + streak + share grid" entries. That
+  template is now a commodity, which makes visible community shared state more of a differentiator, not less.
 
 ## Appendix — catalogue of earlier game posts (Jan–Oct 2026)
 
