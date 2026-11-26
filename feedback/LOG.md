@@ -431,9 +431,13 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 `updateSettings({ title, communityIcon })` sends `publicDescription` equal to the sidebar text, sets `crowdControlLevel` 0, `allowTop` false, `showMedia` false, `welcomeMessageEnabled` false, `wikiEditKarma` 0, and `wikimode` `""`, and leaves `communityIcon` off the request. The local settings object keeps the icon URL. Filed as F60, rank 16, moderate. Host not called. Known from the export by ticket title only. Details: `feedback/lab/71-update-settings-defaults/README.md`. Ratings unchanged.
 
+## 2026-11-26 15:00 UTC — Prefixed subreddit id doubles, and that is not a finding
+
+`id` `abc` becomes `t5_abc`. `id` `t5_abc` becomes `t5_t5_abc` and does not throw. Not filed. About data has `id` and `name`. The constructor prefixes `id`, which is the raw id on Reddit's about payload. `name` is the `t5_` id. Details: `feedback/lab/72-subreddit-id-prefix/README.md`.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F60 already covers the SiteAdmin body.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding.
 
-Subreddit id prefix. `Subreddit` constructs the id as `` T5(`t5_${data.id}`) ``, and `T5` only checks that the string starts with `t5_`. Stub `SubredditAbout` twice. First response `id` is `abc`. Second response `id` is `t5_abc`. Record `subreddit.id` for each. File a finding only if the full id becomes `t5_t5_abc`. If `abc` becomes `t5_abc` and `t5_abc` throws, do not file. Commit and push.
+Score zero. On the `@devvit/test` harness from lab 07, `zAdd` one member with score `0`, then `zScore` that member, twice. File a finding only if the score comes back `undefined` or `null`. A missing member may still be `undefined`. If score `0` stays `0`, do not file. Commit and push.
 

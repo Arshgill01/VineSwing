@@ -1,0 +1,7 @@
+run 1
+OK in=abc out=t5_abc
+OK in=t5_abc out=t5_t5_abc
+
+run 2
+OK in=abc out=t5_abc
+OK in=t5_abc out=t5_t5_abc
