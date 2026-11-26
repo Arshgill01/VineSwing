@@ -1,0 +1,4 @@
+OK id=t1_reply body=Hello world! calls=[{"keys":["thingId","text","richtextJson","runAs"],"id":null,"thingId":"t1_1qgif","text":"Hello world!","runAs":0,"hasRunAs":true}]
+
+=== run 2 ===
+OK id=t1_reply body=Hello world! calls=[{"keys":["thingId","text","richtextJson","runAs"],"id":null,"thingId":"t1_1qgif","text":"Hello world!","runAs":0,"hasRunAs":true}]

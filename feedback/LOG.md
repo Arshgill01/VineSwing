@@ -186,6 +186,12 @@ The Vite guide's server sample stays `dir` `dist/server` and `entry` `index.ts`.
 
 Details: `feedback/lab/31-server-bundle/README.md`.
 
+## 2026-11-26 12:53 UTC — Lab 32 comment submit
+
+The JSDoc sample `submitComment({ id: 't1_1qgif', text: 'Hello world!', runAs: 'APP' })` reaches the stubbed plugin. The request has `thingId` `t1_1qgif`, `text` `Hello world!`, and `runAs` `0` (`APP`). It does not throw. The returned comment id is `t1_reply`. Not filed. Ratings unchanged. No comment was submitted. No browser was opened.
+
+Details: `feedback/lab/32-comment-submit/README.md`.
+
 ## Next step
 
-Lab 32. Comment submit. The `@devvit/reddit` JSDoc sample calls `reddit.submitComment({ id: 't1_1qgif', text: 'Hello world!', runAs: 'APP' })`. Stub the comments plugin. Call that sample. File a finding only if it throws before the plugin, or the plugin request drops `id`, `text`, or `runAs`. Do not submit a real comment. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 33. Comment text and richtext. The `submitComment` JSDoc says you must provide either `text` or `richtext`, but not both. Stub the comments plugin. Call it with both, with neither, and with richtext only. File a finding only if both are forwarded, neither throws before the plugin, or a richtext-only call drops the richtext. Do not submit a real comment. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
