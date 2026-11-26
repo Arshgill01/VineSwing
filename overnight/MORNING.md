@@ -48,12 +48,16 @@ simulations: `prototypes/one-hedge/FINDINGS.md`.
   on UX. **Prototype:** a halfway-blend rule is legible for the next cross, but optimal play often lowers the visible match
   count, and a live garden leaves breadcrumbs that collapse the difficulty (`prototypes/pollen/FINDINGS.md`). It's weaker in the hand than on paper.
 
+- **Night Garden (backup for risk 1 below):** the same structure, but you sneak a hedgehog past owls that redditors perched, one each,
+  and the goal is a catch rate ("4 in 10 caught"). It won Reddit-y against Briarwood with all three personas but lost UX and Polish
+  (round 11, inline). Pick it if the "familiar ice-slide" worry outweighs redoing the simulations (`overnight/writeups/night-garden.md`).
+
 ## 5. Top three risks and how the 12-day build retires them (from the red teams on this line)
 
 1. **"A familiar ice-slide puzzle" (45%, structural, raised in every red team; no pairwise judge ever penalised it).**
    Lead with the community, not the verb: the first frame reads "Day 34 · 18 hedges grew overnight · Goal: par 11",
    with names on hedges and a "bonk #42" pop. Commit to handmade art (Gardly and Cubebound are the visual neighbours). If this
-   worries you more than it worried the judges, choose Physics Parliament.
+   worries you more than it worried the judges, choose Night Garden (same structure, fresher verb), not Physics Parliament.
 2. **"The payoff is tomorrow, and the demo sub is quiet in judging week" (40%).** Recruit 20–30 real gardeners for the last 10
    days before Dec 8 (Discord feedback forum, r/Devvit Feedback Friday) so the garden has real history, goal verdicts and recorded
    runs. The live forecast

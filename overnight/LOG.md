@@ -111,3 +111,12 @@ Times are UTC. The last entry always names the exact next step.
 - **Next (if the run continues):** a broadening round on a new verb within the "every player adds one piece to tomorrow's level + shared
   goal" structure (the one judges keep rewarding), judged inline against Briarwood v2. Or stop here: the remaining risks need
   real people (recruitment, playtest data), not more paper rounds.
+
+## 2026-11-26 13:20 — round 11 (broadening, inline); RUN COMPLETE
+- 6 new verbs inside the winning structure; 5 cut (see `concepts.md` § Round 11). Night Garden lost to Briarwood v2, 3–0 inline,
+  but won Reddit-y 3/3. Recorded as the backup in MORNING §4.
+- **Decision (logged because Arsh is away):** stop the paper hill-climb here. Reasons: (1) Arsh asked to conserve plan limits;
+  (2) the champion has survived 4 rounds since its line took the lead, plus a re-judge with prototype evidence; (3) the remaining risks
+  (familiar verb, quiet demo sub, simulated vs human players) can only be retired by real people and Arsh's choices, not more rounds.
+- **STATUS: COMPLETE.** MORNING.md is final. Next step: none for the agent. Arsh's decisions are in MORNING §6. If the watchdog
+  re-prompts, reply with a one-line no-op; don't start new rounds or subagents unless Arsh asks.

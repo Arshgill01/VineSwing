@@ -270,3 +270,20 @@ the loop* go first: House Rules, Pollen, One Wall, Forgery. Pinstack, Warden, Gr
 layer bolted on, which is exactly the weakness Reddit names. I won't send all eight to three judges each (that would
 be 21 judge calls for a bracket whose bottom half I already expect to lose). Instead the bottom four go through one
 batched gauntlet against the top four. A bottom-four concept that wins its gauntlet pair enters the bracket.
+
+---
+
+## Round 11 broadening (2026-11-26, main thread): new core verbs inside the winning structure
+The structure is fixed: every player adds one piece to tomorrow's shared level, plus a shared daily goal, plus a forward forecast.
+Only the verb changes, to attack the recurring "familiar ice-slide" risk (all six red teams).
+
+| # | Verb / concept | Gate result |
+|---|---|---|
+| B1 | **Night Garden**: tap-step stealth past owls whose gaze cones turn each step; each player perches one owl for tomorrow | PASS. Deterministic, legible (lit cells), not ice-slide. Risk: slower than a swipe |
+| B2 | Hex roll: Briarwood on a hex grid, 6 swipe directions | CUT (G2 UX): diagonal swipes are unreliable on phones; the novelty is cosmetic |
+| B3 | Breakable hedges: each bonk trims a hedge, so your run edits the maze | CUT (G1): breakable-block slide puzzles are a genre staple, and it makes the scored race state-dependent |
+| B4 | Arrow tiles: each player places one conveyor arrow; tomorrow's hedgehog follows arrows and you choose only the start | CUT (G5): almost no execution skill |
+| B5 | Flick golf through community-placed bumpers | CUT (G1 / evidence): minigolf is crowded, and PP's prototype showed physics flicks feel like luck under thumb noise |
+| B6 | Lantern mirrors: each player places one mirror; race to light the lamps in fewest rotations | CUT (G5): a rotation puzzle with no race feel; mirror/laser puzzles are common |
+
+Only B1 survives. Write-up: `writeups/night-garden.md`.

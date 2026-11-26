@@ -167,3 +167,8 @@ criterion 3 times (to Spin Rumble, Echo Deep and Shepherd's Trial, J1); Stormcra
   Arsh (MORNING §5–6).
 
 **FINAL STANDING (2026-11-26): Briarwood v2.** Runners-up: Physics Parliament (lost ground after prototyping) and Pollen.
+
+### Round 11 (broadening, INLINE): Night Garden (stealth past community-perched owls; catch-rate goal)
+| m23 vs Briarwood v2 | **Briarwood v2 holds** | 3–0 inline (Night Garden won Reddit-y 3/3 and Daily 2/3; it lost UX and Polish) |
+|---|---|---|
+Night Garden is the strongest answer to the familiar-verb risk and is the backup if Arsh rates that risk above build risk.
