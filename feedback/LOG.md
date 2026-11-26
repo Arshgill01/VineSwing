@@ -354,6 +354,12 @@ Details: `feedback/lab/58-modmail-limit-zero/README.md`.
 
 Details: `feedback/lab/59-modmail-sort/README.md`.
 
+## 2026-11-26 14:20 UTC — Lab 60 modmail list state
+
+`reddit.modMail.getConversations({ state: 'nope' })` reaches `GetConversations` with `state` `nope`. The type and `GetConversationsRequest` allow a fixed set of state names, and `nope` is not in it. Filed as F54. This is the JavaScript path. Ratings unchanged. The stub returned no conversations. No browser was opened.
+
+Details: `feedback/lab/60-modmail-state/README.md`.
+
 ## Next step
 
-Lab 60. Modmail list state. `getConversations` types `state` as a fixed set: `all`, `new`, `inprogress`, `archived`, `appeals`, `join_requests`, `highlighted`, `mod`, `notifications`, `inbox`, `filtered`, and `default`. `GetConversationsRequest` lists the same names. Stub `NewModmail.GetConversations`. Call `reddit.modMail.getConversations({ state: 'nope' })` from JavaScript. File a finding only if the request `state` is `nope`. Do not fetch conversations. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 61. Subreddit title length. `SiteAdmin` request `title` is no longer than 100 characters. Read `Subreddit.updateSettings` on `@devvit/reddit@0.15.6`. Stub `Subreddits.SiteAdmin`. Build a `Subreddit` with `id` `2qjpg`, `displayName` `testsub`, `createdUtc` `1`, `subredditType` `public`, `title` `Old`, and `submissionType` `any`. Call `updateSettings({ title })` with a title of 101 characters. File a finding only if the `SiteAdmin` request `title` is longer than 100 characters. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

@@ -48,19 +48,20 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 38 | F51 | A modmail conversation forwards a 101-character subject | Moderate | Confirmed (client). No message sent |
 | 39 | F52 | A modmail conversation list forwards `limit` 0 and 101 | Moderate | Confirmed (client). No conversations fetched |
 | 40 | F53 | A modmail conversation list forwards `sort` `hot` | Moderate | Confirmed (client). No conversations fetched |
-| 41 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 42 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
-| 43 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 44 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 45 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 46 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 47 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 48 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 49 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 50 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 51 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 52 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 53 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 41 | F54 | A modmail conversation list forwards `state` `nope` | Moderate | Confirmed (client). No conversations fetched |
+| 42 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
+| 43 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
+| 44 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 45 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 46 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 47 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 48 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 49 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 50 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 51 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 52 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 53 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 54 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -759,6 +760,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a sort the type forbids is sent as-is when the caller is not checked by TypeScript. A host that rejects it fails the list. A host that ignores it returns a different order than the app asked for. Neither was measured.
 - Suggested fix: reject `sort` unless it is `recent`, `mod`, `user`, or `unread` before `GetConversations()`.
 - Acceptance test: `sort` `hot` throws before `GetConversations` and the error names the four allowed values. `sort` `recent` still sends `recent`.
+
+## F54 — A modmail conversation list forwards `state` `nope`
+
+- Surface: `reddit.modMail.getConversations`. It calls `NewModmail.GetConversations`. Apps use the state to filter a modmail inbox.
+- Severity: moderate. The type and `GetConversationsRequest` allow a fixed set of state names. `nope` is not one of them. A JavaScript call still sends it.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned no conversations. The host was not called.
+- Lab: [lab/60-modmail-state](lab/60-modmail-state/README.md).
+- Minimal repro: call `getConversations({ state: 'nope' })` from JavaScript.
+- Expected: the call throws before `GetConversations`.
+- Actual: the request `state` is `nope`.
+- Impact: a filter the type forbids is sent as-is when the caller is not checked by TypeScript. A host that rejects it fails the list. A host that ignores it returns an unfiltered page. Neither was measured.
+- Suggested fix: reject `state` unless it is one of `all`, `new`, `inprogress`, `archived`, `appeals`, `join_requests`, `highlighted`, `mod`, `notifications`, `inbox`, `filtered`, or `default` before `GetConversations()`.
+- Acceptance test: `state` `nope` throws before `GetConversations`. `state` `new` still sends `new`.
 
 ## Fixed since the July 2026 report
 
