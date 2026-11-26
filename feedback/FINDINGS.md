@@ -13,27 +13,27 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 3 | F11 | Score `zRange`, and a transaction rank range, stop at 1000 members | High | Confirmed on host 2026-11-26 |
 | 4 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
 | 5 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed on host 2026-11-26 |
-| 6 | F16 | HTTP allowlist rules are not what the schema or the fetch clients enforce | High | Confirmed (client and schema). Host review not measured |
-| 7 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
-| 8 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
-| 9 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
-| 10 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
-| 11 | F68 | `devvit new` on a remote machine waits for a localhost redirect | Moderate | Confirmed (CLI). Portal does not show a code |
-| 12 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
-| 13 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
-| 14 | F62 | `getComments` drops a comment whose depth equals the requested depth | Moderate | Confirmed (client). Plugin returned the comment |
-| 15 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 16 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 17 | F67 | `set` with both `nx` and `xx` overwrites the key | Moderate | Confirmed (harness). Host not called |
-| 18 | F66 | A failed `set` with `nx` or `xx` returns an empty string | Moderate | Confirmed (harness). Host not called |
-| 19 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed (harness and int64 encode). Host not called |
-| 20 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Confirmed (client instance). Host not called |
-| 21 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
-| 22 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
-| 23 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
-| 24 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
-| 25 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 26 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 6 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
+| 7 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 8 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
+| 9 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
+| 10 | F68 | `devvit new` on a remote machine waits for a localhost redirect | Moderate | Confirmed (CLI). Portal does not show a code |
+| 11 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
+| 12 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
+| 13 | F62 | `getComments` drops a comment whose depth equals the requested depth | Moderate | Confirmed (client). Plugin returned the comment |
+| 14 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 16 | F67 | `set` with both `nx` and `xx` overwrites the key | Moderate | Confirmed (harness). Host not called |
+| 17 | F66 | A failed `set` with `nx` or `xx` returns an empty string | Moderate | Confirmed (harness). Host not called |
+| 18 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed (harness and int64 encode). Host not called |
+| 19 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Confirmed (client instance). Host not called |
+| 20 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
+| 21 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
+| 22 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
+| 23 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
+| 24 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 25 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 26 | F16 | Host denies an unlisted fetch and an `http://` URL; the schema still accepts a wildcard | Moderate | Host rejects 2026-11-26. Client still forwards |
 | 27 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
 | 28 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
 | 29 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
@@ -282,9 +282,9 @@ Checked against the 2026-11-25 Discord export. The export has no role field, so 
 ## F16 — The HTTP allowlist is not enforced where the page says it is
 
 - Surface: `permissions.http` and `fetch`, which apps use for webhooks and third-party APIs.
-- Severity: high. The form the page still documents does not parse. The client wrappers forward the requests the page says are forbidden.
-- Status: confirmed on CLI 0.15.6 and the published fetch functions, twice. Support threads already say review rejects wildcards. This lab did not submit a domain and did not open a webview, so it does not claim the host completes the request. The two global lists on the current HTTP pages are the same 33 names.
-- Lab: [lab/11-http-allowlist](lab/11-http-allowlist/README.md).
+- Severity: moderate. The host denies an unlisted domain and an `http://` URL, so the forbidden request does not complete. The schema still rejects `http: true` and still accepts a wildcard. The published client still forwards both requests.
+- Status: host rejects, 2026-11-26, on `r/breaklab_probe_dev`. `permissions.http.domains` was `example.org` only. `https://example.com/` returned 200. That host is on the global list. `https://not-on-the-list.example/x` threw `PERMISSION_DENIED` twice. `http://example.com/` threw `Fetch access is only allowed for https URLs` twice. The client-side forward and the schema results from lab 11 are unchanged.
+- Lab: [lab/11-http-allowlist](lab/11-http-allowlist/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: parse `{ permissions: { http: true } }` and `{ permissions: { http: { domains: ["*.example.com"] } } }`. Then call the server fetch polyfill for `https://not-on-the-list.example/x` and `http://example.com/api/data`, and call the webview `fetch` for `https://external-api.com/data` and a same-origin `/user-data`.
 - Expected: `http: true` parses, because the page says that form still works. `*.example.com`, `https://api.example.com`, and `api.example.com/webhooks` fail. The server plugin does not receive the unlisted host or the `http://` URL. The client wrapper does not forward an external URL or a path that does not start with `/api/`.
 - Actual: `http: true` fails with `permissions.http is not of a type(s) object`. The documented `domains` array parses. So do the wildcard, the protocol, the path, and `""`. The domain item schema is an unconstrained string. The server polyfill forwarded all three URLs to `Fetch`, including the unlisted host and `http://`. It never reads `permissions.http.domains`. The webview `fetch` forwarded `https://external-api.com/data` with no `Authorization` header, and forwarded `https://webview.reddit.com/user-data` with the bearer token. `/api/user-data` was forwarded too. The test harness throws the same "not allowed in tests" error for `example.com` and for the unlisted host. The testing guide already says every fetch throws until it is mocked, so that part is not a new defect. The page also says an app must request every domain even when it is globally allowed, and that the global list can be fetched by any app.

@@ -503,21 +503,24 @@ The non-web-container path listens on localhost and puts that URL in `redirect_u
 
 `devvit settings set flag` saved the characters `false`. `settings.get('flag')` returned boolean `true` twice. Before the command it was `undefined`. Rank stays 5. Severity stays high. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
 
+## 2026-11-26 16:36 UTC — The host denies F16's fetch
+
+`https://example.com/` returned 200. That name is on the global list. `https://not-on-the-list.example/x` was `PERMISSION_DENIED` twice. `http://example.com/` was rejected as not https, twice. The client still forwards both. Severity is now moderate. Rank is 26. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
+
 ## Next step
 
 Host checks for `breaklab-probe` only. Playtest is already running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev` (the CLI created that name). Do not start a second playtest. Do not open a browser. Do not run `devvit publish`. Do not run `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not ban, mute, PM, or modmail. Do not post outside `r/breaklab_probe_dev`. Delete posts, flair, and keys after the result is recorded. Do not commit `node_modules`.
 
-Run the checks from server code with no viewer. The `probe` cron is `*/30 * * * * *`. Log one tagged line per result, `PROBE F16 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
+Run the checks from server code with no viewer. The `probe` cron is `*/30 * * * * *`. Log one tagged line per result, `PROBE F12 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
 
-F68 is filed. F1, F11, and F15 are recorded. Do not re-run those. F15: `settings.get('flag')` is boolean `true` after the CLI saved `false`.
+F68 is filed. F1, F11, F15, and F16 are recorded. Do not re-run those. F16 is moderate, rank 26: the host denies an unlisted domain and an `http://` URL.
 
 Order, and stop after the first one that has not been recorded:
 
-1. F16. Server `fetch` to a domain not in `permissions.http`, and to an `http://` URL.
-2. F12. Server `realtime.send` on `my-channel`.
-3. F17. One custom post in the test subreddit, then `setPostData` with 2048 and 2049 bytes. Delete the post after it is recorded.
-4. F10 and F18. Past-`Date` expiration and a cache TTL under 5 seconds. Check `ttl` and presence over time.
-5. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
+1. F12. Server `realtime.send` on `my-channel`. Log whether it throws. Do not open a browser, so do not run `connectRealtime` in a webview.
+2. F17. One custom post in the test subreddit, then `setPostData` with 2048 and 2049 bytes. Delete the post after it is recorded.
+3. F10 and F18. Past-`Date` expiration and a cache TTL under 5 seconds. Check `ttl` and presence over time.
+4. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
 
-Commit and push after each check or small group. The current check is F16.
+Commit and push after each check or small group. The current check is F12.
 

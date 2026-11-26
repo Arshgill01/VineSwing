@@ -33,6 +33,11 @@
       }
     }
   },
+  "permissions": {
+    "http": {
+      "domains": ["example.org"]
+    }
+  },
   "settings": {
     "global": {
       "flag": {

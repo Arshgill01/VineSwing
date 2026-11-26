@@ -41,6 +41,19 @@ PROBE F15 typeof=boolean value=true
 
 Match. The app receives `true`. The raw plugin message was not logged. Status stays high. Rank stays 5.
 
+## F16 — Fetch allowlist on the host
+
+Client result, from [lab 11](../11-http-allowlist/README.md): the server polyfill forwarded `https://not-on-the-list.example/x` and `http://example.com/`. `example.com` is on the global list. The schema accepts a wildcard and rejects `permissions.http: true`.
+
+Host result, twice each, with `permissions.http.domains` set to `example.org` only:
+
+```
+PROBE F16 run=1 https=status=200 url=https://example.com/ http=threw 2 UNKNOWN: Fetch access is only allowed for https URLs: http://example.com/
+PROBE F16 run=1 unlisted=threw 7 PERMISSION_DENIED: HTTP request to domain: not-on-the-list.example is not allowed
+```
+
+Differ. The host completes `https://example.com/` and denies the unlisted domain and the `http://` URL. The client still forwards those two. Severity is now moderate. Rank is 26.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
@@ -48,3 +61,5 @@ Match. The app receives `true`. The raw plugin message was not logged. Status st
 [evidence/playtest-f11.log](evidence/playtest-f11.log)
 
 [evidence/playtest-f15.log](evidence/playtest-f15.log)
+
+[evidence/playtest-f16.log](evidence/playtest-f16.log)
