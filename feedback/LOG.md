@@ -360,6 +360,12 @@ Details: `feedback/lab/59-modmail-sort/README.md`.
 
 Details: `feedback/lab/60-modmail-state/README.md`.
 
+## 2026-11-26 14:21 UTC — Lab 61 subreddit title length
+
+`Subreddit.updateSettings` with a 101-character `title` reaches `SiteAdmin` with `title` length 101. The request says `title` is no longer than 100 characters. `sr` is `t5_2qjpg` and `name` is `testsub`. Filed as F55. Ratings unchanged. No subreddit was changed. No browser was opened.
+
+Details: `feedback/lab/61-subreddit-title/README.md`.
+
 ## Next step
 
-Lab 61. Subreddit title length. `SiteAdmin` request `title` is no longer than 100 characters. Read `Subreddit.updateSettings` on `@devvit/reddit@0.15.6`. Stub `Subreddits.SiteAdmin`. Build a `Subreddit` with `id` `2qjpg`, `displayName` `testsub`, `createdUtc` `1`, `subredditType` `public`, `title` `Old`, and `submissionType` `any`. Call `updateSettings({ title })` with a title of 101 characters. File a finding only if the `SiteAdmin` request `title` is longer than 100 characters. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 62. Subreddit type. `SiteAdmin` request `type` is one of `gold_restricted`, `archived`, `restricted`, `private`, `employees_only`, `gold_only`, `public`, or `user`. `updateSettings` copies `options.type` without `asSubredditType`. Stub `Subreddits.SiteAdmin`. Build the same `Subreddit` as lab 61. Call `updateSettings({ type: 'nope' })` from JavaScript. File a finding only if the request `type` is `nope`. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
