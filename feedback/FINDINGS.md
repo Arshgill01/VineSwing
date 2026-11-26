@@ -36,7 +36,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 26 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
 | 27 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
 | 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 29 | F40 | `getHotPosts` forwards `pageSize` 101, above the Hot request maximum of 100 | Moderate | Confirmed (client). No posts fetched |
+| 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
 | 30 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
 | 31 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
 | 32 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
@@ -565,18 +565,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: before `EditUserText()`, throw if both `text` and `richtext` are set, and if neither is set. Do not send `text: ''` when the caller passed no body.
 - Acceptance test: the both call throws before `EditUserText()` and the error names `text` and `richtext`. The neither call throws before `EditUserText()`. A call with only `text` still sends `text` and does not send `richtextJson`.
 
-## F40 — A hot listing page of 101 is forwarded, above the request maximum of 100
+## F40 — Listing page size 101 is forwarded as `limit`
 
-- Surface: `reddit.getHotPosts`. The shared `Listing` type sends `pageSize` as the request `limit`. Apps use it to page a feed.
-- Severity: moderate. `GetHotRequest` says the maximum `limit` is 100. The client forwards 101.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned an empty listing. No posts were fetched. The host was not called.
-- Lab: [lab/42-listing-page-size](lab/42-listing-page-size/README.md).
-- Minimal repro: call `getHotPosts({ subredditName: 'memes', pageSize: 101 })` and read one page.
-- Expected: the `Hot` request `limit` is 100, or the call throws before `Hot`.
-- Actual: the request keys are `g`, `limit`, `show`, and `subreddit`. `limit` is `101`. `subreddit` is `memes`. `Listing` defaults `pageSize` to 100 and passes `this.pageSize` as `limit` with no maximum check. `MoreChildren` does clamp a comment page to 100. This run did not call `MoreChildren`.
-- Impact: a page size above the documented maximum is sent as-is. A host that rejects that limit fails the feed. A host that silently caps it returns a different page than the app asked for. Neither was measured.
+- Surface: `reddit.getHotPosts` and `reddit.getComments`. The shared `Listing` type sends `pageSize` as the request `limit`. Apps use it to page a feed or a comment thread.
+- Severity: moderate. `GetHotRequest` says the maximum `limit` is 100. The client forwards 101. `GetCommentsRequest` does not state that maximum for `limit`. The same page size is still forwarded there.
+- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. Each stub returned an empty listing. No posts or comments were fetched. The host was not called.
+- Lab: [lab/42-listing-page-size](lab/42-listing-page-size/README.md) and [lab/43-comment-page-size](lab/43-comment-page-size/README.md).
+- Minimal repro: call `getHotPosts({ subredditName: 'memes', pageSize: 101 })` and read one page. Call `Comment.getComments({ postId: 't3_abc', pageSize: 101 })` and read one page.
+- Expected: the `Hot` request `limit` is 100, or the call throws before `Hot`. The `Comments` request does not send `limit` 101.
+- Actual: the `Hot` request keys are `g`, `limit`, `show`, and `subreddit`. `limit` is `101`. `subreddit` is `memes`. The `Comments` request sends `article` `abc` and `limit` `101`. `truncate` is absent. `Listing` defaults `pageSize` to 100 and passes `this.pageSize` as `limit` with no maximum check. `MoreChildren` clamps a later comment page to 100. That path was not called. `GetCommentsRequest` says `limit` is the maximum per sub-tree and `truncate` (range 0-50) is the total.
+- Impact: a page size above the Hot maximum is sent as-is. The comment listing sends the same uncapped page size as `limit`. A host that rejects that limit fails the fetch. A host that silently caps it returns a different page than the app asked for. Neither host was measured.
 - Suggested fix: in `Listing`, reject or clamp `pageSize` above 100 before the fetch. Keep the default of 100.
-- Acceptance test: `getHotPosts` with `pageSize` 101 throws before `Hot`, or the `Hot` request `limit` is 100. `pageSize` 100 still sends `limit` 100.
+- Acceptance test: `getHotPosts` with `pageSize` 101 throws before `Hot`, or the `Hot` request `limit` is 100. `getComments` with `pageSize` 101 does not send `limit` 101. `pageSize` 100 still sends `limit` 100.
 
 ## Fixed since the July 2026 report
 

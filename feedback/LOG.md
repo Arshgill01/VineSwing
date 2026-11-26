@@ -252,6 +252,12 @@ Details: `feedback/lab/41-post-edit/README.md`.
 
 Details: `feedback/lab/42-listing-page-size/README.md`.
 
+## 2026-11-26 13:30 UTC — Lab 43 comment listing page size
+
+`Comment.getComments` with `postId` `t3_abc` and `pageSize` 101 reaches `Listings.Comments` with `article` `abc` and `limit` 101. `truncate` is absent. Added to F40. No new finding id. `GetCommentsRequest` does not say `limit` maximum is 100. It says `limit` is per sub-tree and `truncate` (range 0-50) is the total. `MoreChildren` still clamps to 100. That path was not called. Ratings unchanged. The stub returned an empty listing. No comments were fetched. No browser was opened.
+
+Details: `feedback/lab/43-comment-page-size/README.md`.
+
 ## Next step
 
-Lab 43. Comment listing page size. `Comment.getComments` uses `Listing`, and `MoreChildren` clamps `limit` to 100. Stub `Listings.Comments`. Call `Comment.getComments` with `postId` `t3_abc` and `pageSize` 101. File only by adding to F40 if the `Comments` request `limit` is greater than 100. Do not open a new finding id for the same `Listing` page size. Do not fetch comments. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 44. Comment truncate. `GetCommentsRequest` says `limit` is the maximum comments in each sub-tree and `truncate` (range 0-50) is the total returned. The `getComments` JSDoc says `pageSize` is the number of comments per request. Lab 43 sent `pageSize` 101 as `limit` and omitted `truncate`. Stub `Listings.Comments`. Call `Comment.getComments` with `postId` `t3_abc` and `pageSize` 10. File a new finding only if that request still omits `truncate` and sends `limit` 10. Do not fetch comments. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
