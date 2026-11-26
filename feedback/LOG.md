@@ -558,11 +558,13 @@ Cleanup on `v0.0.1.29` read `probe:f66:note` and `probe:f66:absent` as `undefine
 
 `v0.0.1.37`, twice. `get` and `hGet` were `""`. `mGet` was `[null]`. `hMGet` was `[null]`. That matches the client. F59 stays moderate and moves to rank 21. Cleanup on `v0.0.1.38` read `probe:f59:note` and `probe:f59:hash` as `undefined` before and after `del`, twice. Ratings unchanged. Details: `feedback/lab/67-mget-empty/README.md`.
 
+## 2026-11-26 17:45 UTC — Paused
+
+Arsh said to stop and not start again until asked. The break-lab line was removed from `/home/deskline/work/overnight/threads.list`. The saved line is `/home/deskline/work/overnight/paused-breaklab.txt`. The other overnight threads stay on the list. The playtest process was stopped so its 30-second cron does not keep calling Reddit.
+
 ## Next step
 
-F59 is recorded on the host. Do not repeat the empty-string `mGet`. Do not repeat `hSetNX` on an existing field. Do not repeat the `xx` set, in or out of a transaction. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, F63, F64, F66, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
+Paused. Do not run another check until Arsh says to resume. Do not put the break-lab thread back on the watchdog list unless asked.
 
-Playtest for `breaklab-probe` is running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Log: `/tmp/breaklab-playtest-f63.log`. The loaded build is the `v0.0.1.38` cleanup. Use that session. Do not start a second one. If it has exited, start one. `probe:f59:note` and `probe:f59:hash` are already absent.
-
-Next check, one only: `expire(0)` and `expire(-1)` on the host. `set` a key to `kept`, call `expire` with `0`, and `get` it. Do the same with a second key and `expire(-1)`. Log each `get`. Delete both keys after the lines are recorded. The harness deletes both (`feedback/lab/06-redis-ttl`). The client forwards the number. If the host also deletes both, record that on lab 06 and do not file. If a key remains, or the call throws, file that difference. Commit and push.
+When resumed, the next check is one only: `expire(0)` and `expire(-1)` on the host. `set` a key to `kept`, call `expire` with `0`, and `get` it. Do the same with a second key and `expire(-1)`. Log each `get`. Delete both keys after the lines are recorded. The harness deletes both (`feedback/lab/06-redis-ttl`). The client forwards the number. If the host also deletes both, record that on lab 06 and do not file. If a key remains, or the call throws, file that difference. Start one playtest for `breaklab-probe` from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev` if none is running. Do not start a second one. Commit and push.
 
