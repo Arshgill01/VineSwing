@@ -668,8 +668,8 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 
 - Surface: `redis.mGet` and `redis.hMGet` on `@devvit/redis`. Apps use them to read several keys or hash fields at once. `redis.get` is the single-key read.
 - Severity: moderate. A stored empty string comes back as missing. `get` of the same plugin value stays `""`.
-- Status: confirmed, twice, on `@devvit/redis@0.15.6`. The plugin was stubbed. The host was not called. A search of the 2026-11-25 Discord export found no `mGet` or `hMGet` mention.
-- Lab: [lab/67-mget-empty](lab/67-mget-empty/README.md).
+- Status: confirmed, twice, on `@devvit/redis@0.15.6`. The plugin was stubbed. The host was not called. A search of the 2026-11-25 Discord export found no `mGet` or `hMGet` mention. Lab 75 then stored `""` with `hSet` on the test harness: `hGet` stayed `""`, `hGetAll` kept the field, and `hMGet` was `[null]`.
+- Lab: [lab/67-mget-empty](lab/67-mget-empty/README.md). Harness check: [lab/75-hget-empty](lab/75-hget-empty/README.md).
 - Minimal repro: stub `Get` to return `{ value: "" }`, `MGet` to return `{ values: ["", "kept"] }`, and `HMGet` to return `{ values: [""] }`. Call `redis.get`, `redis.mGet`, and `redis.hMGet`.
 - Expected: `get` is `""`. `mGet` is `["", "kept"]`. `hMGet` is `[""]`.
 - Actual: `get` is `""`. `mGet` is `[null, "kept"]`. `hMGet` is `[null]`. `mGet` and `hMGet` use `value || null`. `get` and `hGet` use `value ?? undefined`. The test mock encodes a missing Redis value as `""` before the client sees it, so on that path a missing key and an empty string become the same `null`.

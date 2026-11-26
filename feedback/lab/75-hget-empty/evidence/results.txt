@@ -1,0 +1,7 @@
+run 1
+{"hGet":"","hGetType":"string","hGetAll":{"body":""},"hMGet":[null]}
+vitest empty.test.js passed.
+
+run 2
+{"hGet":"","hGetType":"string","hGetAll":{"body":""},"hMGet":[null]}
+vitest empty.test.js passed.

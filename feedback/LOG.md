@@ -441,9 +441,13 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 `post.edited` and `post.isEdited()` return `1700000000` when the listing child has that `edited` value. The types say `boolean`. `false` stays `false`. A comment does the same. Filed as F61, rank 17, moderate. Host not called. No `isEdited` mention in the export. Details: `feedback/lab/74-post-edited/README.md`. Ratings unchanged.
 
+## 2026-11-26 15:16 UTC — Empty hash field stays on `hGet` and `hGetAll`
+
+`hSet` of `{ body: "" }` then `hGet` is `""` and `hGetAll` is `{ body: "" }`. Both vitest runs passed. `hMGet` is `[null]`, which is F59 on a stored empty string. No new method and no new id. Details: `feedback/lab/75-hget-empty/README.md`.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F61 already covers post and comment `edited`.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F61 already covers post and comment `edited`. F59 already covers `hMGet` of `""`.
 
-Empty hash field. On the `@devvit/test` harness, `hSet` a field to `""`, then `hGet` and `hGetAll` that key, twice. File only if `hGet` or `hGetAll` turns `""` into `null` or drops the field. If `hGet` keeps `""` and `hGetAll` keeps the field, do not file. `hMGet` turning `""` into `null` is already F59. Add a row there only if this harness path shows a new method doing the same conversion. Commit and push.
+Fractional score. On the `@devvit/test` harness, `zAdd` a member at score `0`, then `zIncrBy` that member by `0.5`, then `zScore`, twice. File a finding only if the score is not `0.5`. If it stays `0.5`, do not file. Commit and push.
 
