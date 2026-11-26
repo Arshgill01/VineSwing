@@ -1,0 +1,13 @@
+Please open Reddit to continue:
+
+https://developers.reddit.com/new?source=linux&skip_oauth=true&redirect_url=http%3A%2F%2Flocalhost%3A45621%2F%3Fstate%3DREDACTED
+
+Press enter to open this link immediately...
+Fetching and extracting the template...
+Cutting the template to the target directory...
+ 🔧 Installing dependencies...
+ 🚀🚀🚀 Devvit app successfully initialized! 
+┌──────────────────────────────────────────────────────┐
+│ • `cd breaklab-probe` to open your project directory │
+│ • `npm run dev` to develop in your test community    │
+└──────────────────────────────────────────────────────┘

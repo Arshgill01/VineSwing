@@ -487,6 +487,10 @@ F2 and F6 were already committed in `feedback/lab/66-recheck-docs-audit`. Arsh r
 
 Part (c) stops here. The rename experiment is not next. The next work is the host checks below, then a status update on each finding.
 
+## 2026-11-26 16:12 UTC — `devvit new` localhost redirect is F68
+
+The non-web-container path listens on localhost and puts that URL in `redirect_url`. A browser on another machine cannot reach it. The portal says it is unable to connect and does not show a code. Replaying the redirect to the VM listener finished the `breaklab-probe` init. No matching Discord message. Filed as F68, rank 11, moderate. Details: `feedback/lab/65-host-boundary/README.md`. Ratings unchanged.
+
 ## Next step
 
 Host checks for `breaklab-probe` only. Run `devvit upload` and `devvit playtest` from `/home/deskline/work/breaklab-host/breaklab-probe`. Playtest may use `r/breaklab-probe_dev`. Do not open a browser. Do not run `devvit publish`. Do not run `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not ban, mute, PM, or modmail. Do not post outside `r/breaklab-probe_dev`. Delete posts, flair, and keys after the result is recorded. Do not commit `node_modules`.
@@ -504,7 +508,7 @@ Order, and stop after the first one that has not been recorded:
 7. F10 and F18. Past-`Date` expiration and a cache TTL under 5 seconds. Check `ttl` and presence over time.
 8. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
 
-Also write the lab 65 unblock into `feedback/lab/65-host-boundary/README.md` if that paragraph is not there yet: the CLI waits on a localhost redirect; on this VM the browser cannot reach it; the redirect from Arsh's browser was replayed to the VM listener with curl. Check the 2026-11-25 Discord export before calling it new. Do not quote Discord.
+The lab 65 unblock is filed as F68, rank 11, moderate. Do not re-run `devvit new`.
 
 Commit and push after each check or small group. The current check is F1.
 
