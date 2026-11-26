@@ -39,19 +39,20 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
 | 30 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
 | 31 | F44 | A subreddit ban forwards a 1000-day duration and a 101-character reason | Moderate | Confirmed (client). No user banned |
-| 32 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 33 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
-| 34 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 35 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 36 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 37 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 38 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 39 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 40 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 41 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 42 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 43 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 44 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 32 | F45 | A subreddit ban forwards a 301-character note | Moderate | Confirmed (client). No user banned |
+| 33 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
+| 34 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
+| 35 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 36 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 37 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 38 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 39 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 40 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 41 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 42 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 43 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 44 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 45 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -633,6 +634,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a ban length and a reason the request type forbids are sent as-is. A host that rejects them fails the ban. A host that stores them keeps a ban the docs do not allow. Neither was measured.
 - Suggested fix: reject `duration` outside 1–999 and `banReason` longer than 100 characters before `Friend()`.
 - Acceptance test: `duration` 1000 throws before `Friend` and the error includes `999`. A `banReason` of 101 characters throws before `Friend` and the error includes `100`. `duration` 1 with a reason of 100 characters still reaches `Friend`.
+
+## F45 — A subreddit ban forwards a 301-character note
+
+- Surface: `reddit.banUser` and `User.createRelationship`. Apps use the note as the private mod record on a ban.
+- Severity: moderate. `FriendRequest` says `note` is no longer than 300 characters. The client forwards 301.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. The same call used `duration` 1 and `banReason` `spam`, both inside the documented limits.
+- Lab: [lab/48-ban-note](lab/48-ban-note/README.md).
+- Minimal repro: call `User.createRelationship` with `type` `banned`, `duration` 1, `banReason` `spam`, and a `note` of 301 characters.
+- Expected: the call throws before `Friend`.
+- Actual: `Friend` receives `note` of length 301, `duration` 1, and `banReason` `spam`. `name` is `spez` and `type` is `banned`. `reddit.banUser` copies `options.note` onto that field.
+- Impact: a mod note the request type forbids is sent as-is. A host that rejects it fails the ban. A host that stores it keeps a note longer than the documented cap. Neither was measured.
+- Suggested fix: reject a `note` longer than 300 characters before `Friend()`.
+- Acceptance test: a `note` of 301 characters throws before `Friend` and the error includes `300`. A `note` of 300 characters still reaches `Friend`.
 
 ## Fixed since the July 2026 report
 

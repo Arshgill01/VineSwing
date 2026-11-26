@@ -282,6 +282,12 @@ Details: `feedback/lab/46-mute-hours/README.md`.
 
 Details: `feedback/lab/47-ban-limits/README.md`.
 
+## 2026-11-26 13:46 UTC — Lab 48 ban note length
+
+`User.createRelationship` with `duration` 1, `banReason` `spam`, and a 301-character `note` reaches `Friend` with `note` length 301. `FriendRequest` says `note` is no longer than 300 characters. Filed as F45. The duration and reason on this call are inside their documented limits. Ratings unchanged. No user was banned. No browser was opened.
+
+Details: `feedback/lab/48-ban-note/README.md`.
+
 ## Next step
 
-Lab 48. Ban note length. `FriendRequest` says `note` is no longer than 300 characters. Stub `Users.Friend`. Call `User.createRelationship` with `type` `banned`, `subredditName` `testsub`, `username` `spez`, `duration` 1, `banReason` `spam`, and `note` of 301 characters. File a finding only if `note` is longer than 300 characters on the `Friend` request. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 49. Ban duration lower bound. `FriendRequest` says `duration` is an integer between 1 and 999. Lab 47 forwarded 1000. Stub `Users.Friend`. Call `User.createRelationship` with `type` `banned`, `subredditName` `testsub`, `username` `spez`, `banReason` `spam`, and `duration` 0. File only by adding to F44 if `duration` 0 reaches `Friend`. Do not open a new finding id for the same duration range. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
