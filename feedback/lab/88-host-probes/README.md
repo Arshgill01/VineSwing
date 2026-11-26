@@ -187,6 +187,19 @@ PROBE HSETNX run=2 nx=0 stored="first"
 
 Match. Not filed. Cleanup on `v0.0.1.35` read `body` as `undefined` before and after `del`, twice. The key `probe:hsetnx:note` is absent.
 
+## F59 — empty string through `get` and `mGet`
+
+Client result, from [lab 67](../67-mget-empty/README.md): `get` keeps `""`. `mGet` and `hMGet` map `value || null`.
+
+Host result, twice, on `v0.0.1.37`:
+
+```
+PROBE F59 run=1 get="" mGet=[null] hGet="" hMGet=[null]
+PROBE F59 run=2 get="" mGet=[null] hGet="" hMGet=[null]
+```
+
+Match. Rank is 21. Severity stays moderate. Cleanup on `v0.0.1.38` read both keys as `undefined` before and after `del`, twice. `probe:f59:note` and `probe:f59:hash` are absent.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)

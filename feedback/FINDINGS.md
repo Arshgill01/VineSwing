@@ -28,8 +28,8 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 18 | F67 | `set` with both `nx` and `xx` overwrites the key | Moderate | Confirmed (harness). Host not called |
 | 19 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed on host 2026-11-26 |
 | 20 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Same object stays spam on host. Fresh read is not spam |
-| 21 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
-| 22 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
+| 21 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed on host 2026-11-26. `get` keeps `""` |
+| 22 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
 | 23 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
 | 24 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
 | 25 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
@@ -676,8 +676,8 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 
 - Surface: `redis.mGet` and `redis.hMGet` on `@devvit/redis`. Apps use them to read several keys or hash fields at once. `redis.get` is the single-key read.
 - Severity: moderate. A stored empty string comes back as missing. `get` of the same plugin value stays `""`.
-- Status: confirmed, twice, on `@devvit/redis@0.15.6`. The plugin was stubbed. The host was not called. A search of the 2026-11-25 Discord export found no `mGet` or `hMGet` mention. Lab 75 then stored `""` with `hSet` on the test harness: `hGet` stayed `""`, `hGetAll` kept the field, and `hMGet` was `[null]`.
-- Lab: [lab/67-mget-empty](lab/67-mget-empty/README.md). Harness check: [lab/75-hget-empty](lab/75-hget-empty/README.md).
+- Status: confirmed, twice, on `@devvit/redis@0.15.6`, and twice on `r/breaklab_probe_dev` at `v0.0.1.37`. A stored `""` came back from `get` as `""` and from `mGet` as `[null]`. `hGet` was `""` and `hMGet` was `[null]`. The keys were missing on the cleanup read. A search of the 2026-11-25 Discord export found no `mGet` or `hMGet` mention. Lab 75 then stored `""` with `hSet` on the test harness: `hGet` stayed `""`, `hGetAll` kept the field, and `hMGet` was `[null]`. Rank 21.
+- Lab: [lab/67-mget-empty](lab/67-mget-empty/README.md). Harness check: [lab/75-hget-empty](lab/75-hget-empty/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: stub `Get` to return `{ value: "" }`, `MGet` to return `{ values: ["", "kept"] }`, and `HMGet` to return `{ values: [""] }`. Call `redis.get`, `redis.mGet`, and `redis.hMGet`.
 - Expected: `get` is `""`. `mGet` is `["", "kept"]`. `hMGet` is `[""]`.
 - Actual: `get` is `""`. `mGet` is `[null, "kept"]`. `hMGet` is `[null]`. `mGet` and `hMGet` use `value || null`. `get` and `hGet` use `value ?? undefined`. The test mock encodes a missing Redis value as `""` before the client sees it, so on that path a missing key and an empty string become the same `null`.
