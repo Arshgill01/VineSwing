@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "ES2022",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [],
+    "paths": {
+      "@devvit/reddit": ["../03-devvit-test/node_modules/@devvit/reddit/index.d.ts"]
+    }
+  },
+  "files": ["sample.ts"]
+}

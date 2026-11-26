@@ -222,6 +222,12 @@ The `getTopPosts` comment in `@devvit/reddit@0.15.6` says "controversial posts".
 
 Details: `feedback/lab/37-top-posts-jsdoc/README.md`.
 
+## 2026-11-26 13:06 UTC — Lab 38 hot and rising examples
+
+The `getHotPosts` example passes `timeframe: 'day'`. `tsc --strict` reports that property does not exist on `GetHotPostsOptions`. The `getRisingPosts` example passes the same property. `tsc` reports it does not exist on `GetPostsOptions`. Filed as F37. Ratings unchanged. No posts were fetched. No browser was opened.
+
+Details: `feedback/lab/38-hot-rising-type/README.md`.
+
 ## Next step
 
-Lab 38. Hot and rising examples. `getHotPosts` is typed as `GetHotPostsOptions`, which has no `timeframe`. Its example passes `timeframe: 'day'`. `getRisingPosts` is typed as `GetPostsOptions`, which has no `timeframe`. Its example also passes `timeframe: 'day'`. Typecheck both examples with `tsc --strict` against `@devvit/reddit@0.15.6`. File a finding only if `timeframe` is a type error on either call. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 39. Hot listing request. Read `Post.getHotPosts` on `@devvit/reddit@0.15.6`. Stub the listings plugin. Call `getHotPosts` with `location: 'US'` and, in a second call, with `timeframe: 'day'` passed anyway. File a finding only if `location` is omitted from the listings request, or `timeframe` is forwarded. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

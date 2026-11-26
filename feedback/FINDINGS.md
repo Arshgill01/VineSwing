@@ -28,22 +28,23 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 18 | F35 | `submitPost` sends both bodies, and a post with neither body still reaches the plugin | Moderate | Confirmed (client). No post submitted |
 | 19 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
 | 20 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 21 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 22 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 23 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 24 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 25 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 26 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 27 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 28 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 29 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 30 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 31 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 32 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 33 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 34 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 35 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 36 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 21 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 22 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 23 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 24 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 25 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 26 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 27 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 28 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 29 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 30 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 31 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 32 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 33 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 34 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 35 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 36 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 37 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -521,6 +522,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a developer who copies the example fetches controversial posts and labels them as top. A developer who calls `getTopPosts` despite the comment still gets the top sort.
 - Suggested fix: change the `getTopPosts` summary to top posts and change the example to `reddit.getTopPosts`. Change the `getRisingPosts` summary to rising posts. Leave both implementations on their current sorts.
 - Acceptance test: the `getTopPosts` summary contains "top" and does not contain "controversial". Its example calls `getTopPosts`. `Post.getTopPosts` still passes `sort: 'top'`. The `getRisingPosts` summary contains "rising".
+
+## F37 — Hot and rising examples pass a `timeframe` their types do not have
+
+- Surface: `reddit.getHotPosts` and `reddit.getRisingPosts`. Apps use them for a live feed of a subreddit.
+- Severity: moderate. The examples do not typecheck. The methods themselves were not called.
+- Status: confirmed, twice, with TypeScript 7.0.2 and `@devvit/reddit@0.15.6`, `strict` on. No posts were fetched.
+- Lab: [lab/38-hot-rising-type](lab/38-hot-rising-type/README.md).
+- Minimal repro: typecheck the `getHotPosts` example and the `getRisingPosts` example. Both pass `timeframe: 'day'`.
+- Expected: `timeframe` is part of `GetHotPostsOptions` and `GetPostsOptions`, or the examples omit it.
+- Actual: `tsc` reports `timeframe` does not exist on `GetHotPostsOptions`, and does not exist on `GetPostsOptions`. `GetHotPostsOptions` adds `location`. `GetPostsOptionsWithTimeframe`, used by `getTopPosts` and `getControversialPosts`, is the type that includes `timeframe`.
+- Impact: a typed app cannot copy either example. Hot and rising feeds do not take a timeframe in the type. The examples tell the reader that they do.
+- Suggested fix: remove `timeframe` from the `getHotPosts` and `getRisingPosts` examples. Keep `timeframe` on `getTopPosts` and `getControversialPosts`.
+- Acceptance test: both examples typecheck under `tsc --strict`. `GetHotPostsOptions` still has no `timeframe`. `GetPostsOptionsWithTimeframe` still has `timeframe`.
 
 ## Fixed since the July 2026 report
 
