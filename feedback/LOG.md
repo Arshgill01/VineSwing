@@ -409,13 +409,17 @@ Re-ran the committed scripts. No new finding id. Symlinks used to reach `feedbac
 - F18 matched. `cache.test.js` passed 2 tests.
 - F29 matched twice. The documented `showForm` sample throws `fields is not iterable`.
 
+## 2026-11-26 14:49 UTC — F2 and F6 still match. `mGet` drops `""`
+
+F2 matches on the same template commits (`a080d86`, `537cb84`, `51e9aab`). React and Phaser still say Node 22, Hono, and `npm run type-check`. That script is missing. Engines are `>=24`. The quickstart still says Node 24.18.0+ and Express. Bare's readme also says Node 22 and does not name `type-check`. `npm install` on Node v22.23.5 warned `EBADENGINE` and exited 0. This pass used `--ignore-scripts` and did not repeat `test:types` or `build`.
+
+F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The highs are `tmp@0.0.33` and `isomorphic-git@1.33.1` through `devvit@0.15.4`. The audit fix is still `devvit@1.0.0`, created 2022-02-15. The global CLI 0.15.6 has the same two packages. No new id. Details: `feedback/lab/66-recheck-docs-audit/README.md`.
+
+`redis.get` of a plugin value `""` stays `""`. `redis.mGet` of `["", "kept"]` returns `null` then `"kept"`. `redis.hMGet` of `[""]` returns `null`. Both runs agreed. Filed as F59. The mapping is `value || null` on those two methods. A search of the 2026-11-25 Discord export found no `mGet` mention. Ratings unchanged. The host was not called. Details: `feedback/lab/67-mget-empty/README.md`.
+
 ## Next step
 
-Step 2, continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58.
 
-Finish the two top-15 re-runs that are not a single script: F2 (quickstart, starter READMEs, `engines`, and `npm run type-check`) and F6 (`npm audit` on the three starters and the global CLI). Log match or mismatch. Do not file a new id if they match.
-
-Then (c): new surfaces where behavior is wrong (wrong data, lost data, wrong state). Do not add another unchecked-request field to F58 unless a host response changes that severity.
-
-Commit and push after those re-runs.
+Transaction `zRange` by rank. `RedisClient.zRange` sets `count` to 0 unless `by` is `score` or `lex`, which is why a rank range of 1005 members returns 1005 (F11). `TxClient.zRange` keeps the default `count` of 1000 for a rank range and then returns `this`. Stub `ZRange`. Call `redis.zRange(key, 0, -1)` and `txn.zRange(key, 0, -1)` with no `by` and no `limit`. Record `count`, `byScore`, and what each call returns. Add the transaction path to F11 only if the transaction request `count` is 1000 while the non-transaction request `count` is 0. Do not create a new id for the same 1000 cap. The return of `this` is already F1. Commit and push.
 

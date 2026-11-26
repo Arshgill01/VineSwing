@@ -1,0 +1,5 @@
+run 1
+OK calls=["Get","MGet","HMGet"] get=empty-string mGet=null,"kept" hMGet=null
+
+run 2
+OK calls=["Get","MGet","HMGet"] get=empty-string mGet=null,"kept" hMGet=null
