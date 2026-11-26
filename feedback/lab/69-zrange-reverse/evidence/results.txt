@@ -1,0 +1,5 @@
+run 1
+{"card":997,"first":25,"second":25,"firstHead":{"member":"p996","score":996},"secondHead":{"member":"p971","score":971},"scoreFirst":25,"scoreSecond":25,"scoreFirstHead":{"member":"p996","score":996},"scoreSecondHead":{"member":"p971","score":971}}
+
+run 2
+{"card":997,"first":25,"second":25,"firstHead":{"member":"p996","score":996},"secondHead":{"member":"p971","score":971},"scoreFirst":25,"scoreSecond":25,"scoreFirstHead":{"member":"p996","score":996},"scoreSecondHead":{"member":"p971","score":971}}

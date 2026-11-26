@@ -421,9 +421,13 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 `redis.zRange('board', 0, -1)` reaches `ZRange` with `count` 0 and returns the member array. The same call on the client returned by `redis.watch` reaches `ZRange` with `count` 1000 and `byScore` false, then returns the transaction client. Both runs agreed. Added to F11. No new id. The `this` return stays F1. The host was not called. Ratings unchanged. Details: `feedback/lab/68-txn-zrange/README.md`.
 
+## 2026-11-26 14:52 UTC — Reverse rank pages are 25 and 25 on the harness
+
+997 members. `zRange` rank pages `0..24` and `25..49` with `reverse: true` are both length 25. The first member is `p996`. The second page starts at `p971`. Two score pages of 25 with `reverse: true` match. Both vitest runs agreed. The reported long second page does not show up on `@devvit/test`. Not filed. Details: `feedback/lab/69-zrange-reverse/README.md`.
+
 ## Next step
 
 Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58.
 
-Rank `zRange` with `reverse: true`. A 2026-08-27 Discord message says `zRange(key, 0, 24, { by: 'rank', reverse: true })` returns 25 items, and `zRange(key, 25, 49, { by: 'rank', reverse: true })` returns `zCard - 25` rather than 25. Reproduce that on the `@devvit/test` harness used in lab 07, with 997 members, twice. File a finding only if the second page length is not 25. If the client sends `rev: true` and the harness returns the wrong length, say whether the bug is the client request or the mock. Do not quote the Discord message. Commit and push.
+Hot listing second page. `getHotPosts({ subredditName, location: 'US' })` sends `g` `US` on the first fetch. Read the `Listing` fetch closure for hot posts on `@devvit/reddit@0.15.6`. Stub `Listings.Hot`. Read two pages, with the stub returning one child and an `after` token on the first response. File a finding only if the second request drops `g` or `subreddit`. That is lost state, not a limit check. If both fields are still present, do not file. Commit and push.
 
