@@ -1,0 +1,7 @@
+run 1
+{"again":0,"againType":"number","stored":"first"}
+vitest nx.test.js passed. return=0, stored="first".
+
+run 2
+{"again":0,"againType":"number","stored":"first"}
+vitest nx.test.js passed. Same expects.

@@ -475,9 +475,15 @@ Listing flair `{ e: 'text', t: 'Hello' }` becomes `{ elementType: 'text', text: 
 
 `set` with `nx` on an existing key returns `""` and leaves `first` in place. `set` with `xx` on a missing key returns `""` and does not create it. A plain `set` returns `OK`. The mock maps a nil reply with `res ?? ''`. Filed as F66, rank 16, moderate. Host not called. Details: `feedback/lab/85-set-nx/README.md`. Ratings unchanged.
 
+## 2026-11-26 16:02 UTC — Both `nx` and `xx` overwrite. `hSetNX` returns 0
+
+`set('note', 'second', { nx: true, xx: true })` returns `OK` and replaces `first`. The non-transaction client clears both flags. Filed as F67, rank 16, moderate. `TxClient.set` still forwards both flags. That path was not run. Host not called. Details: `feedback/lab/86-set-nx-xx/README.md`.
+
+`hSetNX` of an existing field returns `0` and leaves `first` in place. Not filed. Details: `feedback/lab/87-hsetnx/README.md`. Ratings unchanged.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F66 already covers a nil `set` reply becoming `""`. Do not retest `nx` alone or `xx` alone.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F67 already covers `set` with both `nx` and `xx` on `RedisClient`. Do not retest that pair. Do not run the `TxClient` both-flags path unless the stored value or the thrown error would change F67's severity.
 
-Both flags. On the `@devvit/test` harness, `set` a key to `first`, then `set` it to `second` with `{ nx: true, xx: true }`, twice. The client clears both flags when both are true, so the second call can become an ordinary write. File a finding only if the stored value becomes `second`. If it stays `first`, or the call throws, do not file. Commit and push.
+Missing rename. On the `@devvit/test` harness, `rename` a key that was never set, twice. File a finding only if the call does not throw. If it throws, do not file. Commit and push.
 

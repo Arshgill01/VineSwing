@@ -1,0 +1,5 @@
+run 1
+vitest both.test.js passed. return="OK", stored="second".
+
+run 2
+vitest both.test.js passed. Same expects.
