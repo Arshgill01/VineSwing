@@ -216,6 +216,12 @@ Details: `feedback/lab/35-submit-post-type/README.md`.
 
 Details: `feedback/lab/36-post-body/README.md`.
 
+## 2026-11-26 13:05 UTC — Lab 37 getTopPosts JSDoc
+
+The `getTopPosts` comment in `@devvit/reddit@0.15.6` says "controversial posts". The example calls `reddit.getControversialPosts`. `Post.getTopPosts` still passes `sort: 'top'`. Filed as F36. `getRisingPosts` says "hot posts" and its example calls `getRisingPosts`. Ratings unchanged. No posts were fetched. No browser was opened.
+
+Details: `feedback/lab/37-top-posts-jsdoc/README.md`.
+
 ## Next step
 
-Lab 37. `getTopPosts` JSDoc. Read `RedditClient` `getTopPosts` on `@devvit/reddit@0.15.6`. File a finding only if that method's comment still says controversial, or its example calls `getControversialPosts`. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 38. Hot and rising examples. `getHotPosts` is typed as `GetHotPostsOptions`, which has no `timeframe`. Its example passes `timeframe: 'day'`. `getRisingPosts` is typed as `GetPostsOptions`, which has no `timeframe`. Its example also passes `timeframe: 'day'`. Typecheck both examples with `tsc --strict` against `@devvit/reddit@0.15.6`. File a finding only if `timeframe` is a type error on either call. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

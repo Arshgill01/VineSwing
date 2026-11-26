@@ -1,0 +1,77 @@
+=== d.ts getTopPosts 464-483 ===
+464:    /**
+465:     * Get a list of controversial posts from a specific subreddit.
+466:     *
+467:     * @param options - Options for the request
+468:     * @param options.subredditName - The name of the subreddit to get posts from. e.g. 'memes'
+469:     * @param options.timeframe - The timeframe to get posts from. e.g. 'day'
+470:     * @param options.limit - The maximum number of posts to return. e.g. 1000
+471:     * @param options.pageSize - The number of posts to return per request. e.g. 100
+472:     * @returns A Listing of Post objects.
+473:     * @example
+474:     * ```ts
+475:     * const posts = await reddit.getControversialPosts({
+476:     *   subredditName: 'memes',
+477:     *   timeframe: 'day',
+478:     *   limit: 1000,
+479:     *   pageSize: 100
+480:     * }).all();
+481:     * ```
+482:     */
+483:    getTopPosts(options: GetPostsOptionsWithTimeframe): Listing<Post>;
+
+=== js getTopPosts 531-552 ===
+531:    /**
+532:     * Get a list of controversial posts from a specific subreddit.
+533:     *
+534:     * @param options - Options for the request
+535:     * @param options.subredditName - The name of the subreddit to get posts from. e.g. 'memes'
+536:     * @param options.timeframe - The timeframe to get posts from. e.g. 'day'
+537:     * @param options.limit - The maximum number of posts to return. e.g. 1000
+538:     * @param options.pageSize - The number of posts to return per request. e.g. 100
+539:     * @returns A Listing of Post objects.
+540:     * @example
+541:     * ```ts
+542:     * const posts = await reddit.getControversialPosts({
+543:     *   subredditName: 'memes',
+544:     *   timeframe: 'day',
+545:     *   limit: 1000,
+546:     *   pageSize: 100
+547:     * }).all();
+548:     * ```
+549:     */
+550:    getTopPosts(options) {
+551:        return Post.getTopPosts(options);
+552:    }
+
+=== Post.getTopPosts 1360-1366 ===
+1360:    static getControversialPosts(opts) {
+1361:        return this.getSortedPosts({ ...opts, sort: 'controversial' });
+1362:    }
+1363:    /** @internal */
+1364:    static getTopPosts(opts) {
+1365:        return this.getSortedPosts({ ...opts, sort: 'top' });
+1366:    }
+
+=== d.ts getRisingPosts 559-578 ===
+559:    /**
+560:     * Get a list of hot posts from a specific subreddit.
+561:     *
+562:     * @param options - Options for the request
+563:     * @param options.subredditName - The name of the subreddit to get posts from. e.g. 'memes'
+564:     * @param options.timeframe - The timeframe to get posts from. e.g. 'day'
+565:     * @param options.limit - The maximum number of posts to return. e.g. 1000
+566:     * @param options.pageSize - The number of posts to return per request. e.g. 100
+567:     * @returns A Listing of Post objects.
+568:     * @example
+569:     * ```ts
+570:     * const posts = await reddit.getRisingPosts({
+571:     *   subredditName: 'memes',
+572:     *   timeframe: 'day',
+573:     *   limit: 1000,
+574:     *   pageSize: 100
+575:     * }).all();
+576:     * ```
+577:     */
+578:    getRisingPosts(options: GetPostsOptions): Listing<Post>;
+

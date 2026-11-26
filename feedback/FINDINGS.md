@@ -27,22 +27,23 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 17 | F33 | `submitComment` forwards both bodies, and neither body still reaches the plugin | Moderate | Confirmed (client). No comment submitted |
 | 18 | F35 | `submitPost` sends both bodies, and a post with neither body still reaches the plugin | Moderate | Confirmed (client). No post submitted |
 | 19 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 20 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 21 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 22 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 23 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 24 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 25 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 26 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 27 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 28 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 29 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 30 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 31 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 32 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 33 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 34 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 35 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 20 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 21 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 22 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 23 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 24 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 25 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 26 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 27 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 28 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 29 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 30 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 31 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 32 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 33 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 34 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 35 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 36 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -507,6 +508,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a JavaScript caller can submit two bodies, or a self post with no body, and get no error from the client. This run does not show which body Reddit would keep, or whether an empty self post is rejected by the host.
 - Suggested fix: before `Submit()`, throw if both `text` and `richtext` are set, and if a self post has neither. Name those fields in the error. Do not spread `text` onto a request that already has `richtextJson`.
 - Acceptance test: the both call throws before `Submit()` and the error includes `text` and `richtext`. The neither call throws before `Submit()`. A call with only `text` still sends `text` and does not send `richtextJson`.
+
+## F36 — The `getTopPosts` example calls `getControversialPosts`
+
+- Surface: `reddit.getTopPosts`. Apps use it for leaderboards and "what is popular here" lists.
+- Severity: moderate. Calling `getTopPosts` still requests `sort: 'top'`. Copying the example calls `getControversialPosts` instead.
+- Status: confirmed on `@devvit/reddit@0.15.6` in both `RedditClient.d.ts` and `RedditClient.js`. No posts were fetched. A search of the 2026-11-25 Discord export found no `getTopPosts` mention.
+- Lab: [lab/37-top-posts-jsdoc](lab/37-top-posts-jsdoc/README.md).
+- Minimal repro: open the `getTopPosts` JSDoc. Read the summary line and the example. Then read `Post.getTopPosts`.
+- Expected: the summary says top. The example calls `getTopPosts`. The implementation uses the top sort.
+- Actual: the summary says "Get a list of controversial posts". The example calls `reddit.getControversialPosts`. `RedditClient.getTopPosts` returns `Post.getTopPosts(options)`, and that method passes `sort: 'top'`. `getControversialPosts` passes `sort: 'controversial'`. On the same client, `getRisingPosts` says "Get a list of hot posts" while its example calls `getRisingPosts`, and `Post.getRisingPosts` calls `Listings.Rising`.
+- Impact: a developer who copies the example fetches controversial posts and labels them as top. A developer who calls `getTopPosts` despite the comment still gets the top sort.
+- Suggested fix: change the `getTopPosts` summary to top posts and change the example to `reddit.getTopPosts`. Change the `getRisingPosts` summary to rising posts. Leave both implementations on their current sorts.
+- Acceptance test: the `getTopPosts` summary contains "top" and does not contain "controversial". Its example calls `getTopPosts`. `Post.getTopPosts` still passes `sort: 'top'`. The `getRisingPosts` summary contains "rising".
 
 ## Fixed since the July 2026 report
 
