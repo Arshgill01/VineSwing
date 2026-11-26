@@ -1,0 +1,7 @@
+run 1
+OK approved=true removed=false spam=true
+OK comment approved=true removed=false spam=true
+
+run 2
+OK approved=true removed=false spam=true
+OK comment approved=true removed=false spam=true

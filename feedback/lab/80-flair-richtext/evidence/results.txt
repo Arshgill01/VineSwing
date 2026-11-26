@@ -1,0 +1,5 @@
+run 1
+OK flair={"text":"Hello","richtext":[{"elementType":"text","text":"Hello"}]}
+
+run 2
+OK flair={"text":"Hello","richtext":[{"elementType":"text","text":"Hello"}]}

@@ -1,0 +1,5 @@
+run 1
+OK modReports=[{"reason":"spam","author":"mod1"}] modReasons=["spam"] userReasons=["rude"]
+
+run 2
+OK modReports=[{"reason":"spam","author":"mod1"}] modReasons=["spam"] userReasons=["rude"]
