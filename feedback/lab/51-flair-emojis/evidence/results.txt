@@ -1,0 +1,5 @@
+run 1
+OK id=flair-1 calls=[{"keys":["allowableContent","backgroundColor","cssClass","flairTemplateId","flairType","maxEmojis","modOnly","overrideCss","subreddit","text","textColor","textEditable"],"subreddit":"testsub","flairType":"USER_FLAIR","text":"hi","maxEmojis":11,"hasMaxEmojis":true}]
+
+run 2
+OK id=flair-1 calls=[{"keys":["allowableContent","backgroundColor","cssClass","flairTemplateId","flairType","maxEmojis","modOnly","overrideCss","subreddit","text","textColor","textEditable"],"subreddit":"testsub","flairType":"USER_FLAIR","text":"hi","maxEmojis":11,"hasMaxEmojis":true}]

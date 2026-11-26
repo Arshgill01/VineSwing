@@ -300,6 +300,12 @@ Details: `feedback/lab/49-ban-duration-zero/README.md`.
 
 Details: `feedback/lab/50-flair-text/README.md`.
 
+## 2026-11-26 14:00 UTC — Lab 51 flair emoji cap
+
+`FlairTemplate.createUserFlairTemplate` with `text` `hi` and `maxEmojis` 11 reaches `Flair.FlairTemplate` with `maxEmojis` 11. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. The type is `number`. Filed as F47. The default of 10 applies only when `maxEmojis` is omitted. Ratings unchanged. The stub returned a local template. No template was created on the host. No browser was opened.
+
+Details: `feedback/lab/51-flair-emojis/README.md`.
+
 ## Next step
 
-Lab 51. Flair emoji cap. The `FlairTemplate` request says `maxEmojis` is an integer between 1 and 10, and the client defaults it to 10. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 11. File a finding only if `maxEmojis` is greater than 10 on the request. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 52. Flair emoji lower bound. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. Lab 51 forwarded 11. The client default `maxEmojis = 10` replaces only `undefined`. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 0. File only by adding to F47 if the request `maxEmojis` is 0. Do not open a new finding id for the same range. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

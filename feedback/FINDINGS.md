@@ -41,19 +41,20 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 31 | F44 | A subreddit ban forwards duration 0 and 1000, and a 101-character reason | Moderate | Confirmed (client). No user banned |
 | 32 | F45 | A subreddit ban forwards a 301-character note | Moderate | Confirmed (client). No user banned |
 | 33 | F46 | A user flair template forwards text of 65 characters | Moderate | Confirmed (client). No template created |
-| 34 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 35 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
-| 36 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 37 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 38 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 39 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 40 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 41 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 42 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 43 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 44 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 45 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 46 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 34 | F47 | A user flair template forwards `maxEmojis` 11 | Moderate | Confirmed (client). No template created |
+| 35 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
+| 36 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
+| 37 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 38 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 39 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 40 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 41 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 42 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 43 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 44 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 45 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 46 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 47 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -661,6 +662,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: flair text the request type forbids is sent as-is. A host that rejects it fails template creation. A host that stores it keeps a label longer than 64 characters. Neither was measured.
 - Suggested fix: reject `text` longer than 64 characters before `FlairTemplate()`.
 - Acceptance test: `text` of 65 characters throws before `FlairTemplate` and the error includes `64`. `text` of 64 characters still reaches `FlairTemplate`.
+
+## F47 — A user flair template forwards `maxEmojis` 11
+
+- Surface: `reddit.createUserFlairTemplate`. It calls `FlairTemplate.createUserFlairTemplate`, which calls `Flair.FlairTemplate`. Apps use it to cap emoji in a user flair template.
+- Severity: moderate. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. The type is `number`, so TypeScript accepts 11. The client forwards 11.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No template was created on the host. A search of the 2026-11-25 Discord export found no `maxEmojis` mention.
+- Lab: [lab/51-flair-emojis](lab/51-flair-emojis/README.md).
+- Minimal repro: call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 11.
+- Expected: the call throws before `FlairTemplate`.
+- Actual: the request `maxEmojis` is 11. `text` is `hi`. `subreddit` is `testsub`. `flairType` is `USER_FLAIR`. The client default of 10 applies only when `maxEmojis` is omitted.
+- Impact: an emoji cap the request type forbids is sent as-is. A host that rejects it fails template creation. A host that stores it allows more emoji than the documented maximum. Neither was measured.
+- Suggested fix: reject `maxEmojis` outside 1–10 before `FlairTemplate()`. Keep the default of 10.
+- Acceptance test: `maxEmojis` 11 throws before `FlairTemplate` and the error includes `10`. An omitted `maxEmojis` still sends `10`. `maxEmojis` 1 still sends `1`.
 
 ## Fixed since the July 2026 report
 
