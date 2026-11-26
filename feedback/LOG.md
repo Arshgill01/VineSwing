@@ -318,6 +318,12 @@ Details: `feedback/lab/52-flair-emoji-zero/README.md`.
 
 Details: `feedback/lab/53-flair-color/README.md`.
 
+## 2026-11-26 14:02 UTC — Lab 54 flair text color
+
+`FlairTemplate.createUserFlairTemplate` with `textColor` `blue` reaches `Flair.FlairTemplate` with `textColor` `blue`. `asFlairTextColor` allows only `light` and `dark`, and it runs on the response. The type is `'light' | 'dark'`, so this is the JavaScript path. Filed as F49. Ratings unchanged. The stub returned `dark` so the constructor could finish. No template was created on the host. No browser was opened.
+
+Details: `feedback/lab/54-flair-text-color/README.md`.
+
 ## Next step
 
-Lab 54. Flair text color. `asFlairTextColor` allows only `light` and `dark`, and it runs on the response. The request copies `textColor`. The type is `'light' | 'dark'`. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` from JavaScript with `subredditName` `testsub`, `text` `hi`, and `textColor` `blue`. File a finding only if the request `textColor` is `blue`. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 55. Private message subject. `ComposeRequest` says `subject` is no longer than 100 characters. Read `PrivateMessage.send` on `@devvit/reddit@0.15.6`. Stub `PrivateMessages.Compose`. Call `reddit.sendPrivateMessage` with `to` `spez`, `subject` of 101 characters, and `text` `hello`. File a finding only if `subject` is longer than 100 characters on the `Compose` request. Do not send a message. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
