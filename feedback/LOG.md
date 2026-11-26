@@ -180,6 +180,12 @@ Omitting `post.dir` parses as `public`. Static `validateConfig` reports `public`
 
 Details: `feedback/lab/30-default-client-dir/README.md`.
 
+## 2026-11-26 12:43 UTC — Lab 31 server bundle name
+
+The Vite guide's server sample stays `dir` `dist/server` and `entry` `index.ts`. Static `validateConfig` reports `dist/server/index.ts` missing. `dist/server/index.cjs` exists and is not probed. `server: {}` parses as entry `index.js` and Static mode reports that path missing too. Dynamic mode returns an empty list. Filed as F32. Ratings unchanged. No upload. No browser.
+
+Details: `feedback/lab/31-server-bundle/README.md`.
+
 ## Next step
 
-Lab 31. Server bundle name. The Vite guide's sample sets `server.dir` to `dist/server` and `server.entry` to `index.ts`. The same page says the server build output is `dist/server/index.cjs`. The schema default entry is `index.js`. Call `validateConfig` in Static mode with that sample and a file only at `dist/server/index.cjs`. File a finding only if `index.ts` is reported missing while `index.cjs` exists. Do not upload. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 32. Comment submit. The `@devvit/reddit` JSDoc sample calls `reddit.submitComment({ id: 't1_1qgif', text: 'Hello world!', runAs: 'APP' })`. Stub the comments plugin. Call that sample. File a finding only if it throws before the plugin, or the plugin request drops `id`, `text`, or `runAs`. Do not submit a real comment. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

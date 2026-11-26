@@ -22,23 +22,24 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
 | 13 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
 | 14 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
-| 15 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 16 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 17 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 18 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 19 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 20 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 21 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 22 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 23 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 24 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 25 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 26 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 27 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 28 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 29 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 30 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 31 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 15 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
+| 16 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 17 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 18 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 19 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 20 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 21 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 22 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 23 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 24 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 25 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 26 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 27 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 28 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 29 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 30 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 31 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 32 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -451,6 +452,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: an app that leaves `post.dir` unset fails Static commands such as `devvit logs`, and the uploader's client path is `public` rather than the directory the official build writes. The Vite page already says the plugin ignores `post.dir`. The schema default does not match that path.
 - Suggested fix: change the `post.dir` default to `dist/client`. Keep the Vite plugin's output directory and the schema default on the same path.
 - Acceptance test: a config that omits `post.dir` and sets the default entry to `splash.html` parses with `post.dir` `dist/client`. With only `dist/client/splash.html` present, Static `validateConfig` returns no missing post file.
+
+## F32 — The Vite server sample names `index.ts`, and the build output is `index.cjs`
+
+- Surface: `server.entry` for every app with a server. Static CLI checks and the playtest watcher both use this path.
+- Severity: moderate. The sample parses. Static mode then says the server file is missing when the file the same page says the plugin writes is on disk. Upload, playtest, and publish skip that check during init.
+- Status: confirmed, twice, on CLI 0.15.6. No upload. The 2026-11-25 Discord export includes configs that set `server.entry` to `index.cjs`. It does not describe the guide sample failing this check.
+- Lab: [lab/31-server-bundle](lab/31-server-bundle/README.md).
+- Minimal repro: parse the Vite guide's server object (`dir` `dist/server`, `entry` `index.ts`). Write only `dist/server/index.cjs`. Call `validateConfig` in Static mode. Repeat with `server: {}`.
+- Expected: Static mode accepts `dist/server/index.cjs`, because that is the server build output named on the Vite guide. The sample entry and the schema default are that filename.
+- Actual: the sample stays `index.ts`. Static mode reports `` `config.server` (dist/server/index.ts) ``. `dist/server/index.cjs` exists and is not probed. `server: {}` parses as `dist/server` and `index.js`, and Static mode reports `` `config.server` (dist/server/index.js) ``. Dynamic mode returns an empty list. In `playtest.js`, the watcher returns without uploading when `server.dir` joined with `server.entry` is not a file. This run did not start playtest.
+- Impact: copying the Vite guide's server block, then building the `index.cjs` that page describes, makes Static commands report a missing server. The schema default `index.js` misses the same built file. A developer who instead sets `index.cjs`, which is what shipped configs in the export do, is outside both the sample and the default.
+- Suggested fix: change the Vite sample and the `server.entry` default to `index.cjs`. Keep Static validation on `server.dir` plus `server.entry`.
+- Acceptance test: the Vite sample and a `server: {}` config both parse with entry `index.cjs`. With only `dist/server/index.cjs` present, Static `validateConfig` returns no missing server file.
 
 ## Fixed since the July 2026 report
 

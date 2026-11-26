@@ -1,0 +1,22 @@
+SERVER {"dir":"dist/server","entry":"index.ts"}
+STATIC ["`config.server` (dist/server/index.ts)"]
+DYNAMIC []
+PROBE hit=false dist/server/index.ts
+PROBE hit=false dist/server/index.ts
+CJS true
+TS false
+JS false
+DEFAULT_SERVER {"dir":"dist/server","entry":"index.js"}
+DEFAULT_STATIC ["`config.server` (dist/server/index.js)"]
+
+=== run 2 ===
+SERVER {"dir":"dist/server","entry":"index.ts"}
+STATIC ["`config.server` (dist/server/index.ts)"]
+DYNAMIC []
+PROBE hit=false dist/server/index.ts
+PROBE hit=false dist/server/index.ts
+CJS true
+TS false
+JS false
+DEFAULT_SERVER {"dir":"dist/server","entry":"index.js"}
+DEFAULT_STATIC ["`config.server` (dist/server/index.js)"]
