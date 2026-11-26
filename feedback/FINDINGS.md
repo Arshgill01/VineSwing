@@ -24,22 +24,23 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 14 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
 | 15 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
 | 16 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 17 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 18 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 19 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 20 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 21 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 22 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 23 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 24 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 25 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 26 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 27 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 28 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 29 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 30 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 31 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 32 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 17 | F33 | `submitComment` forwards both bodies, and neither body still reaches the plugin | Moderate | Confirmed (client). No comment submitted |
+| 18 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 19 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 20 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 21 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 22 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 23 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 24 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 25 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 26 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 27 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 28 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 29 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 30 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 31 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 32 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 33 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -465,6 +466,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: copying the Vite guide's server block, then building the `index.cjs` that page describes, makes Static commands report a missing server. The schema default `index.js` misses the same built file. A developer who instead sets `index.cjs`, which is what shipped configs in the export do, is outside both the sample and the default.
 - Suggested fix: change the Vite sample and the `server.entry` default to `index.cjs`. Keep Static validation on `server.dir` plus `server.entry`.
 - Acceptance test: the Vite sample and a `server: {}` config both parse with entry `index.cjs`. With only `dist/server/index.cjs` present, Static `validateConfig` returns no missing server file.
+
+## F33 — `submitComment` forwards both bodies and an empty body
+
+- Surface: `reddit.submitComment`. Games use it for chat, replies, and score posts.
+- Severity: moderate. The TypeScript union already requires `text` or `richtext` and not both. The JavaScript client does not. A call with both, and a call with neither, reach the plugin.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The comments plugin was stubbed. No comment was submitted. The 2026-11-25 Discord export has `submitComment` threads about `runAs: 'USER'` and richtext rendering. None describe this pair of bodies.
+- Lab: [lab/33-comment-body](lab/33-comment-body/README.md).
+- Minimal repro: stub `LinksAndComments.Comment`. Call `submitComment` with `id: 't1_1qgif'`, `text: 'Hello world!'`, and a richtext object. Call it again with only the id. Call it again with only the richtext object.
+- Expected: both throws before the plugin, and the error names `text` and `richtext`. Neither throws before the plugin. Richtext only sends `richtextJson` and does not throw.
+- Actual: both reaches the plugin with `text` `Hello world!` and `richtextJson` set to the JSON document. Neither reaches the plugin with `text` `''` and no richtext document. Richtext only sends that JSON and `text` `''`. The client uses `'text' in options ? options.text : ''` and sets `richtextJson` when `'richtext' in options`. It does not check that exactly one is set. `CommentSubmissionOptions` is a union of the two shapes.
+- Impact: a JavaScript caller can submit two bodies, or an empty text, and get no error from the client. This run does not show which body Reddit would keep.
+- Suggested fix: before `Comment()`, throw if both are set and if neither is set. Name `text` and `richtext` in the error. Keep sending a richtext-only body.
+- Acceptance test: the both call throws before the plugin and the error includes `text` and `richtext`. The neither call throws before the plugin. The richtext-only call still sends `richtextJson`.
 
 ## Fixed since the July 2026 report
 

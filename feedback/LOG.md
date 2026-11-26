@@ -192,6 +192,12 @@ The JSDoc sample `submitComment({ id: 't1_1qgif', text: 'Hello world!', runAs: '
 
 Details: `feedback/lab/32-comment-submit/README.md`.
 
+## 2026-11-26 12:54 UTC — Lab 33 comment text and richtext
+
+The `submitComment` JSDoc says to pass `text` or `richtext`, but not both. A call with both reaches the stubbed plugin with `text` `Hello world!` and `richtextJson` set to the document. A call with neither reaches the plugin with `text` `''`. A richtext-only call still sends the document. Filed as F33. Ratings unchanged. No comment was submitted. No browser was opened.
+
+Details: `feedback/lab/33-comment-body/README.md`.
+
 ## Next step
 
-Lab 33. Comment text and richtext. The `submitComment` JSDoc says you must provide either `text` or `richtext`, but not both. Stub the comments plugin. Call it with both, with neither, and with richtext only. File a finding only if both are forwarded, neither throws before the plugin, or a richtext-only call drops the richtext. Do not submit a real comment. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 34. Post submit fields. `Post.submit` sets `sr` and `richtextJson`, then spreads `opts` onto the same request. Stub `LinksAndComments.Submit`. Call `submitPost` with `subredditName`, `title`, and a richtext object. File a finding only if the plugin request keeps `subredditName` or `richtext` after `sr` and `richtextJson` are set. Do not submit a real post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

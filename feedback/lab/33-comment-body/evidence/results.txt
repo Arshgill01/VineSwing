@@ -1,0 +1,8 @@
+OK both calls=[{"thingId":"t1_1qgif","text":"Hello world!","hasText":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Rich\"}]}]}","hasRichtext":true}]
+OK neither calls=[{"thingId":"t1_1qgif","text":"","hasText":true,"richtextJson":null,"hasRichtext":true}]
+OK richtext-only calls=[{"thingId":"t1_1qgif","text":"","hasText":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Rich\"}]}]}","hasRichtext":true}]
+
+=== run 2 ===
+OK both calls=[{"thingId":"t1_1qgif","text":"Hello world!","hasText":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Rich\"}]}]}","hasRichtext":true}]
+OK neither calls=[{"thingId":"t1_1qgif","text":"","hasText":true,"richtextJson":null,"hasRichtext":true}]
+OK richtext-only calls=[{"thingId":"t1_1qgif","text":"","hasText":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Rich\"}]}]}","hasRichtext":true}]
