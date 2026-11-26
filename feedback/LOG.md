@@ -372,6 +372,12 @@ Details: `feedback/lab/61-subreddit-title/README.md`.
 
 Details: `feedback/lab/62-subreddit-type/README.md`.
 
+## 2026-11-26 14:22 UTC — Lab 63 subreddit header title length
+
+`Subreddit.updateSettings` with a 501-character `headerTitle` reaches `SiteAdmin` with `headerTitle` length 501. The request says `header_title` is no longer than 500 characters. `sr` is `t5_2qjpg`. Filed as F57. A search of the 2026-11-25 Discord export found no `headerTitle` mention. Ratings unchanged. No subreddit was changed. No browser was opened.
+
+Details: `feedback/lab/63-header-title/README.md`.
+
 ## Next step
 
-Lab 63. Subreddit header title length. `SiteAdmin` request `header_title` is no longer than 500 characters. `updateSettings` copies `settings.headerTitle` with no length check. Stub `Subreddits.SiteAdmin`. Build the same `Subreddit` as lab 61. Call `updateSettings({ headerTitle })` with a header title of 501 characters. File a finding only if the `SiteAdmin` request `headerTitle` is longer than 500 characters. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 64. Subreddit key color. `SiteAdmin` request `key_color` is a 6-digit rgb hex color, for example `#AABBCC`. `updateSettings` copies `settings.keyColor` with no check. Stub `Subreddits.SiteAdmin`. Build the same `Subreddit` as lab 61. Call `updateSettings({ keyColor: 'nope' })`. File a finding only if the request `keyColor` is `nope`. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
