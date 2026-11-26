@@ -324,6 +324,12 @@ Details: `feedback/lab/53-flair-color/README.md`.
 
 Details: `feedback/lab/54-flair-text-color/README.md`.
 
+## 2026-11-26 14:14 UTC — Lab 55 private message subject
+
+`reddit.sendPrivateMessage` with `to` `spez`, `text` `hello`, and a 101-character `subject` reaches `Compose` with `subject` length 101. `ComposeRequest` says `subject` is no longer than 100 characters. `fromSr` is `''`. Filed as F50. Ratings unchanged. No message was sent. No browser was opened.
+
+Details: `feedback/lab/55-pm-subject/README.md`.
+
 ## Next step
 
-Lab 55. Private message subject. `ComposeRequest` says `subject` is no longer than 100 characters. Read `PrivateMessage.send` on `@devvit/reddit@0.15.6`. Stub `PrivateMessages.Compose`. Call `reddit.sendPrivateMessage` with `to` `spez`, `subject` of 101 characters, and `text` `hello`. File a finding only if `subject` is longer than 100 characters on the `Compose` request. Do not send a message. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 56. Modmail subject. `createConversation` says `subject` is at most 100 characters. Read `ModMailService.createConversation` on `@devvit/reddit@0.15.6`. Stub `NewModmail.CreateConversation`. Call `reddit.modMail.createConversation` with `subredditName` `askReddit`, `subject` of 101 characters, `body` `hello`, and `to` `null`. File a finding only if `subject` is longer than 100 characters on the `CreateConversation` request. Do not send a message. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

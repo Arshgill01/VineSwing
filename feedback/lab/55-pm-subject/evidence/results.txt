@@ -1,0 +1,5 @@
+run 1
+OK calls=[{"keys":["fromSr","subject","text","to"],"to":"spez","subjectLength":101,"text":"hello","fromSr":""}]
+
+run 2
+OK calls=[{"keys":["fromSr","subject","text","to"],"to":"spez","subjectLength":101,"text":"hello","fromSr":""}]
