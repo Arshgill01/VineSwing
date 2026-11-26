@@ -1,0 +1,5 @@
+run 1
+OK {"title":"New Title","description":"sidebar text","publicDescription":"sidebar text","allowImages":true,"allowTop":false,"crowdControlLevel":0,"showMedia":false,"welcomeMessageEnabled":false,"wikiEditKarma":0,"wikimode":"","requestHasCommunityIcon":false,"localCommunityIcon":"https://example.com/icon.png"}
+
+run 2
+OK {"title":"New Title","description":"sidebar text","publicDescription":"sidebar text","allowImages":true,"allowTop":false,"crowdControlLevel":0,"showMedia":false,"welcomeMessageEnabled":false,"wikiEditKarma":0,"wikimode":"","requestHasCommunityIcon":false,"localCommunityIcon":"https://example.com/icon.png"}

@@ -23,26 +23,27 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 13 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
 | 14 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 | 15 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
-| 16 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 17 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 18 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 19 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
-| 20 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
-| 21 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
-| 22 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 23 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 24 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 25 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
-| 26 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 27 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 28 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 29 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 30 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 31 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 32 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 33 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 34 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 35 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
+| 16 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
+| 17 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 18 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 19 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 20 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
+| 21 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
+| 22 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
+| 23 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 24 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 25 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 26 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 27 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 28 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 29 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 30 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 31 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 32 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 33 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 34 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 35 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 36 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
 
 ## Discord, top 15
 
@@ -674,6 +675,17 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 - Impact: a blank name, an empty note, or a cleared field read with `mGet` or `hMGet` looks absent. Code that treats `null` as "not set" can overwrite a value the app stored on purpose. `get` of that same key still returns `""`.
 - Suggested fix: keep `""`. Map a missing value to `null` only when the plugin marks it missing, the way `get` already separates `""` from nil.
 - Acceptance test: `mGet` of a plugin value `["", "kept"]` returns `["", "kept"]`. `hMGet` of `[""]` returns `[""]`. `get` of `""` still returns `""`.
+
+## F60 — `updateSettings` sends a SiteAdmin body that is not the merged settings
+
+- Surface: `Subreddit.updateSettings` on `@devvit/reddit`. The method comment says current settings are the base and omitted fields stay unchanged.
+- Severity: moderate. The request can turn off settings the caller did not pass, and it can omit a setting the caller did pass. The host was not called, so this run did not change a subreddit.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The plugin was stubbed. Known. The 2026-11-25 export has support tickets about `updateSettings` changing settings the call did not pass, and about `communityIcon` not changing the icon. No message text is copied here.
+- Lab: [lab/71-update-settings-defaults](lab/71-update-settings-defaults/README.md).
+- Minimal repro: stub `SubredditAbout` with `allowImages: true` and description `sidebar text`. Call `updateSettings({ title: 'New Title', communityIcon: 'https://example.com/icon.png' })`.
+- Expected: the request changes the title and the icon. Fields the caller did not pass stay out of the body, or keep the values already on the subreddit.
+- Actual: the title is `New Title`. `description` and `publicDescription` are both `sidebar text`. `allowImages` stays `true`. The same body sets `allowTop` false, `crowdControlLevel` 0, `showMedia` false, `welcomeMessageEnabled` false, `wikiEditKarma` 0, and `wikimode` `""`. `communityIcon` is not on the request. After the call, `subreddit.settings.communityIcon` is the URL. `subredditSettingsToSiteAdminRequest` copies a subset of settings, writes the sidebar text into `publicDescription`, and fills the rest of the SiteAdmin fields with `false`, `0`, or `""`.
+- Impact: one settings change can reset crowd control, welcome messages, wiki mode, and media preview, and it can leave the icon, banner, and flair flags unchanged on the host while the local object shows the new value. F55 through F57 are the separate case of an out-of-range title, type, or header title being forwarded. Those stay in F58.
 
 ## Fixed since the July 2026 report
 

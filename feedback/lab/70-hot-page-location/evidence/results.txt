@@ -1,0 +1,5 @@
+run 1
+OK posts=2 calls=[{"g":"US","subreddit":"testsub","after":null,"limit":1},{"g":"US","subreddit":"testsub","after":"t3_next","limit":1}]
+
+run 2
+OK posts=2 calls=[{"g":"US","subreddit":"testsub","after":null,"limit":1},{"g":"US","subreddit":"testsub","after":"t3_next","limit":1}]

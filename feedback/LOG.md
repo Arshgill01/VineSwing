@@ -425,9 +425,15 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 997 members. `zRange` rank pages `0..24` and `25..49` with `reverse: true` are both length 25. The first member is `p996`. The second page starts at `p971`. Two score pages of 25 with `reverse: true` match. Both vitest runs agreed. The reported long second page does not show up on `@devvit/test`. Not filed. Details: `feedback/lab/69-zrange-reverse/README.md`.
 
+## 2026-11-26 14:55 UTC — Hot page two keeps location. `updateSettings` is F60
+
+`getHotPosts` page two still sends `g` `US` and `subreddit` `testsub`. Not filed. Details: `feedback/lab/70-hot-page-location/README.md`.
+
+`updateSettings({ title, communityIcon })` sends `publicDescription` equal to the sidebar text, sets `crowdControlLevel` 0, `allowTop` false, `showMedia` false, `welcomeMessageEnabled` false, `wikiEditKarma` 0, and `wikimode` `""`, and leaves `communityIcon` off the request. The local settings object keeps the icon URL. Filed as F60, rank 16, moderate. Host not called. Known from the export by ticket title only. Details: `feedback/lab/71-update-settings-defaults/README.md`. Ratings unchanged.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F60 already covers the SiteAdmin body.
 
-Hot listing second page. `getHotPosts({ subredditName, location: 'US' })` sends `g` `US` on the first fetch. Read the `Listing` fetch closure for hot posts on `@devvit/reddit@0.15.6`. Stub `Listings.Hot`. Read two pages, with the stub returning one child and an `after` token on the first response. File a finding only if the second request drops `g` or `subreddit`. That is lost state, not a limit check. If both fields are still present, do not file. Commit and push.
+Subreddit id prefix. `Subreddit` constructs the id as `` T5(`t5_${data.id}`) ``, and `T5` only checks that the string starts with `t5_`. Stub `SubredditAbout` twice. First response `id` is `abc`. Second response `id` is `t5_abc`. Record `subreddit.id` for each. File a finding only if the full id becomes `t5_t5_abc`. If `abc` becomes `t5_abc` and `t5_abc` throws, do not file. Commit and push.
 
