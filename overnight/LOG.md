@@ -82,7 +82,7 @@ Times are UTC. The last entry always names the exact next step.
 - Pollen FINDINGS saved. The Hedgerow page is built (`prototypes/one-hedge/index.html`, shots in `shots/`).
 - **Next:** red team on Briarwood (running); fold the one-hedge FINDINGS into MORNING; then round 11 or broaden.
 
-## 2026-11-26 13:xx — Arsh: stop running parallel subagents (plan limits). Final gauntlet, prototype rejudge
+## 2026-11-26 12:57 — Arsh: stop running parallel subagents (plan limits). Final gauntlet, prototype rejudge
 - **Instruction from Arsh:** limit subagents; do the work in the main thread. RUBRIC §7 revised: from m22 on, judging and red teams
   are inline (main thread, fixed format, A/B order recorded, files marked INLINE) and are weaker evidence.
 - m21 (independent, before the instruction): Briarwood beat all five old concepts 15/15.
@@ -92,3 +92,9 @@ Times are UTC. The last entry always names the exact next step.
 - MORNING updated (forward forecast, the 15/15 gauntlet, PP's prototype downgrade, inline caveat).
 - **Next (no subagents):** update the prototype page to the champion design (Goal meter, forward forecast) myself, verify it with
   Playwright, then refresh MORNING §1.
+
+## 2026-11-26 — prototype page updated to Briarwood v2 (main thread)
+- `prototypes/one-hedge/game.js`: Goal on the first screen; forward-forecast planting; goal verdict; rooting by forecast. The headless
+  run passes. New caveat: the forecast saturates at exit chokepoints (24/24, ties). MORNING §1 points to the updated page.
+- **Next:** test the chokepoint mitigation (Goal-first root order, or an exit buffer) in `preview-test.js` style, then refresh
+  MORNING §5 risk 3.

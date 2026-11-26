@@ -10,8 +10,9 @@ rolls until it bonks a hedge) and plants one sapling toward one shared **Garden 
 While you drag your sapling, tomorrow's route redraws around it ("right now, 14 of 24 test hedgehogs would bonk it tomorrow"). Saplings grow
 overnight, hedges wilt after three days, and the next race post reveals whether the subreddit hit its goal. The first
 screen says it all: "Day 34 · 18 hedges grew overnight · Goal: par 11" and "Swipe: grab 3 apples, escape."
-Prototype: `prototypes/one-hedge/index.html` (race, plant, age colours, "tomorrow" view; built before rounds 8–10, so it has no Goal meter
-and still uses the old replay preview). Findings and simulations: `prototypes/one-hedge/FINDINGS.md`.
+Prototype: `prototypes/one-hedge/index.html` (open it in a phone browser). It covers the race, the Garden Goal on the first screen,
+planting with the live forward forecast, the goal verdict and the "tomorrow" view, checked headlessly at 390×844 with touch. Findings and
+simulations: `prototypes/one-hedge/FINDINGS.md`.
 
 ## 2. Why it wins (3 independent judges per match: Reddit staff, tired phone scroller, build-risk engineer; A/B swapped.
 ## m22 was judged inline after you asked me to stop using parallel subagents, so treat it as weaker evidence.)

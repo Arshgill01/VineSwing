@@ -78,3 +78,20 @@ it stands now (wilts applied, saplings planted so far, plus yours). It then comp
   and fewer planters tie at the top.
 - Design change: the planting preview becomes "tomorrow's hedgehogs, as the garden stands now", drawn as tomorrow's
   route bending around your sapling, and roots go to the best forward forecasts.
+
+## Page update to the champion design (main thread, 2026-11-26, no subagent)
+`game.js` now matches **Briarwood v2**. `node build.js && node headless.js` passes at 390×844 with touch (11/11 swipes, no page errors
+apart from the expected "vibrate before first tap" notice).
+- The first frame reads "Day 34 · 7 grew overnight · Goal: par 11" and "Swipe: grab 3 apples, escape at the top." (`shots/1-first-frame.png`)
+- Planting shows *tomorrow's* garden as it stands (wilted hedges gone, today's saplings as sprouts). While you drag, 24 simulated
+  racers run on that garden with your sapling, and their routes are drawn. The HUD reads "tomorrow's par 10 → goal 11", and the tag
+  "24 of 24 bonk it · tomorrow" (`shots/5-plant-preview.png`).
+- The final card reads "Tomorrow's par: 10 · Garden Goal: 11 (still too easy)". The "tomorrow" view shows the goal verdict
+  ("goal 11 too easy").
+- Saplings now root by the forward forecast.
+
+**New caveat (honest):**
+- The auto-picked best cell is a chokepoint next to the exit, where the forecast saturates (24/24), and 3 other saplings tied with
+  it. So "plant by the exit" could become a degenerate strategy.
+- Untested mitigations: block saplings within 1–2 cells of the exit; score bonks only on the first half of routes; or let the
+  Goal dominate root order (saplings that move par toward the Goal root first).

@@ -601,7 +601,9 @@
 
 </script>
 <script>
-// Hedgerow page: Race today's living garden, then plant one sapling against today's recorded runs.
+// Hedgerow / Briarwood page: race today's living garden, then plant one sapling toward the shared Garden Goal.
+// Planting preview = FORWARD forecast: simulated racers on tomorrow's garden as it stands, plus your sapling
+// (the backward "would have stopped today's runs" replay was shown to be noise; see FINDINGS.md).
 (function () {
   'use strict';
   const S = window.OneHedge, D = window.HEDGEROW;
@@ -884,13 +886,20 @@
   // L-like object for tomorrow's garden (wilts applied, today's saplings planted as hedges, tomorrow's apples)
   const Lp = { g, day: D.dayIndex, nextApples: D.nextApples };
   const replayRuns = () => (race.done ? runs.concat([{ done: true, swipes: race.swipes, moves: race.moves }]) : runs);
-  let cross = null, runPaths = null, basePar = 0;
+  const FR = 24;
+  const tomBase = S.tomorrowNow(Lp, others);
+  let runPaths = null, baseRuns = null, othersScore = null;
+  let basePar = S.solve(tomBase).par;
+  // the subreddit's shared Garden Goal for tomorrow: an exact par (set by the scheduler; here one step harder than today's plan)
+  const GOAL = D.goalPar || Math.min(MAXPAR, Math.max(6, basePar + 1));
+  const forecastRuns = tg => { const s2 = S.solve(tg); return s2.par < 0 ? [] : S.racers(s2, FR, 4242, { tries: 2, maxSw: 30 }); };
+  const pathsOf = rs => rs.map(r => [r.moves[0] ? r.moves[0].from : g.start].concat(S.runCells(r)));
+  const bonks = (rs, c) => rs.filter(r => r.moves.some(m => m.stop === c)).length;
   function enterPlant() {
     mode = 'plant'; $('card').classList.add('hidden');
-    const rs = replayRuns();
-    cross = S.crossings(rs);
-    runPaths = rs.map(r => { const cells = [r.moves[0] ? r.moves[0].from : g.start].concat(S.runCells(r)); return cells; });
-    basePar = S.solve(S.tomorrowNow(Lp, others)).par;
+    baseRuns = forecastRuns(tomBase);
+    runPaths = pathsOf(baseRuns);
+    othersScore = others.map(o => bonks(baseRuns, o.cell));
     plant.replayT0 = performance.now();
     hud(); setFooter();
   }
@@ -911,7 +920,8 @@
       else if (s2.par > MAXPAR) info = { ok: false, why: 'Too long: par ' + s2.par + ' (limit ' + MAXPAR + ')' };
       else info = { ok: true, par: s2.par };
     }
-    info.k = cross.get(c) || 0; info.n = runPaths.length;
+    if (info.ok) { const rs = forecastRuns(S.withHedge(tom, c, 'you')); info.k = bonks(rs, c); info.n = rs.length; info.runs = rs; info.paths = pathsOf(rs); }
+    else { info.k = 0; info.n = baseRuns.length; info.runs = baseRuns; info.paths = runPaths; }
     plant.info = info;
     plant.replayT0 = performance.now();
     setFooter();
@@ -920,9 +930,9 @@
     if (!plant.info || !plant.info.ok) return;
     plant.planted = { cell: plant.ghost, owner: 'u/you', k: plant.info.k, n: plant.info.n, par: plant.info.par };
     buzz(25);
-    // rank against the other saplings planted today, by the same "would have stopped" score
+    // rank against the other saplings planted today by the same forward forecast
     // ties go to whoever planted first, as in the nightly growth
-    const scores = others.map(s => cross.get(s.cell) || 0);
+    const scores = othersScore;
     plant.planted.rank = 1 + scores.filter(v => v >= plant.planted.k).length;
     plant.planted.ties = scores.filter(v => v === plant.planted.k).length;
     plant.planted.of = others.length + 1;
@@ -932,32 +942,30 @@
   function renderPlant(now) {
     drawGrass(); drawExit(false);
     const tomorrow = plant.tomorrow;
-    const gg = tomorrow ? tomorrow.g : g;
-    // hedges: tonight's wilting ones faded
+    const gg = tomorrow ? tomorrow.g : tomBase;
+    // tomorrow's garden as it stands: wilted hedges gone, today's saplings shown as sprouts
     for (let c = 0; c < S.NC; c++) {
       const i = gg.cells[c]; if (i < 0) continue;
       const h = gg.hedges[i];
-      const a = tomorrow ? Math.max(0, Math.min(2, tomorrow.day - h.born)) : age(h);
-      if (!tomorrow && a === 2) { drawHedge(c, 2, 0.8, 0.28); continue; }
+      if (!tomorrow && h.sapling) { drawSprout(c, 0.95); continue; }
+      const a = Math.max(0, Math.min(2, (tomorrow ? tomorrow.day : D.dayIndex + 1) - h.born));
       drawHedge(c, a, 1, 1);
     }
-    const apples = tomorrow ? gg.apples : D.nextApples;
-    apples.forEach(c => drawApple(c, 1));
-    if (!tomorrow) for (const s of others) drawSprout(s.cell, 0.95);
+    gg.apples.forEach(c => drawApple(c, 1));
     drawHog(cx(g.start), cy(g.start), 0, false, 0);
     if (tomorrow) return;
-    // replay today's recorded runs against the sapling
+    // forecast: tomorrow's simulated hedgehogs on tomorrow's garden (with your sapling if legal)
     const gc = plant.planted ? plant.planted.cell : plant.ghost;
+    const fRuns = plant.info ? plant.info.runs : baseRuns, fPaths = plant.info ? plant.info.paths : runPaths;
     const speed = 20 / 1000; // cells per ms
-    const maxLen = Math.max(...runPaths.map(p => p.length));
+    const maxLen = Math.max(1, ...fPaths.map(p => p.length));
     const period = maxLen / speed + 700;
     const t = (now - plant.replayT0) % period;
     const greySegs = [], hitSegs = [], dots = [], hits = [];
     let stoppedNow = 0;
-    for (const p of runPaths) {
-      let cut = p.length;
-      if (gc >= 0) { const i = p.indexOf(gc, 1); if (i > 0) cut = i; }
-      const hit = cut < p.length;
+    fPaths.forEach((p, ri) => {
+      const cut = p.length;
+      const hit = gc >= 0 && plant.info && plant.info.ok && fRuns[ri].moves.some(m => m.stop === gc);
       const pos = Math.min(t * speed, cut - 1);
       const n = Math.floor(pos);
       const segs = hit ? hitSegs : greySegs;
@@ -967,7 +975,7 @@
       segs.push([cx(a), cy(a), x, y]);
       dots.push([x, y, hit]);
       if (hit && t * speed >= cut - 1) { stoppedNow++; hits.push(t * speed - (cut - 1)); }
-    }
+    });
     drawTrail(greySegs, 'rgba(90,70,40,.16)', cs * 0.09);
     drawTrail(hitSegs, 'rgba(226,120,30,.45)', cs * 0.11);
     for (const [x, y, hit] of dots) { ctx.fillStyle = hit ? '#e07a1f' : 'rgba(110,80,50,.55)'; ctx.beginPath(); ctx.arc(x, y, cs * 0.12, 0, 7); ctx.fill(); }
@@ -980,14 +988,14 @@
         rr(gx + (gc % W) * cs + 1.5, gy + ((gc / W) | 0) * cs + 1.5, cs - 3, cs - 3, cs * 0.25); ctx.stroke(); ctx.setLineDash([]);
       }
       if (hits.length) { const p = Math.min(1, Math.min(...hits) / 4); ctx.strokeStyle = 'rgba(224,122,31,' + (1 - p) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx(gc), cy(gc), cs * (0.5 + p * 0.5), 0, 7); ctx.stroke(); }
-      if (plant.info) drawTag(gc, stoppedNow + ' of ' + runPaths.length + ' stopped', plant.planted ? 'your sapling' : null, 1);
+      if (plant.info && plant.info.ok) drawTag(gc, plant.info.k + ' of ' + plant.info.n + ' bonk it', plant.planted ? 'your sapling · tomorrow' : 'tomorrow', 1);
     }
   }
 
   // ---------- night: see it grow ----------
   function growTonight() {
     const L = { g, day: D.dayIndex, nextApples: D.nextApples, r: S.rng(99), names: S.nameGen(3), opts: {} };
-    const saps = others.map(s => ({ cell: s.cell, owner: s.owner, score: cross.get(s.cell) || 0 }));
+    const saps = others.map((s, i) => ({ cell: s.cell, owner: s.owner, score: othersScore[i] }));
     const mine = { cell: plant.planted.cell, owner: 'u/you', score: plant.planted.k };
     saps.push(mine);
     const res = S.night(L, saps);
@@ -999,23 +1007,24 @@
   // ---------- UI chrome ----------
   function hud() {
     if (mode === 'race') {
-      $('sub').textContent = 'Day ' + D.day + ' · ' + D.grew + ' grew overnight · ' + D.wilted + ' wilted';
+      $('sub').textContent = 'Day ' + D.day + ' · ' + D.grew + ' grew overnight · Goal: par ' + GOAL;
       $('hud').innerHTML = `<span class="pill">${race.swipes} <small>swipes</small></span><span class="pill">${apIcons()} <small>${popcount(race.mask)}/3</small></span><span class="pill"><small>par</small> ${sol.par}</span>`;
     } else if (plant.tomorrow) {
       const r = plant.tomorrow.res;
       $('sub').textContent = 'Day ' + (D.day + 1) + ' · ' + r.grew + ' grew · ' + r.wilted + ' wilted';
-      $('hud').innerHTML = `<span class="pill"><small>par</small> ${S.solve(plant.tomorrow.g).par}</span><span class="pill"><small>hedges</small> ${plant.tomorrow.g.hedges.length}</span>`;
+      const tp = S.solve(plant.tomorrow.g).par;
+      $('hud').innerHTML = `<span class="pill"><small>par</small> ${tp}</span><span class="pill"><small>goal ${GOAL}</small> ${tp === GOAL ? '✓ hit' : tp < GOAL ? 'too easy' : 'too hard'}</span>`;
     } else {
       $('sub').textContent = "Tomorrow's garden · " + others.length + ' saplings so far';
       const p = plant.info && plant.info.ok ? plant.info.par : basePar;
-      $('hud').innerHTML = `<span class="pill"><small>tomorrow's par</small> ${p}${plant.info && plant.info.ok && p !== basePar ? ` <small>(${p > basePar ? '+' : ''}${p - basePar})</small>` : ''}</span><span class="pill"><small>wilting tonight</small> ${g.hedges.filter(h => age(h) === 2).length}</span>`;
+      $('hud').innerHTML = `<span class="pill"><small>tomorrow's par</small> ${p} <small>→ goal</small> ${GOAL}${p === GOAL ? ' ✓' : ''}</span>`;
     }
   }
   const apIcons = () => [0, 1, 2].map(i => `<span style="color:${race.mask & (1 << i) ? '#d4412f' : '#c9bfa6'}">●</span>`).join('');
   function setFooter() {
     const hint = $('hint'), btns = $('btns');
     if (mode === 'race') {
-      hint.innerHTML = toast ? toast.text : race.swipes ? `Fewest swipes wins. Par is ${sol.par}.` : 'Swipe to roll. Grab 3 apples, exit at the top.';
+      hint.innerHTML = toast ? toast.text : race.swipes ? `Fewest swipes wins. Par is ${sol.par}.` : 'Swipe: grab 3 apples, escape at the top.';
       btns.innerHTML = '<button id="b-restart">Restart</button><button id="b-skip">Plant a sapling →</button>';
       $('b-restart').onclick = restart; $('b-skip').onclick = enterPlant;
     } else if (plant.tomorrow) {
@@ -1026,9 +1035,9 @@
     } else {
       const i = plant.info;
       if (plant.planted) hint.innerHTML = '<span class="good">Planted. The best ' + CAP_NIGHT + ' saplings grow tonight.</span>';
-      else if (!i) hint.innerHTML = 'Drag to place your sapling. Today’s runs replay against it.';
+      else if (!i) hint.innerHTML = `Drag your sapling. Tomorrow’s par is ${basePar}; the goal is ${GOAL}.`;
       else if (!i.ok) hint.innerHTML = `<span class="bad">${i.why}</span>`;
-      else hint.innerHTML = `<span>Your sapling would have stopped <b>${i.k} of ${i.n}</b> of today’s hedgehogs</span>`;
+      else hint.innerHTML = `<span>Right now <b>${i.k} of ${i.n}</b> of tomorrow’s hedgehogs would bonk it</span>`;
       btns.innerHTML = `<button id="b-race">← Race</button><button id="b-plant" class="go" ${i && i.ok && !plant.planted ? '' : 'disabled'}>Plant here</button>`;
       $('b-race').onclick = () => { mode = 'race'; hud(); setFooter(); };
       $('b-plant').onclick = doPlant;
@@ -1061,8 +1070,8 @@
     $('card').innerHTML = `<div class="card"><h2>${p.rank <= CAP_NIGHT ? 'Your sapling grows tonight' : 'Sapling planted'}</h2>
       ${r ? `<div class="line">Escaped in <b>${r.swipes}</b> swipes (par ${sol.par}) · <b>#${r.rank}</b> today</div>` : ''}
       <div class="big">${p.k} <span style="font-size:20px">of ${p.n} hedgehogs</span></div>
-      <div class="line">would have been stopped by it today.</div>
-      <div class="line">Tomorrow's par: <b>${p.par}</b>${p.par !== basePar ? ` (${p.par > basePar ? '+' : ''}${p.par - basePar})` : ' (no change)'}</div>
+      <div class="line">are forecast to bonk it tomorrow.</div>
+      <div class="line">Tomorrow's par: <b>${p.par}</b> · Garden Goal: <b>${GOAL}</b> ${p.par === GOAL ? '✓ on target' : p.par < GOAL ? '(still too easy)' : '(now too hard)'}</div>
       <div class="line muted">#${p.rank} of ${p.of} saplings so far${p.ties ? ` (${p.ties} tie with you, earlier planters first)` : ''}. ${CAP_NIGHT} take root each night, best stoppers first. Hedges wilt after 3 days.</div>
       <div class="btns"><button id="c-see">See it grow →</button></div></div>`;
     $('card').classList.remove('hidden');
@@ -1133,7 +1142,7 @@
     optimalDirs: () => S.optimalRoute(sol).map(m => m.dir),
     cellClient: c => { const r = stage.getBoundingClientRect(); return [r.left + cx(c), r.top + cy(c)]; },
     cs: () => cs,
-    bestCell: () => { let best = -1, bk = -1; const tom = S.tomorrowNow(Lp, others); for (let c = 0; c < S.NC; c++) { if (c === g.start || tom.cells[c] >= 0 || tom.apples.indexOf(c) >= 0 || others.some(s => s.cell === c)) continue; const s2 = S.solve(S.withHedge(tom, c, 'x')); if (s2.par < 0 || s2.par > MAXPAR) continue; const k = (cross || S.crossings(runs)).get(c) || 0; if (k > bk) { bk = k; best = c; } } return best; },
+    bestCell: () => { let best = -1, bk = -1; const tom = S.tomorrowNow(Lp, others); for (let c = 0; c < S.NC; c++) { if (c === g.start || tom.cells[c] >= 0 || tom.apples.indexOf(c) >= 0 || others.some(s => s.cell === c)) continue; const s2 = S.solve(S.withHedge(tom, c, 'x')); if (s2.par < 0 || s2.par > MAXPAR) continue; const k = bonks(forecastRuns(S.withHedge(tom, c, 'x')), c); if (k > bk) { bk = k; best = c; } } return best; },
   };
 })();
 
