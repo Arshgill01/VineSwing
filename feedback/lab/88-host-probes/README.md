@@ -29,8 +29,22 @@ PROBE F11 run=2 added=1005 card=1005 range=1000
 
 Match. The sorted set held 1005 members and the unlimited score range returned 1000. The key was deleted on run 2. The transaction rank range was not re-run. Status stays high. Rank stays 3.
 
+## F15 — A boolean setting saved as `"false"`
+
+Client result, from [lab 10](../10-settings/README.md): `cleanAppSettings` assigns `Boolean(stringValue)`, so the string `"false"` becomes `true`.
+
+Host result: `devvit settings set flag` accepted the characters `false`. The CLI sends that as `stringValue`. Before the command, `settings.get('flag')` was `undefined`. After it, two reads agreed:
+
+```
+PROBE F15 typeof=boolean value=true
+```
+
+Match. The app receives `true`. The raw plugin message was not logged. Status stays high. Rank stays 5.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
 
 [evidence/playtest-f11.log](evidence/playtest-f11.log)
+
+[evidence/playtest-f15.log](evidence/playtest-f15.log)

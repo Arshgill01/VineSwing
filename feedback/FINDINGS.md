@@ -12,7 +12,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
 | 3 | F11 | Score `zRange`, and a transaction rank range, stop at 1000 members | High | Confirmed on host 2026-11-26 |
 | 4 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
-| 5 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed (client). Host payload not captured |
+| 5 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed on host 2026-11-26 |
 | 6 | F16 | HTTP allowlist rules are not what the schema or the fetch clients enforce | High | Confirmed (client and schema). Host review not measured |
 | 7 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
 | 8 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
@@ -270,8 +270,8 @@ Checked against the 2026-11-25 Discord export. The export has no role field, so 
 
 - Surface: `@devvit/settings` `cleanAppSettings`, which rewrites global app settings the plugin returned as strings.
 - Severity: high for any global boolean. `"false"`, `"true"`, and `"0"` all become `true`.
-- Status: confirmed on the published 0.15.6 function, twice. The function comment says app settings come back as strings for booleans and numbers. This lab did not capture a host payload. A November support export describes a global boolean setting; the raw message is not in this repo.
-- Lab: [lab/10-settings](lab/10-settings/README.md).
+- Status: confirmed on host 2026-11-26. `devvit settings set flag` stored the characters `false` as a string field. Two reads of `settings.get('flag')` on `r/breaklab_probe_dev` returned boolean `true`. Before that command, the same read was `undefined`. The raw plugin payload was not logged. The value the app receives is `true`.
+- Lab: [lab/10-settings](lab/10-settings/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: call `cleanAppSettings` with an app definition `{ name: "enabled", type: "boolean" }` and a STRING field whose `stringValue` is `"false"`.
 - Expected: `boolValue` is `false`.
 - Actual: `boolValue` is `true`, because the code assigns `Boolean(stringValue)`. Any non-empty string is `true`, including `"false"` and `"0"`. `""` becomes `false`. A number field `"150"` becomes `150`. `"nope"` becomes `NaN`. The harness `settings.get` path did return the strings and the array the page reads. That part is not this defect.

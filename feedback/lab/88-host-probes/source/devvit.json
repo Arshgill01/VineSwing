@@ -33,6 +33,14 @@
       }
     }
   },
+  "settings": {
+    "global": {
+      "flag": {
+        "type": "boolean",
+        "label": "Probe flag"
+      }
+    }
+  },
   "scripts": {
     "dev": "npm run watch"
   },

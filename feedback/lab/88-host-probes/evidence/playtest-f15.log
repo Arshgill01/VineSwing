@@ -1,0 +1,10 @@
+Version: v0.0.1.8
+Subreddit: r/breaklab_probe_dev
+devvit settings set flag
+prompt input: false
+result: Successfully added app settings for flag!
+
+PROBE F15 typeof=undefined value=undefined
+PROBE F15 typeof=undefined value=undefined
+PROBE F15 typeof=boolean value=true
+PROBE F15 typeof=boolean value=true
