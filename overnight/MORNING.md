@@ -37,7 +37,8 @@ Prototype: `prototypes/one-hedge/index.html` (core race and plant loop; see `FIN
   bank shots clear only 6–17% of the time under thumb noise; a curated 7-law set has 0 broken
   (`prototypes/physics-parliament/FINDINGS.md`). Pick it if surprise matters more to you than the build risk.
 - **Pollen:** breed today's target flower from flowers other redditors grew. It won Reddit-y in every match, and lost
-  on UX (genetics must read on the first cross). Pick it for a gentler, art-led game (`prototypes/pollen/`).
+  on UX. **Prototype:** a halfway-blend rule is legible for the next cross, but optimal play often lowers the visible match
+  count, and a live garden leaves breadcrumbs that collapse the difficulty (`prototypes/pollen/FINDINGS.md`). It's weaker in the hand than on paper.
 
 ## 5. Top three risks and how the 12-day build retires them (from five red teams)
 

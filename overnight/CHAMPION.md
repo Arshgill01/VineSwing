@@ -122,3 +122,5 @@ are the structural cost of this direction. See MORNING §5 for mitigations; they
   broken; aiming clears only 6–17% under thumb noise, so it feels like luck).
 - `prototypes/one-hedge/`: crowd sim done (`results/crowd.md`), Hedgerow page in progress.
 - `prototypes/pollen/`: reduced scope, in progress.
+- `prototypes/pollen/`: done (`FINDINGS.md`). The halfway-blend genetics is legible for one cross but not for planning; a live garden
+  collapses difficulty and only a frozen daily bed is fair. **Worse in the hand than on paper.** Pollen stays a distant third.
