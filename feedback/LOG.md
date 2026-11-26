@@ -276,6 +276,12 @@ Details: `feedback/lab/45-temp-ban-duration/README.md`.
 
 Details: `feedback/lab/46-mute-hours/README.md`.
 
+## 2026-11-26 13:45 UTC — Lab 47 subreddit ban limits
+
+`User.createRelationship` with `type` `banned`, `duration` 1000, and a 101-character `banReason` reaches `Friend` with `duration` 1000 and `banReason` length 101. `FriendRequest` says duration is an integer between 1 and 999, and `banReason` is no longer than 100 characters. Filed as F44. `reddit.banUser` copies `duration` and `reason` onto those fields. Ratings unchanged. No user was banned. No browser was opened.
+
+Details: `feedback/lab/47-ban-limits/README.md`.
+
 ## Next step
 
-Lab 47. Subreddit ban limits. `FriendRequest` says `duration` is an integer between 1 and 999, and `ban_reason` is no longer than 100 characters. Read `User.createRelationship` on `@devvit/reddit@0.15.6`. Stub `Users.Friend`. Call `User.createRelationship` with `type` `banned`, `subredditName` `testsub`, `username` `spez`, `duration` 1000, and `banReason` of 101 characters. File a finding only if `duration` is greater than 999 or `banReason` is longer than 100 characters on the `Friend` request. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 48. Ban note length. `FriendRequest` says `note` is no longer than 300 characters. Stub `Users.Friend`. Call `User.createRelationship` with `type` `banned`, `subredditName` `testsub`, `username` `spez`, `duration` 1, `banReason` `spam`, and `note` of 301 characters. File a finding only if `note` is longer than 300 characters on the `Friend` request. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

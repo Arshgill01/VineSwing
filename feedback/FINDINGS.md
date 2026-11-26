@@ -38,19 +38,20 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
 | 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
 | 30 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
-| 31 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 32 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
-| 33 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 34 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 35 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 36 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 37 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 38 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 39 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 40 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 41 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 42 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 43 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 31 | F44 | A subreddit ban forwards a 1000-day duration and a 101-character reason | Moderate | Confirmed (client). No user banned |
+| 32 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
+| 33 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
+| 34 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 35 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 36 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 37 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 38 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 39 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 40 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 41 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 42 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 43 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 44 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -619,6 +620,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a mute length outside the allowed set is sent as-is when the caller is not checked by TypeScript. A host that rejects it fails the action. A host that accepts it mutes for a length the docs forbid. Neither was measured.
 - Suggested fix: reject `numHours` unless it is 72, 168, or 672 before `MuteConversation()`.
 - Acceptance test: `numHours` 24 throws before `MuteConversation` and the error names the three allowed values. `numHours` 72 still sends `72`.
+
+## F44 — A subreddit ban forwards a 1000-day duration and a 101-character reason
+
+- Surface: `reddit.banUser` and `subreddit.banUser`. Both call `User.createRelationship`, which calls `Users.Friend`. Apps use this to ban a user from a community.
+- Severity: moderate. `FriendRequest` says `duration` is an integer between 1 and 999, and `banReason` is no longer than 100 characters. The client forwards 1000 and 101.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. A search of the 2026-11-25 Discord export found no `banReason` mention.
+- Lab: [lab/47-ban-limits](lab/47-ban-limits/README.md).
+- Minimal repro: call `User.createRelationship` with `type` `banned`, `duration` 1000, and a `banReason` of 101 characters.
+- Expected: the call throws before `Friend`.
+- Actual: `Friend` receives `type` `banned`, `subreddit` `testsub`, `name` `spez`, `duration` 1000, and `banReason` of length 101. `reddit.banUser` copies `options.duration` and `options.reason` onto those two fields.
+- Impact: a ban length and a reason the request type forbids are sent as-is. A host that rejects them fails the ban. A host that stores them keeps a ban the docs do not allow. Neither was measured.
+- Suggested fix: reject `duration` outside 1–999 and `banReason` longer than 100 characters before `Friend()`.
+- Acceptance test: `duration` 1000 throws before `Friend` and the error includes `999`. A `banReason` of 101 characters throws before `Friend` and the error includes `100`. `duration` 1 with a reason of 100 characters still reaches `Friend`.
 
 ## Fixed since the July 2026 report
 
