@@ -137,3 +137,9 @@ The judges credited the first-screen line ("Swipe: grab 3 apples, escape" plus t
 
 **CHAMPION: Briarwood.** Lineage: One Wall → One Hedge → Topiary → Hedgerow → Thornfield → Wildwood → Briarwood. Each step
 beat the holder; 7 consecutive crown matches won by the challenger or held 3–0/2–1 as logged.
+
+### Red team on Briarwood (`verdicts/redteam-briarwood.md`)
+R1 "the judge never sees the overnight hook; an ice-slide in a crowded genre" 45% · R2 "too much scope for 12 days; par, Garden Goal
+and tomorrow's par read as three targets; the planting screen is cluttered" 35% · R3 "the crowded shared-world family; a shared par
+target feels abstract" 30%. Its fix (drop the Goal and score gardeners on bonks) reverses round 8's judge verdict, so it's recorded as
+dissent, not adopted. **R2 is new and actionable:** one number on screen at a time, and a scope cut list (MORNING §5).

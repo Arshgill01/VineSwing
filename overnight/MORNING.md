@@ -52,7 +52,8 @@ Prototype: `prototypes/one-hedge/index.html` (core race and plant loop; see `FIN
    runs. The instant replay works off those recorded runs, so a solo judge still gets a payoff today.
 3. **"Uncalibrated crowd mazes and a thin build" (35%).** Use the caps the sim proved (par ≤14, ~24 hedges, wilting); reject
    saplings that seal an apple or the exit. Keep the Goal an exact par number, shown on the first screen (rounds 9–10: an exact number beat a dial).
-   Cut the timelapse and history browser before cutting roll feel.
+   Cut the timelapse and history browser before cutting roll feel. Show one number at a time: in the race, today's par; while planting,
+   only "tomorrow: par 12 → goal 11". The red team found par, Goal and tomorrow's par read as three different targets.
 
 Build order [judgment]: days 1–3 grid, solver, roll feel and art; 4–6 planting, replay, nightly grow/wilt/goal scheduler, Redis
 atomic placement; 7–8 race posts, flair, Journeys events; 9–12 playtesters, tuning, README, demo subreddit, review hazards.
