@@ -234,6 +234,12 @@ Details: `feedback/lab/38-hot-rising-type/README.md`.
 
 Details: `feedback/lab/39-hot-listing/README.md`.
 
+## 2026-11-26 13:17 UTC — Lab 40 user listing sort
+
+`getPostsByUser`, `getCommentsByUser`, and `getCommentsAndPostsByUser` were each called with `sort` `new` and `timeframe` `day`. The `UserWhere` requests carry `username`, `where`, and `limit` only. `sort`, `timeframe`, and `t` are absent. `where` is `submitted`, `comments`, and `overview` respectively. Filed as F38. The same three methods were run because they share `UserWhere` and the same two options. Ratings unchanged. The stub returned an empty listing. No posts were fetched. No browser was opened.
+
+Details: `feedback/lab/40-user-posts-sort/README.md`.
+
 ## Next step
 
-Lab 40. User posts sort. `GetPostsByUserOptions` has `sort` and `timeframe`. `UserWhereRequest` has `sort` and `t`. Read `Post.getPostsByUser` on `@devvit/reddit@0.15.6`. Stub `Users.UserWhere`. Call `reddit.getPostsByUser` with `username` `spez`, `sort` `new`, and `timeframe` `day`. File a finding only if `sort` or `timeframe` is omitted from the `UserWhere` request. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 41. Post edit bodies. Read `Post.edit` on `@devvit/reddit@0.15.6`. It sends `EditUserText` with `text` when `'text' in opts`, otherwise `''`, and `richtextJson` when `'richtext' in opts`. Stub `LinksAndComments.EditUserText`. Call `Post.edit` with both `text` and `richtext`, and with neither. File a finding only if both bodies reach the plugin, or a call with neither still reaches it. The follow-up `getById` may throw after the plugin call. That throw is not the finding. Do not edit a post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

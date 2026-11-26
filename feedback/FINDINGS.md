@@ -26,25 +26,26 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 16 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
 | 17 | F33 | `submitComment` forwards both bodies, and neither body still reaches the plugin | Moderate | Confirmed (client). No comment submitted |
 | 18 | F35 | `submitPost` sends both bodies, and a post with neither body still reaches the plugin | Moderate | Confirmed (client). No post submitted |
-| 19 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 20 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 21 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
-| 22 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 23 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 24 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 25 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 26 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 27 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 28 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 29 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 30 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 31 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 32 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 33 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 34 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 35 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 36 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 37 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 19 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
+| 20 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 21 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 22 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 23 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 24 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 25 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 26 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 27 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 28 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 29 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 30 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 31 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 32 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 33 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 34 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 35 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 36 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 37 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 38 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -535,6 +536,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a typed app cannot copy either example. Hot and rising feeds do not take a timeframe in the type. The examples tell the reader that they do.
 - Suggested fix: remove `timeframe` from the `getHotPosts` and `getRisingPosts` examples. Keep `timeframe` on `getTopPosts` and `getControversialPosts`.
 - Acceptance test: both examples typecheck under `tsc --strict`. `GetHotPostsOptions` still has no `timeframe`. `GetPostsOptionsWithTimeframe` still has `timeframe`.
+
+## F38 — User listing methods drop `sort` and `timeframe`
+
+- Surface: `reddit.getPostsByUser`, `reddit.getCommentsByUser`, and `reddit.getCommentsAndPostsByUser`. Apps use them for a profile, a comment history, or a mixed overview.
+- Severity: moderate. Each option is on the public type and on `UserWhereRequest` (`sort` and `t`). The requests leave both off.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned an empty listing. No posts or comments were fetched. A search of the 2026-11-25 Discord export found no `getPostsByUser` mention.
+- Lab: [lab/40-user-posts-sort](lab/40-user-posts-sort/README.md).
+- Minimal repro: call each method with `username: 'spez'`, `sort: 'new'`, and `timeframe: 'day'`. Record the `UserWhere` request.
+- Expected: the request sets `sort` to `new` and `t` to `day`.
+- Actual: `getPostsByUser` sends `username` `spez`, `where` `submitted`, and `limit` `1`. `getCommentsByUser` sends `where` `comments`. `getCommentsAndPostsByUser` sends `where` `overview`. None of the three requests has `sort`, `timeframe`, or `t`.
+- Impact: a typed call that asks for new posts from the last day still gets the default user listing. The same drop applies to comments and to the overview.
+- Suggested fix: pass `sort: opts.sort` and `t: opts.timeframe` on each `UserWhere` call when the caller set them.
+- Acceptance test: a call with `sort: 'new'` and `timeframe: 'day'` reaches `UserWhere` with `sort` `new` and `t` `day`. A call that omits both still omits `sort` and `t`.
 
 ## Fixed since the July 2026 report
 
