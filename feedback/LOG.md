@@ -445,9 +445,17 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 `hSet` of `{ body: "" }` then `hGet` is `""` and `hGetAll` is `{ body: "" }`. Both vitest runs passed. `hMGet` is `[null]`, which is F59 on a stored empty string. No new method and no new id. Details: `feedback/lab/75-hget-empty/README.md`.
 
+## 2026-11-26 15:18 UTC — Half-point scores stay. Post data keeps splash. Comment depth is F62
+
+`zIncrBy` of `0.5` returns `0.5`, and `zScore` is `0.5`. Not filed. Details: `feedback/lab/76-zincrby-fraction/README.md`.
+
+`setPostData({ score: 2 })` writes `developerData.score` 2 and keeps `splash` and `clientData`. `getPostData` is `{ score: 1 }` before that write. Not filed. Details: `feedback/lab/77-set-post-data/README.md`.
+
+`getComments({ depth: 2 })` sends `depth` 2. The stub returned comments at depths 0, 1, and 2. The listing contains `t1_c0` and `t1_c1`. `t1_c2` is missing. Filed as F62, rank 13, moderate. The filter is `depth >= options.depth`. Host not called. Details: `feedback/lab/78-comment-depth/README.md`. Ratings unchanged.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F61 already covers post and comment `edited`. F59 already covers `hMGet` of `""`.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F62 already covers the depth comparison. F59 already covers `hMGet` of `""`.
 
-Fractional score. On the `@devvit/test` harness, `zAdd` a member at score `0`, then `zIncrBy` that member by `0.5`, then `zScore`, twice. File a finding only if the score is not `0.5`. If it stays `0.5`, do not file. Commit and push.
+Hash increment of a fraction. On the `@devvit/test` harness, `hIncrBy` a field by `1.5`, twice. File a finding only if the call returns a whole number or the following `hGet` is not `"1.5"`, and the call does not throw. If the result is `1.5`, or the call throws, do not file. Commit and push.
 

@@ -1,0 +1,5 @@
+run 1
+OK before={"score":1} sent={"developerData":{"score":2},"splash":{"entry":"default"},"clientData":{"keep":true}}
+
+run 2
+OK before={"score":1} sent={"developerData":{"score":2},"splash":{"entry":"default"},"clientData":{"keep":true}}

@@ -1,0 +1,5 @@
+run 1
+vitest fraction.test.js passed. zIncrBy and zScore are 0.5.
+
+run 2
+vitest fraction.test.js passed. zIncrBy and zScore are 0.5.
