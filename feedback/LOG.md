@@ -465,9 +465,13 @@ Listing flair `{ e: 'text', t: 'Hello' }` becomes `{ elementType: 'text', text: 
 
 `approve()` on a spam post and a spam comment sets `approved` true and `removed` false. `spam` stays true. Filed as F64, rank 17, moderate. Host not called. Details: `feedback/lab/82-approve-spam/README.md`. Ratings unchanged.
 
+## 2026-11-26 15:47 UTC — `del` and `expire` return undefined
+
+`del` of an existing key returns `undefined`, and the key is gone. `del` of a missing key also returns `undefined`. `expire` returns `undefined`, and the key is still there. The types are `Promise<void>`. The mock computes the delete count and the client ignores it. `hDel` still returns its count. Filed as F65, rank 18, moderate. Host not called. Details: `feedback/lab/83-del-count/README.md`. Ratings unchanged.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F64 already covers `Post.approve` and `Comment.approve` leaving `spam` set. F63 already covers fractional `hIncrBy` and `incrBy`.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F65 already covers `del` and `expire` dropping their 0-or-1 result. Do not add `hDel` unless its return is not the field count, which would change that severity.
 
-Delete count. On the `@devvit/test` harness, `set` one key, then `del` that key, twice. File a finding only if `del` does not return `1`. If it returns `1`, do not file. Commit and push.
+Inclusive range. On the `@devvit/test` harness, `set` a key to `hello`, then `getRange` from `1` to `3`, twice. Redis `GETRANGE` is inclusive, so the slice is `ell`. File a finding only if the result is not `ell`. If it is `ell`, do not file. Commit and push.
 

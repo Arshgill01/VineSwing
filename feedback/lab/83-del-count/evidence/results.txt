@@ -1,0 +1,5 @@
+run 1
+vitest del.test.js passed. del(existing)=undefined, get after del=undefined, expire=undefined, get after expire="kept", del(missing)=undefined.
+
+run 2
+vitest del.test.js passed. Same expects.
