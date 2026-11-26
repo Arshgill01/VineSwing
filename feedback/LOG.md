@@ -240,6 +240,12 @@ Details: `feedback/lab/39-hot-listing/README.md`.
 
 Details: `feedback/lab/40-user-posts-sort/README.md`.
 
+## 2026-11-26 13:19 UTC — Lab 41 post and comment edit
+
+`Post.edit` with both `text` and `richtext` reaches `EditUserText` with `text` `plain` and `richtextJson` set. A call with only the id reaches it with `text` `''`. `Comment.edit` does the same for `t1_abc`. `Comment.edit` was included because it builds the same request. `CommentRequest` says `text` is ignored when `richtext_json` is set, so the both-body call is precedence, and the empty call is the break. Filed as F39. `runAs` is `0`. The post docs say the edit runs as the app account, and the comment type says edit ignores `runAs`. That value is not part of the finding. After the plugin call, the post path throws `client.Info is not a function` and the comment path throws `Expected nonnullish value.` Ratings unchanged. No post or comment was edited. No browser was opened.
+
+Details: `feedback/lab/41-post-edit/README.md`.
+
 ## Next step
 
-Lab 41. Post edit bodies. Read `Post.edit` on `@devvit/reddit@0.15.6`. It sends `EditUserText` with `text` when `'text' in opts`, otherwise `''`, and `richtextJson` when `'richtext' in opts`. Stub `LinksAndComments.EditUserText`. Call `Post.edit` with both `text` and `richtext`, and with neither. File a finding only if both bodies reach the plugin, or a call with neither still reaches it. The follow-up `getById` may throw after the plugin call. That throw is not the finding. Do not edit a post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 42. Listing page size. `GetHotRequest` says `limit` maximum is 100. `Listing` defaults `pageSize` to 100 and forwards `pageSize` as `limit`. Stub `Listings.Hot`. Call `reddit.getHotPosts` with `pageSize` `101` and `subredditName` `memes`. File a finding only if the `Hot` request `limit` is greater than 100. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

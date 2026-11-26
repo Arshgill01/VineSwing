@@ -26,26 +26,27 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 16 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
 | 17 | F33 | `submitComment` forwards both bodies, and neither body still reaches the plugin | Moderate | Confirmed (client). No comment submitted |
 | 18 | F35 | `submitPost` sends both bodies, and a post with neither body still reaches the plugin | Moderate | Confirmed (client). No post submitted |
-| 19 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
-| 20 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 21 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 22 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
-| 23 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 24 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 25 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 26 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 27 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 28 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 29 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 30 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 31 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 32 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 33 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 34 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 35 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 36 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 37 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 38 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 19 | F39 | `Post.edit` and `Comment.edit` send both bodies, and an edit with neither body still reaches the plugin | Moderate | Confirmed (client). No post or comment edited |
+| 20 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
+| 21 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 22 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 23 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 24 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 25 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 26 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 27 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 29 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 30 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 31 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 32 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 33 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 34 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 35 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 36 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 37 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 38 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 39 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -549,6 +550,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a typed call that asks for new posts from the last day still gets the default user listing. The same drop applies to comments and to the overview.
 - Suggested fix: pass `sort: opts.sort` and `t: opts.timeframe` on each `UserWhere` call when the caller set them.
 - Acceptance test: a call with `sort: 'new'` and `timeframe: 'day'` reaches `UserWhere` with `sort` `new` and `t` `day`. A call that omits both still omits `sort` and `t`.
+
+## F39 — `Post.edit` and `Comment.edit` send both bodies, and an edit with neither body still reaches the plugin
+
+- Surface: `Post.edit` and `Comment.edit`. Apps use them to replace a post or comment body.
+- Severity: moderate. A call with no body still calls `EditUserText` with `text` `''`. A call with both bodies sends both.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No post or comment was edited. `Comment.edit` was included because it builds the same `EditUserText` request.
+- Lab: [lab/41-post-edit](lab/41-post-edit/README.md).
+- Minimal repro: call `Post.edit` and `Comment.edit` with both `text` and `richtext`, then with only an id.
+- Expected: both throws before `EditUserText`. Neither throws before `EditUserText`. The type is a union of `text` or `richtext`.
+- Actual: both reaches the plugin with `text` `plain` and `richtextJson` set to the document string. Neither reaches the plugin with `text` `''` and `richtextJson` undefined. `thingId` is `t3_abc` for the post and `t1_abc` for the comment. `runAs` is `0`. The post docs say the edit runs as the app account, and the comment type says edit ignores `runAs`, so that value is expected. `CommentRequest` says that when `richtext_json` is set, `text` is ignored. After the plugin call, `Post.edit` throws `client.Info is not a function` and `Comment.edit` throws `Expected nonnullish value.`
+- Impact: a JavaScript call that forgets the body still sends an empty replacement. A call that passes both sends the markdown beside the rich text. The host ignores `text` in that case. The client does not reject either call.
+- Suggested fix: before `EditUserText()`, throw if both `text` and `richtext` are set, and if neither is set. Do not send `text: ''` when the caller passed no body.
+- Acceptance test: the both call throws before `EditUserText()` and the error names `text` and `richtext`. The neither call throws before `EditUserText()`. A call with only `text` still sends `text` and does not send `richtextJson`.
 
 ## Fixed since the July 2026 report
 
