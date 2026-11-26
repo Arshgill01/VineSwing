@@ -1,0 +1,4 @@
+AFTER calls=[{"keys":["kind","richtext","richtextJson","runAs","sr","subredditName","title"],"kind":"self","sr":"devvit","subredditName":"devvit","title":"Hello World","hasRichtext":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Hello\"}]}]}","runAs":0}] client.Info is not a function
+
+=== run 2 ===
+AFTER calls=[{"keys":["kind","richtext","richtextJson","runAs","sr","subredditName","title"],"kind":"self","sr":"devvit","subredditName":"devvit","title":"Hello World","hasRichtext":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Hello\"}]}]}","runAs":0}] client.Info is not a function

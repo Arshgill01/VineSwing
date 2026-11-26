@@ -198,6 +198,12 @@ The `submitComment` JSDoc says to pass `text` or `richtext`, but not both. A cal
 
 Details: `feedback/lab/33-comment-body/README.md`.
 
+## 2026-11-26 12:55 UTC — Lab 34 post submit fields
+
+`submitPost` with `subredditName`, `title`, and a richtext object reaches `Submit` with `sr` `devvit`, `richtextJson` set, and also `subredditName` and `richtext`. `SubmitRequest` does not declare those two extra names, and `fromJSON` copies only declared fields. The request was not encoded. Not filed. Ratings unchanged. No post was submitted. The stub then threw `client.Info is not a function` on the follow-up read.
+
+Details: `feedback/lab/34-post-submit/README.md`.
+
 ## Next step
 
-Lab 34. Post submit fields. `Post.submit` sets `sr` and `richtextJson`, then spreads `opts` onto the same request. Stub `LinksAndComments.Submit`. Call `submitPost` with `subredditName`, `title`, and a richtext object. File a finding only if the plugin request keeps `subredditName` or `richtext` after `sr` and `richtextJson` are set. Do not submit a real post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 35. The `submitPost` JSDoc sample. It sets `richtext` to `new RichTextBuilder().heading(...).codeBlock(...).build()`. `build()` returns `string`. `PostTextOptions.richtext` is `object | RichTextBuilder`. Typecheck that sample with `tsc` against `@devvit/reddit@0.15.6`. File a finding only if the sample is a type error. Do not submit a post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
