@@ -481,9 +481,30 @@ Listing flair `{ e: 'text', t: 'Hello' }` becomes `{ elementType: 'text', text: 
 
 `hSetNX` of an existing field returns `0` and leaves `first` in place. Not filed. Details: `feedback/lab/87-hsetnx/README.md`. Ratings unchanged.
 
+## 2026-11-26 16:10 UTC — Host probes replace part (c)
+
+F2 and F6 were already committed in `feedback/lab/66-recheck-docs-audit`. Arsh registered `breaklab-probe` for u/BrightyBrainiac. The project is `/home/deskline/work/breaklab-host/breaklab-probe`, outside this repo. `devvit list apps` shows it with 0 installs. `fallstack`, `ReviewLock`, and `modmirror` stay untouched.
+
+Part (c) stops here. The rename experiment is not next. The next work is the host checks below, then a status update on each finding.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F67 already covers `set` with both `nx` and `xx` on `RedisClient`. Do not retest that pair. Do not run the `TxClient` both-flags path unless the stored value or the thrown error would change F67's severity.
+Host checks for `breaklab-probe` only. Run `devvit upload` and `devvit playtest` from `/home/deskline/work/breaklab-host/breaklab-probe`. Playtest may use `r/breaklab-probe_dev`. Do not open a browser. Do not run `devvit publish`. Do not run `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not ban, mute, PM, or modmail. Do not post outside `r/breaklab-probe_dev`. Delete posts, flair, and keys after the result is recorded. Do not commit `node_modules`.
 
-Missing rename. On the `@devvit/test` harness, `rename` a key that was never set, twice. File a finding only if the call does not throw. If it throws, do not file. Commit and push.
+Run the checks from server code with no viewer: `onAppInstall`, plus a scheduler task so a later upload can re-run without reinstalling. Log one tagged line per result, `PROBE F1 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
+
+Order, and stop after the first one that has not been recorded:
+
+1. F1. `txn.get` inside `multi()` / `exec()` on real Redis. Log what the awaited `get` returns and what `exec()` returns.
+2. F11. `zAdd` 1005 members, then score `zRange` with no limit. Log the count.
+3. F15. An app setting saved as `"false"`, set with `devvit settings set`. Log `typeof` and the value from `settings.get`. If a subreddit-scoped setting needs the install UI, record that boundary and do not open a browser.
+4. F16. Server `fetch` to a domain not in `permissions.http`, and to an `http://` URL.
+5. F12. Server `realtime.send` on `my-channel`.
+6. F17. One custom post in the test subreddit, then `setPostData` with 2048 and 2049 bytes. Delete the post after it is recorded.
+7. F10 and F18. Past-`Date` expiration and a cache TTL under 5 seconds. Check `ttl` and presence over time.
+8. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
+
+Also write the lab 65 unblock into `feedback/lab/65-host-boundary/README.md` if that paragraph is not there yet: the CLI waits on a localhost redirect; on this VM the browser cannot reach it; the redirect from Arsh's browser was replayed to the VM listener with curl. Check the 2026-11-25 Discord export before calling it new. Do not quote Discord.
+
+Commit and push after each check or small group. The current check is F1.
 
