@@ -288,6 +288,12 @@ Details: `feedback/lab/47-ban-limits/README.md`.
 
 Details: `feedback/lab/48-ban-note/README.md`.
 
+## 2026-11-26 13:47 UTC — Lab 49 ban duration lower bound
+
+`User.createRelationship` with `duration` 0 and `banReason` `spam` reaches `Friend` with `duration` 0. `FriendRequest` says duration is an integer between 1 and 999. Added to F44. No new finding id. Ratings unchanged. No user was banned. No browser was opened.
+
+Details: `feedback/lab/49-ban-duration-zero/README.md`.
+
 ## Next step
 
-Lab 49. Ban duration lower bound. `FriendRequest` says `duration` is an integer between 1 and 999. Lab 47 forwarded 1000. Stub `Users.Friend`. Call `User.createRelationship` with `type` `banned`, `subredditName` `testsub`, `username` `spez`, `banReason` `spam`, and `duration` 0. File only by adding to F44 if `duration` 0 reaches `Friend`. Do not open a new finding id for the same duration range. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 50. Flair template text. `FlairTemplate` request `text` is no longer than 64 characters. Read `FlairTemplate.createUserFlairTemplate` on `@devvit/reddit@0.15.6`. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub` and `text` of 65 characters. File a finding only if `text` is longer than 64 characters on the `FlairTemplate` request. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

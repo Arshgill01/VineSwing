@@ -38,7 +38,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
 | 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
 | 30 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
-| 31 | F44 | A subreddit ban forwards a 1000-day duration and a 101-character reason | Moderate | Confirmed (client). No user banned |
+| 31 | F44 | A subreddit ban forwards duration 0 and 1000, and a 101-character reason | Moderate | Confirmed (client). No user banned |
 | 32 | F45 | A subreddit ban forwards a 301-character note | Moderate | Confirmed (client). No user banned |
 | 33 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
 | 34 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
@@ -622,18 +622,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: reject `numHours` unless it is 72, 168, or 672 before `MuteConversation()`.
 - Acceptance test: `numHours` 24 throws before `MuteConversation` and the error names the three allowed values. `numHours` 72 still sends `72`.
 
-## F44 — A subreddit ban forwards a 1000-day duration and a 101-character reason
+## F44 — A subreddit ban forwards duration 0 and 1000, and a 101-character reason
 
 - Surface: `reddit.banUser` and `subreddit.banUser`. Both call `User.createRelationship`, which calls `Users.Friend`. Apps use this to ban a user from a community.
-- Severity: moderate. `FriendRequest` says `duration` is an integer between 1 and 999, and `banReason` is no longer than 100 characters. The client forwards 1000 and 101.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. A search of the 2026-11-25 Discord export found no `banReason` mention.
-- Lab: [lab/47-ban-limits](lab/47-ban-limits/README.md).
-- Minimal repro: call `User.createRelationship` with `type` `banned`, `duration` 1000, and a `banReason` of 101 characters.
-- Expected: the call throws before `Friend`.
-- Actual: `Friend` receives `type` `banned`, `subreddit` `testsub`, `name` `spez`, `duration` 1000, and `banReason` of length 101. `reddit.banUser` copies `options.duration` and `options.reason` onto those two fields.
-- Impact: a ban length and a reason the request type forbids are sent as-is. A host that rejects them fails the ban. A host that stores them keeps a ban the docs do not allow. Neither was measured.
+- Severity: moderate. `FriendRequest` says `duration` is an integer between 1 and 999, and `banReason` is no longer than 100 characters. The client forwards 0, 1000, and 101.
+- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. A search of the 2026-11-25 Discord export found no `banReason` mention.
+- Lab: [lab/47-ban-limits](lab/47-ban-limits/README.md) and [lab/49-ban-duration-zero](lab/49-ban-duration-zero/README.md).
+- Minimal repro: call `User.createRelationship` with `type` `banned`, `duration` 1000, and a `banReason` of 101 characters. Call it again with `duration` 0 and `banReason` `spam`.
+- Expected: both calls throw before `Friend`.
+- Actual: the first `Friend` request has `duration` 1000 and `banReason` of length 101. The second has `duration` 0 and `banReason` `spam`. Both use `type` `banned`, `subreddit` `testsub`, and `name` `spez`. `reddit.banUser` copies `options.duration` and `options.reason` onto those two fields.
+- Impact: a ban length outside 1–999, and a reason the request type forbids, are sent as-is. A host that rejects them fails the ban. A host that stores them keeps a ban the docs do not allow. Neither was measured.
 - Suggested fix: reject `duration` outside 1–999 and `banReason` longer than 100 characters before `Friend()`.
-- Acceptance test: `duration` 1000 throws before `Friend` and the error includes `999`. A `banReason` of 101 characters throws before `Friend` and the error includes `100`. `duration` 1 with a reason of 100 characters still reaches `Friend`.
+- Acceptance test: `duration` 0 and `duration` 1000 throw before `Friend`, and the error includes `1` and `999`. A `banReason` of 101 characters throws before `Friend` and the error includes `100`. `duration` 1 with a reason of 100 characters still reaches `Friend`.
 
 ## F45 — A subreddit ban forwards a 301-character note
 

@@ -1,0 +1,5 @@
+run 1
+OK calls=[{"keys":["banReason","duration","name","permissions","subreddit","type"],"type":"banned","name":"spez","duration":0,"hasDuration":true,"banReason":"spam"}]
+
+run 2
+OK calls=[{"keys":["banReason","duration","name","permissions","subreddit","type"],"type":"banned","name":"spez","duration":0,"hasDuration":true,"banReason":"spam"}]
