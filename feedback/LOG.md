@@ -312,6 +312,12 @@ Details: `feedback/lab/51-flair-emojis/README.md`.
 
 Details: `feedback/lab/52-flair-emoji-zero/README.md`.
 
+## 2026-11-26 14:02 UTC — Lab 53 flair background color
+
+`FlairTemplate.createUserFlairTemplate` with `backgroundColor` `nope` reaches `Flair.FlairTemplate` with `backgroundColor` `nope`. `FlairTemplateRequest` says the color is a 6-digit hex value. `asFlairBackgroundColor` accepts `transparent` or `#` plus six hex digits, and it runs on the response. The option type is `string`. Filed as F48. Ratings unchanged. The stub returned `transparent` so the constructor could finish. No template was created on the host. No browser was opened.
+
+Details: `feedback/lab/53-flair-color/README.md`.
+
 ## Next step
 
-Lab 53. Flair background color. `FlairTemplateRequest` says `background_color` is a 6-digit hex color. `CreateFlairTemplateOptions.backgroundColor` is typed as `string`. `asFlairBackgroundColor` accepts `transparent` or `#` plus six hex digits, and it runs on the response. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `backgroundColor` `nope`. File a finding only if the request `backgroundColor` is `nope`. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 54. Flair text color. `asFlairTextColor` allows only `light` and `dark`, and it runs on the response. The request copies `textColor`. The type is `'light' | 'dark'`. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` from JavaScript with `subredditName` `testsub`, `text` `hi`, and `textColor` `blue`. File a finding only if the request `textColor` is `blue`. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

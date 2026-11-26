@@ -1,0 +1,5 @@
+run 1
+OK id=flair-1 calls=[{"subreddit":"testsub","text":"hi","backgroundColor":"nope","hasBackgroundColor":true}]
+
+run 2
+OK id=flair-1 calls=[{"subreddit":"testsub","text":"hi","backgroundColor":"nope","hasBackgroundColor":true}]
