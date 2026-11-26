@@ -24,26 +24,27 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 14 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
 | 15 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
 | 16 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
-| 17 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 18 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 19 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 20 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
-| 21 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
-| 22 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
-| 23 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 24 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 25 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 26 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
-| 27 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 28 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 29 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 30 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 31 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 32 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 33 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 34 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 35 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 36 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
+| 17 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
+| 18 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 19 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 20 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 21 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
+| 22 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
+| 23 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
+| 24 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 25 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 26 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 27 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 28 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 29 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 30 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 31 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 32 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 33 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 34 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 35 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 36 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 37 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
 
 ## Discord, top 15
 
@@ -686,6 +687,17 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 - Expected: the request changes the title and the icon. Fields the caller did not pass stay out of the body, or keep the values already on the subreddit.
 - Actual: the title is `New Title`. `description` and `publicDescription` are both `sidebar text`. `allowImages` stays `true`. The same body sets `allowTop` false, `crowdControlLevel` 0, `showMedia` false, `welcomeMessageEnabled` false, `wikiEditKarma` 0, and `wikimode` `""`. `communityIcon` is not on the request. After the call, `subreddit.settings.communityIcon` is the URL. `subredditSettingsToSiteAdminRequest` copies a subset of settings, writes the sidebar text into `publicDescription`, and fills the rest of the SiteAdmin fields with `false`, `0`, or `""`.
 - Impact: one settings change can reset crowd control, welcome messages, wiki mode, and media preview, and it can leave the icon, banner, and flair flags unchanged on the host while the local object shows the new value. F55 through F57 are the separate case of an out-of-range title, type, or header title being forwarded. Those stay in F58.
+
+## F61 — `edited` and `isEdited()` return a timestamp
+
+- Surface: `Post.edited`, `Post.isEdited()`, `Comment.edited`, and `Comment.isEdited()` on `@devvit/reddit`. The types say `boolean`. The comments say whether the body has been edited.
+- Severity: moderate. `value === true` is false for an edited post. A truthy check still passes, because a timestamp is not `false`. The host was not called.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The listing plugin was stubbed with the Reddit `edited` shape: `false`, or a Unix time. A search of the 2026-11-25 Discord export found no `isEdited` mention.
+- Lab: [lab/74-post-edited](lab/74-post-edited/README.md).
+- Minimal repro: build a post whose listing child has `edited: 1700000000`. Read `post.edited` and `post.isEdited()`. Construct a comment with the same `edited` value.
+- Expected: both calls return `true`. `false` stays `false`.
+- Actual: both calls return `1700000000`. `typeof` is `number`. `false` stays `false`. The constructor stores `data.edited ?? false` with no boolean conversion. Post and comment share that line.
+- Impact: code that records an edit only when `edited === true` or `isEdited() === true` treats an edited post or comment as never edited. The time is still there for code that expects the raw Reddit field, but that code disagrees with the published type.
 
 ## Fixed since the July 2026 report
 

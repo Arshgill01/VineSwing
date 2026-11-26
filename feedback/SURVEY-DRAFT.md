@@ -1,6 +1,6 @@
 # Survey draft
 
-For the 2026 developer feedback form (`/home/deskline/work/data/survey-questions-2026.md`). Grounded in labs 01–71 on Devvit 0.15.6. Unchecked request fields are one finding, F58. Arsh sends this; nothing here has been submitted. Do not raise the ratings to sound more positive, and do not drop them without a new reproduction.
+For the 2026 developer feedback form (`/home/deskline/work/data/survey-questions-2026.md`). Grounded in labs 01–74 on Devvit 0.15.6. Unchecked request fields are one finding, F58. Arsh sends this; nothing here has been submitted. Do not raise the ratings to sound more positive, and do not drop them without a new reproduction.
 
 Evidence cutoff: 2026-11-26. CLI 0.15.6. No hosted iframe session on this VM.
 

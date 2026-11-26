@@ -435,9 +435,15 @@ F6 matches. Bare is 2 high. React and Phaser are 2 high and 10 moderate. The hig
 
 `id` `abc` becomes `t5_abc`. `id` `t5_abc` becomes `t5_t5_abc` and does not throw. Not filed. About data has `id` and `name`. The constructor prefixes `id`, which is the raw id on Reddit's about payload. `name` is the `t5_` id. Details: `feedback/lab/72-subreddit-id-prefix/README.md`.
 
+## 2026-11-26 15:01 UTC — Score 0 stays 0. `edited` is F61
+
+`zScore` and `zRank` of a member with score 0 are both `0`. A missing member is `undefined`. Not filed. Details: `feedback/lab/73-zscore-zero/README.md`.
+
+`post.edited` and `post.isEdited()` return `1700000000` when the listing child has that `edited` value. The types say `boolean`. `false` stays `false`. A comment does the same. Filed as F61, rank 17, moderate. Host not called. No `isEdited` mention in the export. Details: `feedback/lab/74-post-edited/README.md`. Ratings unchanged.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F61 already covers post and comment `edited`.
 
-Score zero. On the `@devvit/test` harness from lab 07, `zAdd` one member with score `0`, then `zScore` that member, twice. File a finding only if the score comes back `undefined` or `null`. A missing member may still be `undefined`. If score `0` stays `0`, do not file. Commit and push.
+Empty hash field. On the `@devvit/test` harness, `hSet` a field to `""`, then `hGet` and `hGetAll` that key, twice. File only if `hGet` or `hGetAll` turns `""` into `null` or drops the field. If `hGet` keeps `""` and `hGetAll` keeps the field, do not file. `hMGet` turning `""` into `null` is already F59. Add a row there only if this harness path shows a new method doing the same conversion. Commit and push.
 

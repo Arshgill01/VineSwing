@@ -1,0 +1,9 @@
+run 1
+OK editedIn=1700000000 edited=1700000000 typeof=number isEdited=1700000000
+OK editedIn=false edited=false typeof=boolean isEdited=false
+OK comment edited=1700000000 typeof=number isEdited=1700000000
+
+run 2
+OK editedIn=1700000000 edited=1700000000 typeof=number isEdited=1700000000
+OK editedIn=false edited=false typeof=boolean isEdited=false
+OK comment edited=1700000000 typeof=number isEdited=1700000000

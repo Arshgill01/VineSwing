@@ -1,0 +1,5 @@
+run 1
+vitest score.test.js passed. expect(score).toBe(0), expect(rank).toBe(0), expect(missing).toBeUndefined().
+
+run 2
+vitest score.test.js passed. Same expects.
