@@ -36,17 +36,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 26 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
 | 27 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
 | 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 29 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 30 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 31 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 32 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 33 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 34 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 35 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 36 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 37 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 38 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 39 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 29 | F40 | `getHotPosts` forwards `pageSize` 101, above the Hot request maximum of 100 | Moderate | Confirmed (client). No posts fetched |
+| 30 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 31 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 32 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 33 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 34 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 35 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 36 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 37 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 38 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 39 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 40 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -563,6 +564,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a JavaScript call that forgets the body still sends an empty replacement. A call that passes both sends the markdown beside the rich text. The host ignores `text` in that case. The client does not reject either call.
 - Suggested fix: before `EditUserText()`, throw if both `text` and `richtext` are set, and if neither is set. Do not send `text: ''` when the caller passed no body.
 - Acceptance test: the both call throws before `EditUserText()` and the error names `text` and `richtext`. The neither call throws before `EditUserText()`. A call with only `text` still sends `text` and does not send `richtextJson`.
+
+## F40 — A hot listing page of 101 is forwarded, above the request maximum of 100
+
+- Surface: `reddit.getHotPosts`. The shared `Listing` type sends `pageSize` as the request `limit`. Apps use it to page a feed.
+- Severity: moderate. `GetHotRequest` says the maximum `limit` is 100. The client forwards 101.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned an empty listing. No posts were fetched. The host was not called.
+- Lab: [lab/42-listing-page-size](lab/42-listing-page-size/README.md).
+- Minimal repro: call `getHotPosts({ subredditName: 'memes', pageSize: 101 })` and read one page.
+- Expected: the `Hot` request `limit` is 100, or the call throws before `Hot`.
+- Actual: the request keys are `g`, `limit`, `show`, and `subreddit`. `limit` is `101`. `subreddit` is `memes`. `Listing` defaults `pageSize` to 100 and passes `this.pageSize` as `limit` with no maximum check. `MoreChildren` does clamp a comment page to 100. This run did not call `MoreChildren`.
+- Impact: a page size above the documented maximum is sent as-is. A host that rejects that limit fails the feed. A host that silently caps it returns a different page than the app asked for. Neither was measured.
+- Suggested fix: in `Listing`, reject or clamp `pageSize` above 100 before the fetch. Keep the default of 100.
+- Acceptance test: `getHotPosts` with `pageSize` 101 throws before `Hot`, or the `Hot` request `limit` is 100. `pageSize` 100 still sends `limit` 100.
 
 ## Fixed since the July 2026 report
 

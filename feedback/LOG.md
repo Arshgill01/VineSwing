@@ -246,6 +246,12 @@ Details: `feedback/lab/40-user-posts-sort/README.md`.
 
 Details: `feedback/lab/41-post-edit/README.md`.
 
+## 2026-11-26 13:21 UTC — Lab 42 listing page size
+
+`getHotPosts` with `pageSize` 101 reaches `Listings.Hot` with `limit` 101. `GetHotRequest` says the maximum is 100. `Listing` forwards `pageSize` as `limit` and does not clamp it. Filed as F40. `MoreChildren` clamps a comment page to 100. That path was not called. Ratings unchanged. The stub returned an empty listing. No posts were fetched. No browser was opened.
+
+Details: `feedback/lab/42-listing-page-size/README.md`.
+
 ## Next step
 
-Lab 42. Listing page size. `GetHotRequest` says `limit` maximum is 100. `Listing` defaults `pageSize` to 100 and forwards `pageSize` as `limit`. Stub `Listings.Hot`. Call `reddit.getHotPosts` with `pageSize` `101` and `subredditName` `memes`. File a finding only if the `Hot` request `limit` is greater than 100. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 43. Comment listing page size. `Comment.getComments` uses `Listing`, and `MoreChildren` clamps `limit` to 100. Stub `Listings.Comments`. Call `Comment.getComments` with `postId` `t3_abc` and `pageSize` 101. File only by adding to F40 if the `Comments` request `limit` is greater than 100. Do not open a new finding id for the same `Listing` page size. Do not fetch comments. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
