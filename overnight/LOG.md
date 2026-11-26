@@ -81,3 +81,14 @@ Times are UTC. The last entry always names the exact next step.
 - Round 10: Briarwood (exact par goal plus first-screen objective) beat Wildwood 3–0.
 - Pollen FINDINGS saved. The Hedgerow page is built (`prototypes/one-hedge/index.html`, shots in `shots/`).
 - **Next:** red team on Briarwood (running); fold the one-hedge FINDINGS into MORNING; then round 11 or broaden.
+
+## 2026-11-26 13:xx — Arsh: stop running parallel subagents (plan limits). Final gauntlet, prototype rejudge
+- **Instruction from Arsh:** limit subagents; do the work in the main thread. RUBRIC §7 revised: from m22 on, judging and red teams
+  are inline (main thread, fixed format, A/B order recorded, files marked INLINE) and are weaker evidence.
+- m21 (independent, before the instruction): Briarwood beat all five old concepts 15/15.
+- The Hedgerow prototype found the backward "would have stopped" preview is noise. My own experiment (`preview-test.js`) shows a
+  forward forecast is honest at 3–10 planters/day and nearly doubles real impact. → `writeups/briarwood-v2.md`.
+- m22 (INLINE rejudge, RUBRIC §5): Briarwood v2 beat Physics Parliament v2 (curated laws) 3–0. Champion: **Briarwood v2**.
+- MORNING updated (forward forecast, the 15/15 gauntlet, PP's prototype downgrade, inline caveat).
+- **Next (no subagents):** update the prototype page to the champion design (Goal meter, forward forecast) myself, verify it with
+  Playwright, then refresh MORNING §1.

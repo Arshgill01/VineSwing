@@ -143,3 +143,19 @@ R1 "the judge never sees the overnight hook; an ice-slide in a crowded genre" 45
 and tomorrow's par read as three targets; the planting screen is cluttered" 35% · R3 "the crowded shared-world family; a shared par
 target feels abstract" 30%. Its fix (drop the Goal and score gardeners on bonks) reverses round 8's judge verdict, so it's recorded as
 dissent, not adopted. **R2 is new and actionable:** one number on screen at a time, and a scope cut list (MORNING §5).
+
+### Final gauntlet m21 (independent judges): Briarwood vs the old five
+Briarwood beat Spin Rumble, Echo Deep, Paper Plane Day, Stormcraft and Shepherd's Trial, **3–0 each (15/15)**. It lost the UX
+criterion 3 times (to Spin Rumble, Echo Deep and Shepherd's Trial, J1); Stormcraft was the closest on Reddit-y.
+
+### Prototype feedback (RUBRIC §5)
+- The Hedgerow prototype showed the "would have stopped K of today's N" replay is noise (80–99% forecast vs 26% actual, corr ≈ 0).
+  A main-thread experiment (`prototypes/one-hedge/preview-test.js`) showed a **forward** forecast (simulated racers on tomorrow's
+  garden as it stands) is honest at 3–10 planters/day (corr 0.56–0.85), and choosing by it nearly doubles real next-day stops
+  (46–58% vs 26%). → `writeups/briarwood-v2.md`.
+- Physics Parliament's prototype forced a curated law set, which removes Gravity Up (its "wait, what?") → `writeups/physics-parliament-v2.md`.
+
+### m22 rejudge, INLINE (main thread; weaker evidence, see RUBRIC §7): Briarwood v2 vs Physics Parliament v2
+**Briarwood v2, 3–0.** Physics Parliament kept Daily Content in 2 of 3. `verdicts/m22-rejudge-INLINE.md`.
+
+**CHAMPION: Briarwood (v2: forward forecast in planting).**
