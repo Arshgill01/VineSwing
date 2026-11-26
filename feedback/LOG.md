@@ -342,6 +342,12 @@ Details: `feedback/lab/56-modmail-subject/README.md`.
 
 Details: `feedback/lab/57-modmail-limit/README.md`.
 
+## 2026-11-26 14:18 UTC — Lab 58 modmail list limit lower bound
+
+`reddit.modMail.getConversations({ limit: 0 })` reaches `GetConversations` with `limit` 0. `GetConversationsRequest` says `limit` is an integer between 1 and 100. Added to F52. No new finding id. Ratings unchanged. The stub returned no conversations. No browser was opened.
+
+Details: `feedback/lab/58-modmail-limit-zero/README.md`.
+
 ## Next step
 
-Lab 58. Modmail list limit lower bound. `GetConversationsRequest` says `limit` is an integer between 1 and 100. Lab 57 forwarded 101. Stub `NewModmail.GetConversations`. Call `reddit.modMail.getConversations({ limit: 0 })`. File only by adding to F52 if the request `limit` is 0. Do not open a new finding id for the same range. Do not fetch conversations. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 59. Modmail list sort. `getConversations` types `sort` as `recent`, `mod`, `user`, or `unread`. `GetConversationsRequest` lists the same four. Stub `NewModmail.GetConversations`. Call `reddit.modMail.getConversations({ sort: 'hot' })` from JavaScript. File a finding only if the request `sort` is `hot`. Do not fetch conversations. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

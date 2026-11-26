@@ -46,7 +46,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 36 | F49 | A user flair template forwards text color `blue` | Moderate | Confirmed (client). No template created |
 | 37 | F50 | A private message forwards a 101-character subject | Moderate | Confirmed (client). No message sent |
 | 38 | F51 | A modmail conversation forwards a 101-character subject | Moderate | Confirmed (client). No message sent |
-| 39 | F52 | A modmail conversation list forwards `limit` 101 | Moderate | Confirmed (client). No conversations fetched |
+| 39 | F52 | A modmail conversation list forwards `limit` 0 and 101 | Moderate | Confirmed (client). No conversations fetched |
 | 40 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
 | 41 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
 | 42 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
@@ -733,18 +733,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: reject a `subject` longer than 100 characters before `CreateConversation()`.
 - Acceptance test: a `subject` of 101 characters throws before `CreateConversation` and the error includes `100`. A `subject` of 100 characters still reaches `CreateConversation`.
 
-## F52 — A modmail conversation list forwards `limit` 101
+## F52 — A modmail conversation list forwards `limit` 0 and 101
 
 - Surface: `reddit.modMail.getConversations`. It calls `NewModmail.GetConversations`. Apps use it to list modmail.
-- Severity: moderate. `GetConversationsRequest` says `limit` is an integer between 1 and 100. The default in that comment is 25. The client forwards 101.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned no conversations. The host was not called.
-- Lab: [lab/57-modmail-limit](lab/57-modmail-limit/README.md).
-- Minimal repro: call `getConversations({ limit: 101 })`.
-- Expected: the call throws before `GetConversations`, or the request `limit` is 100.
-- Actual: the request `limit` is 101. `after`, `entity`, `sort`, and `state` are present and `undefined` because the caller omitted them.
-- Impact: a page size above the documented maximum is sent as-is. A host that rejects it fails the list. A host that caps it returns a different page than the app asked for. Neither was measured.
+- Severity: moderate. `GetConversationsRequest` says `limit` is an integer between 1 and 100. The default in that comment is 25. The client forwards 0 and 101.
+- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. The stub returned no conversations. The host was not called.
+- Lab: [lab/57-modmail-limit](lab/57-modmail-limit/README.md) and [lab/58-modmail-limit-zero](lab/58-modmail-limit-zero/README.md).
+- Minimal repro: call `getConversations({ limit: 101 })`. Call it again with `limit` 0.
+- Expected: both calls throw before `GetConversations`, or the request `limit` is inside 1–100.
+- Actual: the first request `limit` is 101. The second is 0. On the first call, `after`, `entity`, `sort`, and `state` are present and `undefined` because the caller omitted them.
+- Impact: a page size outside 1–100 is sent as-is. A host that rejects it fails the list. A host that caps it returns a different page than the app asked for. Neither was measured.
 - Suggested fix: reject `limit` outside 1–100 before `GetConversations()`. Use 25 when the caller omits it, matching the request comment.
-- Acceptance test: `limit` 101 throws before `GetConversations` and the error includes `100`. `limit` 25 still sends `25`. `limit` 1 still sends `1`.
+- Acceptance test: `limit` 0 and `limit` 101 throw before `GetConversations`, and the error includes `1` and `100`. `limit` 25 still sends `25`. `limit` 1 still sends `1`.
 
 ## Fixed since the July 2026 report
 
