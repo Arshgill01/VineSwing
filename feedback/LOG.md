@@ -210,6 +210,12 @@ The `submitPost` JSDoc sample passes `richtext: new RichTextBuilder()....build()
 
 Details: `feedback/lab/35-submit-post-type/README.md`.
 
+## 2026-11-26 13:03 UTC — Lab 36 post text and richtext
+
+`SubmitRequest` says `text` and `richtext_json` cannot both be set. `submitPost` with both reaches the stubbed plugin with `text` `plain` and `richtextJson` set. A title and no body also reaches the plugin as `kind` `self`. Filed as F35. The "neither reaches the plugin" clause is read as in lab 33: a body-less call that still arrives is the break. Ratings unchanged. No post was submitted. No browser was opened.
+
+Details: `feedback/lab/36-post-body/README.md`.
+
 ## Next step
 
-Lab 36. Post text and richtext. `SubmitRequest` says `text` and `richtext_json` cannot both be set. Stub `LinksAndComments.Submit`. Call `submitPost` with both `text` and `richtext`, and with neither. File a finding only if both are on the request, or neither reaches the plugin. Do not submit a post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 37. `getTopPosts` JSDoc. Read `RedditClient` `getTopPosts` on `@devvit/reddit@0.15.6`. File a finding only if that method's comment still says controversial, or its example calls `getControversialPosts`. Do not fetch posts. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

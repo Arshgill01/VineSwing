@@ -1,0 +1,6 @@
+AFTER both calls=[{"kind":"self","sr":"devvit","title":"Hello World","text":"plain","hasText":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Rich\"}]}]}","hasRichtextJson":true}] client.Info is not a function
+AFTER neither calls=[{"kind":"self","sr":"devvit","title":"Hello World","text":null,"hasText":false,"richtextJson":null,"hasRichtextJson":true}] client.Info is not a function
+
+=== run 2 ===
+AFTER both calls=[{"kind":"self","sr":"devvit","title":"Hello World","text":"plain","hasText":true,"richtextJson":"{\"document\":[{\"e\":\"par\",\"c\":[{\"e\":\"text\",\"t\":\"Rich\"}]}]}","hasRichtextJson":true}] client.Info is not a function
+AFTER neither calls=[{"kind":"self","sr":"devvit","title":"Hello World","text":null,"hasText":false,"richtextJson":null,"hasRichtextJson":true}] client.Info is not a function

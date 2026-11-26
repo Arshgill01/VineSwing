@@ -25,23 +25,24 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 15 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
 | 16 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
 | 17 | F33 | `submitComment` forwards both bodies, and neither body still reaches the plugin | Moderate | Confirmed (client). No comment submitted |
-| 18 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 19 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 20 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 21 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 22 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 23 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 24 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 25 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 26 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 27 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 28 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 29 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 30 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 31 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 32 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 33 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 34 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 18 | F35 | `submitPost` sends both bodies, and a post with neither body still reaches the plugin | Moderate | Confirmed (client). No post submitted |
+| 19 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 20 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 21 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 22 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 23 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 24 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 25 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 26 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 27 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 28 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 29 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 30 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 31 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 32 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 33 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 34 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 35 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -493,6 +494,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a typed app cannot copy the first `submitPost` example. Removing `.build()` makes the example match the type. `richtextToString` already calls `build()` when it receives a builder, and it returns a string argument unchanged. This lab did not call the plugin.
 - Suggested fix: delete `.build()` from the JSDoc example. Keep `PostTextOptions.richtext` as `object | RichTextBuilder`.
 - Acceptance test: the JSDoc sample typechecks under `tsc --strict`. The same call with the builder, and without `.build()`, still typechecks.
+
+## F35 — `submitPost` sends both bodies, and a post with neither body still reaches the plugin
+
+- Surface: `reddit.submitPost` for self posts. Games use it to publish a recap, a result, or a text announcement.
+- Severity: moderate. `SubmitRequest` says `text` and `richtext_json` cannot both be set. The client sends both. A title with no body is also sent as a self post.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. `LinksAndComments.Submit` was stubbed. No post was submitted. The follow-up `Post.getById` threw `client.Info is not a function` because the stub has no `Info` method. A search of the 2026-11-25 Discord export found no thread with the request type's "cannot both be set" sentence.
+- Lab: [lab/36-post-body](lab/36-post-body/README.md).
+- Minimal repro: stub `Submit`. Call `submitPost` with `title` `Hello World`, `text` `plain`, and a richtext object. Call it again with the title and no body.
+- Expected: both throws before the plugin, and the error names `text` and `richtext`. Neither throws before the plugin. A richtext-only or text-only call still sends that one body.
+- Actual: both reaches `Submit` with `kind` `self`, `text` `plain`, and `richtextJson` set to the JSON document. Neither reaches `Submit` with `kind` `self`, no `text`, and an empty `richtextJson`. The client sets `richtextJson` when `'richtext' in opts`, then spreads `opts`, which copies `text` onto the same object. It does not check that exactly one body is set. The log's "neither reaches the plugin" is read as in lab 33: a body-less call that still arrives is the break.
+- Impact: a JavaScript caller can submit two bodies, or a self post with no body, and get no error from the client. This run does not show which body Reddit would keep, or whether an empty self post is rejected by the host.
+- Suggested fix: before `Submit()`, throw if both `text` and `richtext` are set, and if a self post has neither. Name those fields in the error. Do not spread `text` onto a request that already has `richtextJson`.
+- Acceptance test: the both call throws before `Submit()` and the error includes `text` and `richtext`. The neither call throws before `Submit()`. A call with only `text` still sends `text` and does not send `richtextJson`.
 
 ## Fixed since the July 2026 report
 
