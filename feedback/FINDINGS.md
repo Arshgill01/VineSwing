@@ -51,7 +51,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 41 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
 | 42 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
 | 43 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 44 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
+| 44 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host rejects the post-data row. Other rows not measured |
 
 ## Discord, top 15
 
@@ -294,7 +294,7 @@ Checked against the 2026-11-25 Discord export. The export has no role field, so 
 
 ## F17 — Merged into F58
 
-Post data of 2049 bytes is a row of F58. The client stores it. The host was not asked. Lab: [lab/12-post-data](lab/12-post-data/README.md).
+Post data of 2049 bytes is a row of F58. The client stores it. On the host, 2026-11-26, both a 2048-byte JSON object and a 2049-byte JSON object were rejected. The host reported sizes 2096 and 2097 against a limit of 2000 bytes. Both posts were deleted. Lab: [lab/12-post-data](lab/12-post-data/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 
 
 ## F18 — A cache TTL under 5 seconds is rewritten to 5 seconds
@@ -637,7 +637,7 @@ Lab 63, a 501-character header title, is a row of F58. Same mechanism as lab 61.
 
 - Surface: `@devvit/reddit` and the other client SDKs, on the way into a plugin call.
 - Severity: low. Each row is the same mechanism. The client copies a caller value onto a request that documents a tighter limit or a fixed set of names. No row shows a host rejecting the value or storing it. Count this once.
-- Status: confirmed on the client, twice per row, on 0.15.6. The plugin was stubbed, or the harness stored the value. Host not measured.
+- Status: confirmed on the client, twice per row, on 0.15.6. The plugin was stubbed, or the harness stored the value. On 2026-11-26 the host rejected `setPostData` for JSON of 2048 and 2049 bytes. It reported sizes 2096 and 2097 and a limit of 2000 bytes. That row does not raise this finding. The other rows are still unmeasured on the host.
 - What would raise it: a host response that accepts the bad value, or a host error the client swallows. Until then this stays low.
 - Suggested fix: check the request's own limits and enums in the client before the plugin call, and use the same checks in `@devvit/test`.
 - Acceptance test: one row below throws before the plugin and names the limit. The in-range value still reaches the plugin. Do not add a new finding id for another field on this mechanism.
@@ -646,7 +646,7 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 
 | Old ID | Method | Value sent | Documented or typed limit | Lab |
 | --- | --- | --- | --- | --- |
-| F17 | `setPostData` | JSON of 2049 bytes | page says 2KB | [lab/12-post-data](lab/12-post-data/README.md) |
+| F17 | `setPostData` | JSON of 2048 and 2049 bytes | page says 2KB. Host limit message says 2000 bytes, and it counted 2096 and 2097 | [lab/12-post-data](lab/12-post-data/README.md), [lab/88-host-probes](lab/88-host-probes/README.md) |
 | F19 | `media.upload` and rich-text image | `type: 'pdf'`, data URL over 20 MB, `example.com` image | image or gif, 20 MB, Reddit-hosted | [lab/14-media](lab/14-media/README.md) |
 | F21 | text fallback | 40,001 characters | 40,000 | [lab/18-text-fallback](lab/18-text-fallback/README.md) |
 | F27 | blob object key | 901 bytes | 900 bytes | [lab/25-blob](lab/25-blob/README.md) |

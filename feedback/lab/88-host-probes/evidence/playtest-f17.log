@@ -1,0 +1,7 @@
+Subreddit: r/breaklab_probe_dev
+
+PROBE F17 post=t3_1y65idp small=2048:threw INVALID_ARGUMENT custom post data si large=2049:threw INVALID_ARGUMENT custom post data si
+PROBE F17 deleted=t3_1y65idp
+
+PROBE F17 post=t3_1y65jn8 small=2048:threw 3 INVALID_ARGUMENT: grpc invocation failed with status 3; error validating UpdateDevvitPostRequest: rpc error: code = InvalidArgument desc = custom post data size 2096 exceeds the limit of 2000 bytes large=2049:threw 3 INVALID_ARGUMENT: grpc invocation failed with status 3; error validating UpdateDevvitPostRequest: rpc error: code = InvalidArgument desc = custom post data size 2097 exceeds the limit of 2000 bytes
+PROBE F17 deleted=t3_1y65jn8

@@ -67,6 +67,19 @@ PROBE F12 run=2 send=ok
 
 The server send did not throw. `connectRealtime` was not opened. No browser. Rank stays 4. Severity stays high.
 
+## F17 — `setPostData` at 2048 and 2049 bytes
+
+Client result, from [lab 12](../12-post-data/README.md): both sizes were stored. Neither write threw.
+
+Host result, one post, then a second post for the full error text. Both posts were deleted.
+
+```
+PROBE F17 post=t3_1y65jn8 small=2048:threw ... custom post data size 2096 exceeds the limit of 2000 bytes large=2049:threw ... custom post data size 2097 exceeds the limit of 2000 bytes
+PROBE F17 deleted=t3_1y65jn8
+```
+
+Differ. The host rejects both. The JSON string is 48 bytes smaller than the size the host reports. The limit in the error is 2000 bytes. This stays a row of F58. It does not raise that finding.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
@@ -78,3 +91,5 @@ The server send did not throw. `connectRealtime` was not opened. No browser. Ran
 [evidence/playtest-f16.log](evidence/playtest-f16.log)
 
 [evidence/playtest-f12.log](evidence/playtest-f12.log)
+
+[evidence/playtest-f17.log](evidence/playtest-f17.log)
