@@ -1,0 +1,14 @@
+=== run 1 ===
+PARSE ok {"default":{"entry":"src/client/preview.html","height":"regular","inline":true},"game":{"entry":"src/client/game.html","height":"tall","inline":true},"leaderboard":{"entry":"src/client/leaderboard.html","height":"tall","inline":true},"settings":{"entry":"src/client/settings.html","height":"tall","inline":true}}
+OK documented-settings messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"},{"type":"devvit-internal","effectType":"devvit-internal","webView":{"entryUrl":"https://example.invalid/settings.html","immersiveMode":2,"title":"Settings"},"telemetryEvent":null}]
+OK configured-game messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"},{"type":"devvit-internal","effectType":"devvit-internal","webView":{"entryUrl":"https://example.invalid/game.html","immersiveMode":2,"title":"Game"},"telemetryEvent":null}]
+FAIL invalid-name messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"}] Error: no entrypoint named "not-an-entry"; all entrypoints must appear in `devvit.json` `post.entrypoints`
+Expanded mode effect ignored due to untrusted event
+FAIL untrusted-settings messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"}] Error: Untrusted event
+=== run 2 ===
+PARSE ok {"default":{"entry":"src/client/preview.html","height":"regular","inline":true},"game":{"entry":"src/client/game.html","height":"tall","inline":true},"leaderboard":{"entry":"src/client/leaderboard.html","height":"tall","inline":true},"settings":{"entry":"src/client/settings.html","height":"tall","inline":true}}
+OK documented-settings messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"},{"type":"devvit-internal","effectType":"devvit-internal","webView":{"entryUrl":"https://example.invalid/settings.html","immersiveMode":2,"title":"Settings"},"telemetryEvent":null}]
+OK configured-game messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"},{"type":"devvit-internal","effectType":"devvit-internal","webView":{"entryUrl":"https://example.invalid/game.html","immersiveMode":2,"title":"Game"},"telemetryEvent":null}]
+FAIL invalid-name messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"}] Error: no entrypoint named "not-an-entry"; all entrypoints must appear in `devvit.json` `post.entrypoints`
+Expanded mode effect ignored due to untrusted event
+FAIL untrusted-settings messages=[{"type":"devvit-internal","effectType":"devvit-internal","webView":null,"telemetryEvent":"click"}] Error: Untrusted event

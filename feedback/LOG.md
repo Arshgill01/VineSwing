@@ -162,6 +162,12 @@ The first `showForm` sample throws `TypeError: fields is not iterable` and emits
 
 Details: `feedback/lab/27-forms/README.md`.
 
+## 2026-11-26 12:35 UTC — Lab 28 expanded mode
+
+The view-modes page's `post.entrypoints` sample parses, including `settings`. `requestExpandedMode` with a trusted click and `settings` emits immersive mode 2, the settings URL, and title `Settings`. It does not throw. `not-an-entry` throws `no entrypoint named "not-an-entry"` and no effect contains that name. An untrusted click throws `Untrusted event` and does not emit a web-view effect. Not filed. Ratings unchanged. No browser was opened.
+
+Details: `feedback/lab/28-expanded-mode/README.md`.
+
 ## Next step
 
-Lab 28. Expanded mode. Fetch the current view-modes doc. Call `requestExpandedMode` with a trusted click and the documented entry `settings`. File a finding only if that call throws when `settings` is a configured entry, or an entry name the page says is invalid is still emitted. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 29. Entry path check. The view-modes sample sets `post.dir` to `dist/client` and `settings.entry` to `src/client/settings.html`. The page says the Vite plugin writes `dist/client/settings.html`. Call CLI 0.15.6 `validateConfig` in Static mode with that sample. Put a file only at `dist/client/settings.html`. File a finding only if the documented entry is reported missing while that built file exists. Do not upload. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
