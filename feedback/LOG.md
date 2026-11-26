@@ -330,6 +330,12 @@ Details: `feedback/lab/54-flair-text-color/README.md`.
 
 Details: `feedback/lab/55-pm-subject/README.md`.
 
+## 2026-11-26 14:17 UTC — Lab 56 modmail subject
+
+`reddit.modMail.createConversation` with `subredditName` `askReddit`, `body` `hello`, `to` `null`, and a 101-character `subject` reaches `CreateConversation` with `subject` length 101. The method and `CreateConversationRequest` both say the maximum is 100. `to` is present and `undefined`, because `null` is written that way. Filed as F51. Ratings unchanged. No message was sent. No browser was opened.
+
+Details: `feedback/lab/56-modmail-subject/README.md`.
+
 ## Next step
 
-Lab 56. Modmail subject. `createConversation` says `subject` is at most 100 characters. Read `ModMailService.createConversation` on `@devvit/reddit@0.15.6`. Stub `NewModmail.CreateConversation`. Call `reddit.modMail.createConversation` with `subredditName` `askReddit`, `subject` of 101 characters, `body` `hello`, and `to` `null`. File a finding only if `subject` is longer than 100 characters on the `CreateConversation` request. Do not send a message. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 57. Modmail conversation list limit. `GetConversationsRequest` says `limit` is an integer between 1 and 100, default 25. Read `ModMailService.getConversations` on `@devvit/reddit@0.15.6`. Stub `NewModmail.GetConversations`. Call `reddit.modMail.getConversations({ limit: 101 })`. File a finding only if the request `limit` is greater than 100. Do not fetch conversations. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
