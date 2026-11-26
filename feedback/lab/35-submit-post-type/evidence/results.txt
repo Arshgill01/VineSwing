@@ -1,0 +1,8 @@
+=== sample run 1 ===
+feedback/lab/35-submit-post-type/sample.ts(7,5): error TS2322: Type 'string' is not assignable to type 'undefined'.
+EXIT:1
+=== sample run 2 ===
+feedback/lab/35-submit-post-type/sample.ts(7,5): error TS2322: Type 'string' is not assignable to type 'undefined'.
+EXIT:1
+=== without build ===
+EXIT:0

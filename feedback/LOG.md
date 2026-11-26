@@ -204,6 +204,12 @@ Details: `feedback/lab/33-comment-body/README.md`.
 
 Details: `feedback/lab/34-post-submit/README.md`.
 
+## 2026-11-26 13:01 UTC — Lab 35 submitPost sample type
+
+The `submitPost` JSDoc sample passes `richtext: new RichTextBuilder()....build()`. `tsc --strict` reports `Type 'string' is not assignable to type 'undefined'`. The same call without `.build()` exits 0. Filed as F34. Ratings unchanged. No post was submitted. No browser was opened.
+
+Details: `feedback/lab/35-submit-post-type/README.md`.
+
 ## Next step
 
-Lab 35. The `submitPost` JSDoc sample. It sets `richtext` to `new RichTextBuilder().heading(...).codeBlock(...).build()`. `build()` returns `string`. `PostTextOptions.richtext` is `object | RichTextBuilder`. Typecheck that sample with `tsc` against `@devvit/reddit@0.15.6`. File a finding only if the sample is a type error. Do not submit a post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 36. Post text and richtext. `SubmitRequest` says `text` and `richtext_json` cannot both be set. Stub `LinksAndComments.Submit`. Call `submitPost` with both `text` and `richtext`, and with neither. File a finding only if both are on the request, or neither reaches the plugin. Do not submit a post. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
