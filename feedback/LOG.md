@@ -348,6 +348,12 @@ Details: `feedback/lab/57-modmail-limit/README.md`.
 
 Details: `feedback/lab/58-modmail-limit-zero/README.md`.
 
+## 2026-11-26 14:19 UTC — Lab 59 modmail list sort
+
+`reddit.modMail.getConversations({ sort: 'hot' })` reaches `GetConversations` with `sort` `hot`. The type and `GetConversationsRequest` allow only `recent`, `mod`, `user`, and `unread`. Filed as F53. This is the JavaScript path. Ratings unchanged. The stub returned no conversations. No browser was opened.
+
+Details: `feedback/lab/59-modmail-sort/README.md`.
+
 ## Next step
 
-Lab 59. Modmail list sort. `getConversations` types `sort` as `recent`, `mod`, `user`, or `unread`. `GetConversationsRequest` lists the same four. Stub `NewModmail.GetConversations`. Call `reddit.modMail.getConversations({ sort: 'hot' })` from JavaScript. File a finding only if the request `sort` is `hot`. Do not fetch conversations. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 60. Modmail list state. `getConversations` types `state` as a fixed set: `all`, `new`, `inprogress`, `archived`, `appeals`, `join_requests`, `highlighted`, `mod`, `notifications`, `inbox`, `filtered`, and `default`. `GetConversationsRequest` lists the same names. Stub `NewModmail.GetConversations`. Call `reddit.modMail.getConversations({ state: 'nope' })` from JavaScript. File a finding only if the request `state` is `nope`. Do not fetch conversations. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

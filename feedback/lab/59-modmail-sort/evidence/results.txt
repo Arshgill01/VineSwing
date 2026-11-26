@@ -1,0 +1,5 @@
+run 1
+OK count=0 calls=[{"sort":"hot","hasSort":true,"limit":"undefined"}]
+
+run 2
+OK count=0 calls=[{"sort":"hot","hasSort":true,"limit":"undefined"}]
