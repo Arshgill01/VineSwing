@@ -562,9 +562,13 @@ Cleanup on `v0.0.1.29` read `probe:f66:note` and `probe:f66:absent` as `undefine
 
 Arsh said to stop and not start again until asked. The break-lab line was removed from `/home/deskline/work/overnight/threads.list`. The saved line is `/home/deskline/work/overnight/paused-breaklab.txt`. The other overnight threads stay on the list. The playtest process was stopped so its 30-second cron does not keep calling Reddit.
 
+## 2026-11-26 17:46 UTC — Watchdog retired
+
+The 15-minute cron entry for `watchdog.sh` was removed. `STOP` is in place, so the script exits even if the cron line is put back. `threads.list` is empty. The saved cron line and the three thread lines are `/home/deskline/work/overnight/crontab.saved` and `/home/deskline/work/overnight/threads.list.saved`. Restore steps are in `/home/deskline/work/overnight/RETIRED.txt`. Do not restore unless asked.
+
 ## Next step
 
-Paused. Do not run another check until Arsh says to resume. Do not put the break-lab thread back on the watchdog list unless asked.
+Paused. Do not run another check until Arsh says to resume. Do not restore the watchdog unless asked.
 
 When resumed, the next check is one only: `expire(0)` and `expire(-1)` on the host. `set` a key to `kept`, call `expire` with `0`, and `get` it. Do the same with a second key and `expire(-1)`. Log each `get`. Delete both keys after the lines are recorded. The harness deletes both (`feedback/lab/06-redis-ttl`). The client forwards the number. If the host also deletes both, record that on lab 06 and do not file. If a key remains, or the call throws, file that difference. Start one playtest for `breaklab-probe` from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev` if none is running. Do not start a second one. Commit and push.
 
