@@ -361,6 +361,7 @@
   // test hooks
   window.PP = {
     get state() { return { phase, broken: game.broken, flick: game.flick, timeLeft, laws: laws.slice(), layout: layoutSeed }; },
+    get maxPull() { return MAX_PULL(); },
     fire, reset, setLaws(l) { laws = l.slice(); reset(); }, setLayout(n) { layoutSeed = n; reset(); },
     worldToClient(x, y) { const r = cv.getBoundingClientRect(); return { x: r.left + x * scale, y: r.top + y * scale }; },
   };

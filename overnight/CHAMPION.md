@@ -95,3 +95,30 @@ risk that is mitigated by identity (see MORNING §5), not retired.
 Judges: a brief that rejects your sapling adds a fail state to the friendliest act. "Make the brief an optional bonus"
 (J3). Confound: my trim also dropped the crowned hedge and the garden history from the challenger. **No new champion**
 (rounds without a new champion: 1).
+
+### Round 7: Greenhaven (Hedgerow + an *optional* Gardener's Brief bonus; crowned hedge and history kept)
+| m17 crown vs Hedgerow | **Hedgerow holds** | 3–0 (Greenhaven won Daily Content with all three judges, Reddit-y with one) |
+|---|---|---|
+Even optional, the brief reads as extra complexity and build risk. J1's suggestion: "make the brief one shared goal for the
+whole subreddit, resolved in the next day's race post". **No new champion (count 2).** Hedgerow looks like a local
+optimum on this line; if round 8 doesn't beat it, broaden (RUBRIC Phase 5 rule).
+
+### Round 8: Thornfield (Hedgerow + one shared daily **Garden Goal**, e.g. "tomorrow's par: exactly 11", verdict revealed in the next race post)
+| m18 crown vs Hedgerow | **Thornfield** | 2–1 (all three judges gave it Reddit-y and Daily; J2 dissent on the UX tie-break: "a collective par target that needs explaining") |
+|---|---|---|
+J1: "one cheap, high-leverage system … gives planting a reason and the subreddit a shared stake, at almost no extra build
+risk." J2's flip: show the goal as a visual "too easy / just right / too hard" dial, not a number.
+
+**CHAMPION: Thornfield.** Lineage: One Wall → One Hedge → Topiary → Hedgerow → Thornfield.
+
+### Red team on Thornfield (`verdicts/redteam-thornfield.md`)
+R1 "seen before: ice-slide plus collective shared world" 45% · R2 "the payoff is tomorrow; a frozen demo sub" 40% ·
+R3 "uncalibrated crowd mazes, a thinly spread build" 35%. Its fix (planting as a trapping contest) reverses what
+judges just rewarded (cooperation), so I didn't adopt it. **R1 and R2 have recurred in all five red teams on this line.** They
+are the structural cost of this direction. See MORNING §5 for mitigations; they're not retired.
+
+### Phase 4 status
+- `prototypes/physics-parliament/`: done, `index.html` plus `FINDINGS.md` (36% of triples broken; a curated set of 7 laws has 0
+  broken; aiming clears only 6–17% under thumb noise, so it feels like luck).
+- `prototypes/one-hedge/`: crowd sim done (`results/crowd.md`), Hedgerow page in progress.
+- `prototypes/pollen/`: reduced scope, in progress.

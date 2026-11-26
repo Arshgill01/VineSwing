@@ -21,10 +21,10 @@
   // ---------- garden ----------
   function newGarden() { return { w: W, h: H, cells: new Int16Array(NC).fill(-1), hedges: [], apples: [], start: (H - 1) * W + 4, exitX: 4 }; }
   function clone(g) { return { w: W, h: H, cells: g.cells.slice(), hedges: g.hedges.slice(), apples: g.apples.slice(), start: g.start, exitX: g.exitX }; }
-  function addHedge(g, c, owner) { g.cells[c] = g.hedges.length; g.hedges.push({ cell: c, owner: owner, order: g.hedges.length }); return g; }
+  function addHedge(g, c, owner, extra) { g.cells[c] = g.hedges.length; g.hedges.push(Object.assign({ cell: c, owner: owner, order: g.hedges.length }, extra)); return g; }
   function removeHedge(g, idx) {
     const out = clone(g); out.cells.fill(-1); out.hedges = [];
-    g.hedges.forEach((h, i) => { if (i !== idx) addHedge(out, h.cell, h.owner); });
+    g.hedges.forEach((h, i) => { if (i !== idx) { out.cells[h.cell] = out.hedges.length; out.hedges.push(h); } });
     return out;
   }
   function withHedge(g, c, owner) { return addHedge(clone(g), c, owner || '?'); }
@@ -362,6 +362,180 @@
     return res;
   }
 
-  const api = { W, H, NC, FULL, DX, DY, DNAME, WALL, GATE, EXIT, rng, shuffle, newGarden, clone, addHedge, withHedge, removeHedge, legal, roll, appleIndex, solve, countOptimal, optimalRoute, runRacer, racers, loadMap, seedGarden, nameGen, crowd, analyze, scoreLoad };
+
+  // ---------- Hedgerow: one living garden ----------
+  // Hedges carry {born, bonks}. Age = day - born; a hedge wilts the night it would turn 3.
+  // Each night: wilt, apples move (chosen a day ahead), saplings grow best "would have stopped" first,
+  // up to the hedge cap and only while par stays <= maxPar; generator saplings top up if par < minPar.
+  function rebuild(g, hedges, apples) {
+    const out = newGarden(); out.start = g.start; out.exitX = g.exitX; out.apples = (apples || g.apples).slice();
+    for (const h of hedges) { out.cells[h.cell] = out.hedges.length; out.hedges.push(h); }
+    return out;
+  }
+  function runCells(run) {
+    const out = [];
+    for (const mv of run.moves) {
+      let x = mv.from % W, y = (mv.from / W) | 0;
+      for (;;) {
+        if (mv.to >= 0 && y * W + x === mv.to) break;
+        x += DX[mv.dir]; y += DY[mv.dir];
+        if (x < 0 || x >= W || y < 0 || y >= H) break;
+        out.push(y * W + x);
+      }
+    }
+    return out;
+  }
+  // cell -> number of runs that rolled into that cell (a sapling there would have stopped them)
+  function crossings(runs) {
+    const m = new Map();
+    for (const r of runs) for (const c of new Set(runCells(r))) m.set(c, (m.get(c) || 0) + 1);
+    return m;
+  }
+  // cells the hedgehog can roll over from the gate (position-only reachability; apples don't change movement)
+  function passable(g) {
+    const none = new Int8Array(NC).fill(-1), seen = new Uint8Array(NC), stops = new Uint8Array(NC), q = [g.start];
+    stops[g.start] = 1;
+    for (let qi = 0; qi < q.length; qi++) {
+      const p = q[qi];
+      for (let d = 0; d < 4; d++) {
+        let x = p % W, y = (p / W) | 0;
+        for (;;) { const nx = x + DX[d], ny = y + DY[d]; if (nx < 0 || nx >= W || ny < 0 || ny >= H || g.cells[ny * W + nx] >= 0) break; x = nx; y = ny; seen[y * W + x] = 1; }
+        const t = y * W + x; if (!stops[t]) { stops[t] = 1; q.push(t); }
+      }
+    }
+    return seen;
+  }
+  function pickApples(g, r) {
+    const ok = passable(g), pool = [];
+    for (let c = 0; c < NC; c++) { const y = (c / W) | 0; if (ok[c] && c !== g.start && g.cells[c] < 0 && y >= 1 && y <= H - 3) pool.push(c); }
+    if (pool.length < 3) return null;
+    for (let t = 0; t < 200; t++) {
+      shuffle(pool, r);
+      const ap = [];
+      for (const c of pool) {
+        if (ap.length === 3) break;
+        const x = c % W, y = (c / W) | 0;
+        if (ap.some(a => Math.abs(a % W - x) + Math.abs(((a / W) | 0) - y) < 4)) continue;
+        ap.push(c);
+      }
+      if (ap.length < 3) continue;
+      if (solve(rebuild(g, g.hedges, ap)).par > 0) return ap;
+    }
+    return null;
+  }
+  function tomorrowBase(L) { return rebuild(L.g, L.g.hedges.filter(h => h.born >= L.day - 1), L.nextApples); }
+
+  // choose tomorrow's apples; if tonight's wilting would leave an unsolvable garden, the most-bonked
+  // wilting hedges hang on one more day until it is solvable again
+  function prepareTomorrow(L) {
+    L.reprieved = 0;
+    for (;;) {
+      const base = rebuild(L.g, L.g.hedges.filter(h => h.born >= L.day - 1), L.g.apples);
+      const ap = pickApples(base, L.r);
+      if (ap) { L.nextApples = ap; return; }
+      const old = L.g.hedges.filter(h => h.born < L.day - 1).sort((a, b) => b.bonks - a.bonks);
+      if (!old.length) { L.nextApples = L.g.apples.slice(); return; }
+      old[0].born = L.day - 1; L.reprieved++;
+    }
+  }
+  function livingStart(seed, opts) {
+    const g = seedGarden(seed, opts);
+    const names = nameGen(seed + 500);
+    g.hedges.forEach((h, i) => { h.born = -(i % 3); h.bonks = 0; h.owner = names(); });
+    const L = { day: 0, g, seed, r: rng(seed * 13 + 5), names, nextApples: null, opts: opts || {} };
+    prepareTomorrow(L);
+    return L;
+  }
+  // today's recorded runs; adds their bonks to each hedge's lifetime count
+  function recordRuns(L, R) {
+    const sol = solve(L.g);
+    const runs = racers(sol, R, L.seed * 7777 + L.day * 31, { tries: 2, maxSw: 30 });
+    for (const run of runs) for (const mv of run.moves) if (mv.stop >= 0) { const h = L.g.hedges[L.g.cells[mv.stop]]; if (h) h.bonks++; }
+    return { sol, runs, cross: crossings(runs) };
+  }
+  // tomorrow's garden as it stands right now (wilts applied, saplings so far planted as hedges)
+  function tomorrowNow(L, saplings) {
+    const g = tomorrowBase(L);
+    for (const s of saplings) if (g.cells[s.cell] < 0) addHedge(g, s.cell, s.owner, { born: L.day + 1, bonks: 0, sapling: true });
+    return g;
+  }
+  function simPlanter(L, cur, cross, r, opts) {
+    const maxPar = opts.maxPar || 14, k = opts.k || 12, casual = opts.casual == null ? 0.25 : opts.casual;
+    const cands = []; for (let c = 0; c < NC; c++) if (legal(cur, c)) cands.push(c);
+    shuffle(cands, r);
+    const isCasual = r() < casual;
+    let best = null, tried = 0;
+    for (const c of cands) {
+      if (tried >= (isCasual ? 1 : k)) break;
+      const s2 = solve(withHedge(cur, c, 'x'));
+      if (s2.par < 0 || s2.par > maxPar) continue;
+      tried++;
+      const score = (cross.get(c) || 0) + r() * 0.01;
+      if (!best || score > best.score) best = { cell: c, score: Math.floor(score) };
+    }
+    return best;
+  }
+  function night(L, saplings) {
+    const o = L.opts, cap = o.cap || 24, maxPar = o.maxPar || 14, minPar = o.minPar || 6;
+    let g = tomorrowBase(L);
+    const wilted = L.g.hedges.length - g.hedges.length;
+    let sol = solve(g), reprieve = 0;
+    if (sol.par < 0) { const ap = pickApples(g, L.r); if (ap) { g = rebuild(g, g.hedges, ap); sol = solve(g); } }
+    if (sol.par < 0) {
+      // too few hedges left to make a solvable garden: the most-bonked wilting hedges hang on another day
+      const old = L.g.hedges.filter(h => h.born < L.day - 1).sort((a, b) => b.bonks - a.bonks);
+      for (const h of old) { g = rebuild(g, g.hedges.concat([h]), g.apples); sol = solve(g); reprieve++; if (sol.par > 0) break; }
+      if (sol.par < 0) { g = rebuild(g, g.hedges, L.g.apples); sol = solve(g); }
+    }
+    const sorted = saplings.slice().sort((a, b) => b.score - a.score);
+    const quota = o.quota || Math.ceil(cap / 3);
+    let rooted = 0, noRoom = 0, failed = 0, gen = 0;
+    for (const s of sorted) {
+      if (g.hedges.length >= cap || rooted >= quota) { noRoom++; s.fate = 'no room'; continue; }
+      if (!legal(g, s.cell)) { failed++; s.fate = 'taken'; continue; }
+      const g2 = addHedge(clone(g), s.cell, s.owner, { born: L.day + 1, bonks: 0 });
+      const s2 = solve(g2);
+      if (s2.par < 0 || s2.par > maxPar) { failed++; s.fate = 'failed'; continue; }
+      g = g2; sol = s2; rooted++; s.fate = 'rooted';
+    }
+    while (sol.par < minPar && gen < 12 && g.hedges.length < cap) {
+      let best = null;
+      const cands = []; for (let c = 0; c < NC; c++) if (legal(g, c)) cands.push(c);
+      shuffle(cands, L.r);
+      for (const c of cands.slice(0, 24)) {
+        const g2 = addHedge(clone(g), c, 'u/gardenbot', { born: L.day + 1, bonks: 0, bot: true });
+        const s2 = solve(g2);
+        if (s2.par > 0 && s2.par <= maxPar && (!best || s2.par > best.s2.par)) best = { g2, s2 };
+      }
+      if (!best) break;
+      g = best.g2; sol = best.s2; gen++;
+    }
+    L.day++; L.g = g;
+    prepareTomorrow(L);
+    return { wilted: wilted - reprieve, reprieve: reprieve + L.reprieved, rooted, noRoom, failed, gen, grew: rooted + gen };
+  }
+  // run the living garden for `days` days with N planters per day
+  function living(seed, days, N, opts) {
+    opts = opts || {};
+    const L = livingStart(seed, opts);
+    const R = opts.R || 40;
+    const log = [];
+    for (let d = 0; d < days; d++) {
+      const rec = recordRuns(L, R);
+      const saplings = [];
+      for (let i = 0; i < N; i++) {
+        const who = L.names();
+        const cur = tomorrowNow(L, saplings);
+        const p = simPlanter(L, cur, rec.cross, L.r, opts);
+        if (p) saplings.push({ cell: p.cell, owner: who, score: p.score });
+      }
+      const g = L.g;
+      log.push({ day: L.day, g, sol: rec.sol, runs: rec.runs, saplings });
+      log[log.length - 1].night = night(L, saplings);
+    }
+    return { L, log };
+  }
+
+  const api = { W, H, NC, FULL, DX, DY, DNAME, WALL, GATE, EXIT, rng, shuffle, newGarden, clone, addHedge, withHedge, removeHedge, legal, roll, appleIndex, solve, countOptimal, optimalRoute, runRacer, racers, loadMap, seedGarden, nameGen, crowd, analyze, scoreLoad, rebuild, passable, runCells, crossings, pickApples, tomorrowBase, tomorrowNow, livingStart, prepareTomorrow, recordRuns, simPlanter, night, living };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OneHedge = api;
 })(this);

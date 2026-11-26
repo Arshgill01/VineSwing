@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Pollen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>
+  /* Prototype: one deliberate light "botanical plate" look. */
+  :root { --paper: #f6f1e6; --card: #fffaf0; --ink: #2d2620; --muted: #7a6f63; --line: #d9cfbd; --accent: #2f7d4f; --you: #2d2620; --donor: #c2477a; --target: #c9961a; --ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink); overflow: hidden; }
+  body { font-family: var(--ui); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #app { height: 100%; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px calc(env(safe-area-inset-bottom, 0px) + 8px); gap: 8px; max-width: 480px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; }
+  header h1 { font: 700 20px/1 Georgia, serif; margin: 0; letter-spacing: .5px; }
+  header .meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  header .meta b { color: var(--ink); }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 8px; position: relative; }
+  .card h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0; font-weight: 700; display: flex; justify-content: space-between; }
+  .card.target { border: 2px dashed var(--target); }
+  .card .fl { display: flex; justify-content: center; height: 104px; }
+  .chips { display: flex; justify-content: space-between; gap: 2px; margin-top: 2px; }
+  .chip { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; background: #f1eadb; position: relative; }
+  .chip.ok { box-shadow: inset 0 0 0 2px var(--accent); background: #e3f0e6; }
+  .chip.ok::after { content: "✓"; position: absolute; right: -3px; top: -5px; font-size: 10px; color: #fff; background: var(--accent); border-radius: 50%; width: 13px; height: 13px; display: grid; place-items: center; font-weight: 700; }
+  .garden { flex: 1; min-height: 0; background: linear-gradient(#efe6d2, #e6dac0); border-radius: 14px; border: 1px solid var(--line); padding: 6px; display: flex; flex-direction: column; }
+  .garden h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 4px 4px; display: flex; justify-content: space-between; font-weight: 700; }
+  .bed { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 4px; }
+  .plant { border: 0; background: rgba(255,250,240,.55); border-radius: 10px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 0; overflow: hidden; font: inherit; color: inherit; }
+  .plant:active, .plant.sel { background: #fff; box-shadow: 0 0 0 2px var(--donor); }
+  .plant svg { flex: 1; min-height: 0; width: 100%; }
+  .plant .tag { font-size: 9.5px; color: var(--muted); padding: 1px 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .hint { text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; }
+  /* bottom sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(45,38,32,.35); opacity: 0; pointer-events: none; transition: opacity .18s; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 12px 14px calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateY(105%); transition: transform .22s ease-out; box-shadow: 0 -6px 24px rgba(0,0,0,.15); }
+  .sheet.on { transform: none; }
+  .sheet .head { display: flex; align-items: center; gap: 10px; }
+  .sheet .head .who { font-weight: 700; font-size: 16px; }
+  .sheet .head .sub { font-size: 12px; color: var(--muted); }
+  .rule { font-size: 12.5px; color: var(--ink); background: #f1eadb; border-radius: 8px; padding: 6px 8px; margin: 8px 0 6px; line-height: 1.35; }
+  .legend { display: flex; gap: 12px; font-size: 11px; color: var(--muted); margin: 0 0 4px 52px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .mk { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+  .mk.y { background: var(--you); } .mk.d { background: var(--donor); } .mk.c { background: var(--accent); border-radius: 3px; } .mk.t { border: 2px dashed var(--target); border-radius: 3px; width: 12px; height: 12px; }
+  .trow { display: grid; grid-template-columns: 48px repeat(5, 1fr); align-items: center; gap: 3px; margin: 3px 0; }
+  .trow .lab { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .step { position: relative; height: 40px; border-radius: 8px; display: grid; place-items: center; background: #f6f0e3; }
+  .step.child { background: #d9ecdf; box-shadow: inset 0 0 0 2px var(--accent); }
+  .step.tgt::before { content: ""; position: absolute; inset: 1px; border: 2px dashed var(--target); border-radius: 7px; }
+  .step .pins { position: absolute; top: -3px; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; }
+  .pin { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--card); }
+  .pin.y { background: var(--you); } .pin.d { background: var(--donor); }
+  .arrow { position: absolute; bottom: 1px; font-size: 9px; color: var(--accent); font-weight: 700; }
+  .result-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .result-row .fl { width: 84px; height: 92px; }
+  .result-row .txt { flex: 1; font-size: 13px; line-height: 1.35; }
+  .result-row .txt b { font-size: 15px; }
+  .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .btn { flex: 1; min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font: 700 15px var(--ui); color: var(--ink); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .small { font-size: 12px; padding: 6px 10px; min-height: 30px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 600; color: var(--ink); }
+  /* bloom animation */
+  @keyframes bloom { 0% { transform: scale(.1) rotate(-50deg); opacity: 0; } 70% { transform: scale(1.12) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+  @keyframes rise { from { transform: scaleY(.2); } to { transform: none; } }
+  .blooming .head-g { animation: bloom .7s cubic-bezier(.3,1.4,.5,1) both; transform-box: fill-box; transform-origin: center; }
+  .blooming .stem-g { animation: rise .35s ease-out both; transform-box: fill-box; transform-origin: bottom; }
+  .pulse { animation: pulse .6s ease-out; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(47,125,79,.6); } 100% { box-shadow: 0 0 0 14px rgba(47,125,79,0); } }
+  /* result overlay */
+  .over { position: fixed; inset: 0; background: rgba(246,241,230,.97); display: none; flex-direction: column; padding: 18px 16px; gap: 8px; max-width: 480px; margin: 0 auto; }
+  .over.on { display: flex; }
+  .over h3 { font: 700 24px/1.15 Georgia, serif; margin: 4px 0 0; }
+  .over .sub { color: var(--muted); font-size: 14px; }
+  .tree { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+  .gen { display: grid; grid-template-columns: 54px 18px 54px 18px 54px 1fr; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); }
+  .gen svg { width: 54px; height: 58px; }
+  .gen .op { text-align: center; font-size: 15px; color: var(--ink); }
+</style>
+</head><body>
+<div id="app">
+  <header><h1>Pollen</h1><div class="meta">Crosses <b id="used">0</b>/6 · par <b id="par">-</b> <button class="small" id="restart">Restart</button></div></header>
+  <div class="top">
+    <div class="card target"><h2><span>Today's bloom</span></h2><div class="fl" id="tFl"></div><div class="chips" id="tChips"></div></div>
+    <div class="card" id="youCard"><h2><span id="youLab">Your seedling</span><span id="match"></span></h2><div class="fl" id="yFl"></div><div class="chips" id="yChips"></div></div>
+  </div>
+  <div class="garden"><h2><span>Community garden</span><span id="gcount"></span></h2><div class="bed" id="bed"></div></div>
+  <div class="hint" id="hint">Tap any flower to cross it with yours</div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet">
+  <div class="head"><div id="dFl" style="width:56px;height:62px"></div><div><div class="who" id="dWho"></div><div class="sub" id="dSub"></div></div></div>
+  <div class="rule">Your child lands <b>halfway</b> between you and this flower on every row. Halfway falls between two steps? It leans <b>toward the donor</b>.</div>
+  <div class="legend"><span><i class="mk y"></i>you</span><span><i class="mk d"></i>donor</span><span><i class="mk c"></i>child</span><span><i class="mk t"></i>target</span></div>
+  <div id="rows"></div>
+  <div class="result-row"><div class="fl" id="cFl"></div><div class="txt" id="cTxt"></div></div>
+  <div class="btns"><button class="btn" id="back">Back</button><button class="btn primary" id="go">Cross</button></div>
+</div>
+<div class="over" id="over">
+  <h3 id="oTitle"></h3><div class="sub" id="oSub"></div>
+  <div style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-top:6px">Family tree</div>
+  <div class="tree" id="tree"></div>
+  <div class="sub" id="oFoot"></div>
+  <div class="btns"><button class="btn primary" id="again">Play again</button></div>
+</div>
+<script>
+// Pollen: genetics, solver and community simulation. Shared by index.html (browser) and Node.
+// Rule ("halfway"): every trait sits on a visible 5-step track (0..4). The child lands halfway between
+// you and the donor on each track; when halfway falls between two steps it rounds toward the donor.
+// No hidden genes, no dominance table. Everything that decides the child is visible on both flowers.
+(function (root) {
+  const TRAITS = [
+    { key: 'colour', name: 'Colour', labels: ['blue', 'violet', 'rose', 'orange', 'gold'] },
+    { key: 'petals', name: 'Petals', labels: ['3', '4', '5', '6', '7'] },
+    { key: 'shape', name: 'Shape', labels: ['round', 'oval', 'heart', 'pointed', 'needle'] },
+    { key: 'eye', name: 'Eye', labels: ['none', 'small', 'medium', 'large', 'full'] },
+    { key: 'height', name: 'Height', labels: ['tiny', 'short', 'mid', 'tall', 'giant'] },
+  ];
+  const T = TRAITS.length, L = 5, NSTATES = Math.pow(L, T);
+  const MAX_CROSSES = 6;
+
+  // per-trait child table: halfway, ties round toward donor
+  const HALF = [];
+  for (let y = 0; y < L; y++) { HALF.push([]); for (let d = 0; d < L; d++) { const s = y + d; HALF[y].push(s % 2 === 0 ? s / 2 : (d > y ? (s + 1) / 2 : (s - 1) / 2)); } }
+
+  const enc = g => g.reduce((a, v) => a * L + v, 0);
+  const dec = n => { const g = new Array(T); for (let i = T - 1; i >= 0; i--) { g[i] = n % L; n = Math.floor(n / L); } return g; };
+  const cross = (you, donor) => you.map((v, i) => HALF[v][donor[i]]);
+  const dist = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0);
+  const matches = (a, b) => a.reduce((s, v, i) => s + (v === b[i] ? 1 : 0), 0);
+  // Lower bound on crosses from pool-independent geometry: each cross at most halves the gap (rounded up).
+  // per-trait min crosses with any donor value available (BFS on 5 values)
+  const TRAIT_FLOOR = [];
+  for (let a = 0; a < L; a++) { const dd = new Array(L).fill(-1); dd[a] = 0; let fr = [a];
+    for (let k = 1; fr.length; k++) { const nx = []; for (const x of fr) for (let d = 0; d < L; d++) { const c = HALF[x][d]; if (dd[c] < 0) { dd[c] = k; nx.push(c); } } fr = nx; }
+    TRAIT_FLOOR.push(dd); }
+  function floorCrosses(s, t) { let w = 0; for (let i = 0; i < T; i++) w = Math.max(w, TRAIT_FLOOR[s[i]][t[i]]); return w; }
+
+  // digits of every state, precomputed, so a cross is 5 table lookups
+  const DIG = new Uint8Array(NSTATES * T), POW = [];
+  for (let i = 0; i < T; i++) POW.push(Math.pow(L, T - 1 - i));
+  for (let s = 0; s < NSTATES; s++) { const g = dec(s); for (let i = 0; i < T; i++) DIG[s * T + i] = g[i]; }
+  function crossCode(s, d) { let out = 0; const a = s * T, b = d * T; for (let i = 0; i < T; i++) out += HALF[DIG[a + i]][DIG[b + i]] * POW[i]; return out; }
+
+  // Forward BFS from the seedling over states; donors deduped by genotype (multiplicity kept for counting).
+  // Returns par, distinct optimal routes (sequences of intermediate flowers), optimal donor-genotype
+  // sequences, optimal donor-flower sequences, the set of states on some optimal path, and how many
+  // distinct donor genotypes are a par-keeping first move. pickPath(r) returns a random optimal donor sequence.
+  function solve(seedling, target, donors, maxDepth = MAX_CROSSES) {
+    const s0 = enc(seedling), tg = enc(target);
+    const mult = new Map();
+    for (const d of donors) { const c = enc(d.g || d); mult.set(c, (mult.get(c) || 0) + 1); }
+    const uniq = [...mult.keys()];
+    if (s0 === tg) return { par: 0, routes: 1, genoSeqs: 1, flowerSeqs: 1, firstOk: 0, pickPath: () => [] };
+    const depth = new Map([[s0, 0]]), preds = new Map();
+    const routes = new Map([[s0, 1]]), gseq = new Map([[s0, 1]]), fseq = new Map([[s0, 1]]);
+    let frontier = [s0], par = Infinity;
+    for (let k = 1; k <= maxDepth && par === Infinity; k++) {
+      const next = [];
+      for (const s of frontier) {
+        const seenChild = new Set();
+        for (const d of uniq) {
+          const c = crossCode(s, d);
+          if (c === s) continue;
+          const dc = depth.get(c);
+          if (dc === undefined) { depth.set(c, k); next.push(c); routes.set(c, 0); gseq.set(c, 0); fseq.set(c, 0); preds.set(c, []); }
+          else if (dc !== k) continue;
+          if (!seenChild.has(c)) { seenChild.add(c); routes.set(c, routes.get(c) + routes.get(s)); }
+          gseq.set(c, gseq.get(c) + gseq.get(s));
+          fseq.set(c, fseq.get(c) + fseq.get(s) * mult.get(d));
+          preds.get(c).push([s, d]);
+        }
+      }
+      if (depth.get(tg) === k) par = k;
+      frontier = next;
+    }
+    if (par === Infinity) return { par, routes: 0, genoSeqs: 0, flowerSeqs: 0, firstOk: 0, pickPath: () => null };
+    const onPath = new Set([tg]); let layer = [tg];
+    for (let k = par; k > 0; k--) { const nx = []; for (const c of layer) for (const [s] of preds.get(c)) if (!onPath.has(s)) { onPath.add(s); nx.push(s); } layer = nx; }
+    const firstOk = new Set(uniq.filter(d => { const c = crossCode(s0, d); return depth.get(c) === 1 && onPath.has(c); })).size;
+    const pickPath = r => { const seq = []; let c = tg; while (c !== s0) { const ps = preds.get(c); const [s, d] = ps[Math.floor(r() * ps.length)]; seq.unshift(d); c = s; } return seq.map(dec); };
+    return { par, routes: routes.get(tg), genoSeqs: gseq.get(tg), flowerSeqs: fseq.get(tg), firstOk, pickPath };
+  }
+
+  function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const randG = r => Array.from({ length: T }, () => Math.floor(r() * L));
+
+  const NAME_A = ['fern', 'moss', 'clover', 'thistle', 'sorrel', 'bramble', 'marigold', 'aster', 'wren', 'basil', 'juniper', 'tansy', 'poppy', 'yarrow', 'heath', 'sage', 'willow', 'nettle', 'hazel', 'rowan', 'iris', 'lupin', 'quince', 'reed'];
+  const NAME_B = ['_whisper', '_and_tea', 'pot', '_grower', 'kin', '_dirt', 'leaf', '42', '_gal', '_lad', 'patch', '_soil', 'bee', '99', '_hands', 'root', '_daily', 'bud', '_rain', 'field'];
+  const nameFor = r => 'u/' + NAME_A[Math.floor(r() * NAME_A.length)] + NAME_B[Math.floor(r() * NAME_B.length)];
+
+  function founderGarden(seed, n = 40) {
+    const r = rng(seed);
+    return Array.from({ length: n }, (_, i) => ({ id: 'f' + i, g: randG(r), by: nameFor(r), founder: true }));
+  }
+
+  // Pick today's seedling + target: target must need parMin..parMax crosses from the given donor set
+  // and (optionally) a geometric floor >= floorMin so a dense garden cannot collapse it.
+  function makeDay(seed, donors, { parMin = 3, parMax = 5, floorMin = 0, tries = 400 } = {}) {
+    const r = rng(seed);
+    for (let i = 0; i < tries; i++) {
+      const seedling = randG(r), target = randG(r);
+      if (floorCrosses(seedling, target) < floorMin) continue;
+      const sol = solve(seedling, target, donors);
+      if (sol.par >= parMin && sol.par <= parMax) return { seedling, target, sol };
+    }
+    return null;
+  }
+
+  // Simulated player. strategy: 'greedy' (child closest to target, L1), 'noisy' (random among 4 closest
+  // children), 'optimal' (follows the solver). Returns list of grown genotypes and whether it bloomed.
+  function play(day, donors, strategy, r, sol) {
+    let cur = day.seedling.slice(); const grown = []; const tg = enc(day.target);
+    const plan = strategy === 'optimal' && sol ? sol.pickPath(r) : null;
+    for (let k = 0; k < MAX_CROSSES; k++) {
+      if (enc(cur) === tg) break;
+      let pick;
+      if (plan && plan[k]) { const pg = enc(plan[k]); pick = donors.find(d => enc(d.g) === pg); }
+      if (!pick && strategy === 'look2') {
+        const uq = [...new Map(donors.map(d => [enc(d.g), d])).values()]; let best = null, bs = 1e9;
+        for (const a of uq) { const c1 = cross(cur, a.g); if (enc(c1) === tg) { best = a; break; }
+          for (const b of uq) { const sc = dist(cross(c1, b.g), day.target) + 0.5 * dist(c1, day.target) + r() * 0.01; if (sc < bs) { bs = sc; best = a; } } }
+        pick = best;
+      }
+      if (!pick) {
+        const scored = donors.map(d => ({ d, s: dist(cross(cur, d.g), day.target) + r() * 0.01 })).sort((a, b) => a.s - b.s);
+        const top = strategy === 'noisy' ? scored.slice(0, 4) : scored.slice(0, 1);
+        pick = top[Math.floor(r() * top.length)].d;
+      }
+      cur = cross(cur, pick.g); grown.push({ g: cur.slice(), parent: pick.id });
+    }
+    return { grown, bloomed: enc(cur) === tg, crosses: grown.length };
+  }
+
+  // One day of community play. bed: 'all' (whole garden), 'recent16' (16 most recent flowers),
+  // 'fixed16' (16 donors sampled at day start; constant all day).
+  function communityDay({ seed, N, bed = 'all', founders, floorMin = 0, mix = { greedy: 0.4, noisy: 0.4, optimal: 0.2 }, checkpoints }) {
+    const r = rng(seed * 7 + 3);
+    const pool = founders.map(f => ({ ...f }));
+    let fixedBed = null;
+    const bedOf = () => {
+      if (bed === 'all') return pool;
+      if (bed === 'recent16') return pool.slice(-16);
+      return fixedBed;
+    };
+    if (bed === 'fixed16') { const p = pool.slice(); for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } fixedBed = p.slice(0, 16); }
+    const day = makeDay(seed, bedOf(), { floorMin });
+    if (!day) return null;
+    const cps = []; let bloomed = 0, parHits = 0, parN = 0;
+    for (let p = 1; p <= N; p++) {
+      const donors = bedOf();
+      const doCheck = checkpoints.includes(p);
+      const x = r(); const strat = x < mix.greedy ? 'greedy' : x < mix.greedy + mix.noisy ? 'noisy' : 'optimal';
+      const sol = (doCheck || strat === 'optimal') ? solve(day.seedling, day.target, donors) : null;
+      const res = play(day, donors, strat, r, sol);
+      if (res.bloomed) bloomed++;
+      if (sol && strat !== 'optimal' && res.bloomed && res.crosses === sol.par) parHits++;
+      if (sol && strat !== 'optimal') parN++;
+      if (doCheck) {
+        const g = play(day, donors, 'greedy', rng(p * 31 + seed), sol);
+        const g2 = play(day, donors, 'look2', rng(p * 37 + seed), sol);
+        cps.push({ look2Bloomed: g2.bloomed, look2Crosses: g2.crosses, player: p, pool: pool.length, bedSize: donors.length, par: sol.par, routes: sol.routes, genoSeqs: sol.genoSeqs, firstOk: sol.firstOk,
+          uniqDonors: new Set(donors.map(d => enc(d.g))).size, greedyBloomed: g.bloomed, greedyCrosses: g.crosses, floor: floorCrosses(day.seedling, day.target) });
+      }
+      for (const gr of res.grown) pool.push({ id: 'p' + p + '_' + pool.length, g: gr.g, by: 'sim' + p });
+    }
+    return { day, cps, bloomRate: bloomed / N, parRate: parN ? parHits / parN : NaN, poolEnd: pool.length };
+  }
+
+  const api = { TRAITS, L, T, NSTATES, MAX_CROSSES, HALF, enc, dec, cross, dist, matches, floorCrosses, solve, rng, randG, nameFor, founderGarden, makeDay, play, communityDay };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pollen = api;
+
+  // ---------- Node: run the community simulation and print tables ----------
+  if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {
+    const fs = require('fs'), path = require('path');
+    const DAYS = +(process.argv[2] || 30);
+    const CPS = [1, 10, 50, 200];
+    const out = {};
+    const variants = [
+      { name: 'A. whole garden visible', bed: 'all', floorMin: 0 },
+      { name: 'B. whole garden + target needs >=3 crosses even with every donor', bed: 'all', floorMin: 3 },
+      { name: 'C. bed = 16 most recent flowers', bed: 'recent16', floorMin: 0 },
+      { name: 'D. fixed daily bed of 16 (sampled at day start)', bed: 'fixed16', floorMin: 0 },
+    ];
+    const t0 = Date.now();
+    const lines = [`Days per variant: ${DAYS}. Players arrive one after another; each grows up to 6 flowers, all join the garden. Mix: 40% greedy, 40% noisy-greedy, 20% optimal. Values at the moment player k arrives.`];
+    const med = a => { const q = a.slice().sort((x, y) => x - y); return q[Math.floor(q.length / 2)]; };
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    for (const v of variants) {
+      lines.push(`\n### ${v.name}\n`);
+      lines.push('| player k (N so far) | garden size | donors visible (unique) | par mean | days par=1 | days par<=2 | optimal routes (median) | par-keeping first donors (median) | 1-step greedy blooms | greedy crosses over par | 2-step lookahead blooms | lookahead over par |');
+      lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
+      const rows = CPS.map(() => []); const blooms = [], pars = [];
+      for (let d = 0; d < DAYS; d++) {
+        const founders = founderGarden(1000 + d);
+        const res = communityDay({ seed: 5000 + d, N: 200, bed: v.bed, founders, floorMin: v.floorMin, checkpoints: CPS });
+        if (!res) continue;
+        res.cps.forEach((c, i) => rows[i].push(c)); blooms.push(res.bloomRate); if (!isNaN(res.parRate)) pars.push(res.parRate);
+      }
+      out[v.name] = { rows, bloomRate: mean(blooms), parRate: mean(pars) };
+      rows.forEach((rs, i) => {
+        const gb = rs.filter(r => r.greedyBloomed);
+        lines.push(`| ${CPS[i]} | ${mean(rs.map(r => r.pool)).toFixed(0)} | ${mean(rs.map(r => r.bedSize)).toFixed(0)} (${mean(rs.map(r => r.uniqDonors)).toFixed(0)}) | ${mean(rs.map(r => r.par)).toFixed(2)} | ${rs.filter(r => r.par === 1).length}/${rs.length} | ${rs.filter(r => r.par <= 2).length}/${rs.length} | ${med(rs.map(r => r.routes))} | ${med(rs.map(r => r.firstOk))} | ${(gb.length / rs.length * 100).toFixed(0)}% | ${gb.length ? mean(gb.map(r => r.greedyCrosses - r.par)).toFixed(2) : '-'} | ${(rs.filter(r => r.look2Bloomed).length / rs.length * 100).toFixed(0)}% | ${rs.some(r => r.look2Bloomed) ? mean(rs.filter(r => r.look2Bloomed).map(r => r.look2Crosses - r.par)).toFixed(2) : '-'} |`);
+      });
+      lines.push(`\nAll 200 sim players: ${(mean(blooms) * 100).toFixed(0)}% bloomed within 6; non-optimal players hit par ${(mean(pars) * 100).toFixed(0)}% of the time.`);
+      console.error(v.name, 'done', ((Date.now() - t0) / 1000).toFixed(1) + 's');
+    }
+    const md = lines.join('\n');
+    console.log(md);
+    fs.mkdirSync(path.join(__dirname, 'results'), { recursive: true });
+    fs.writeFileSync(path.join(__dirname, 'results', 'community.json'), JSON.stringify(out, null, 1));
+    fs.writeFileSync(path.join(__dirname, 'results', 'community.md'), md + '\n');
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(() => {
+  const P = window.Pollen;
+  const COL = ['#4f73d6', '#8e5ccc', '#e0577f', '#ef8b38', '#f0c02c'];
+  const EYE = ['#1f3577', '#43246e', '#7a1f3d', '#8a3d10', '#7d5300'];
+  const SHAPE_W = [0.95, 0.6, 0.78, 0.42, 0.16];
+  const EYE_F = [0, 0.25, 0.4, 0.55, 0.7];
+  const STEM = [28, 40, 52, 64, 76];
+
+  function petalPath(shape, R) {
+    const w = SHAPE_W[shape] * R * 0.62;
+    if (shape === 0) return `M0 0 C${w*1.25} ${-R*0.15} ${w*1.15} ${-R} 0 ${-R} C${-w*1.15} ${-R} ${-w*1.25} ${-R*0.15} 0 0Z`;
+    if (shape === 1) return `M0 0 C${w} ${-R*0.25} ${w} ${-R*0.85} 0 ${-R} C${-w} ${-R*0.85} ${-w} ${-R*0.25} 0 0Z`;
+    if (shape === 2) return `M0 0 C${w*1.3} ${-R*0.3} ${w*1.2} ${-R*1.02} ${w*0.42} ${-R} Q0 ${-R*0.98} 0 ${-R*0.8} Q0 ${-R*0.98} ${-w*0.42} ${-R} C${-w*1.2} ${-R*1.02} ${-w*1.3} ${-R*0.3} 0 0Z`;
+    if (shape === 3) return `M0 0 C${w*1.2} ${-R*0.3} ${w*0.7} ${-R*0.7} 0 ${-R} C${-w*0.7} ${-R*0.7} ${-w*1.2} ${-R*0.3} 0 0Z`;
+    return `M0 0 L${w} ${-R*0.55} L0 ${-R} L${-w} ${-R*0.55}Z`;
+  }
+  // g = [colour, petals, shape, eye, height]
+  function flowerSVG(g, { vb = true } = {}) {
+    const [c, p, sh, e, h] = g, n = p + 3, R = 25;
+    const cy = 116 - STEM[h], cx = 50;
+    let petals = '', eyes = '';
+    const path = petalPath(sh, R), epath = petalPath(sh, R * EYE_F[e]);
+    for (let i = 0; i < n; i++) {
+      const a = (360 / n) * i;
+      petals += `<path d="${path}" transform="rotate(${a})" fill="${COL[c]}" fill-opacity=".92" stroke="#3a2e2a" stroke-width="1.3" stroke-linejoin="round"/>`;
+      if (e) eyes += `<path d="${epath}" transform="rotate(${a})" fill="${EYE[c]}" fill-opacity=".85"/>`;
+    }
+    const leafY = 116 - STEM[h] * 0.45;
+    return `<svg viewBox="0 0 100 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <g class="stem-g"><path d="M50 118 L50 ${cy}" stroke="#4f7a3a" stroke-width="3" stroke-linecap="round"/>
+      ${h > 0 ? `<path d="M50 ${leafY} q14 -10 20 -2 q-10 8 -20 2Z" fill="#6e9b50" stroke="#3a5a2a" stroke-width="1"/>` : ''}</g>
+      <g class="head-g"><g transform="translate(${cx} ${cy})">${petals}${eyes}<circle r="5.5" fill="#5a3a1a" stroke="#3a2e2a" stroke-width="1"/><circle r="2.2" cx="-1.4" cy="-1.4" fill="#e9c46a"/></g></g>
+    </svg>`;
+  }
+  function stepIcon(t, v, sz = 22) {
+    if (t === 0) return `<svg width="${sz}" height="${sz}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="${COL[v]}" stroke="#3a2e2a" stroke-width="1"/></svg>`;
+    if (t === 1) return `<span style="font:700 ${sz*0.7}px Georgia,serif">${v + 3}</span>`;
+    if (t === 2) return `<svg width="${sz}" height="${sz}" viewBox="-12 -24 24 26"><path d="${petalPath(v, 22)}" fill="#cbbfa8" stroke="#3a2e2a" stroke-width="1.2"/></svg>`;
+    if (t === 3) return `<svg width="${sz}" height="${sz}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#e6b9c6" stroke="#3a2e2a" stroke-width="1"/>${v ? `<circle cx="10" cy="10" r="${8.5 * EYE_F[v]}" fill="#7a1f3d"/>` : ''}<circle cx="10" cy="10" r="1.8" fill="#5a3a1a"/></svg>`;
+    return `<svg width="${sz}" height="${sz}" viewBox="0 0 20 20"><rect x="7" y="${19 - (v + 1) * 3.6}" width="6" height="${(v + 1) * 3.6}" rx="1.5" fill="#4f7a3a"/></svg>`;
+  }
+
+  const $ = id => document.getElementById(id);
+  const DAY_SEED = 11;
+  const founders = P.founderGarden(1000 + DAY_SEED);
+  // fixed daily bed of 16 (variant D in sim.js)
+  const r = P.rng(DAY_SEED * 13 + 5);
+  const shuffled = founders.slice(); for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  const bed = shuffled.slice(0, 16);
+  const day = P.makeDay(DAY_SEED, bed, { parMin: 3, parMax: 3 });
+  const S = { cur: day.seedling.slice(), hist: [], sel: -1, done: false };
+  window.__pollen = { P, bed, day, S };
+
+  function chips(el, g, cmp) { el.innerHTML = g.map((v, i) => `<div class="chip ${cmp && cmp[i] === v ? 'ok' : ''}" title="${P.TRAITS[i].name}: ${P.TRAITS[i].labels[v]}">${stepIcon(i, v, 20)}</div>`).join(''); }
+  function renderTop(anim) {
+    $('tFl').innerHTML = flowerSVG(day.target); chips($('tChips'), day.target);
+    $('yFl').innerHTML = flowerSVG(S.cur); chips($('yChips'), S.cur, day.target);
+    $('yFl').classList.toggle('blooming', !!anim);
+    if (anim) { $('youCard').classList.remove('pulse'); void $('youCard').offsetWidth; $('youCard').classList.add('pulse'); }
+    $('youLab').textContent = S.hist.length ? `Your flower` : 'Your seedling';
+    $('match').textContent = `${P.matches(S.cur, day.target)}/5`;
+    $('used').textContent = S.hist.length; $('par').textContent = day.sol.par;
+    $('gcount').textContent = `16 of ${founders.length + S.hist.length} flowers`;
+  }
+  function renderBed() {
+    $('bed').innerHTML = bed.map((f, i) => `<button class="plant ${S.sel === i ? 'sel' : ''}" data-i="${i}">${flowerSVG(f.g)}<span class="tag">${f.by}</span></button>`).join('');
+  }
+  function openSheet(i) {
+    S.sel = i; const f = bed[i]; const child = P.cross(S.cur, f.g);
+    $('dFl').innerHTML = flowerSVG(f.g); $('dWho').textContent = f.by; $('dSub').textContent = 'grown ' + (2 + (i * 7) % 20) + 'h ago · used ' + ((i * 5) % 9) + ' times';
+    $('rows').innerHTML = P.TRAITS.map((t, k) => {
+      let cells = '';
+      for (let v = 0; v < 5; v++) {
+        const pins = (S.cur[k] === v ? '<i class="pin y"></i>' : '') + (f.g[k] === v ? '<i class="pin d"></i>' : '');
+        cells += `<div class="step ${child[k] === v ? 'child' : ''} ${day.target[k] === v ? 'tgt' : ''}"><div class="pins">${pins}</div>${stepIcon(k, v, 20)}</div>`;
+      }
+      return `<div class="trow"><div class="lab">${t.name}</div>${cells}</div>`;
+    }).join('');
+    const before = P.matches(S.cur, day.target), after = P.matches(child, day.target);
+    $('cFl').innerHTML = flowerSVG(child);
+    const left = 6 - S.hist.length - 1;
+    $('cTxt').innerHTML = `<b>Child matches ${after}/5</b> (now ${before}/5)<br>${after === 5 ? 'That is today\'s bloom!' : `${left} cross${left === 1 ? '' : 'es'} left after this`}`;
+    $('sheet').classList.add('on'); $('scrim').classList.add('on'); renderBed();
+  }
+  function closeSheet() { S.sel = -1; $('sheet').classList.remove('on'); $('scrim').classList.remove('on'); renderBed(); }
+  function doCross() {
+    const f = bed[S.sel]; const before = S.cur; S.cur = P.cross(S.cur, f.g);
+    S.hist.push({ before, donor: f, child: S.cur.slice() });
+    closeSheet(); renderTop(true);
+    const won = P.enc(S.cur) === P.enc(day.target);
+    $('hint').textContent = won ? 'Bloomed!' : `Your flower joined the garden · ${6 - S.hist.length} crosses left`;
+    if (won || S.hist.length >= 6) setTimeout(() => showResult(won), 900);
+  }
+  function showResult(won) {
+    S.done = true;
+    const k = S.hist.length, par = day.sol.par;
+    $('oTitle').textContent = won ? `Bloomed in ${k} cross${k === 1 ? '' : 'es'} (par ${par})` : 'Out of crosses';
+    $('oSub').textContent = won ? (k === par ? 'Right on par. ' : `${k - par} over par. `) + `Your ${k} flowers joined the garden.` : `Closest: ${P.matches(S.cur, day.target)}/5. Par was ${par}.`;
+    $('tree').innerHTML = S.hist.map((h, i) => `<div class="gen">${flowerSVG(h.before)}<div class="op">×</div>${flowerSVG(h.donor.g)}<div class="op">→</div>${flowerSVG(h.child)}<div>${i + 1}. ${h.donor.by}${i === k - 1 && won ? '<br><b style="color:var(--accent)">today\'s bloom</b>' : ''}</div></div>`).join('');
+    $('oFoot').textContent = 'Your flowers were used 0 times so far. Come back tonight.';
+    $('over').classList.add('on');
+  }
+  function restart() { S.cur = day.seedling.slice(); S.hist = []; S.done = false; $('over').classList.remove('on'); $('hint').textContent = 'Tap any flower to cross it with yours'; renderTop(); renderBed(); }
+
+  $('bed').addEventListener('click', e => { const b = e.target.closest('.plant'); if (b && !S.done) openSheet(+b.dataset.i); });
+  $('back').addEventListener('click', closeSheet); $('scrim').addEventListener('click', closeSheet);
+  $('go').addEventListener('click', doCross);
+  $('again').addEventListener('click', restart); $('restart').addEventListener('click', restart);
+  renderTop(); renderBed();
+})();
+</script>
+</body></html>

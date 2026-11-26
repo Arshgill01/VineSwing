@@ -23,11 +23,12 @@
   const dist = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0);
   const matches = (a, b) => a.reduce((s, v, i) => s + (v === b[i] ? 1 : 0), 0);
   // Lower bound on crosses from pool-independent geometry: each cross at most halves the gap (rounded up).
-  function floorCrosses(s, t) {
-    let worst = 0;
-    for (let i = 0; i < T; i++) { let x = s[i], k = 0; while (x !== t[i]) { x = HALF[x][t[i] > x ? 4 : 0]; k++; } worst = Math.max(worst, k); }
-    return worst;
-  }
+  // per-trait min crosses with any donor value available (BFS on 5 values)
+  const TRAIT_FLOOR = [];
+  for (let a = 0; a < L; a++) { const dd = new Array(L).fill(-1); dd[a] = 0; let fr = [a];
+    for (let k = 1; fr.length; k++) { const nx = []; for (const x of fr) for (let d = 0; d < L; d++) { const c = HALF[x][d]; if (dd[c] < 0) { dd[c] = k; nx.push(c); } } fr = nx; }
+    TRAIT_FLOOR.push(dd); }
+  function floorCrosses(s, t) { let w = 0; for (let i = 0; i < T; i++) w = Math.max(w, TRAIT_FLOOR[s[i]][t[i]]); return w; }
 
   // digits of every state, precomputed, so a cross is 5 table lookups
   const DIG = new Uint8Array(NSTATES * T), POW = [];
@@ -109,6 +110,12 @@
       if (enc(cur) === tg) break;
       let pick;
       if (plan && plan[k]) { const pg = enc(plan[k]); pick = donors.find(d => enc(d.g) === pg); }
+      if (!pick && strategy === 'look2') {
+        const uq = [...new Map(donors.map(d => [enc(d.g), d])).values()]; let best = null, bs = 1e9;
+        for (const a of uq) { const c1 = cross(cur, a.g); if (enc(c1) === tg) { best = a; break; }
+          for (const b of uq) { const sc = dist(cross(c1, b.g), day.target) + 0.5 * dist(c1, day.target) + r() * 0.01; if (sc < bs) { bs = sc; best = a; } } }
+        pick = best;
+      }
       if (!pick) {
         const scored = donors.map(d => ({ d, s: dist(cross(cur, d.g), day.target) + r() * 0.01 })).sort((a, b) => a.s - b.s);
         const top = strategy === 'noisy' ? scored.slice(0, 4) : scored.slice(0, 1);
@@ -133,23 +140,25 @@
     if (bed === 'fixed16') { const p = pool.slice(); for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } fixedBed = p.slice(0, 16); }
     const day = makeDay(seed, bedOf(), { floorMin });
     if (!day) return null;
-    const cps = []; let bloomed = 0, parHits = 0, greedyGap = [];
+    const cps = []; let bloomed = 0, parHits = 0, parN = 0;
     for (let p = 1; p <= N; p++) {
       const donors = bedOf();
       const doCheck = checkpoints.includes(p);
-      const sol = solve(day.seedling, day.target, donors);
       const x = r(); const strat = x < mix.greedy ? 'greedy' : x < mix.greedy + mix.noisy ? 'noisy' : 'optimal';
+      const sol = (doCheck || strat === 'optimal') ? solve(day.seedling, day.target, donors) : null;
       const res = play(day, donors, strat, r, sol);
-      const parNow = sol.par;
-      if (res.bloomed) { bloomed++; if (res.crosses === parNow) parHits++; }
+      if (res.bloomed) bloomed++;
+      if (sol && strat !== 'optimal' && res.bloomed && res.crosses === sol.par) parHits++;
+      if (sol && strat !== 'optimal') parN++;
       if (doCheck) {
         const g = play(day, donors, 'greedy', rng(p * 31 + seed), sol);
-        cps.push({ player: p, pool: pool.length, bedSize: donors.length, par: sol.par, routes: sol.routes, genoSeqs: sol.genoSeqs, firstOk: sol.firstOk,
+        const g2 = play(day, donors, 'look2', rng(p * 37 + seed), sol);
+        cps.push({ look2Bloomed: g2.bloomed, look2Crosses: g2.crosses, player: p, pool: pool.length, bedSize: donors.length, par: sol.par, routes: sol.routes, genoSeqs: sol.genoSeqs, firstOk: sol.firstOk,
           uniqDonors: new Set(donors.map(d => enc(d.g))).size, greedyBloomed: g.bloomed, greedyCrosses: g.crosses, floor: floorCrosses(day.seedling, day.target) });
       }
       for (const gr of res.grown) pool.push({ id: 'p' + p + '_' + pool.length, g: gr.g, by: 'sim' + p });
     }
-    return { day, cps, bloomRate: bloomed / N, parRate: parHits / N, poolEnd: pool.length };
+    return { day, cps, bloomRate: bloomed / N, parRate: parN ? parHits / parN : NaN, poolEnd: pool.length };
   }
 
   const api = { TRAITS, L, T, NSTATES, MAX_CROSSES, HALF, enc, dec, cross, dist, matches, floorCrosses, solve, rng, randG, nameFor, founderGarden, makeDay, play, communityDay };
@@ -159,40 +168,35 @@
   if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {
     const fs = require('fs'), path = require('path');
     const DAYS = +(process.argv[2] || 30);
-    const Ns = [10, 50, 200];
+    const CPS = [1, 10, 50, 200];
     const out = {};
     const variants = [
-      { name: 'whole garden', bed: 'all', floorMin: 0 },
-      { name: 'whole garden + target floor>=3', bed: 'all', floorMin: 3 },
-      { name: '16 most recent', bed: 'recent16', floorMin: 0 },
-      { name: 'fixed daily bed of 16', bed: 'fixed16', floorMin: 0 },
+      { name: 'A. whole garden visible', bed: 'all', floorMin: 0 },
+      { name: 'B. whole garden + target needs >=3 crosses even with every donor', bed: 'all', floorMin: 3 },
+      { name: 'C. bed = 16 most recent flowers', bed: 'recent16', floorMin: 0 },
+      { name: 'D. fixed daily bed of 16 (sampled at day start)', bed: 'fixed16', floorMin: 0 },
     ];
     const t0 = Date.now();
-    const lines = [];
+    const lines = [`Days per variant: ${DAYS}. Players arrive one after another; each grows up to 6 flowers, all join the garden. Mix: 40% greedy, 40% noisy-greedy, 20% optimal. Values at the moment player k arrives.`];
+    const med = a => { const q = a.slice().sort((x, y) => x - y); return q[Math.floor(q.length / 2)]; };
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
     for (const v of variants) {
-      out[v.name] = {};
       lines.push(`\n### ${v.name}\n`);
-      lines.push('| N players | checkpoint | pool size | donors visible (unique) | par (mean) | par=1 days | par<=2 days | optimal routes (median) | on-par first donors (median) | greedy bloomed | greedy over par (mean) | players bloomed | players hit par |');
-      lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
-      for (const N of Ns) {
-        const cpsList = [1, Math.max(2, Math.floor(N / 2)), N];
-        const rows = cpsList.map(() => []); const blooms = [], pars = [];
-        for (let d = 0; d < DAYS; d++) {
-          const founders = founderGarden(1000 + d);
-          const res = communityDay({ seed: 5000 + d, N, bed: v.bed, founders, floorMin: v.floorMin, checkpoints: cpsList });
-          if (!res) continue;
-          res.cps.forEach((c, i) => rows[i].push(c)); blooms.push(res.bloomRate); pars.push(res.parRate);
-        }
-        const med = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
-        const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
-        out[v.name][N] = rows.map((rs, i) => ({ checkpoint: cpsList[i], n: rs.length, ...['pool', 'bedSize', 'uniqDonors', 'par', 'routes', 'firstOk', 'floor'].reduce((o, k) => (o[k] = mean(rs.map(r => r[k])), o), {}),
-          routesMedian: med(rs.map(r => r.routes)), firstOkMedian: med(rs.map(r => r.firstOk)), par1: rs.filter(r => r.par === 1).length, par2: rs.filter(r => r.par <= 2).length,
-          greedyBloom: mean(rs.map(r => r.greedyBloomed ? 1 : 0)), greedyOver: mean(rs.filter(r => r.greedyBloomed).map(r => r.greedyCrosses - r.par)) }));
-        out[v.name][N].bloomRate = mean(blooms); out[v.name][N].parRate = mean(pars);
-        out[v.name][N].forEach((c, i) => {
-          lines.push(`| ${N} | player ${c.checkpoint} | ${c.pool.toFixed(0)} | ${c.bedSize.toFixed(0)} (${c.uniqDonors.toFixed(0)}) | ${c.par.toFixed(2)} | ${c.par1}/${c.n} | ${c.par2}/${c.n} | ${c.routesMedian} | ${c.firstOkMedian} | ${(c.greedyBloom * 100).toFixed(0)}% | ${isNaN(c.greedyOver) ? '-' : c.greedyOver.toFixed(2)} | ${i === 2 ? (mean(blooms) * 100).toFixed(0) + '%' : ''} | ${i === 2 ? (mean(pars) * 100).toFixed(0) + '%' : ''} |`);
-        });
+      lines.push('| player k (N so far) | garden size | donors visible (unique) | par mean | days par=1 | days par<=2 | optimal routes (median) | par-keeping first donors (median) | 1-step greedy blooms | greedy crosses over par | 2-step lookahead blooms | lookahead over par |');
+      lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
+      const rows = CPS.map(() => []); const blooms = [], pars = [];
+      for (let d = 0; d < DAYS; d++) {
+        const founders = founderGarden(1000 + d);
+        const res = communityDay({ seed: 5000 + d, N: 200, bed: v.bed, founders, floorMin: v.floorMin, checkpoints: CPS });
+        if (!res) continue;
+        res.cps.forEach((c, i) => rows[i].push(c)); blooms.push(res.bloomRate); if (!isNaN(res.parRate)) pars.push(res.parRate);
       }
+      out[v.name] = { rows, bloomRate: mean(blooms), parRate: mean(pars) };
+      rows.forEach((rs, i) => {
+        const gb = rs.filter(r => r.greedyBloomed);
+        lines.push(`| ${CPS[i]} | ${mean(rs.map(r => r.pool)).toFixed(0)} | ${mean(rs.map(r => r.bedSize)).toFixed(0)} (${mean(rs.map(r => r.uniqDonors)).toFixed(0)}) | ${mean(rs.map(r => r.par)).toFixed(2)} | ${rs.filter(r => r.par === 1).length}/${rs.length} | ${rs.filter(r => r.par <= 2).length}/${rs.length} | ${med(rs.map(r => r.routes))} | ${med(rs.map(r => r.firstOk))} | ${(gb.length / rs.length * 100).toFixed(0)}% | ${gb.length ? mean(gb.map(r => r.greedyCrosses - r.par)).toFixed(2) : '-'} | ${(rs.filter(r => r.look2Bloomed).length / rs.length * 100).toFixed(0)}% | ${rs.some(r => r.look2Bloomed) ? mean(rs.filter(r => r.look2Bloomed).map(r => r.look2Crosses - r.par)).toFixed(2) : '-'} |`);
+      });
+      lines.push(`\nAll 200 sim players: ${(mean(blooms) * 100).toFixed(0)}% bloomed within 6; non-optimal players hit par ${(mean(pars) * 100).toFixed(0)}% of the time.`);
       console.error(v.name, 'done', ((Date.now() - t0) / 1000).toFixed(1) + 's');
     }
     const md = lines.join('\n');

@@ -66,3 +66,12 @@ Times are UTC. The last entry always names the exact next step.
 - Prototype builders were resumed (one-hedge → Hedgerow page, physics-parliament findings, pollen reduced scope).
 - **Next:** fold the prototype FINDINGS into MORNING when the builders report. Round 7: Hedgerow with an *optional* brief
   bonus (restoring the crowned hedge and history), or broaden if rounds 7–8 also fail.
+
+## 2026-11-26 12:40 — rounds 7–8; Thornfield is champion; MORNING rewritten
+- Round 7: Greenhaven (optional brief) lost 3–0 to Hedgerow (no new champion, count 2).
+- Round 8: **Thornfield** (shared daily Garden Goal) beat Hedgerow 2–1, winning Reddit-y and Daily with all three judges.
+- Red team on Thornfield: R1 seen-before 45%, R2 payoff-tomorrow 40%, R3 calibration and build 35%. R1 and R2 recur
+  in all five red teams on this line; they're recorded as structural and mitigated in MORNING §5, not retired.
+- `prototypes/physics-parliament/FINDINGS.md` saved (the subagent couldn't write .md files).
+- **Next:** fold the one-hedge and pollen FINDINGS into MORNING when the builders finish; then round 9 (try J2's visual Goal
+  dial, or broaden on a new verb within the community-builds-the-level structure).
