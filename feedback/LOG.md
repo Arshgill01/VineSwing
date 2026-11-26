@@ -294,6 +294,12 @@ Details: `feedback/lab/48-ban-note/README.md`.
 
 Details: `feedback/lab/49-ban-duration-zero/README.md`.
 
+## 2026-11-26 13:48 UTC — Lab 50 flair template text
+
+`FlairTemplate.createUserFlairTemplate` with `text` of 65 characters reaches `Flair.FlairTemplate` with `text` length 65. The request says `text` is no longer than 64 characters. `flairType` is `USER_FLAIR` and `maxEmojis` is 10. Filed as F46. Ratings unchanged. The stub returned a local template. No template was created on the host. No browser was opened.
+
+Details: `feedback/lab/50-flair-text/README.md`.
+
 ## Next step
 
-Lab 50. Flair template text. `FlairTemplate` request `text` is no longer than 64 characters. Read `FlairTemplate.createUserFlairTemplate` on `@devvit/reddit@0.15.6`. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub` and `text` of 65 characters. File a finding only if `text` is longer than 64 characters on the `FlairTemplate` request. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 51. Flair emoji cap. The `FlairTemplate` request says `maxEmojis` is an integer between 1 and 10, and the client defaults it to 10. Stub `Flair.FlairTemplate`. Call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 11. File a finding only if `maxEmojis` is greater than 10 on the request. Do not create a flair template. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
