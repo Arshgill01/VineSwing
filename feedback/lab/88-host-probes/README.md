@@ -121,6 +121,19 @@ PROBE F63 run=2 hIncrBy=1 hGet="1" incrBy=1 get="1"
 
 Match. The host stores `1`. Rank stays 18. Severity stays moderate. The keys were deleted.
 
+## F64 — `approve()` after `remove(true)`
+
+Client result, from [lab 82](../82-approve-spam/README.md): `approve()` sets `approved` true and `removed` false, and leaves `spam` true on that object.
+
+Host result, one post, then deleted:
+
+```
+PROBE F64 post=t3_1y65vwa afterRemove=spam=true approved=false removed=true same=spam=true approved=true removed=false fresh=spam=false approved=true removed=false
+PROBE F64 deleted=t3_1y65vwa
+```
+
+The same object still says spam. The fresh read does not. Rank stays 19. Severity stays moderate. A comment was not approved.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
@@ -136,3 +149,5 @@ Match. The host stores `1`. Rank stays 18. Severity stays moderate. The keys wer
 [evidence/playtest-f17.log](evidence/playtest-f17.log)
 
 [evidence/playtest-f63.log](evidence/playtest-f63.log)
+
+[evidence/playtest-f64.log](evidence/playtest-f64.log)

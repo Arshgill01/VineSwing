@@ -529,11 +529,15 @@ The assigned host list is recorded. Playtest should be stopped after this commit
 
 Both calls returned `1`. `hGet` and `get` were `"1"`. Two runs agreed. Neither threw. The keys were deleted. F63 stays rank 18, moderate. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
 
+## 2026-11-26 17:14 UTC — `approve()` leaves `spam` on the object. A fresh read does not
+
+One post. After `remove(true)` and `approve()`, the same object was `spam=true`. `getPostById` was `spam=false`. The post `t3_1y65vwa` was deleted. F64 stays rank 19, moderate. A comment was not approved. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
+
 ## Next step
 
-The host list from 2026-11-26 is done, and F63 is recorded. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, F63, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
+F63 and F64 are recorded. Do not repeat them. Do not repeat F1, F11, F15, F16, F12, F17, F10, F18, or the three F58 calls. Do not open a browser. Do not run `devvit publish` or `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not post outside `r/breaklab_probe_dev`.
 
 Playtest for `breaklab-probe` may already be running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev`. Use that session. Do not start a second one. If it has exited, start one.
 
-Next check, one only: F64 on the host. Create one custom post in `r/breaklab_probe_dev`, `remove(true)`, then `approve()`, then read `spam` on that same object and on a fresh `getPostById`. Log both. Delete the post after the line is recorded. Change F64 only if the fresh read has `spam` false, or the call throws. If the fresh read is still `spam` true, F64 stays as it is. Commit and push.
+Next check, one only: F66 on the host. `set` a key to `first`, then `set` it to `second` with `{ nx: true }`. Log the return value and the stored string. Do the same for `{ xx: true }` on a key that was never set. Delete the keys after the lines are recorded. Change F66 only if the return is not `""`, or the stored value changes when it should not. If the return is `""` and the values stay put, F66 stays as it is. Commit and push.
 

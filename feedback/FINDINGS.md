@@ -26,7 +26,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 16 | F67 | `set` with both `nx` and `xx` overwrites the key | Moderate | Confirmed (harness). Host not called |
 | 17 | F66 | A failed `set` with `nx` or `xx` returns an empty string | Moderate | Confirmed (harness). Host not called |
 | 18 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed on host 2026-11-26 |
-| 19 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Confirmed (client instance). Host not called |
+| 19 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Same object stays spam on host. Fresh read is not spam |
 | 20 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
 | 21 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
 | 22 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
@@ -731,13 +731,13 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 ## F64 — `approve()` leaves `spam` true
 
 - Surface: `Post.approve()` and `Comment.approve()` on `@devvit/reddit`. Both comments say the call updates this instance's moderation state.
-- Severity: moderate. After an approve, the object the app still holds says the post or comment is spam. The host was not called, so this run did not approve anything on Reddit.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. `Approve` was stubbed. A search of the 2026-11-25 Discord export found no message about `approve()` leaving `spam` set.
-- Lab: [lab/82-approve-spam](lab/82-approve-spam/README.md).
+- Severity: moderate. After an approve, the object the app still holds says the post is spam. A fresh read of the same post does not.
+- Status: confirmed on host 2026-11-26 for a post. After `remove(true)` and `approve()`, the same object was `spam=true approved=true removed=false`. `getPostById` was `spam=false approved=true removed=false`. The post was deleted. A comment was not approved on the host. Rank stays 19.
+- Lab: [lab/82-approve-spam](lab/82-approve-spam/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: build a post and a comment with `spam: true` and `removed: true`. Stub `Approve`. Call `approve()` on each.
 - Expected: `approved` is true, `removed` is false, and `spam` is false.
-- Actual: `approved` is true and `removed` is false. `spam` stays true. Both methods set `approved` and `removed` and do not write `spam`. `remove(true)` is what sets `spam`.
-- Impact: a moderator app that approves a filtered or spam-removed item, then checks `post.spam` or `comment.spam` on that same object, still treats it as spam. A later local decision can remove or label it again.
+- Actual: `approved` is true and `removed` is false. `spam` stays true on that object. Both methods set `approved` and `removed` and do not write `spam`. `remove(true)` is what sets `spam`. On the host, the fresh post is not spam.
+- Impact: a moderator app that approves a filtered or spam-removed item, then checks `post.spam` on that same object, still treats it as spam. A later fetch of the post sees `spam` false. A comment was not measured on the host.
 
 ## F65 — `del` and `expire` drop the count
 
