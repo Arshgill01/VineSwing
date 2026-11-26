@@ -270,6 +270,12 @@ Details: `feedback/lab/44-comment-truncate/README.md`.
 
 Details: `feedback/lab/45-temp-ban-duration/README.md`.
 
+## 2026-11-26 13:34 UTC — Lab 46 modmail mute hours
+
+`muteConversation({ conversationId: 'abcdef', numHours: 24 })` reaches `MuteConversation` with `numHours` 24. The method, the type, and `MuteConversationRequest` allow only 72, 168, or 672. Filed as F43. The type rejects 24, so this is the JavaScript path. Ratings unchanged. No user was muted. No browser was opened.
+
+Details: `feedback/lab/46-mute-hours/README.md`.
+
 ## Next step
 
-Lab 46. Modmail mute hours. `muteConversation` says `numHours` must be one of 72, 168, or 672. `MuteConversationRequest` says the same. Stub `NewModmail.MuteConversation`. Call `reddit.modMail.muteConversation({ conversationId: 'abcdef', numHours: 24 })`. File a finding only if the request `numHours` is 24. Do not mute a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 47. Subreddit ban limits. `FriendRequest` says `duration` is an integer between 1 and 999, and `ban_reason` is no longer than 100 characters. Read `User.createRelationship` on `@devvit/reddit@0.15.6`. Stub `Users.Friend`. Call `User.createRelationship` with `type` `banned`, `subredditName` `testsub`, `username` `spez`, `duration` 1000, and `banReason` of 101 characters. File a finding only if `duration` is greater than 999 or `banReason` is longer than 100 characters on the `Friend` request. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

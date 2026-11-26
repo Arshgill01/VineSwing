@@ -39,17 +39,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
 | 30 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
 | 31 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 32 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 33 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 34 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 35 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 36 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 37 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 38 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 39 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 40 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 41 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 42 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 32 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
+| 33 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 34 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 35 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 36 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 37 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 38 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 39 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 40 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 41 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 42 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 43 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -605,6 +606,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a ban length the docs forbid is sent as-is. A host that rejects it fails the action. A host that clamps or accepts it does not match the documented maximum. Neither was measured.
 - Suggested fix: reject a `duration` above 999, or below 1, before `TempBan()`. Keep 999.
 - Acceptance test: `duration` 1000 throws before `TempBan` and the error includes `999`. `duration` 42 still sends `42`. `duration` 999 still sends `999`.
+
+## F43 — `muteConversation` forwards 24 hours
+
+- Surface: `reddit.modMail.muteConversation`. Apps use it to mute the non-mod user on a modmail conversation.
+- Severity: moderate. The method, the type, and `MuteConversationRequest` allow only 72, 168, or 672 hours. A JavaScript call still sends 24.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was muted. The host was not called. The TypeScript parameter is `72 | 168 | 672`, so a typed call cannot pass 24. A search of the 2026-11-25 Discord export found no `muteConversation` mention.
+- Lab: [lab/46-mute-hours](lab/46-mute-hours/README.md).
+- Minimal repro: call `muteConversation({ conversationId: 'abcdef', numHours: 24 })` from JavaScript.
+- Expected: the call throws before `MuteConversation`.
+- Actual: `MuteConversation` receives `conversationId` `abcdef` and `numHours` `24`. The request keys are those two names.
+- Impact: a mute length outside the allowed set is sent as-is when the caller is not checked by TypeScript. A host that rejects it fails the action. A host that accepts it mutes for a length the docs forbid. Neither was measured.
+- Suggested fix: reject `numHours` unless it is 72, 168, or 672 before `MuteConversation()`.
+- Acceptance test: `numHours` 24 throws before `MuteConversation` and the error names the three allowed values. `numHours` 72 still sends `72`.
 
 ## Fixed since the July 2026 report
 
