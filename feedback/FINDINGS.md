@@ -38,17 +38,18 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
 | 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
 | 30 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
-| 31 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 32 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 33 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 34 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 35 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 36 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 37 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 38 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 39 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 40 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 41 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 31 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
+| 32 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 33 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 34 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 35 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 36 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 37 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 38 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 39 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 40 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 41 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 42 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -591,6 +592,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a caller who asks for 10 comments per request does not put a total of 10 on the request. Nested replies are capped per level instead.
 - Suggested fix: change the `pageSize` description to the maximum per sub-tree. Send `truncate` only when the caller asks for a total, and keep that value in 0-50.
 - Acceptance test: the `getComments` JSDoc says `pageSize` is per sub-tree. A call with `pageSize` 10 still sends `limit` 10. A documented total, if one is added, arrives as `truncate` and is not above 50.
+
+## F42 — `tempBanConversation` forwards a duration above 999 days
+
+- Surface: `reddit.modMail.tempBanConversation`. Apps use it to turn a modmail ban into a temporary ban.
+- Severity: moderate. The method and `TempBanRequest` both say the maximum duration is 999 days. The client forwards 1000.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. A search of the 2026-11-25 Discord export found no `tempBanConversation` mention.
+- Lab: [lab/45-temp-ban-duration](lab/45-temp-ban-duration/README.md).
+- Minimal repro: call `tempBanConversation({ conversationId: 'abcdef', duration: 1000 })`.
+- Expected: the call throws before `TempBan`, and the error says 999.
+- Actual: `TempBan` receives `conversationId` `abcdef` and `duration` `1000`. The request keys are those two names. The JS field is `conversationId`, which matches `TempBanRequest`.
+- Impact: a ban length the docs forbid is sent as-is. A host that rejects it fails the action. A host that clamps or accepts it does not match the documented maximum. Neither was measured.
+- Suggested fix: reject a `duration` above 999, or below 1, before `TempBan()`. Keep 999.
+- Acceptance test: `duration` 1000 throws before `TempBan` and the error includes `999`. `duration` 42 still sends `42`. `duration` 999 still sends `999`.
 
 ## Fixed since the July 2026 report
 

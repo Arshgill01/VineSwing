@@ -264,6 +264,12 @@ Details: `feedback/lab/43-comment-page-size/README.md`.
 
 Details: `feedback/lab/44-comment-truncate/README.md`.
 
+## 2026-11-26 13:33 UTC — Lab 45 modmail temp ban duration
+
+`tempBanConversation({ conversationId: 'abcdef', duration: 1000 })` reaches `TempBan` with `conversationId` `abcdef` and `duration` 1000. The method and `TempBanRequest` both say the maximum is 999 days. Filed as F42. Ratings unchanged. No user was banned. No browser was opened.
+
+Details: `feedback/lab/45-temp-ban-duration/README.md`.
+
 ## Next step
 
-Lab 45. Modmail temp ban duration. `tempBanConversation` says `duration` is in days, max 999. Read `ModMailService.tempBanConversation` on `@devvit/reddit@0.15.6`. Stub `NewModmail.TempBan`. Call `reddit.modMail.tempBanConversation({ conversationId: 'abcdef', duration: 1000 })`. File a finding only if the `TempBan` request `duration` is greater than 999. Do not ban a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 46. Modmail mute hours. `muteConversation` says `numHours` must be one of 72, 168, or 672. `MuteConversationRequest` says the same. Stub `NewModmail.MuteConversation`. Call `reddit.modMail.muteConversation({ conversationId: 'abcdef', numHours: 24 })`. File a finding only if the request `numHours` is 24. Do not mute a user. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
