@@ -186,7 +186,7 @@
     race.swipes++;
     race.anim = { from: race.pos, dir, len: R.len, t: 0, dur: 60 + R.len * 52, to: R.exit ? -1 : R.pos, stop: R.stop, exit: R.exit, mask: R.mask };
     race.moves.push({ dir, from: race.pos, to: R.exit ? -1 : R.pos, stop: R.stop });
-    hud();
+    hud(); if (!toast) $('hint').innerHTML = `Fewest swipes wins. Par is ${sol.par}.`;
   }
   function gateShut() {
     race.gateRattle = 400;
@@ -318,8 +318,10 @@
     plant.planted = { cell: plant.ghost, owner: 'u/you', k: plant.info.k, n: plant.info.n, par: plant.info.par };
     buzz(25);
     // rank against the other saplings planted today, by the same "would have stopped" score
+    // ties go to whoever planted first, as in the nightly growth
     const scores = others.map(s => cross.get(s.cell) || 0);
-    plant.planted.rank = 1 + scores.filter(v => v > plant.planted.k).length;
+    plant.planted.rank = 1 + scores.filter(v => v >= plant.planted.k).length;
+    plant.planted.ties = scores.filter(v => v === plant.planted.k).length;
     plant.planted.of = others.length + 1;
     setTimeout(finalCard, 500);
     setFooter();
@@ -395,7 +397,7 @@
   function hud() {
     if (mode === 'race') {
       $('sub').textContent = 'Day ' + D.day + ' · ' + D.grew + ' grew overnight · ' + D.wilted + ' wilted';
-      $('hud').innerHTML = `<span class="pill">${race.swipes} <small>swipes</small></span><span class="pill">${apIcons()} <small>${popcount(race.mask)}/3</small></span><span class="pill"><small>par</small> ${sol.par}</span><span class="pill" style="margin-left:auto"><small>#1 hedge</small> 👑</span>`;
+      $('hud').innerHTML = `<span class="pill">${race.swipes} <small>swipes</small></span><span class="pill">${apIcons()} <small>${popcount(race.mask)}/3</small></span><span class="pill"><small>par</small> ${sol.par}</span>`;
     } else if (plant.tomorrow) {
       const r = plant.tomorrow.res;
       $('sub').textContent = 'Day ' + (D.day + 1) + ' · ' + r.grew + ' grew · ' + r.wilted + ' wilted';
@@ -423,7 +425,7 @@
       if (plant.planted) hint.innerHTML = '<span class="good">Planted. It grows tonight.</span>';
       else if (!i) hint.innerHTML = 'Drag to place your sapling. Today’s runs replay against it.';
       else if (!i.ok) hint.innerHTML = `<span class="bad">${i.why}</span>`;
-      else hint.innerHTML = `Would have stopped <b>&nbsp;${i.k} of ${i.n}&nbsp;</b> of today’s hedgehogs`;
+      else hint.innerHTML = `<span>Your sapling would have stopped <b>${i.k} of ${i.n}</b> of today’s hedgehogs</span>`;
       btns.innerHTML = `<button id="b-race">← Race</button><button id="b-plant" class="go" ${i && i.ok && !plant.planted ? '' : 'disabled'}>Plant here</button>`;
       $('b-race').onclick = () => { mode = 'race'; hud(); setFooter(); };
       $('b-plant').onclick = doPlant;
@@ -458,7 +460,7 @@
       <div class="big">${p.k} <span style="font-size:20px">of ${p.n} hedgehogs</span></div>
       <div class="line">would have been stopped by it today.</div>
       <div class="line">Tomorrow's par: <b>${p.par}</b>${p.par !== basePar ? ` (${p.par > basePar ? '+' : ''}${p.par - basePar})` : ' (no change)'}</div>
-      <div class="line muted">#${p.rank} of ${p.of} saplings so far. ${CAP_NIGHT} take root each night, best stoppers first. Hedges wilt after 3 days.</div>
+      <div class="line muted">#${p.rank} of ${p.of} saplings so far${p.ties ? ` (${p.ties} tie with you, earlier planters first)` : ''}. ${CAP_NIGHT} take root each night, best stoppers first. Hedges wilt after 3 days.</div>
       <div class="btns"><button id="c-see">See it grow →</button></div></div>`;
     $('card').classList.remove('hidden');
     $('c-see').onclick = growTonight;

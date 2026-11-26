@@ -1,14 +1,15 @@
 # MORNING — brief for Arsh
 
-_Updated 2026-11-26 after hill-climb round 8. The run stalled for ~16 h on a usage limit (16:45 UTC yesterday → 12:30
+_Updated 2026-11-26 after hill-climb round 10. The run stalled for ~16 h on a usage limit (16:45 UTC yesterday → 12:30
 today), so this is late. Evidence: `overnight/CHAMPION.md` (every match) and `overnight/verdicts/` (every judge, verbatim)._
 
 ## 1. Recommendation
 
-**Thornfield.** The subreddit tends one living garden maze. Each day everyone races a hedgehog through it (swipe, and it
+**Briarwood** (working name; the prototype page says Hedgerow). The subreddit tends one living garden maze. Each day everyone races a hedgehog through it (swipe, and it
 rolls until it bonks a hedge) and plants one sapling toward one shared **Garden Goal** ("tomorrow's par: exactly 11").
 While you drag your sapling, today's recorded runs replay against it ("would have stopped 14 of 22"). Saplings grow
-overnight, hedges wilt after three days, and the next race post reveals whether the subreddit hit its goal.
+overnight, hedges wilt after three days, and the next race post reveals whether the subreddit hit its goal. The first
+screen says it all: "Day 34 · 18 hedges grew overnight · Goal: par 11" and "Swipe: grab 3 apples, escape."
 Prototype: `prototypes/one-hedge/index.html` (core race and plant loop; see `FINDINGS.md` there). Crowd simulation: `prototypes/one-hedge/results/crowd.md`.
 
 ## 2. Why it wins (3 independent judges per match: Reddit staff, tired phone scroller, build-risk engineer; A/B swapped)
@@ -24,7 +25,7 @@ Prototype: `prototypes/one-hedge/index.html` (core race and plant loop; see `FIN
 
 ## 3. Why it beats your old five and this round's field
 
-- Its line (One Wall → One Hedge → Topiary → Hedgerow → Thornfield; each step beat the previous holder) beat **Spin Rumble,
+- Its line (One Wall → One Hedge → Topiary → Hedgerow → Thornfield → Wildwood → Briarwood; each step beat the previous holder) beat **Spin Rumble,
   Echo Deep, Paper Plane Day, Stormcraft and Shepherd's Trial 3–0 each** (m8, m9).
 - The Discord field this round is solo metaphor puzzles with community bolted on (Snip, Sunsnap, Gardly, Cubebound,
   Halve It). A paid starter kit and "AI one-shots a daily game" make the solo puzzle with streaks and a share grid a commodity
@@ -40,7 +41,7 @@ Prototype: `prototypes/one-hedge/index.html` (core race and plant loop; see `FIN
   on UX. **Prototype:** a halfway-blend rule is legible for the next cross, but optimal play often lowers the visible match
   count, and a live garden leaves breadcrumbs that collapse the difficulty (`prototypes/pollen/FINDINGS.md`). It's weaker in the hand than on paper.
 
-## 5. Top three risks and how the 12-day build retires them (from five red teams)
+## 5. Top three risks and how the 12-day build retires them (from the red teams on this line)
 
 1. **"A familiar ice-slide puzzle" (45%, structural, raised in every red team; no pairwise judge ever penalised it).**
    Lead with the community, not the verb: the first frame reads "Day 34 · 18 hedges grew overnight · Goal: par 11",
@@ -50,7 +51,7 @@ Prototype: `prototypes/one-hedge/index.html` (core race and plant loop; see `FIN
    days before Dec 8 (Discord feedback forum, r/Devvit Feedback Friday) so the garden has real history, goal verdicts and recorded
    runs. The instant replay works off those recorded runs, so a solo judge still gets a payoff today.
 3. **"Uncalibrated crowd mazes and a thin build" (35%).** Use the caps the sim proved (par ≤14, ~24 hedges, wilting); reject
-   saplings that seal an apple or the exit. Show the Goal as a visual "too easy / just right / too hard" dial (judge J2's fix).
+   saplings that seal an apple or the exit. Keep the Goal an exact par number, shown on the first screen (rounds 9–10: an exact number beat a dial).
    Cut the timelapse and history browser before cutting roll feel.
 
 Build order [judgment]: days 1–3 grid, solver, roll feel and art; 4–6 planting, replay, nightly grow/wilt/goal scheduler, Redis
@@ -58,7 +59,7 @@ atomic placement; 7–8 race posts, flair, Journeys events; 9–12 playtesters, 
 
 ## 6. Decisions only you can make
 
-1. **Thornfield (community) or Physics Parliament (surprise).** The judges split exactly there, again and again.
+1. **Briarwood (community) or Physics Parliament (surprise).** The judges split exactly there, again and again.
 2. **Can you recruit ~25 real gardeners for Nov 28–Dec 8?** The concept's Reddit-y edge depends on visible real people.
 3. **Art:** who makes the garden and hedgehog look handmade (you, a bought pack, or a commissioned artist)?
 4. **Your filter:** this is one tight loop with route-puzzle depth and swipe skill. Its "build" is a single placement, not a

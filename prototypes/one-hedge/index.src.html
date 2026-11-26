@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>One Hedge</title>
+<title>Hedgerow</title>
 <style>
   :root { --cream:#f5edd9; --ink:#23402a; --soft:#5d7a55; --wood:#b4855a; --red:#d4412f; --chip:#fffaf0; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -18,6 +18,9 @@
   #hud { display:flex; gap:8px; margin-top:6px; }
   .pill { background:var(--chip); border-radius:999px; padding:4px 10px; font-size:14px; font-weight:700; box-shadow:0 1px 0 #0001; white-space:nowrap; }
   .pill small { font-weight:600; color:var(--soft); font-size:12px; }
+  #legend { display:flex; gap:12px; margin-top:8px; font-size:12px; font-weight:700; color:var(--soft); }
+  #legend i { display:inline-block; width:12px; height:12px; border-radius:4px; margin-right:4px; vertical-align:-2px; }
+  #hint span { display:block; }
   main { flex:1; position:relative; min-height:0; }
   canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   footer { padding:6px 16px 12px; min-height:104px; }
@@ -41,8 +44,9 @@
 <body>
 <div id="app">
   <header>
-    <div class="row"><div id="title">One Hedge</div><div id="sub"></div></div>
+    <div class="row"><div id="title">Hedgerow</div><div id="sub"></div></div>
     <div id="hud"></div>
+    <div id="legend"><span><i style="background:#5dbb46"></i>grew overnight</span><span><i style="background:#2f7f36"></i>1 day</span><span><i style="background:#b9772b"></i>wilts tonight</span></div>
   </header>
   <main id="stage"><canvas id="cv"></canvas></main>
   <footer>

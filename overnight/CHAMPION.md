@@ -124,3 +124,16 @@ are the structural cost of this direction. See MORNING §5 for mitigations; they
 - `prototypes/pollen/`: reduced scope, in progress.
 - `prototypes/pollen/`: done (`FINDINGS.md`). The halfway-blend genetics is legible for one cross but not for planning; a live garden
   collapses difficulty and only a frozen daily bed is fair. **Worse in the hand than on paper.** Pollen stays a distant third.
+
+### Round 9: Wildwood (Thornfield, with the Goal as a visual "too easy / just right / too hard" dial plus an explicit first-screen objective)
+| m19 crown vs Thornfield | **Wildwood** | 3–0, every judge via the UX tie-break (Thornfield kept Reddit-y and Daily with all three) |
+|---|---|---|
+The judges credited the first-screen line ("Swipe: grab 3 apples, escape" plus the visible goal), not the dial. The exact par
+"gives livelier comments and more suspense in each day's reveal".
+
+### Round 10: Briarwood (Thornfield's exact-par Garden Goal + Wildwood's first-screen objective and goal)
+| m20 crown vs Wildwood | **Briarwood** | 3–0 (won Reddit-y and Daily with all three; UX split) |
+|---|---|---|
+
+**CHAMPION: Briarwood.** Lineage: One Wall → One Hedge → Topiary → Hedgerow → Thornfield → Wildwood → Briarwood. Each step
+beat the holder; 7 consecutive crown matches won by the challenger or held 3–0/2–1 as logged.

@@ -75,3 +75,9 @@ Times are UTC. The last entry always names the exact next step.
 - `prototypes/physics-parliament/FINDINGS.md` saved (the subagent couldn't write .md files).
 - **Next:** fold the one-hedge and pollen FINDINGS into MORNING when the builders finish; then round 9 (try J2's visual Goal
   dial, or broaden on a new verb within the community-builds-the-level structure).
+
+## 2026-11-26 — rounds 9–10; Briarwood is champion
+- Round 9: Wildwood (goal dial plus explicit first-screen objective) beat Thornfield 3–0 on the UX tie-break.
+- Round 10: Briarwood (exact par goal plus first-screen objective) beat Wildwood 3–0.
+- Pollen FINDINGS saved. The Hedgerow page is built (`prototypes/one-hedge/index.html`, shots in `shots/`).
+- **Next:** red team on Briarwood (running); fold the one-hedge FINDINGS into MORNING; then round 11 or broaden.
