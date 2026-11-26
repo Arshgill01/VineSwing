@@ -54,6 +54,19 @@ PROBE F16 run=1 unlisted=threw 7 PERMISSION_DENIED: HTTP request to domain: not-
 
 Differ. The host completes `https://example.com/` and denies the unlisted domain and the `http://` URL. The client still forwards those two. Severity is now moderate. Rank is 26.
 
+## F12 — Server `realtime.send` on `my-channel`
+
+Client result, from [lab 08](../08-realtime/README.md): `connectRealtime` throws on `my-channel`. The server send in the mock stored the payload.
+
+Host result, twice:
+
+```
+PROBE F12 run=1 send=ok
+PROBE F12 run=2 send=ok
+```
+
+The server send did not throw. `connectRealtime` was not opened. No browser. Rank stays 4. Severity stays high.
+
 ## Evidence
 
 [evidence/playtest-f1.log](evidence/playtest-f1.log)
@@ -63,3 +76,5 @@ Differ. The host completes `https://example.com/` and denies the unlisted domain
 [evidence/playtest-f15.log](evidence/playtest-f15.log)
 
 [evidence/playtest-f16.log](evidence/playtest-f16.log)
+
+[evidence/playtest-f12.log](evidence/playtest-f12.log)

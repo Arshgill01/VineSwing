@@ -11,7 +11,7 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 1 | F1 | Transaction reads discard the value the guide tells you to parse | High | Confirmed on host 2026-11-26 |
 | 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
 | 3 | F11 | Score `zRange`, and a transaction rank range, stop at 1000 members | High | Confirmed on host 2026-11-26 |
-| 4 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
+| 4 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Server send ok on host 2026-11-26. Client connect not opened |
 | 5 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed on host 2026-11-26 |
 | 6 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
 | 7 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
@@ -230,8 +230,8 @@ Checked against the 2026-11-25 Discord export. The export has no role field, so 
 
 - Surface: `@devvit/realtime` `connectRealtime`, which live posts use to receive `realtime.send`.
 - Severity: high. The overview samples throw before a socket exists. Two channels where one name ends with the other can cross-deliver, and the longer channel can miss its own message.
-- Status: confirmed on 0.15.6, twice, by calling the published client. The testing-guide send sample does work. A search of the 2026-11-25 Discord export found no `connectRealtime` and no `invalid channel name`. Not filed as known-elsewhere.
-- Lab: [lab/08-realtime](lab/08-realtime/README.md). Raw runs: [results.txt](lab/08-realtime/evidence/results.txt).
+- Status: confirmed on the published client, twice. On the host, `realtime.send('my-channel', { ok: true })` returned without throwing, twice, on 2026-11-26. No browser was opened, so `connectRealtime` was not re-run. The documented pair still cannot meet if the client rejects the name the server accepts.
+- Lab: [lab/08-realtime](lab/08-realtime/README.md). Raw runs: [results.txt](lab/08-realtime/evidence/results.txt). Host send: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: import `connectRealtime` from `@devvit/realtime@0.15.6` `client/realtime.js`. Call it with `my-channel`. Then subscribe to `room` and `gameroom`, and deliver one message event whose channel is `gameroom`.
 - Expected: `my-channel` connects. The overview only forbids `:`. A `gameroom` message is delivered to the `gameroom` listener and not to `room`.
 - Actual: `my-channel`, `user-updates`, `live-chat`, and `game-updates` throw `invalid channel name "..."; channels may only contain letters, numbers, and underscores`. `notifications`, `scores`, and `t3_abc123` are accepted. Server `realtime.send('my-channel', { foo: 'bar' })` still stores that payload, so the documented pair cannot meet. The client keeps an event when `event.channel.endsWith(subscribedName)` and then sets `event.channel = subscribedName` on that event. Subscribe `room` then `gameroom`: `room` receives the `gameroom` payload, the `darkroom` payload, and its own; `gameroom` receives nothing. The other registration order delivers the `gameroom` payload to both listeners. The `RealtimeClient.send` JSDoc calls `send` with one argument. Copied out, `tsc` reports `Expected 2 arguments, but got 1`. At runtime that call stores the object as the channel and leaves `data.msg` undefined.
