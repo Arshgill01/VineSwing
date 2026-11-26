@@ -366,6 +366,12 @@ Details: `feedback/lab/60-modmail-state/README.md`.
 
 Details: `feedback/lab/61-subreddit-title/README.md`.
 
+## 2026-11-26 14:21 UTC — Lab 62 subreddit type
+
+`Subreddit.updateSettings({ type: 'nope' })` reaches `SiteAdmin` with `type` `nope`. The request lists `gold_restricted`, `archived`, `restricted`, `private`, `employees_only`, `gold_only`, `public`, and `user`. TypeScript's `SubredditType` union rejects `nope`, so this is the JavaScript path. Filed as F56. Ratings unchanged. No subreddit was changed. No browser was opened.
+
+Details: `feedback/lab/62-subreddit-type/README.md`.
+
 ## Next step
 
-Lab 62. Subreddit type. `SiteAdmin` request `type` is one of `gold_restricted`, `archived`, `restricted`, `private`, `employees_only`, `gold_only`, `public`, or `user`. `updateSettings` copies `options.type` without `asSubredditType`. Stub `Subreddits.SiteAdmin`. Build the same `Subreddit` as lab 61. Call `updateSettings({ type: 'nope' })` from JavaScript. File a finding only if the request `type` is `nope`. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 63. Subreddit header title length. `SiteAdmin` request `header_title` is no longer than 500 characters. `updateSettings` copies `settings.headerTitle` with no length check. Stub `Subreddits.SiteAdmin`. Build the same `Subreddit` as lab 61. Call `updateSettings({ headerTitle })` with a header title of 501 characters. File a finding only if the `SiteAdmin` request `headerTitle` is longer than 500 characters. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

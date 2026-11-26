@@ -50,19 +50,20 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 40 | F53 | A modmail conversation list forwards `sort` `hot` | Moderate | Confirmed (client). No conversations fetched |
 | 41 | F54 | A modmail conversation list forwards `state` `nope` | Moderate | Confirmed (client). No conversations fetched |
 | 42 | F55 | A subreddit settings update forwards a 101-character title | Moderate | Confirmed (client). No subreddit changed |
-| 43 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 44 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
-| 45 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 46 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 47 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 48 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 49 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 50 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 51 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 52 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 53 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 54 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 55 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 43 | F56 | A subreddit settings update forwards `type` `nope` | Moderate | Confirmed (client). No subreddit changed |
+| 44 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
+| 45 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
+| 46 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 47 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 48 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 49 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 50 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 51 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 52 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 53 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 54 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 55 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 56 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -787,6 +788,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a title the request type forbids is sent as-is. A host that rejects it fails the update. A host that stores it keeps a title longer than 100 characters. Neither was measured.
 - Suggested fix: reject a `title` longer than 100 characters before `SiteAdmin()`.
 - Acceptance test: a `title` of 101 characters throws before `SiteAdmin` and the error includes `100`. A `title` of 100 characters still reaches `SiteAdmin`.
+
+## F56 — A subreddit settings update forwards `type` `nope`
+
+- Surface: `subreddit.updateSettings`. It calls `Subreddits.SiteAdmin`. Apps use it to change a community's visibility.
+- Severity: moderate. The `SiteAdmin` request says `type` is one of `gold_restricted`, `archived`, `restricted`, `private`, `employees_only`, `gold_only`, `public`, or `user`. JavaScript still sends `nope`.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No subreddit was changed. The host was not called.
+- Lab: [lab/62-subreddit-type](lab/62-subreddit-type/README.md).
+- Minimal repro: build a `Subreddit` and call `updateSettings({ type: 'nope' })` from JavaScript.
+- Expected: the call throws before `SiteAdmin`.
+- Actual: the request `type` is `nope`. `sr` is `t5_2qjpg`. `name` is `testsub`. `title` stays `Old`.
+- Impact: a type the request does not list is sent as-is. A host that rejects it fails the update. A host that stores it can set a type the client cannot read back. Neither was measured. TypeScript's `SubredditType` union rejects `nope`, so this is the JavaScript path.
+- Suggested fix: reject `type` unless it is one of those eight names before `SiteAdmin()`.
+- Acceptance test: `type` `nope` throws before `SiteAdmin`. `type` `public` still sends `public`.
 
 ## Fixed since the July 2026 report
 
