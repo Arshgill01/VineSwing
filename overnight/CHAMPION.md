@@ -44,3 +44,54 @@ its finger-traced run. → The crown passes to One Wall (beat the new holder 3�
 **Current champion: One Hedge**, 23–1 across matches 7–9. It beat all five old concepts 3–0. **It has not passed the red team**
 (R1 at 45% has no retirement plan), so per RUBRIC §4 it goes back for a mutation: score planters by how many racers'
 routes actually stop on their hedge ("load-bearing"), and pay that off in the same session.
+
+### Round 3: Lilypad (frog leaps to the nearest pad; cooperative pads; instant best-route replay)
+| m10 crown vs One Hedge | **One Hedge holds** | 3–0 |
+|---|---|---|
+Lilypad won Reddit-y with 2 of 3 judges ("warm, collective-joy traces") but lost UX and Polish: "nearest pad in that
+direction" is hard to predict. Lesson: keep the roll verb and graft the positive, immediate payoff onto it. No new champion.
+
+### Round 4: Topiary (One Hedge + worn-lawn traces + instant load-bearing replay + pruning at 40 hedges)
+| Match | Result | Votes |
+|---|---|---|
+| m11 crown vs One Hedge | **Topiary** | 3–0 (won UX, Reddit-y, Daily for all three judges) |
+| m12 check | Topiary > Pollen 3–0 · > Stormcraft 3–0 · **Physics Parliament > Topiary 2–1** (both PP votes via the UX tie-break: "falling upwards is a bigger 'wait, what?'") | |
+| red team | R1 "payoff a day late, low traffic during judging" 45% (fixable: race and plant in one garden, replay today's runs) · R2 "seen before: ice-slide plus bolt-ons" 35% (structural) · R3 "untuned crowd mazes, two verbs overload" 30% (fixable) | `verdicts/redteam-topiary.md` |
+
+### Round 5: Hedgerow (one living garden: race and plant in the same garden; real recorded runs replay against your sapling; saplings grow overnight; hedges wilt after 3 days)
+Three-way round robin, all separate crown calls (rerun after the stall):
+| Match | Result | Votes |
+|---|---|---|
+| m13 Topiary vs Physics Parliament | **Topiary** | 2–1 (J2 dissent: PP wins UX, Reddit-y, Daily) |
+| m14 Topiary vs Hedgerow | **Hedgerow** | 3–0 |
+| m15 Physics Parliament vs Hedgerow | **Hedgerow** | 2–1 (J1 dissent: "PP's community-written law changes how you play in the very first flick") |
+
+**Champion: Hedgerow.** Lineage: One Wall → One Hedge → Topiary → Hedgerow, each beating its predecessor 3–0, and the
+line has beaten every old-five concept 3–0 (via One Hedge, m8/m9). Red team on Hedgerow: see below.
+
+### Prototype evidence (Phase 4, partial; see `prototypes/*/`)
+- **One Hedge / Hedgerow crowd sim** (`prototypes/one-hedge/results/crowd.md`, 10 seeds, N = 10/30/100 planters).
+  Uncapped crowds wreck the maze under any incentive (N=30: devious par 29, load-bearing par 19; 0–2/10 days in the
+  6–14 band). **Par cap ≤14 plus a 24-hedge cap with weeding (≈ Hedgerow's wilting) keeps 10/10 days in band** at
+  N=30 and N=100 with 21% density. 72–92% of planters' hedges change par by 0, so "+N swipes" feedback is usually dead
+  and the "would have stopped K of N" replay is the right feedback. Days differ (route Jaccard 0.17–0.28). Usually there
+  is only one optimal route. This supports Hedgerow's design over One Hedge/Topiary.
+- **Physics Parliament law triples** (`prototypes/physics-parliament/results/triples.csv`, 120 triples × 8 layouts, bot
+  search): 45 broken, 41 knife-edge, 14 dull, 31 OK; 27 can't be cleared on any layout. **Worse in the hand than on
+  paper:** the judges' Polish worry is real. PP needs a small curated law set, not player drafting.
+
+### Red team on Hedgerow (`verdicts/redteam-hedgerow.md`)
+R1 "reads as a familiar ice-slide puzzle next to Cubebound and Gardly" 45% (structural) · R2 "the living garden barely
+shows in a <200-member sub during judging week" 35% (partly structural) · R3 "planting is a cluttered dashboard; the
+'would have stopped' score rewards walling the exit" 30% (fixable). Its top change: make planting a scored
+mini-puzzle (a daily Gardener's Brief).
+**Note:** R1 (the familiar verb) has come up at 35–45% in all four red teams on this line (One Hedge, Topiary, Hedgerow),
+yet no pairwise judge, including the staff persona, has ever voted it down for it. I mark it as an open, structural
+risk that is mitigated by identity (see MORNING §5), not retired.
+
+### Round 6: Bramblewood (Hedgerow + a mandatory daily Gardener's Brief for planting)
+| m16 crown vs Hedgerow | **Hedgerow holds** | 3–0 (Bramblewood won only Daily Content) |
+|---|---|---|
+Judges: a brief that rejects your sapling adds a fail state to the friendliest act. "Make the brief an optional bonus"
+(J3). Confound: my trim also dropped the crowned hedge and the garden history from the challenger. **No new champion**
+(rounds without a new champion: 1).

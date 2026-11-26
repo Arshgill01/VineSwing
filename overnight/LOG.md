@@ -55,3 +55,14 @@ Times are UTC. The last entry always names the exact next step.
 - Lost in the stall: the round 5 round robin (Topiary / Physics Parliament / Hedgerow; 8 of 9 judges died) and the three
   prototype builders (partial work is on disk). The scratchpad judging folders were wiped too.
 - **Next:** rerun the round 5 round robin, salvage the prototypes, rewrite MORNING.md, commit and push.
+
+## 2026-11-26 — rounds 5–6 complete; MORNING rewritten
+- Round 5 round robin (rerun): Hedgerow > Topiary 3–0, Hedgerow > Physics Parliament 2–1, Topiary > PP 2–1. **Champion: Hedgerow.**
+- Red team on Hedgerow: R1 familiar verb 45% (structural, recurring), R2 low traffic 35%, R3 planting clutter 30%.
+- Round 6: Bramblewood (mandatory Gardener's Brief) lost 3–0 to Hedgerow. No new champion (count 1).
+- Prototype evidence folded into CHAMPION.md: the One Hedge crowd sim supports caps plus wilting; the PP law-triple sim
+  found 45/120 broken.
+- Late Discord channels read (`research/07` §6).
+- Prototype builders were resumed (one-hedge → Hedgerow page, physics-parliament findings, pollen reduced scope).
+- **Next:** fold the prototype FINDINGS into MORNING when the builders report. Round 7: Hedgerow with an *optional* brief
+  bonus (restoring the crowned hedge and history), or broaden if rounds 7–8 also fail.
