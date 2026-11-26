@@ -469,9 +469,15 @@ Listing flair `{ e: 'text', t: 'Hello' }` becomes `{ elementType: 'text', text: 
 
 `del` of an existing key returns `undefined`, and the key is gone. `del` of a missing key also returns `undefined`. `expire` returns `undefined`, and the key is still there. The types are `Promise<void>`. The mock computes the delete count and the client ignores it. `hDel` still returns its count. Filed as F65, rank 18, moderate. Host not called. Details: `feedback/lab/83-del-count/README.md`. Ratings unchanged.
 
+## 2026-11-26 15:49 UTC — `getRange` is inclusive. A rejected `set` returns `""`
+
+`getRange('hello', 1, 3)` is `ell`. `getRange('hello', -3, -1)` is `llo`. `setRange` at offset 1 with `i` returns `5` and stores `hillo`. Not filed. Details: `feedback/lab/84-getrange/README.md`.
+
+`set` with `nx` on an existing key returns `""` and leaves `first` in place. `set` with `xx` on a missing key returns `""` and does not create it. A plain `set` returns `OK`. The mock maps a nil reply with `res ?? ''`. Filed as F66, rank 16, moderate. Host not called. Details: `feedback/lab/85-set-nx/README.md`. Ratings unchanged.
+
 ## Next step
 
-Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F65 already covers `del` and `expire` dropping their 0-or-1 result. Do not add `hDel` unless its return is not the field count, which would change that severity.
+Step 2, part (c), continued. Host deployment stays blocked. Do not retry `devvit new`, `devvit upload`, or `devvit playtest`. Do not open a browser. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not add an unchecked-request field to F58. Do not open another `updateSettings` field as its own finding. F66 already covers a nil `set` reply becoming `""`. Do not retest `nx` alone or `xx` alone.
 
-Inclusive range. On the `@devvit/test` harness, `set` a key to `hello`, then `getRange` from `1` to `3`, twice. Redis `GETRANGE` is inclusive, so the slice is `ell`. File a finding only if the result is not `ell`. If it is `ell`, do not file. Commit and push.
+Both flags. On the `@devvit/test` harness, `set` a key to `first`, then `set` it to `second` with `{ nx: true, xx: true }`, twice. The client clears both flags when both are true, so the second call can become an ordinary write. File a finding only if the stored value becomes `second`. If it stays `first`, or the call throws, do not file. Commit and push.
 

@@ -23,32 +23,33 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 13 | F62 | `getComments` drops a comment whose depth equals the requested depth | Moderate | Confirmed (client). Plugin returned the comment |
 | 14 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
 | 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 16 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed (harness and int64 encode). Host not called |
-| 17 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Confirmed (client instance). Host not called |
-| 18 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
-| 19 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
-| 20 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
-| 21 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
-| 22 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 23 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 24 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 25 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
-| 26 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
-| 27 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
-| 28 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 29 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 30 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 31 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
-| 32 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 33 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 34 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 35 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 36 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 37 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 38 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 39 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 40 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 41 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
+| 16 | F66 | A failed `set` with `nx` or `xx` returns an empty string | Moderate | Confirmed (harness). Host not called |
+| 17 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed (harness and int64 encode). Host not called |
+| 18 | F64 | `approve()` leaves `spam` true on the post and the comment | Moderate | Confirmed (client instance). Host not called |
+| 19 | F65 | `del` and `expire` drop the 0-or-1 result Redis returns | Moderate | Confirmed (harness). Host not called |
+| 20 | F59 | `mGet` and `hMGet` turn an empty string into null | Moderate | Confirmed (client). `get` keeps the empty string |
+| 21 | F60 | `updateSettings` resets unexposed settings and drops `communityIcon` | Moderate | Confirmed (client). Host not measured |
+| 22 | F61 | `edited` and `isEdited()` return a timestamp where the type says boolean | Moderate | Confirmed (client). Host not called |
+| 23 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 24 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 25 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 26 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
+| 27 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
+| 28 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
+| 29 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 30 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 31 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 32 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 33 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 34 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 35 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 36 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 37 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 38 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 39 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 40 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 41 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 42 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
 
 ## Discord, top 15
 
@@ -746,6 +747,17 @@ F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `lim
 - Expected: `del` of `note` is `1`. `del` of the missing key is `0`. `expire` is `1`.
 - Actual: every call returns `undefined`. `get` of `note` is `undefined`. `get` of `ttl` is still `"kept"`. `RedisMock.Del` computes the deleted count. `RedisClient.del` does not read the response. `expire` is the same shape.
 - Impact: deleting a missing key and deleting a real key look the same. An app cannot branch on "this id was stored" versus "it was already gone." `hDel` still returns the number of fields removed.
+
+## F66 — A failed conditional `set` returns an empty string
+
+- Surface: `redis.set` with `nx` or `xx` on `@devvit/redis`. A plain `set` returns `OK`.
+- Severity: moderate. The stored value is right: `nx` does not replace an existing key, and `xx` does not create a missing key. The return value is `""`, not null. `"" != null` is true, so a check for a null reply treats the rejection as a write. The host was not called.
+- Status: confirmed, twice, on the `@devvit/test` harness in `@devvit/redis@0.15.6`. A search of the 2026-11-25 Discord export found no `nx` set mention.
+- Lab: [lab/85-set-nx](lab/85-set-nx/README.md).
+- Minimal repro: `set('note', 'first')`, then `set('note', 'second', { nx: true })`. Also `set('absent', 'second', { xx: true })`.
+- Expected: the conditional calls return null. `note` stays `first`. `absent` is missing.
+- Actual: the first `set` returns `OK`. Both conditional calls return `""`. `note` stays `first`. `absent` is missing. `RedisClient.set` returns `response.value`. `RedisMock` stores `res ?? ''`, and a nil `SET` reply is null before that line.
+- Impact: a lock or a create-if-absent check that treats any non-null string as success will proceed after the write was rejected. A check for `OK` still works. `""` is also falsy, so `if (await redis.set(..., { nx: true }))` does not take the success branch.
 
 ## Fixed since the July 2026 report
 

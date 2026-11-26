@@ -1,0 +1,5 @@
+run 1
+vitest nx.test.js passed. created="OK", nx="", stored="first", xx="", absent=undefined.
+
+run 2
+vitest nx.test.js passed. Same expects.

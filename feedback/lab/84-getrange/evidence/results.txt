@@ -1,0 +1,5 @@
+run 1
+vitest range.test.js passed. getRange(1, 3)="ell", getRange(-3, -1)="llo", setRange returns 5, stored="hillo".
+
+run 2
+vitest range.test.js passed. Same expects.
