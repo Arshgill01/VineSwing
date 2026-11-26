@@ -21,23 +21,24 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 11 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
 | 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
 | 13 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
-| 14 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 15 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 16 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 17 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 18 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 19 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 20 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 21 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 22 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 23 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 24 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 25 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 26 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 27 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 28 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 29 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 30 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 14 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
+| 15 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 16 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 17 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 18 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 19 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 20 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 21 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 22 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 23 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 24 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 25 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 26 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 27 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 28 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 29 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 30 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 31 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -437,6 +438,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: an app that copies the multiple-entry sample and builds the flat files that page shows cannot run Static CLI commands. The error names a path that does not match the tree on the same page. Upload does not catch it.
 - Suggested fix: change the view-modes entries to `preview.html`, `game.html`, `leaderboard.html`, and `settings.html`. Keep joining `post.dir` and `entry` in Static mode, which matches the schema note that an entry path is relative to the web view directory.
 - Acceptance test: with those four files only under `dist/client`, `validateConfig` in Static mode on the page's sample returns no missing entry, and `devvit logs` does not exit on a missing entry. The Vite guide's `splash.html` sample still passes.
+
+## F31 — The default client directory is `public`, and the Vite plugin writes `dist/client`
+
+- Surface: `post.dir` on every web view app. The directory is what Static CLI checks look at, and it is the directory `AssetUploader` reads.
+- Severity: moderate. The Vite guide's own sample sets `dir` to `dist/client`, so copying that sample avoids this. Omitting the field, which the schema allows, points the CLI at `public`.
+- Status: confirmed, twice, on CLI 0.15.6. No upload. The 2026-11-25 Discord export mentions `dist/client` in other threads, including a Windows file-lock report and configs that set `dir` themselves. None of those describe this default.
+- Lab: [lab/30-default-client-dir](lab/30-default-client-dir/README.md).
+- Minimal repro: `parseAppConfigJson` on a config whose post object only sets `entrypoints.default.entry` to `splash.html`. Write `dist/client/splash.html` and no `public` directory. Call `validateConfig` in Static mode.
+- Expected: the default directory is `dist/client`, because that is the only client directory the Vite guide says the plugin writes. Static mode does not report `splash.html` missing.
+- Actual: the parsed `post.dir` is `public`. Static mode reports `` `config.post.dir` (public) `` and `` `config.post.entrypoints.default.entry` (splash.html) ``. The probes are `public` and `public/splash.html`. `dist/client/splash.html` exists and is not probed. Dynamic mode returns an empty list, so upload, playtest, and publish do not report it. The schema description of `post.dir` says every file in that directory is uploaded. `server.dir` defaults to `dist/server`, which matches the plugin. `AssetUploader` uses `project.clientDir`.
+- Impact: an app that leaves `post.dir` unset fails Static commands such as `devvit logs`, and the uploader's client path is `public` rather than the directory the official build writes. The Vite page already says the plugin ignores `post.dir`. The schema default does not match that path.
+- Suggested fix: change the `post.dir` default to `dist/client`. Keep the Vite plugin's output directory and the schema default on the same path.
+- Acceptance test: a config that omits `post.dir` and sets the default entry to `splash.html` parses with `post.dir` `dist/client`. With only `dist/client/splash.html` present, Static `validateConfig` returns no missing post file.
 
 ## Fixed since the July 2026 report
 

@@ -174,6 +174,12 @@ The view-modes sample sets `settings.entry` to `src/client/settings.html` and dr
 
 Details: `feedback/lab/29-entry-path/README.md`.
 
+## 2026-11-26 12:41 UTC — Lab 30 default client directory
+
+Omitting `post.dir` parses as `public`. Static `validateConfig` reports `public` and `splash.html` missing. The probes are `public` and `public/splash.html`. `dist/client/splash.html` exists and is not probed. Dynamic mode returns an empty list. `server.dir` defaults to `dist/server`. Filed as F31. Ratings unchanged. No upload. No browser.
+
+Details: `feedback/lab/30-default-client-dir/README.md`.
+
 ## Next step
 
-Lab 30. Default client directory. The schema default for `post.dir` is `public`. The Vite guide says the plugin always writes `dist/client`. Parse a config that omits `post.dir` and sets the default entry to `splash.html`. Put that file only at `dist/client/splash.html`. Call `validateConfig` in Static mode. File a finding only if `public` is reported missing, or the entry is reported missing, while `dist/client/splash.html` exists. Do not upload. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 31. Server bundle name. The Vite guide's sample sets `server.dir` to `dist/server` and `server.entry` to `index.ts`. The same page says the server build output is `dist/server/index.cjs`. The schema default entry is `index.js`. Call `validateConfig` in Static mode with that sample and a file only at `dist/server/index.cjs`. File a finding only if `index.ts` is reported missing while `index.cjs` exists. Do not upload. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

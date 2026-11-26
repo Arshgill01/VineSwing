@@ -1,0 +1,18 @@
+DIR "public" ENTRY "splash.html"
+STATIC ["`config.post.dir` (public)","`config.post.entrypoints.default.entry` (splash.html)"]
+DYNAMIC []
+PROBE hit=false public
+PROBE hit=false public/splash.html
+PROBE hit=false public
+BUILT true
+PUBLIC false
+
+=== run 2 ===
+DIR "public" ENTRY "splash.html"
+STATIC ["`config.post.dir` (public)","`config.post.entrypoints.default.entry` (splash.html)"]
+DYNAMIC []
+PROBE hit=false public
+PROBE hit=false public/splash.html
+PROBE hit=false public
+BUILT true
+PUBLIC false
