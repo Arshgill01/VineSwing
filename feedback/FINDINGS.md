@@ -46,19 +46,20 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 36 | F49 | A user flair template forwards text color `blue` | Moderate | Confirmed (client). No template created |
 | 37 | F50 | A private message forwards a 101-character subject | Moderate | Confirmed (client). No message sent |
 | 38 | F51 | A modmail conversation forwards a 101-character subject | Moderate | Confirmed (client). No message sent |
-| 39 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 40 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
-| 41 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 42 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 43 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 44 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 45 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 46 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 47 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 48 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 49 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 50 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 51 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 39 | F52 | A modmail conversation list forwards `limit` 101 | Moderate | Confirmed (client). No conversations fetched |
+| 40 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
+| 41 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
+| 42 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 43 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 44 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 45 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 46 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 47 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 48 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 49 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 50 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 51 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 52 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -731,6 +732,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: a subject the request type forbids is sent as-is. A host that rejects it fails the conversation. A host that stores it keeps a subject longer than 100 characters. Neither was measured.
 - Suggested fix: reject a `subject` longer than 100 characters before `CreateConversation()`.
 - Acceptance test: a `subject` of 101 characters throws before `CreateConversation` and the error includes `100`. A `subject` of 100 characters still reaches `CreateConversation`.
+
+## F52 — A modmail conversation list forwards `limit` 101
+
+- Surface: `reddit.modMail.getConversations`. It calls `NewModmail.GetConversations`. Apps use it to list modmail.
+- Severity: moderate. `GetConversationsRequest` says `limit` is an integer between 1 and 100. The default in that comment is 25. The client forwards 101.
+- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned no conversations. The host was not called.
+- Lab: [lab/57-modmail-limit](lab/57-modmail-limit/README.md).
+- Minimal repro: call `getConversations({ limit: 101 })`.
+- Expected: the call throws before `GetConversations`, or the request `limit` is 100.
+- Actual: the request `limit` is 101. `after`, `entity`, `sort`, and `state` are present and `undefined` because the caller omitted them.
+- Impact: a page size above the documented maximum is sent as-is. A host that rejects it fails the list. A host that caps it returns a different page than the app asked for. Neither was measured.
+- Suggested fix: reject `limit` outside 1–100 before `GetConversations()`. Use 25 when the caller omits it, matching the request comment.
+- Acceptance test: `limit` 101 throws before `GetConversations` and the error includes `100`. `limit` 25 still sends `25`. `limit` 1 still sends `1`.
 
 ## Fixed since the July 2026 report
 
