@@ -378,6 +378,35 @@ Details: `feedback/lab/62-subreddit-type/README.md`.
 
 Details: `feedback/lab/63-header-title/README.md`.
 
+## 2026-11-26 14:30 UTC — Course correction
+
+Arsh stopped the per-field validation run. One mechanism gets one finding. Stub-only "forwards X" labs stop. High means a real app is visibly wrong or a guide sample fails. A client-only result with the host unmeasured is Low or Moderate.
+
+Step 1 is this commit. F17, F19, F21, F27, F33, F35, F39, F40, and F42–F57 are rows of F58, including lab 61, which no longer has its own id. F1–F16, F18, F20, F22–F26, F28–F32, F34, F36, F37, F38, and F41 stay separate. The rank table is those 33 findings plus F58. The keep list is 33, so the table is 34 rather than 25–30. Ratings stay 6/10, 2/5, 2/5, 3/5.
+
+Lab 64 had already run twice before this note: `updateSettings({ keyColor: 'nope' })` reached `SiteAdmin` with `keyColor` `nope`. It was not filed. It does not change F58's severity. The script was removed.
+
 ## Next step
 
-Lab 64. Subreddit key color. `SiteAdmin` request `key_color` is a 6-digit rgb hex color, for example `#AABBCC`. `updateSettings` copies `settings.keyColor` with no check. Stub `Subreddits.SiteAdmin`. Build the same `Subreddit` as lab 61. Call `updateSettings({ keyColor: 'nope' })`. File a finding only if the request `keyColor` is `nope`. Do not change a subreddit. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Step 2. Host-side evidence. Every finding marked "Host not measured" or "client only" is a lead. Try a server-only path that does not need a browser.
+
+Check `devvit --help`, `devvit upload --help`, `devvit playtest --help`, and `devvit logs --help`. Read the CLI source if the help is unclear. Decide whether the logged-in CLI (u/BrightyBrainiac) can upload a new throwaway app and install it on a private test subreddit that account moderates, without the browser wizard.
+
+If it can, run the probes server-side with no viewer, from an `onAppInstall` trigger and/or a scheduler job. Capture the output with `devvit logs` and save it raw in the lab folder.
+
+Priority:
+1. F1: `txn.get` value on real Redis.
+2. F11: `zRange` with no limit on 1005 members.
+3. F15: a setting stored as `"false"`, as the host actually delivers it.
+4. F16: server `fetch` to an unlisted domain and to an `http://` URL.
+5. F12: server `realtime.send` on hyphenated channel names.
+6. F17 (a row of F58): `setPostData` with 2049 bytes on a real post the app creates in the test subreddit.
+7. F10 and F18: TTL rewrites on real Redis.
+8. For F58, at most 2–3 representative harmless cases: a read-only `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record exactly what the host returns.
+
+Hard limits: do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not affect anyone other than the test account in its own test subreddit. No bans, mutes, PMs, or modmail to real users. No posting outside the test subreddit. Remove anything created once it is recorded.
+
+Time-box: about 45 minutes to learn whether host deployment works without a browser. If it does not, record the exact blocking command and output as an evidence boundary. Do not fake a host result. Then fall back to: (a) check each top-15 finding against the Discord export and mark it New or Known, with the date of the matching staff or developer message; (b) re-run each top finding's repro from a clean checkout and confirm it matches the writeup; (c) only after that, new surfaces where behavior is wrong (wrong data, lost data, wrong state), not missing validation.
+
+Do not open a browser. Do not run `devvit publish`. Commit and push after this step.
+

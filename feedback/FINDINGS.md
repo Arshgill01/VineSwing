@@ -1,6 +1,6 @@
 # Findings
 
-Ranked by (impact on a broad class of apps) × (strength of evidence). Re-checked on Devvit 0.15.6, Linux, Node v22.23.5, 2026-11-25. July 2026 Fallstack notes are leads, not results.
+Ranked by (impact on a broad class of apps) × (strength of evidence). Re-checked on Devvit 0.15.6, Linux, Node v22.23.5. Rank rebuilt 2026-11-26: unchecked request fields are one Low finding, F58. July 2026 Fallstack notes are leads, not results.
 
 Evidence boundary: this VM has no logged-in Reddit browser session. Nothing below depends on an in-Reddit iframe.
 
@@ -10,61 +10,39 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | --- | --- | --- | --- | --- |
 | 1 | F1 | Transaction reads discard the value the guide tells you to parse | High | Confirmed |
 | 2 | F8 | Testing guide's first Redis sample throws; `txn.get` before `multi()` throws too | High | Confirmed |
-| 3 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
-| 4 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
-| 5 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
-| 6 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
-| 7 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed (client). Host payload not captured |
-| 8 | F16 | HTTP allowlist rules are not what the schema or the fetch clients enforce | High | Confirmed (client and schema). Host review not measured |
-| 9 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
-| 10 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
-| 11 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
-| 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 13 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
-| 14 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
-| 15 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
-| 16 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 17 | F33 | `submitComment` forwards both bodies, and neither body still reaches the plugin | Moderate | Confirmed (client). No comment submitted |
-| 18 | F35 | `submitPost` sends both bodies, and a post with neither body still reaches the plugin | Moderate | Confirmed (client). No post submitted |
-| 19 | F39 | `Post.edit` and `Comment.edit` send both bodies, and an edit with neither body still reaches the plugin | Moderate | Confirmed (client). No post or comment edited |
-| 20 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
-| 21 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
-| 22 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
-| 23 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
-| 24 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 25 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 26 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 27 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 28 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 29 | F40 | `getHotPosts` and `getComments` forward `pageSize` 101 as `limit` | Moderate | Confirmed (client). No posts or comments fetched |
-| 30 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
-| 31 | F44 | A subreddit ban forwards duration 0 and 1000, and a 101-character reason | Moderate | Confirmed (client). No user banned |
-| 32 | F45 | A subreddit ban forwards a 301-character note | Moderate | Confirmed (client). No user banned |
-| 33 | F46 | A user flair template forwards text of 65 characters | Moderate | Confirmed (client). No template created |
-| 34 | F47 | A user flair template forwards `maxEmojis` 0 and 11 | Moderate | Confirmed (client). No template created |
-| 35 | F48 | A user flair template forwards background color `nope` | Moderate | Confirmed (client). No template created |
-| 36 | F49 | A user flair template forwards text color `blue` | Moderate | Confirmed (client). No template created |
-| 37 | F50 | A private message forwards a 101-character subject | Moderate | Confirmed (client). No message sent |
-| 38 | F51 | A modmail conversation forwards a 101-character subject | Moderate | Confirmed (client). No message sent |
-| 39 | F52 | A modmail conversation list forwards `limit` 0 and 101 | Moderate | Confirmed (client). No conversations fetched |
-| 40 | F53 | A modmail conversation list forwards `sort` `hot` | Moderate | Confirmed (client). No conversations fetched |
-| 41 | F54 | A modmail conversation list forwards `state` `nope` | Moderate | Confirmed (client). No conversations fetched |
-| 42 | F55 | A subreddit settings update forwards a 101-character title | Moderate | Confirmed (client). No subreddit changed |
-| 43 | F56 | A subreddit settings update forwards `type` `nope` | Moderate | Confirmed (client). No subreddit changed |
-| 44 | F57 | A subreddit settings update forwards a 501-character header title | Moderate | Confirmed (client). No subreddit changed |
-| 45 | F42 | `tempBanConversation` forwards a duration of 1000 days | Moderate | Confirmed (client). No user banned |
-| 46 | F43 | `muteConversation` forwards `numHours` 24 | Moderate | Confirmed (client). No user muted |
-| 47 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 48 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 49 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 50 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 51 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 52 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 53 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 54 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 55 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 56 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 57 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 3 | F11 | Score `zRange` without a limit returns 1000 members and drops the rest | High | Confirmed |
+| 4 | F12 | Realtime client rejects the documented channel names and steals suffix channels | High | Confirmed |
+| 5 | F15 | A global boolean stored as the string `"false"` is read back as `true` | High | Confirmed (client). Host payload not captured |
+| 6 | F16 | HTTP allowlist rules are not what the schema or the fetch clients enforce | High | Confirmed (client and schema). Host review not measured |
+| 7 | F7 | `@devvit/test` still cannot set `context.postId` on a real route | High | Confirmed |
+| 8 | F2 | New-app quickstart, READMEs, engines, and scripts disagree | High | Confirmed |
+| 9 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
+| 10 | F6 | Every current starter audits high through `@devvit/cli` | High | Confirmed |
+| 11 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
+| 12 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
+| 13 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 14 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 15 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 16 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
+| 17 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
+| 18 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
+| 19 | F31 | Omitting `post.dir` checks `public` while the Vite plugin writes `dist/client` | Moderate | Confirmed (schema and CLI). No upload |
+| 20 | F32 | Vite server sample points at `index.ts` while the build output is `index.cjs` | Moderate | Confirmed (schema and CLI). No upload |
+| 21 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 22 | F34 | The `submitPost` sample calls `.build()`, and that string is not a richtext value | Moderate | Confirmed (types). No post submitted |
+| 23 | F36 | The `getTopPosts` comment and example describe controversial posts | Moderate | Confirmed (docs). No posts fetched |
+| 24 | F37 | Hot and rising examples pass `timeframe`, and those types do not have it | Moderate | Confirmed (types). No posts fetched |
+| 25 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 26 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 27 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 28 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 29 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 30 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 31 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 32 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 33 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 34 | F58 | Client SDKs forward values their own request types forbid | Low | Confirmed (client). Host not measured. One mechanism |
+
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -283,18 +261,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: accept `http: true` or remove that sentence. Reject domain strings that are not bare hostnames. Before the server plugin call, require `https` and a host in the app list or the global list. In the webview wrapper, refuse a different origin and a same-origin path that does not start with `/api/`.
 - Acceptance test: `permissions.http: true` parses, or the page no longer says it does. `*.example.com`, `https://api.example.com`, and `api.example.com/webhooks` fail `parseAppConfigJson`. The server polyfill does not call `Fetch` for `http://example.com` or for a host absent from the app list and the global list. The webview `fetch` does not call through for `https://external-api.com/data` or for a same-origin `/user-data`.
 
-## F17 — Post data of 2049 bytes is stored
+## F17 — Merged into F58
 
-- Surface: `reddit.submitCustomPost` / `post.setPostData`. Interactive posts use this for state that ships with the post.
-- Severity: moderate. The page says the maximum is 2KB. The client stores 2049 bytes and does not throw.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6` through the test harness. The host was not asked, so a hosted post may still reject the write.
-- Lab: [lab/12-post-data](lab/12-post-data/README.md).
-- Minimal repro: `submitCustomPost` a post, then `setPostData` with a JSON object whose UTF-8 `JSON.stringify` length is 2049, then `getPostData`.
-- Expected: the write throws, and the error names the 2KB limit. 2048 is kept.
-- Actual: 2048 and 2049 are both stored and read back at those sizes. `Post.setPostData` sends `developerData` to `EditCustomPost` with no length check. The harness mock stores it with no length check. The create sample `{ challengeNumber: 42 }` also round-trips, so the sample itself does not throw. The only `2048` constant in the published packages, outside generated protos, is `maxAdPayloadBytes` for an ad payload.
-- Impact: a pixel board, save file, or other post-scoped blob can pass local tests at sizes the page says are illegal. The developer finds the limit at playtest, or not at all if the host does not enforce it either.
-- Suggested fix: measure the UTF-8 size of the serialized `developerData` in `setPostData` and `submitCustomPost`, reject anything over 2048 bytes, and use that same error in the harness. Say whether 2KB means 2000 or 2048, and whether the splash wrapper counts.
-- Acceptance test: 2048 UTF-8 bytes of JSON round-trips. 2049 throws an error that includes `2048` or `2KB`. The stored value is unchanged after the rejected write.
+Post data of 2049 bytes is a row of F58. The client stores it. The host was not asked. Lab: [lab/12-post-data](lab/12-post-data/README.md).
+
 
 ## F18 — A cache TTL under 5 seconds is rewritten to 5 seconds
 
@@ -309,18 +279,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: honor a one-second TTL, or change the page so the minimum is five seconds and `cache()` throws if the caller passes less. Fix the JSDoc example to `ttl: 24 * 60 * 60` inside an async function.
 - Acceptance test: `ttl: 1` runs the loader again on a call made two seconds later. `ttl: 24 * 60 * 60` still returns the cached value one minute later. The JSDoc example typechecks.
 
-## F19 — Media upload does not apply the page's type, size, or host rules
+## F19 — Merged into F58
 
-- Surface: `media.upload` and rich-text images. Apps use these to show screenshots and covers.
-- Severity: moderate. The documented image upload works. A type the page does not list, a data URL over 20 MB, and an image URL that is not on Reddit are all accepted.
-- Status: confirmed, twice, on `@devvit/media@0.15.6` and `@devvit/shared-types` rich text through the test harness. The host was not asked. `permissions.media: true` parses.
-- Lab: [lab/14-media](lab/14-media/README.md).
-- Minimal repro: `media.upload({ url, type: 'pdf' })`, `media.upload` of a data URL longer than 20,971,520 bytes, and `RichTextBuilder.image({ mediaUrl: 'https://example.com/not-reddit.png' })`.
-- Expected: `pdf` throws. The oversized URL throws and the error names 20 MB. The rich-text image throws because the URL is not hosted on Reddit. The page's `type: 'image'` sample returns an `i.redd.it` URL.
-- Actual: the image sample returns `media-1` and `https://i.redd.it/bogus-for-testing/media-1.png`. `type: 'video'` returns an `.mp4` URL. The page's input type is `'image' | 'gif'`; the published options type also allows `'video'`. `type: 'pdf'` returns an `.png` URL. A 20,971,543-byte data URL is stored and returns an `i.redd.it` URL. `MediaClient.upload` forwards the options and does not measure them. The harness mock turns every upload into an `i.redd.it` URL and maps an unknown type to png. The rich-text document contains `https://example.com/not-reddit.png`. `makeImage` only checks that `mediaUrl` is non-empty.
-- Impact: a local test will green-light a PDF, a file over the stated cap, and an off-Reddit image. The developer finds the real rejection at playtest, or not at all if the host does not enforce it either.
-- Suggested fix: reject a type other than `image` and `gif` unless video is documented. Reject a data URL whose payload is over 20 MB, and name that limit. Reject an image `mediaUrl` whose host is not a Reddit media host. Make the harness fail the same cases.
-- Acceptance test: the documented PNG upload still returns an `i.redd.it` URL. `type: 'pdf'` throws. A data URL of 20,971,521 bytes throws an error that includes `20`. `mediaUrl: 'https://example.com/not-reddit.png'` throws an error that says the image must be hosted on Reddit.
+A non-image upload, a data URL over 20 MB, and an off-Reddit image URL are a row of F58. The host was not asked. Lab: [lab/14-media](lab/14-media/README.md).
+
 
 ## F20 — The payments sample is not JSON, and the product schema skips the page's limits
 
@@ -335,18 +297,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: publish the `devvit.json` sample as JSON, with no comment. Set description `maxLength` to 149 and display name `maxLength` to 49. Reject a metadata key or value outside 30 characters, outside `[A-Za-z0-9-]`, or starting with `devvit-`. Reject a repeated sku. Require `description`, or mark it optional on the page. Reject an icon path that does not end in `.png`. Keep the gold enum and the 10-key cap, which already match the page.
 - Acceptance test: the uncommented product example still parses. `parseAppConfig` of the published sample does not throw a JSON syntax error. A 150-character description fails with an error that includes `150`. Metadata key `devvit-flag` fails and the error names that prefix. A second product with the same sku fails. `products/extra_life_icon.jpg` fails. Price 10 still fails.
 
-## F21 — Text fallback does not enforce the 40,000-character cap
+## F21 — Merged into F58
 
-- Surface: `submitCustomPost` and `post.setTextFallback`. Custom posts use this text for old Reddit, search, and moderation.
-- Severity: moderate. The documented text, markdown, and rich-text shapes do produce a fallback string. A string longer than the page's cap is forwarded anyway.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6` `getCustomPostRichTextFallback`, the function both methods pass through immediately before the plugin call. The plugin was not called. A support thread already reports `setTextFallback` failing once with a dependency error and then accepting the same body, including a 20,000-character probe. That host failure was not re-run.
-- Lab: [lab/18-text-fallback](lab/18-text-fallback/README.md).
-- Minimal repro: call `getCustomPostRichTextFallback({ text: 'a'.repeat(40001) })`.
-- Expected: 40,000 characters is returned. 40,001 characters throws, and the error includes `40000`. The page's text and markdown strings are returned. The rich-text sample builds. Both permissions samples parse.
-- Actual: 40,000 and 40,001 characters are both returned. `submitCustomPost` and `setTextFallback` copy that string into the plugin request and do not measure it. The text and markdown samples are returned unchanged. The rich-text sample builds 187 characters and includes the heading. Its published import line only imports `reddit`, while the block uses `RichTextBuilder`. `@devvit/web/server` does export `RichTextBuilder`. `permissions.reddit: true` and `asUser: ["SUBMIT_POST"]` both parse. The hydrated `asUser` value is `[1]`, the proto value of `SUBMIT_POST`.
-- Impact: a local check cannot tell a developer that the fallback is over the stated cap. Old-Reddit and indexing consumers are the ones that hit the limit, if the host enforces it.
-- Suggested fix: reject a text fallback, and a built rich-text fallback, longer than 40,000 characters, and include `40000` in the error. Add `RichTextBuilder` to the rich-text sample's import.
-- Acceptance test: a 40,000-character string is still returned. A 40,001-character string throws an error that includes `40000`. The page's text, markdown, and rich-text shapes still produce a fallback string. The rich-text sample imports `RichTextBuilder`.
+A 40,001-character text fallback is a row of F58. The plugin was not called. Lab: [lab/18-text-fallback](lab/18-text-fallback/README.md).
+
 
 ## F22 — External-endpoint error samples call `msg.text()` on an undeclared variable
 
@@ -413,18 +367,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: accept only `neutral` and `success`. Reject any other appearance, and name those two values in the error.
 - Acceptance test: the documented string and success object are still emitted. `showToast({ text: 'Saved', appearance: 'error' })` throws an error that includes `success`. `appearance: 'neutral'` still emits neutral.
 
-## F27 — A 901-byte blob key is forwarded with no 900-byte check
+## F27 — Merged into F58
 
-- Surface: `@devvit/blob` `newS3Client`. Apps that store replays, saves, or logs use the object key as a path.
-- Severity: moderate. A short key is prefixed, and a caller-supplied Bucket is replaced. A key longer than 900 bytes is forwarded too.
-- Status: confirmed, twice, on `@devvit/blob@0.15.6`. GetConfig was stubbed. The S3 send was stopped before the network. No object was uploaded. A search of the 2026-11-25 Discord export for the 900-byte limit and for `newS3Client` found no defect thread. `permissions.blob: true` parses. The FAQ says that permission could cause a build failure, and the schema does not reject it, so that is not a separate finding.
-- Lab: [lab/25-blob](lab/25-blob/README.md).
-- Minimal repro: send `PutObject` with Bucket `caller-supplied-bucket` and a key of 901 `a` characters. Record the command input after the blob middleware and throw before the HTTP handler.
-- Expected: the Bucket is the installation bucket. The key is prefixed with the install path. A key of 901 bytes throws, and the error includes `900`. `notes/today.txt` is still prefixed.
-- Actual: the Bucket becomes `reddit-owned-bucket`. `notes/today.txt` is forwarded as 30 bytes and starts with `install-prefix/`. A 900-byte key is forwarded as 915 bytes. A 901-byte key is forwarded as 916 bytes. The middleware assigns `input.Bucket = config.bucket` and prepends the path prefix. It does not read the byte length.
-- Impact: a path over the published 900-byte limit is handed to S3 with the install prefix added. The caller gets no error that names the limit. This run does not show whether S3 would reject the key.
-- Suggested fix: after prefixing, reject a Key or Prefix whose UTF-8 byte length is greater than 900, and include `900` in the error. Keep replacing Bucket.
-- Acceptance test: a 901-byte key throws an error that includes `900`. `notes/today.txt` is still prefixed. A caller-supplied Bucket is still replaced with the installation bucket.
+A 901-byte blob key is a row of F58. No object was uploaded. Lab: [lab/25-blob](lab/25-blob/README.md).
+
 
 ## F28 — The config schema says `asUser` is unused, and `submitCustomPost` requires it
 
@@ -491,18 +437,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: change the Vite sample and the `server.entry` default to `index.cjs`. Keep Static validation on `server.dir` plus `server.entry`.
 - Acceptance test: the Vite sample and a `server: {}` config both parse with entry `index.cjs`. With only `dist/server/index.cjs` present, Static `validateConfig` returns no missing server file.
 
-## F33 — `submitComment` forwards both bodies and an empty body
+## F33 — Merged into F58
 
-- Surface: `reddit.submitComment`. Games use it for chat, replies, and score posts.
-- Severity: moderate. The TypeScript union already requires `text` or `richtext` and not both. The JavaScript client does not. A call with both, and a call with neither, reach the plugin.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The comments plugin was stubbed. No comment was submitted. The 2026-11-25 Discord export has `submitComment` threads about `runAs: 'USER'` and richtext rendering. None describe this pair of bodies.
-- Lab: [lab/33-comment-body](lab/33-comment-body/README.md).
-- Minimal repro: stub `LinksAndComments.Comment`. Call `submitComment` with `id: 't1_1qgif'`, `text: 'Hello world!'`, and a richtext object. Call it again with only the id. Call it again with only the richtext object.
-- Expected: both throws before the plugin, and the error names `text` and `richtext`. Neither throws before the plugin. Richtext only sends `richtextJson` and does not throw.
-- Actual: both reaches the plugin with `text` `Hello world!` and `richtextJson` set to the JSON document. Neither reaches the plugin with `text` `''` and no richtext document. Richtext only sends that JSON and `text` `''`. The client uses `'text' in options ? options.text : ''` and sets `richtextJson` when `'richtext' in options`. It does not check that exactly one is set. `CommentSubmissionOptions` is a union of the two shapes.
-- Impact: a JavaScript caller can submit two bodies, or an empty text, and get no error from the client. This run does not show which body Reddit would keep.
-- Suggested fix: before `Comment()`, throw if both are set and if neither is set. Name `text` and `richtext` in the error. Keep sending a richtext-only body.
-- Acceptance test: the both call throws before the plugin and the error includes `text` and `richtext`. The neither call throws before the plugin. The richtext-only call still sends `richtextJson`.
+`submitComment` with both bodies, and with neither, is a row of F58. No comment was submitted. Lab: [lab/33-comment-body](lab/33-comment-body/README.md).
+
 
 ## F34 — The `submitPost` sample builds a string the type does not accept
 
@@ -517,18 +455,10 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: delete `.build()` from the JSDoc example. Keep `PostTextOptions.richtext` as `object | RichTextBuilder`.
 - Acceptance test: the JSDoc sample typechecks under `tsc --strict`. The same call with the builder, and without `.build()`, still typechecks.
 
-## F35 — `submitPost` sends both bodies, and a post with neither body still reaches the plugin
+## F35 — Merged into F58
 
-- Surface: `reddit.submitPost` for self posts. Games use it to publish a recap, a result, or a text announcement.
-- Severity: moderate. `SubmitRequest` says `text` and `richtext_json` cannot both be set. The client sends both. A title with no body is also sent as a self post.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. `LinksAndComments.Submit` was stubbed. No post was submitted. The follow-up `Post.getById` threw `client.Info is not a function` because the stub has no `Info` method. A search of the 2026-11-25 Discord export found no thread with the request type's "cannot both be set" sentence.
-- Lab: [lab/36-post-body](lab/36-post-body/README.md).
-- Minimal repro: stub `Submit`. Call `submitPost` with `title` `Hello World`, `text` `plain`, and a richtext object. Call it again with the title and no body.
-- Expected: both throws before the plugin, and the error names `text` and `richtext`. Neither throws before the plugin. A richtext-only or text-only call still sends that one body.
-- Actual: both reaches `Submit` with `kind` `self`, `text` `plain`, and `richtextJson` set to the JSON document. Neither reaches `Submit` with `kind` `self`, no `text`, and an empty `richtextJson`. The client sets `richtextJson` when `'richtext' in opts`, then spreads `opts`, which copies `text` onto the same object. It does not check that exactly one body is set. The log's "neither reaches the plugin" is read as in lab 33: a body-less call that still arrives is the break.
-- Impact: a JavaScript caller can submit two bodies, or a self post with no body, and get no error from the client. This run does not show which body Reddit would keep, or whether an empty self post is rejected by the host.
-- Suggested fix: before `Submit()`, throw if both `text` and `richtext` are set, and if a self post has neither. Name those fields in the error. Do not spread `text` onto a request that already has `richtextJson`.
-- Acceptance test: the both call throws before `Submit()` and the error includes `text` and `richtext`. The neither call throws before `Submit()`. A call with only `text` still sends `text` and does not send `richtextJson`.
+`submitPost` with both bodies, and with neither, is a row of F58. No post was submitted. Lab: [lab/36-post-body](lab/36-post-body/README.md).
+
 
 ## F36 — The `getTopPosts` example calls `getControversialPosts`
 
@@ -569,31 +499,15 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: pass `sort: opts.sort` and `t: opts.timeframe` on each `UserWhere` call when the caller set them.
 - Acceptance test: a call with `sort: 'new'` and `timeframe: 'day'` reaches `UserWhere` with `sort` `new` and `t` `day`. A call that omits both still omits `sort` and `t`.
 
-## F39 — `Post.edit` and `Comment.edit` send both bodies, and an edit with neither body still reaches the plugin
+## F39 — Merged into F58
 
-- Surface: `Post.edit` and `Comment.edit`. Apps use them to replace a post or comment body.
-- Severity: moderate. A call with no body still calls `EditUserText` with `text` `''`. A call with both bodies sends both.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No post or comment was edited. `Comment.edit` was included because it builds the same `EditUserText` request.
-- Lab: [lab/41-post-edit](lab/41-post-edit/README.md).
-- Minimal repro: call `Post.edit` and `Comment.edit` with both `text` and `richtext`, then with only an id.
-- Expected: both throws before `EditUserText`. Neither throws before `EditUserText`. The type is a union of `text` or `richtext`.
-- Actual: both reaches the plugin with `text` `plain` and `richtextJson` set to the document string. Neither reaches the plugin with `text` `''` and `richtextJson` undefined. `thingId` is `t3_abc` for the post and `t1_abc` for the comment. `runAs` is `0`. The post docs say the edit runs as the app account, and the comment type says edit ignores `runAs`, so that value is expected. `CommentRequest` says that when `richtext_json` is set, `text` is ignored. After the plugin call, `Post.edit` throws `client.Info is not a function` and `Comment.edit` throws `Expected nonnullish value.`
-- Impact: a JavaScript call that forgets the body still sends an empty replacement. A call that passes both sends the markdown beside the rich text. The host ignores `text` in that case. The client does not reject either call.
-- Suggested fix: before `EditUserText()`, throw if both `text` and `richtext` are set, and if neither is set. Do not send `text: ''` when the caller passed no body.
-- Acceptance test: the both call throws before `EditUserText()` and the error names `text` and `richtext`. The neither call throws before `EditUserText()`. A call with only `text` still sends `text` and does not send `richtextJson`.
+`Post.edit` and `Comment.edit` with both bodies, and with neither, are a row of F58. Nothing was edited. Lab: [lab/41-post-edit](lab/41-post-edit/README.md).
 
-## F40 — Listing page size 101 is forwarded as `limit`
 
-- Surface: `reddit.getHotPosts` and `reddit.getComments`. The shared `Listing` type sends `pageSize` as the request `limit`. Apps use it to page a feed or a comment thread.
-- Severity: moderate. `GetHotRequest` says the maximum `limit` is 100. The client forwards 101. `GetCommentsRequest` does not state that maximum for `limit`. The same page size is still forwarded there.
-- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. Each stub returned an empty listing. No posts or comments were fetched. The host was not called.
-- Lab: [lab/42-listing-page-size](lab/42-listing-page-size/README.md) and [lab/43-comment-page-size](lab/43-comment-page-size/README.md).
-- Minimal repro: call `getHotPosts({ subredditName: 'memes', pageSize: 101 })` and read one page. Call `Comment.getComments({ postId: 't3_abc', pageSize: 101 })` and read one page.
-- Expected: the `Hot` request `limit` is 100, or the call throws before `Hot`. The `Comments` request does not send `limit` 101.
-- Actual: the `Hot` request keys are `g`, `limit`, `show`, and `subreddit`. `limit` is `101`. `subreddit` is `memes`. The `Comments` request sends `article` `abc` and `limit` `101`. `truncate` is absent. `Listing` defaults `pageSize` to 100 and passes `this.pageSize` as `limit` with no maximum check. `MoreChildren` clamps a later comment page to 100. That path was not called. `GetCommentsRequest` says `limit` is the maximum per sub-tree and `truncate` (range 0-50) is the total.
-- Impact: a page size above the Hot maximum is sent as-is. The comment listing sends the same uncapped page size as `limit`. A host that rejects that limit fails the fetch. A host that silently caps it returns a different page than the app asked for. Neither host was measured.
-- Suggested fix: in `Listing`, reject or clamp `pageSize` above 100 before the fetch. Keep the default of 100.
-- Acceptance test: `getHotPosts` with `pageSize` 101 throws before `Hot`, or the `Hot` request `limit` is 100. `getComments` with `pageSize` 101 does not send `limit` 101. `pageSize` 100 still sends `limit` 100.
+## F40 — Merged into F58
+
+`getHotPosts` and `getComments` forwarding `pageSize` 101 as `limit` is a row of F58. F41 stays separate: `pageSize` is sent as the per-subtree limit and `truncate` is omitted. Lab: [lab/42-listing-page-size](lab/42-listing-page-size/README.md) and [lab/43-comment-page-size](lab/43-comment-page-size/README.md).
+
 
 ## F41 — `getComments` sends `pageSize` as the per-subtree limit and omits `truncate`
 
@@ -608,213 +522,123 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Suggested fix: change the `pageSize` description to the maximum per sub-tree. Send `truncate` only when the caller asks for a total, and keep that value in 0-50.
 - Acceptance test: the `getComments` JSDoc says `pageSize` is per sub-tree. A call with `pageSize` 10 still sends `limit` 10. A documented total, if one is added, arrives as `truncate` and is not above 50.
 
-## F42 — `tempBanConversation` forwards a duration above 999 days
+## F42 — Merged into F58
 
-- Surface: `reddit.modMail.tempBanConversation`. Apps use it to turn a modmail ban into a temporary ban.
-- Severity: moderate. The method and `TempBanRequest` both say the maximum duration is 999 days. The client forwards 1000.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. A search of the 2026-11-25 Discord export found no `tempBanConversation` mention.
-- Lab: [lab/45-temp-ban-duration](lab/45-temp-ban-duration/README.md).
-- Minimal repro: call `tempBanConversation({ conversationId: 'abcdef', duration: 1000 })`.
-- Expected: the call throws before `TempBan`, and the error says 999.
-- Actual: `TempBan` receives `conversationId` `abcdef` and `duration` `1000`. The request keys are those two names. The JS field is `conversationId`, which matches `TempBanRequest`.
-- Impact: a ban length the docs forbid is sent as-is. A host that rejects it fails the action. A host that clamps or accepts it does not match the documented maximum. Neither was measured.
-- Suggested fix: reject a `duration` above 999, or below 1, before `TempBan()`. Keep 999.
-- Acceptance test: `duration` 1000 throws before `TempBan` and the error includes `999`. `duration` 42 still sends `42`. `duration` 999 still sends `999`.
+`tempBanConversation` duration 1000 is a row of F58. No user was banned. Lab: [lab/45-temp-ban-duration](lab/45-temp-ban-duration/README.md).
 
-## F43 — `muteConversation` forwards 24 hours
 
-- Surface: `reddit.modMail.muteConversation`. Apps use it to mute the non-mod user on a modmail conversation.
-- Severity: moderate. The method, the type, and `MuteConversationRequest` allow only 72, 168, or 672 hours. A JavaScript call still sends 24.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was muted. The host was not called. The TypeScript parameter is `72 | 168 | 672`, so a typed call cannot pass 24. A search of the 2026-11-25 Discord export found no `muteConversation` mention.
-- Lab: [lab/46-mute-hours](lab/46-mute-hours/README.md).
-- Minimal repro: call `muteConversation({ conversationId: 'abcdef', numHours: 24 })` from JavaScript.
-- Expected: the call throws before `MuteConversation`.
-- Actual: `MuteConversation` receives `conversationId` `abcdef` and `numHours` `24`. The request keys are those two names.
-- Impact: a mute length outside the allowed set is sent as-is when the caller is not checked by TypeScript. A host that rejects it fails the action. A host that accepts it mutes for a length the docs forbid. Neither was measured.
-- Suggested fix: reject `numHours` unless it is 72, 168, or 672 before `MuteConversation()`.
-- Acceptance test: `numHours` 24 throws before `MuteConversation` and the error names the three allowed values. `numHours` 72 still sends `72`.
+## F43 — Merged into F58
 
-## F44 — A subreddit ban forwards duration 0 and 1000, and a 101-character reason
+`muteConversation` `numHours` 24 is a row of F58. No user was muted. Lab: [lab/46-mute-hours](lab/46-mute-hours/README.md).
 
-- Surface: `reddit.banUser` and `subreddit.banUser`. Both call `User.createRelationship`, which calls `Users.Friend`. Apps use this to ban a user from a community.
-- Severity: moderate. `FriendRequest` says `duration` is an integer between 1 and 999, and `banReason` is no longer than 100 characters. The client forwards 0, 1000, and 101.
-- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. A search of the 2026-11-25 Discord export found no `banReason` mention.
-- Lab: [lab/47-ban-limits](lab/47-ban-limits/README.md) and [lab/49-ban-duration-zero](lab/49-ban-duration-zero/README.md).
-- Minimal repro: call `User.createRelationship` with `type` `banned`, `duration` 1000, and a `banReason` of 101 characters. Call it again with `duration` 0 and `banReason` `spam`.
-- Expected: both calls throw before `Friend`.
-- Actual: the first `Friend` request has `duration` 1000 and `banReason` of length 101. The second has `duration` 0 and `banReason` `spam`. Both use `type` `banned`, `subreddit` `testsub`, and `name` `spez`. `reddit.banUser` copies `options.duration` and `options.reason` onto those two fields.
-- Impact: a ban length outside 1–999, and a reason the request type forbids, are sent as-is. A host that rejects them fails the ban. A host that stores them keeps a ban the docs do not allow. Neither was measured.
-- Suggested fix: reject `duration` outside 1–999 and `banReason` longer than 100 characters before `Friend()`.
-- Acceptance test: `duration` 0 and `duration` 1000 throw before `Friend`, and the error includes `1` and `999`. A `banReason` of 101 characters throws before `Friend` and the error includes `100`. `duration` 1 with a reason of 100 characters still reaches `Friend`.
 
-## F45 — A subreddit ban forwards a 301-character note
+## F44 — Merged into F58
 
-- Surface: `reddit.banUser` and `User.createRelationship`. Apps use the note as the private mod record on a ban.
-- Severity: moderate. `FriendRequest` says `note` is no longer than 300 characters. The client forwards 301.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No user was banned. The host was not called. The same call used `duration` 1 and `banReason` `spam`, both inside the documented limits.
-- Lab: [lab/48-ban-note](lab/48-ban-note/README.md).
-- Minimal repro: call `User.createRelationship` with `type` `banned`, `duration` 1, `banReason` `spam`, and a `note` of 301 characters.
-- Expected: the call throws before `Friend`.
-- Actual: `Friend` receives `note` of length 301, `duration` 1, and `banReason` `spam`. `name` is `spez` and `type` is `banned`. `reddit.banUser` copies `options.note` onto that field.
-- Impact: a mod note the request type forbids is sent as-is. A host that rejects it fails the ban. A host that stores it keeps a note longer than the documented cap. Neither was measured.
-- Suggested fix: reject a `note` longer than 300 characters before `Friend()`.
-- Acceptance test: a `note` of 301 characters throws before `Friend` and the error includes `300`. A `note` of 300 characters still reaches `Friend`.
+Ban duration 0 and 1000, and a 101-character reason, are a row of F58. No user was banned. Lab: [lab/47-ban-limits](lab/47-ban-limits/README.md) and [lab/49-ban-duration-zero](lab/49-ban-duration-zero/README.md).
 
-## F46 — A user flair template forwards text of 65 characters
 
-- Surface: `reddit.createUserFlairTemplate`. It calls `FlairTemplate.createUserFlairTemplate`, which calls `Flair.FlairTemplate`. Apps use it to add a user flair template.
-- Severity: moderate. The request says `text` is no longer than 64 characters. The client forwards 65.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No template was created on the host. A search of the 2026-11-25 Discord export found no `FlairTemplate` mention.
-- Lab: [lab/50-flair-text](lab/50-flair-text/README.md).
-- Minimal repro: call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub` and `text` of 65 characters.
-- Expected: the call throws before `FlairTemplate`.
-- Actual: the request `text` length is 65. `subreddit` is `testsub`. `flairType` is `USER_FLAIR`. `maxEmojis` is 10, which is inside the documented 1–10 range.
-- Impact: flair text the request type forbids is sent as-is. A host that rejects it fails template creation. A host that stores it keeps a label longer than 64 characters. Neither was measured.
-- Suggested fix: reject `text` longer than 64 characters before `FlairTemplate()`.
-- Acceptance test: `text` of 65 characters throws before `FlairTemplate` and the error includes `64`. `text` of 64 characters still reaches `FlairTemplate`.
+## F45 — Merged into F58
 
-## F47 — A user flair template forwards `maxEmojis` 0 and 11
+A 301-character ban note is a row of F58. No user was banned. Lab: [lab/48-ban-note](lab/48-ban-note/README.md).
 
-- Surface: `reddit.createUserFlairTemplate`. It calls `FlairTemplate.createUserFlairTemplate`, which calls `Flair.FlairTemplate`. Apps use it to cap emoji in a user flair template.
-- Severity: moderate. `FlairTemplateRequest` says `maxEmojis` is an integer between 1 and 10. The type is `number`, so TypeScript accepts 0 and 11. The client forwards both.
-- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. No template was created on the host. A search of the 2026-11-25 Discord export found no `maxEmojis` mention.
-- Lab: [lab/51-flair-emojis](lab/51-flair-emojis/README.md) and [lab/52-flair-emoji-zero](lab/52-flair-emoji-zero/README.md).
-- Minimal repro: call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `maxEmojis` 11. Call it again with `maxEmojis` 0.
-- Expected: both calls throw before `FlairTemplate`.
-- Actual: the first request `maxEmojis` is 11. The second is 0. Both use `text` `hi` and `subreddit` `testsub`. The client default of 10 applies only when `maxEmojis` is omitted. It does not replace 0.
-- Impact: an emoji cap outside 1–10 is sent as-is. A host that rejects it fails template creation. A host that stores 0 allows no emoji, and a host that stores 11 allows more than the documented maximum. Neither was measured.
-- Suggested fix: reject `maxEmojis` outside 1–10 before `FlairTemplate()`. Keep the default of 10.
-- Acceptance test: `maxEmojis` 0 and `maxEmojis` 11 throw before `FlairTemplate`, and the error includes `1` and `10`. An omitted `maxEmojis` still sends `10`. `maxEmojis` 1 still sends `1`.
 
-## F48 — A user flair template forwards background color `nope`
+## F46 — Merged into F58
 
-- Surface: `reddit.createUserFlairTemplate`. It calls `FlairTemplate.createUserFlairTemplate`, which calls `Flair.FlairTemplate`.
-- Severity: moderate. `FlairTemplateRequest` says `background_color` is a 6-digit hex color. `asFlairBackgroundColor` accepts `transparent` or `#` plus six hex digits, and that check runs when reading the response. The outgoing request is not checked. `CreateFlairTemplateOptions.backgroundColor` is typed as `string`.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No template was created on the host.
-- Lab: [lab/53-flair-color](lab/53-flair-color/README.md).
-- Minimal repro: call `FlairTemplate.createUserFlairTemplate` with `subredditName` `testsub`, `text` `hi`, and `backgroundColor` `nope`.
-- Expected: the call throws before `FlairTemplate`.
-- Actual: the request `backgroundColor` is `nope`. `text` is `hi`. `subreddit` is `testsub`. The stub returned `transparent` so the response parser could finish.
-- Impact: a background color the client itself rejects on the way back is still sent. A host that rejects it fails template creation. A host that stores it keeps a color the client cannot read back. Neither was measured.
-- Suggested fix: run `asFlairBackgroundColor` on the caller value before `FlairTemplate()`.
-- Acceptance test: `backgroundColor` `nope` throws before `FlairTemplate` and the error includes `Invalid flair background color`. `backgroundColor` `#FFC0CB` and `transparent` still reach `FlairTemplate`.
+Flair template text of 65 characters is a row of F58. No template was created. Lab: [lab/50-flair-text](lab/50-flair-text/README.md).
 
-## F49 — A user flair template forwards text color `blue`
 
-- Surface: `reddit.createUserFlairTemplate`. It calls `FlairTemplate.createUserFlairTemplate`, which calls `Flair.FlairTemplate`.
-- Severity: moderate. `asFlairTextColor` allows only `light` and `dark`, and that check runs when reading the response. The type is `'light' | 'dark'`. A JavaScript call still sends `blue`.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No template was created on the host.
-- Lab: [lab/54-flair-text-color](lab/54-flair-text-color/README.md).
-- Minimal repro: call `FlairTemplate.createUserFlairTemplate` from JavaScript with `subredditName` `testsub`, `text` `hi`, and `textColor` `blue`.
-- Expected: the call throws before `FlairTemplate`.
-- Actual: the request `textColor` is `blue`. `text` is `hi`. `subreddit` is `testsub`. The stub returned `textColor` `dark` so the response parser could finish.
-- Impact: a text color the client itself rejects on the way back is still sent when the caller is not checked by TypeScript. A host that stores it keeps a color the client cannot read back. The host was not called.
-- Suggested fix: run `asFlairTextColor` on the caller value before `FlairTemplate()`.
-- Acceptance test: `textColor` `blue` throws before `FlairTemplate` and the error includes `Invalid flair text color`. `textColor` `dark` still reaches `FlairTemplate`.
+## F47 — Merged into F58
 
-## F50 — A private message forwards a 101-character subject
+`maxEmojis` 0 and 11 are a row of F58. No template was created. Lab: [lab/51-flair-emojis](lab/51-flair-emojis/README.md) and [lab/52-flair-emoji-zero](lab/52-flair-emoji-zero/README.md).
 
-- Surface: `reddit.sendPrivateMessage`. It calls `PrivateMessage.send`, which calls `PrivateMessages.Compose`. Apps use it to message a user.
-- Severity: moderate. `ComposeRequest` says `subject` is no longer than 100 characters. The client forwards 101.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No message was sent. The host was not called. A search of the 2026-11-25 Discord export found `sendPrivateMessage` mentions about when to use the method, not about subject length.
-- Lab: [lab/55-pm-subject](lab/55-pm-subject/README.md).
-- Minimal repro: call `reddit.sendPrivateMessage` with `to` `spez`, `text` `hello`, and a `subject` of 101 characters.
-- Expected: the call throws before `Compose`.
-- Actual: `Compose` receives `to` `spez`, `text` `hello`, `fromSr` `''`, and `subject` of length 101. `PrivateMessage.sendAsSubreddit` copies `subject` the same way. That method was not called.
-- Impact: a subject the request type forbids is sent as-is. A host that rejects it fails the message. A host that stores it keeps a subject longer than 100 characters. Neither was measured.
-- Suggested fix: reject a `subject` longer than 100 characters before `Compose()`.
-- Acceptance test: a `subject` of 101 characters throws before `Compose` and the error includes `100`. A `subject` of 100 characters still reaches `Compose`.
 
-## F51 — A modmail conversation forwards a 101-character subject
+## F48 — Merged into F58
 
-- Surface: `reddit.modMail.createConversation`. It calls `NewModmail.CreateConversation`. Apps use it to open a modmail thread.
-- Severity: moderate. The method and `CreateConversationRequest` both say `subject` is at most 100 characters. The client forwards 101.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No message was sent. The host was not called.
-- Lab: [lab/56-modmail-subject](lab/56-modmail-subject/README.md).
-- Minimal repro: call `createConversation` with `subredditName` `askReddit`, `body` `hello`, `to` `null`, and a `subject` of 101 characters.
-- Expected: the call throws before `CreateConversation`.
-- Actual: the request `subject` length is 101. `srName` is `askReddit`. `body` is `hello`. `isAuthorHidden` is `false`. `to` is present and `undefined`, because a caller `to` of `null` is written as `undefined`.
-- Impact: a subject the request type forbids is sent as-is. A host that rejects it fails the conversation. A host that stores it keeps a subject longer than 100 characters. Neither was measured.
-- Suggested fix: reject a `subject` longer than 100 characters before `CreateConversation()`.
-- Acceptance test: a `subject` of 101 characters throws before `CreateConversation` and the error includes `100`. A `subject` of 100 characters still reaches `CreateConversation`.
+Flair background color `nope` is a row of F58. No template was created. Lab: [lab/53-flair-color](lab/53-flair-color/README.md).
 
-## F52 — A modmail conversation list forwards `limit` 0 and 101
 
-- Surface: `reddit.modMail.getConversations`. It calls `NewModmail.GetConversations`. Apps use it to list modmail.
-- Severity: moderate. `GetConversationsRequest` says `limit` is an integer between 1 and 100. The default in that comment is 25. The client forwards 0 and 101.
-- Status: confirmed, twice for each call, on `@devvit/reddit@0.15.6`. The stub returned no conversations. The host was not called.
-- Lab: [lab/57-modmail-limit](lab/57-modmail-limit/README.md) and [lab/58-modmail-limit-zero](lab/58-modmail-limit-zero/README.md).
-- Minimal repro: call `getConversations({ limit: 101 })`. Call it again with `limit` 0.
-- Expected: both calls throw before `GetConversations`, or the request `limit` is inside 1–100.
-- Actual: the first request `limit` is 101. The second is 0. On the first call, `after`, `entity`, `sort`, and `state` are present and `undefined` because the caller omitted them.
-- Impact: a page size outside 1–100 is sent as-is. A host that rejects it fails the list. A host that caps it returns a different page than the app asked for. Neither was measured.
-- Suggested fix: reject `limit` outside 1–100 before `GetConversations()`. Use 25 when the caller omits it, matching the request comment.
-- Acceptance test: `limit` 0 and `limit` 101 throw before `GetConversations`, and the error includes `1` and `100`. `limit` 25 still sends `25`. `limit` 1 still sends `1`.
+## F49 — Merged into F58
 
-## F53 — A modmail conversation list forwards `sort` `hot`
+Flair text color `blue` is a row of F58. No template was created. Lab: [lab/54-flair-text-color](lab/54-flair-text-color/README.md).
 
-- Surface: `reddit.modMail.getConversations`. It calls `NewModmail.GetConversations`. Apps use the sort to order a modmail inbox.
-- Severity: moderate. The type and `GetConversationsRequest` allow only `recent`, `mod`, `user`, and `unread`. A JavaScript call still sends `hot`.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned no conversations. The host was not called. A search of the 2026-11-25 Discord export found no `getConversations` mention.
-- Lab: [lab/59-modmail-sort](lab/59-modmail-sort/README.md).
-- Minimal repro: call `getConversations({ sort: 'hot' })` from JavaScript.
-- Expected: the call throws before `GetConversations`.
-- Actual: the request `sort` is `hot`. `limit` is `undefined` because the caller omitted it.
-- Impact: a sort the type forbids is sent as-is when the caller is not checked by TypeScript. A host that rejects it fails the list. A host that ignores it returns a different order than the app asked for. Neither was measured.
-- Suggested fix: reject `sort` unless it is `recent`, `mod`, `user`, or `unread` before `GetConversations()`.
-- Acceptance test: `sort` `hot` throws before `GetConversations` and the error names the four allowed values. `sort` `recent` still sends `recent`.
 
-## F54 — A modmail conversation list forwards `state` `nope`
+## F50 — Merged into F58
 
-- Surface: `reddit.modMail.getConversations`. It calls `NewModmail.GetConversations`. Apps use the state to filter a modmail inbox.
-- Severity: moderate. The type and `GetConversationsRequest` allow a fixed set of state names. `nope` is not one of them. A JavaScript call still sends it.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. The stub returned no conversations. The host was not called.
-- Lab: [lab/60-modmail-state](lab/60-modmail-state/README.md).
-- Minimal repro: call `getConversations({ state: 'nope' })` from JavaScript.
-- Expected: the call throws before `GetConversations`.
-- Actual: the request `state` is `nope`.
-- Impact: a filter the type forbids is sent as-is when the caller is not checked by TypeScript. A host that rejects it fails the list. A host that ignores it returns an unfiltered page. Neither was measured.
-- Suggested fix: reject `state` unless it is one of `all`, `new`, `inprogress`, `archived`, `appeals`, `join_requests`, `highlighted`, `mod`, `notifications`, `inbox`, `filtered`, or `default` before `GetConversations()`.
-- Acceptance test: `state` `nope` throws before `GetConversations`. `state` `new` still sends `new`.
+A 101-character private-message subject is a row of F58. No message was sent. Lab: [lab/55-pm-subject](lab/55-pm-subject/README.md).
 
-## F55 — A subreddit settings update forwards a 101-character title
 
-- Surface: `subreddit.updateSettings`. It calls `Subreddits.SiteAdmin`. Apps use it to rename a community.
-- Severity: moderate. The `SiteAdmin` request says `title` is no longer than 100 characters. The client forwards 101.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No subreddit was changed. The host was not called.
-- Lab: [lab/61-subreddit-title](lab/61-subreddit-title/README.md).
-- Minimal repro: build a `Subreddit` and call `updateSettings` with a `title` of 101 characters.
-- Expected: the call throws before `SiteAdmin`.
-- Actual: the request `title` length is 101. `sr` is `t5_2qjpg`. `name` is `testsub`. `type` is `public`.
-- Impact: a title the request type forbids is sent as-is. A host that rejects it fails the update. A host that stores it keeps a title longer than 100 characters. Neither was measured.
-- Suggested fix: reject a `title` longer than 100 characters before `SiteAdmin()`.
-- Acceptance test: a `title` of 101 characters throws before `SiteAdmin` and the error includes `100`. A `title` of 100 characters still reaches `SiteAdmin`.
+## F51 — Merged into F58
 
-## F56 — A subreddit settings update forwards `type` `nope`
+A 101-character modmail subject is a row of F58. No message was sent. Lab: [lab/56-modmail-subject](lab/56-modmail-subject/README.md).
 
-- Surface: `subreddit.updateSettings`. It calls `Subreddits.SiteAdmin`. Apps use it to change a community's visibility.
-- Severity: moderate. The `SiteAdmin` request says `type` is one of `gold_restricted`, `archived`, `restricted`, `private`, `employees_only`, `gold_only`, `public`, or `user`. JavaScript still sends `nope`.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No subreddit was changed. The host was not called.
-- Lab: [lab/62-subreddit-type](lab/62-subreddit-type/README.md).
-- Minimal repro: build a `Subreddit` and call `updateSettings({ type: 'nope' })` from JavaScript.
-- Expected: the call throws before `SiteAdmin`.
-- Actual: the request `type` is `nope`. `sr` is `t5_2qjpg`. `name` is `testsub`. `title` stays `Old`.
-- Impact: a type the request does not list is sent as-is. A host that rejects it fails the update. A host that stores it can set a type the client cannot read back. Neither was measured. TypeScript's `SubredditType` union rejects `nope`, so this is the JavaScript path.
-- Suggested fix: reject `type` unless it is one of those eight names before `SiteAdmin()`.
-- Acceptance test: `type` `nope` throws before `SiteAdmin`. `type` `public` still sends `public`.
 
-## F57 — A subreddit settings update forwards a 501-character header title
+## F52 — Merged into F58
 
-- Surface: `subreddit.updateSettings`. It calls `Subreddits.SiteAdmin`. Apps use `headerTitle` for the community header.
-- Severity: moderate. The `SiteAdmin` request says `header_title` is no longer than 500 characters. The client forwards 501.
-- Status: confirmed, twice, on `@devvit/reddit@0.15.6`. No subreddit was changed. The host was not called. A search of the 2026-11-25 Discord export found no `headerTitle` or `header_title` mention.
-- Lab: [lab/63-header-title](lab/63-header-title/README.md).
-- Minimal repro: build a `Subreddit` and call `updateSettings` with a `headerTitle` of 501 characters.
-- Expected: the call throws before `SiteAdmin`.
-- Actual: the request `headerTitle` length is 501. `sr` is `t5_2qjpg`.
-- Impact: a header title the request type forbids is sent as-is. A host that rejects it fails the update. A host that stores it keeps a header longer than 500 characters. Neither was measured.
-- Suggested fix: reject a `headerTitle` longer than 500 characters before `SiteAdmin()`.
-- Acceptance test: a `headerTitle` of 501 characters throws before `SiteAdmin` and the error includes `500`. A `headerTitle` of 500 characters still reaches `SiteAdmin`.
+Modmail `limit` 0 and 101 are a row of F58. No conversations were fetched. Lab: [lab/57-modmail-limit](lab/57-modmail-limit/README.md) and [lab/58-modmail-limit-zero](lab/58-modmail-limit-zero/README.md).
+
+
+## F53 — Merged into F58
+
+Modmail `sort` `hot` is a row of F58. No conversations were fetched. Lab: [lab/59-modmail-sort](lab/59-modmail-sort/README.md).
+
+
+## F54 — Merged into F58
+
+Modmail `state` `nope` is a row of F58. No conversations were fetched. Lab: [lab/60-modmail-state](lab/60-modmail-state/README.md).
+
+
+## F55 — Merged into F58
+
+Lab 61, a 101-character subreddit title, is a row of F58. It does not have its own finding. No subreddit was changed. Lab: [lab/61-subreddit-title](lab/61-subreddit-title/README.md).
+
+
+## F56 — Merged into F58
+
+Lab 62, subreddit `type` `nope`, is a row of F58. Same mechanism as lab 61. No subreddit was changed. Lab: [lab/62-subreddit-type](lab/62-subreddit-type/README.md).
+
+
+## F57 — Merged into F58
+
+Lab 63, a 501-character header title, is a row of F58. Same mechanism as lab 61. No subreddit was changed. Lab: [lab/63-header-title](lab/63-header-title/README.md).
+
+
+## F58 — `@devvit/reddit` and the client SDKs don't validate requests against their own types or documented limits
+
+- Surface: `@devvit/reddit` and the other client SDKs, on the way into a plugin call.
+- Severity: low. Each row is the same mechanism. The client copies a caller value onto a request that documents a tighter limit or a fixed set of names. No row shows a host rejecting the value or storing it. Count this once.
+- Status: confirmed on the client, twice per row, on 0.15.6. The plugin was stubbed, or the harness stored the value. Host not measured.
+- What would raise it: a host response that accepts the bad value, or a host error the client swallows. Until then this stays low.
+- Suggested fix: check the request's own limits and enums in the client before the plugin call, and use the same checks in `@devvit/test`.
+- Acceptance test: one row below throws before the plugin and names the limit. The in-range value still reaches the plugin. Do not add a new finding id for another field on this mechanism.
+
+F41 is not in this table. `getComments` sends `pageSize` as the per-subtree `limit` and omits `truncate`. That is a different bug from an uncapped number.
+
+| Old ID | Method | Value sent | Documented or typed limit | Lab |
+| --- | --- | --- | --- | --- |
+| F17 | `setPostData` | JSON of 2049 bytes | page says 2KB | [lab/12-post-data](lab/12-post-data/README.md) |
+| F19 | `media.upload` and rich-text image | `type: 'pdf'`, data URL over 20 MB, `example.com` image | image or gif, 20 MB, Reddit-hosted | [lab/14-media](lab/14-media/README.md) |
+| F21 | text fallback | 40,001 characters | 40,000 | [lab/18-text-fallback](lab/18-text-fallback/README.md) |
+| F27 | blob object key | 901 bytes | 900 bytes | [lab/25-blob](lab/25-blob/README.md) |
+| F33 | `submitComment` | both bodies, and neither | `text` or `richtext`, not both | [lab/33-comment-body](lab/33-comment-body/README.md) |
+| F35 | `submitPost` | both bodies, and neither | `text` and `richtext_json` cannot both be set | [lab/36-post-body](lab/36-post-body/README.md) |
+| F39 | `Post.edit`, `Comment.edit` | both bodies, and neither | `text` or `richtext` | [lab/41-post-edit](lab/41-post-edit/README.md) |
+| F40 | `getHotPosts`, `getComments` | `pageSize` 101 as `limit` | `GetHotRequest` maximum 100 | [lab/42-listing-page-size](lab/42-listing-page-size/README.md), [lab/43-comment-page-size](lab/43-comment-page-size/README.md) |
+| F42 | `tempBanConversation` | duration 1000 | maximum 999 days | [lab/45-temp-ban-duration](lab/45-temp-ban-duration/README.md) |
+| F43 | `muteConversation` | `numHours` 24 | 72, 168, or 672 | [lab/46-mute-hours](lab/46-mute-hours/README.md) |
+| F44 | `banUser` | duration 0 and 1000; reason length 101 | duration 1–999; reason at most 100 | [lab/47-ban-limits](lab/47-ban-limits/README.md), [lab/49-ban-duration-zero](lab/49-ban-duration-zero/README.md) |
+| F45 | `banUser` note | 301 characters | at most 300 | [lab/48-ban-note](lab/48-ban-note/README.md) |
+| F46 | `createUserFlairTemplate` text | 65 characters | at most 64 | [lab/50-flair-text](lab/50-flair-text/README.md) |
+| F47 | `createUserFlairTemplate` `maxEmojis` | 0 and 11 | integer 1–10 | [lab/51-flair-emojis](lab/51-flair-emojis/README.md), [lab/52-flair-emoji-zero](lab/52-flair-emoji-zero/README.md) |
+| F48 | `createUserFlairTemplate` background | `nope` | 6-digit hex or `transparent` | [lab/53-flair-color](lab/53-flair-color/README.md) |
+| F49 | `createUserFlairTemplate` text color | `blue` | `light` or `dark` | [lab/54-flair-text-color](lab/54-flair-text-color/README.md) |
+| F50 | `sendPrivateMessage` subject | 101 characters | at most 100 | [lab/55-pm-subject](lab/55-pm-subject/README.md) |
+| F51 | `createConversation` subject | 101 characters | at most 100 | [lab/56-modmail-subject](lab/56-modmail-subject/README.md) |
+| F52 | `getConversations` limit | 0 and 101 | integer 1–100 | [lab/57-modmail-limit](lab/57-modmail-limit/README.md), [lab/58-modmail-limit-zero](lab/58-modmail-limit-zero/README.md) |
+| F53 | `getConversations` sort | `hot` | `recent`, `mod`, `user`, `unread` | [lab/59-modmail-sort](lab/59-modmail-sort/README.md) |
+| F54 | `getConversations` state | `nope` | fixed state list | [lab/60-modmail-state](lab/60-modmail-state/README.md) |
+| F55 | `updateSettings` title | 101 characters | at most 100 | [lab/61-subreddit-title](lab/61-subreddit-title/README.md) |
+| F56 | `updateSettings` type | `nope` | eight named types | [lab/62-subreddit-type](lab/62-subreddit-type/README.md) |
+| F57 | `updateSettings` header title | 501 characters | at most 500 | [lab/63-header-title](lab/63-header-title/README.md) |
 
 ## Fixed since the July 2026 report
 
