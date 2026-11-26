@@ -20,23 +20,24 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 10 | F14 | Settings page's secret examples are rejected, and the error does not say why | High | Confirmed |
 | 11 | F3 | Redis guide menu example fails the current schema | Moderate | Confirmed |
 | 12 | F13 | Menu-actions page's first sample omits the required `label` | Moderate | Confirmed |
-| 13 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
-| 14 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
-| 15 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
-| 16 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
-| 17 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
-| 18 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
-| 19 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
-| 20 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
-| 21 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
-| 22 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 23 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
-| 24 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
-| 25 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
-| 26 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
-| 27 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
-| 28 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
-| 29 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
+| 13 | F30 | View-modes sample entries are missing when the built HTML the page draws exists | Moderate | Confirmed (CLI). Upload skips the check |
+| 14 | F29 | The forms page's first `showForm` sample throws `fields is not iterable` | Moderate | Confirmed (client). Host not observed |
+| 15 | F20 | Payments sample is not JSON, and the product schema accepts products the page forbids | Moderate | Confirmed (schema). Host review not measured |
+| 16 | F4 | Same Redis page says both 30 and 20 concurrent transactions | Moderate | Confirmed (docs). Runtime cap not measured |
+| 17 | F5 | Live changelog stops at 0.15.4; registry latest is 0.15.6 | Moderate | Confirmed |
+| 18 | F17 | Post data of 2049 bytes is stored, with no 2KB check in the client | Moderate | Confirmed (client and harness). Host not measured |
+| 19 | F21 | A 40,001-character text fallback is forwarded with no cap check | Moderate | Confirmed (client). Host not measured |
+| 20 | F24 | `listOptedInUsers()` throws, and the documented cursor is rejected as an account id | Moderate | Confirmed (client and harness). Host not called |
+| 21 | F25 | The streak sample counts a day as 26 hours and still updates a 25-hour-old post | Moderate | Confirmed (docs) |
+| 22 | F9 | Schema accepts any string as a cron schedule, including empty | Moderate | Confirmed |
+| 23 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
+| 24 | F23 | `navigateTo` emits an ftp URL and a javascript URL | Moderate | Confirmed (client). Host dialog not observed |
+| 25 | F19 | Media upload accepts a non-image type, a file over 20 MB, and a non-Reddit image URL | Moderate | Confirmed (client and harness). Host not measured |
+| 26 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 27 | F28 | The config schema says `asUser` is unused, and `submitCustomPost` requires it | Moderate | Confirmed (schema and client). Host not called |
+| 28 | F22 | External-endpoint samples read `msg.text()` when the response is `rsp` | Moderate | Confirmed (docs). No request sent |
+| 29 | F26 | `showToast` accepts `error` and `warning` and emits them as neutral | Moderate | Confirmed (client). Host not observed |
+| 30 | F27 | A 901-byte blob key is forwarded with no 900-byte check | Moderate | Confirmed (client). No object uploaded |
 
 ## F1 — `TxClient` read methods drop the plugin response
 
@@ -423,6 +424,19 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 - Impact: copying the first client sample throws before the dialog opens. A caller who reaches the flat shape still cannot treat cancel as `null` or read the submitted name off the top-level result.
 - Suggested fix: accept the documented `{ form, data }` argument, and apply `data` as the initial field values. On cancel, resolve `null`. On submit, resolve the values object. Keep copying `required` for string and image fields.
 - Acceptance test: the first sample emits a field named `name` and does not throw. Cancel resolves to `null`. The image sample's `required: true` is still present on the effect.
+
+## F30 — The view-modes sample looks for HTML under `dist/client/src/client/`
+
+- Surface: `post.entrypoints` on the view-modes page, and every CLI command that loads the project in Static mode (`logs`, `install`, `view`, `settings`, `update app`).
+- Severity: moderate. The sample parses. `devvit logs` then exits 1 even though the HTML file the same page draws is on disk. Upload, playtest, and publish use Dynamic mode and skip the file check.
+- Status: confirmed, twice, on CLI 0.15.6. No upload. A search of the 2026-11-25 Discord export found no `src/client` mention.
+- Lab: [lab/29-entry-path](lab/29-entry-path/README.md).
+- Minimal repro: use the page's `post` object (`dir` `dist/client`, `settings.entry` `src/client/settings.html`, and the same prefix on `default`, `game`, and `leaderboard`). Write only `dist/client/preview.html`, `game.html`, `leaderboard.html`, and `settings.html`. Call `validateConfig` in Static mode, then `devvit logs`.
+- Expected: Static mode reports no missing entry. The page's file tree shows `dist/client/settings.html`. The Vite guide says an entry must not include a `src/` prefix, and its sample is `splash.html`.
+- Actual: Static mode reports all four entries missing, including `` `config.post.entrypoints.settings.entry` (src/client/settings.html) ``. The probed path is `dist/client/src/client/settings.html`. `dist/client/settings.html` exists. Dynamic mode returns an empty list. `Project.new` and `devvit logs` both say `Your devvit.json references files that don't exist` and name `src/client/settings.html`. Changing each entry to its basename makes Static mode return an empty list.
+- Impact: an app that copies the multiple-entry sample and builds the flat files that page shows cannot run Static CLI commands. The error names a path that does not match the tree on the same page. Upload does not catch it.
+- Suggested fix: change the view-modes entries to `preview.html`, `game.html`, `leaderboard.html`, and `settings.html`. Keep joining `post.dir` and `entry` in Static mode, which matches the schema note that an entry path is relative to the web view directory.
+- Acceptance test: with those four files only under `dist/client`, `validateConfig` in Static mode on the page's sample returns no missing entry, and `devvit logs` does not exit on a missing entry. The Vite guide's `splash.html` sample still passes.
 
 ## Fixed since the July 2026 report
 

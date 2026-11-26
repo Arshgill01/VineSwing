@@ -168,6 +168,12 @@ The view-modes page's `post.entrypoints` sample parses, including `settings`. `r
 
 Details: `feedback/lab/28-expanded-mode/README.md`.
 
+## 2026-11-26 12:39 UTC — Lab 29 entry path
+
+The view-modes sample sets `settings.entry` to `src/client/settings.html` and draws `dist/client/settings.html`. Static `validateConfig` looks for `dist/client/src/client/settings.html` and reports the entry missing while the flat file exists. `devvit logs` exits 1 with `Your devvit.json references files that don't exist`. Dynamic mode, which upload, playtest, and publish use, returns an empty list. Basename entries pass. Filed as F30. Ratings unchanged. No upload. No browser.
+
+Details: `feedback/lab/29-entry-path/README.md`.
+
 ## Next step
 
-Lab 29. Entry path check. The view-modes sample sets `post.dir` to `dist/client` and `settings.entry` to `src/client/settings.html`. The page says the Vite plugin writes `dist/client/settings.html`. Call CLI 0.15.6 `validateConfig` in Static mode with that sample. Put a file only at `dist/client/settings.html`. File a finding only if the documented entry is reported missing while that built file exists. Do not upload. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.
+Lab 30. Default client directory. The schema default for `post.dir` is `public`. The Vite guide says the plugin always writes `dist/client`. Parse a config that omits `post.dir` and sets the default entry to `splash.html`. Put that file only at `dist/client/splash.html`. Call `validateConfig` in Static mode. File a finding only if `public` is reported missing, or the entry is reported missing, while `dist/client/splash.html` exists. Do not upload. Do not open a browser. Do not modify `fallstack`, `ReviewLock`, or `modmirror`. Commit and push.

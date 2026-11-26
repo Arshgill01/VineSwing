@@ -1,0 +1,38 @@
+STATIC ["`config.post.entrypoints.default.entry` (src/client/preview.html)","`config.post.entrypoints.game.entry` (src/client/game.html)","`config.post.entrypoints.leaderboard.entry` (src/client/leaderboard.html)","`config.post.entrypoints.settings.entry` (src/client/settings.html)"]
+DYNAMIC []
+PROBE hit=true dist/client
+PROBE hit=false dist/client/src/client/preview.html
+PROBE hit=false dist/client/src/client/game.html
+PROBE hit=false dist/client/src/client/leaderboard.html
+PROBE hit=false dist/client/src/client/settings.html
+PROBE hit=true dist/client
+BUILT_SETTINGS true
+JOINED_SETTINGS false
+FLAT_STATIC []
+PROJECT Your devvit.json references files that don't exist: `config.post.entrypoints.default.entry` (src/client/preview.html), `config.post.entrypoints.game.entry` (src/client/game.html), `config.post.entrypoints.leaderboard.entry` (src/client/leaderboard.html), `config.post.entrypoints.settings.entry` (src/client/settings.html)
+LOGS exit=1 signal=none
+Error: Your devvit.json references files that don't exist: 
+    `config.post.entrypoints.default.entry` (src/client/preview.html), 
+    `config.post.entrypoints.game.entry` (src/client/game.html), 
+    `config.post.entrypoints.leaderboard.entry` (src/client/leaderboard.html),
+     `config.post.entrypoints.settings.entry` (src/client/settings.html)
+
+=== run 2 ===
+STATIC ["`config.post.entrypoints.default.entry` (src/client/preview.html)","`config.post.entrypoints.game.entry` (src/client/game.html)","`config.post.entrypoints.leaderboard.entry` (src/client/leaderboard.html)","`config.post.entrypoints.settings.entry` (src/client/settings.html)"]
+DYNAMIC []
+PROBE hit=true dist/client
+PROBE hit=false dist/client/src/client/preview.html
+PROBE hit=false dist/client/src/client/game.html
+PROBE hit=false dist/client/src/client/leaderboard.html
+PROBE hit=false dist/client/src/client/settings.html
+PROBE hit=true dist/client
+BUILT_SETTINGS true
+JOINED_SETTINGS false
+FLAT_STATIC []
+PROJECT Your devvit.json references files that don't exist: `config.post.entrypoints.default.entry` (src/client/preview.html), `config.post.entrypoints.game.entry` (src/client/game.html), `config.post.entrypoints.leaderboard.entry` (src/client/leaderboard.html), `config.post.entrypoints.settings.entry` (src/client/settings.html)
+LOGS exit=1 signal=none
+Error: Your devvit.json references files that don't exist: 
+    `config.post.entrypoints.default.entry` (src/client/preview.html), 
+    `config.post.entrypoints.game.entry` (src/client/game.html), 
+    `config.post.entrypoints.leaderboard.entry` (src/client/leaderboard.html),
+     `config.post.entrypoints.settings.entry` (src/client/settings.html)
