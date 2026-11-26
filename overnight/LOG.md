@@ -98,3 +98,9 @@ Times are UTC. The last entry always names the exact next step.
   run passes. New caveat: the forecast saturates at exit chokepoints (24/24, ties). MORNING §1 points to the updated page.
 - **Next:** test the chokepoint mitigation (Goal-first root order, or an exit buffer) in `preview-test.js` style, then refresh
   MORNING §5 risk 3.
+
+## 2026-11-26 — Garden Goal test (main thread)
+- `goal-test.js`: with Goal-first rooting the crowd hits the exact goal on 53–69% of days (37–57% with no cooperative planters);
+  bonks-first gives 13–28%. No exit pile-up (5–7%). The page now roots Goal-first, and its headless run shows "goal 11 ✓ hit".
+- MORNING §2 (Daily Content) and §5 risk 3 updated with this evidence.
+- **Next:** inline red-team pass on Briarwood v2 with all prototype evidence; then decide between broadening and stopping rounds.

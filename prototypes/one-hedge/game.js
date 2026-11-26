@@ -392,8 +392,11 @@
   // ---------- night: see it grow ----------
   function growTonight() {
     const L = { g, day: D.dayIndex, nextApples: D.nextApples, r: S.rng(99), names: S.nameGen(3), opts: {} };
-    const saps = others.map((s, i) => ({ cell: s.cell, owner: s.owner, score: othersScore[i] }));
-    const mine = { cell: plant.planted.cell, owner: 'u/you', score: plant.planted.k };
+    // root order: saplings that move tomorrow's par toward the Garden Goal first, then forecast bonks (goal-test.js)
+    const base = S.tomorrowBase(Lp), p0 = Math.abs(S.solve(base).par - GOAL);
+    const toward = c => { if (!S.legal(base, c)) return -9; const p = S.solve(S.withHedge(base, c, 'x')).par; return p < 0 ? -9 : p0 - Math.abs(p - GOAL); };
+    const saps = others.map((s, i) => ({ cell: s.cell, owner: s.owner, score: toward(s.cell) * 100 + othersScore[i] }));
+    const mine = { cell: plant.planted.cell, owner: 'u/you', score: toward(plant.planted.cell) * 100 + plant.planted.k };
     saps.push(mine);
     const res = S.night(L, saps);
     plant.tomorrow = { g: L.g, day: L.day, res, mine };
@@ -469,7 +472,7 @@
       <div class="big">${p.k} <span style="font-size:20px">of ${p.n} hedgehogs</span></div>
       <div class="line">are forecast to bonk it tomorrow.</div>
       <div class="line">Tomorrow's par: <b>${p.par}</b> · Garden Goal: <b>${GOAL}</b> ${p.par === GOAL ? '✓ on target' : p.par < GOAL ? '(still too easy)' : '(now too hard)'}</div>
-      <div class="line muted">#${p.rank} of ${p.of} saplings so far${p.ties ? ` (${p.ties} tie with you, earlier planters first)` : ''}. ${CAP_NIGHT} take root each night, best stoppers first. Hedges wilt after 3 days.</div>
+      <div class="line muted">#${p.rank} of ${p.of} saplings so far${p.ties ? ` by forecast bonks` : ''}. ${CAP_NIGHT} take root each night: saplings that move par toward the Goal first, then the best stoppers. Hedges wilt after 3 days.</div>
       <div class="btns"><button id="c-see">See it grow →</button></div></div>`;
     $('card').classList.remove('hidden');
     $('c-see').onclick = growTonight;

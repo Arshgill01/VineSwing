@@ -95,3 +95,28 @@ apart from the expected "vibrate before first tap" notice).
   it. So "plant by the exit" could become a degenerate strategy.
 - Untested mitigations: block saplings within 1–2 cells of the exit; score bonks only on the first half of routes; or let the
   Goal dominate root order (saplings that move par toward the Goal root first).
+
+## Can a crowd hit an exact Garden Goal? (main thread, `goal-test.js` → `results/goal-test.md`)
+6 seeds × 20 days, 102 goal days per row. The goal is an exact par from 8 to 13, different from the morning's plan. Planters are
+cooperative (they move tomorrow's par toward the goal) or bonk-maximisers. Two night root orders are compared: bonks first, or
+Goal first (greedy).
+
+| Planters/day | Cooperative share | Root order | Goal hit exactly | Mean miss after night | Morning plan's miss | Within 2 of exit | Tied at top |
+|---|---|---|---|---|---|---|---|
+| 5 | 0 | bonks | 14% | 2.12 | 3.65 | 5% | 58% |
+| 5 | 0 | goal | 37% | 1.27 | 3.79 | 7% | 64% |
+| 5 | 0.5 | bonks | 28% | 1.54 | 3.26 | 5% | 52% |
+| 5 | 0.5 | goal | 53% | 0.77 | 3.30 | 6% | 53% |
+| 5 | 1 | goal | 69% | 0.46 | 3.13 | 7% | 39% |
+| 15 | 0 | goal | 57% | 0.80 | 3.29 | 5% | 39% |
+| 15 | 0.5 | bonks | 13% | 2.48 | 4.50 | 6% | 35% |
+| 15 | 0.5 | goal | 62% | 0.86 | 3.58 | 5% | 35% |
+| 15 | 1 | goal | 69% | 1.25 | 3.91 | 5% | 21% |
+
+- **The Goal is reachable, if the night roots Goal-moving saplings first.** That gives exact hits on 53–69% of days when at least half
+  the planters cooperate, 37–57% when none do, and misses of about one par step otherwise. That's the suspenseful "so close" reveal.
+  With bonks-first order it's only 13–28%.
+- **No exit pile-up:** 5–7% of saplings land within 2 cells of the exit, about the random rate. The page's 24/24 best cell was one
+  chokepoint, not a pattern.
+- **Ties are common (20–64%),** so "first planted wins" is a bad tie-break. Goal-first ordering resolves them meaningfully.
+- **The page now roots Goal-first.** In the headless run the night grew par 10 → 11 and the "tomorrow" view reads "goal 11 ✓ hit".

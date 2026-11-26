@@ -25,6 +25,8 @@ simulations: `prototypes/one-hedge/FINDINGS.md`.
   project the subreddit wins or misses together each day" (m18). That matches Reddit staff's own jam spec, "Players must feel
   others are there … Visible actions · Persistent traces · Shared state changes · No ghosts, no parallel play" (`research/07` §2).
 - **Daily Content:** the community grows it, the scheduler grows and wilts it, and the generator backfills quiet days. No uploads in judging week.
+  The Goal works in simulation: if the night roots goal-moving saplings first, the subreddit hits its exact par on 53–69% of days and
+  misses by about one step otherwise, which is the suspenseful reveal (`prototypes/one-hedge/results/goal-test.md`).
 
 ## 3. Why it beats your old five and this round's field
 
@@ -58,7 +60,8 @@ simulations: `prototypes/one-hedge/FINDINGS.md`.
    (tomorrow's route through your sapling) works even in an empty sub, so a solo judge still gets a payoff today. The prototype
    proved the original "would have stopped K of today's runs" replay was noise (80–99% vs 26% actual); don't build that.
 3. **"Uncalibrated crowd mazes and a thin build" (35%).** Use the caps the sim proved (par ≤14, ~24 hedges, wilting); reject
-   saplings that seal an apple or the exit. Keep the Goal an exact par number, shown on the first screen (rounds 9–10: an exact number beat a dial).
+   saplings that seal an apple or the exit. Root Goal-moving saplings first (it also breaks the frequent ties); the feared
+   "plant by the exit" pile-up didn't happen in simulation (5–7% of saplings). Keep the Goal an exact par number, shown on the first screen (rounds 9–10: an exact number beat a dial).
    Cut the timelapse and history browser before cutting roll feel. Show one number at a time: in the race, today's par; while planting,
    only "tomorrow: par 12 → goal 11". The red team found par, Goal and tomorrow's par read as three different targets.
 
