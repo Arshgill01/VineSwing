@@ -67,6 +67,19 @@ PROBE F12 run=2 send=ok
 
 The server send did not throw. `connectRealtime` was not opened. No browser. Rank stays 4. Severity stays high.
 
+## F10 and F18 — Past expiration and a one-second cache
+
+Client result: a past `Date` keeps the value and `expireTime` is about one second ahead ([lab 06](../06-redis-ttl/README.md)). `cache()` with `ttl: 1` still returns the first value two seconds later ([lab 13](../13-cache/README.md)).
+
+Host result, twice:
+
+```
+PROBE F10 run=1 now="v" expireDelta=-1795711019 later=undefined
+PROBE F18 run=1 first=one second=one loads=1
+```
+
+`expireDelta` is `expireTime` minus the unix second. That difference equals the negative unix second, so `expireTime` was `0`. The key was readable immediately and missing after two seconds. The cache loader ran once. Rank stays 15 for F10 and 14 for F18. Severity stays moderate.
+
 ## F17 — `setPostData` at 2048 and 2049 bytes
 
 Client result, from [lab 12](../12-post-data/README.md): both sizes were stored. Neither write threw.

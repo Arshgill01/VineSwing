@@ -1,0 +1,10 @@
+Version: v0.0.1.18
+Subreddit: r/breaklab_probe_dev
+
+PROBE F10 run=1 now="v" expireDelta=-1795711019 later=undefined
+PROBE F18 run=1 first=one second=one loads=1
+PROBE F10 run=2 now="v" expireDelta=-1795711049 later=undefined
+PROBE F18 run=2 first=one second=one loads=1
+
+expireDelta equals the negative unix second, so expireTime was 0.
+The redis key was deleted at the end of each run.

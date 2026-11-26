@@ -21,8 +21,8 @@ Evidence boundary: this VM has no logged-in Reddit browser session. Nothing belo
 | 11 | F38 | User listing methods drop `sort` and `timeframe` | Moderate | Confirmed (client). No posts fetched |
 | 12 | F41 | `getComments` sends `pageSize` as the per-subtree limit and omits `truncate` | Moderate | Confirmed (client). No comments fetched |
 | 13 | F62 | `getComments` drops a comment whose depth equals the requested depth | Moderate | Confirmed (client). Plugin returned the comment |
-| 14 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed |
-| 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed |
+| 14 | F18 | A cache TTL under 5 seconds is rewritten to 5 seconds | Moderate | Confirmed on host 2026-11-26 |
+| 15 | F10 | `set` with a past expiration Date keeps the key for 1 second | Moderate | Confirmed on host 2026-11-26. `expireTime` was 0 |
 | 16 | F67 | `set` with both `nx` and `xx` overwrites the key | Moderate | Confirmed (harness). Host not called |
 | 17 | F66 | A failed `set` with `nx` or `xx` returns an empty string | Moderate | Confirmed (harness). Host not called |
 | 18 | F63 | `hIncrBy` and `incrBy` store `1.5` as `1` | Moderate | Confirmed (harness and int64 encode). Host not called |
@@ -204,8 +204,8 @@ Checked against the 2026-11-25 Discord export. The export has no role field, so 
 
 - Surface: `redis.set(key, value, { expiration: Date })`.
 - Severity: moderate. Data the caller tried to expire in the past stays readable. No error.
-- Status: confirmed, twice, on `@devvit/redis@0.15.6` through the test harness. The rewrite happens in the client before the plugin call, so the host receives 1 second too.
-- Lab: [lab/06-redis-ttl](lab/06-redis-ttl/README.md).
+- Status: confirmed on host 2026-11-26. A `Date` ten seconds in the past left the key readable on the immediate `get`. `expireTime` returned `0`, not a timestamp about one second ahead. Two seconds later `get` was `undefined`. Two runs agreed. The key was deleted.
+- Lab: [lab/06-redis-ttl](lab/06-redis-ttl/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: `redis.set(key, 'v', { expiration: new Date(Date.now() - 10_000) })`, then `get` and `expireTime`.
 - Expected: the key is already expired, so `get` is empty, or the call throws.
 - Actual: `get` returns `"v"`. `expireTime` is about one second in the future. `RedisClient.set` does `if (expiration < 1) expiration = 1`. A one-hour Date is honored (about 3600 seconds). `expire(0)` and `expire(-1)` deleted the key in the mock only. That part is not a host claim.
@@ -301,8 +301,8 @@ Post data of 2049 bytes is a row of F58. The client stores it. On the host, 2026
 
 - Surface: `cache()` from `@devvit/cache`, which live scores and shared reads use to avoid a fetch per player.
 - Severity: moderate. The page says a TTL of about one second is the short case. The client serves that value for five seconds and does not throw.
-- Status: confirmed, twice, on `@devvit/cache@0.15.6` through the test harness. A search of the 2026-11-25 Discord export found no `Cache TTL`. The host was not asked.
-- Lab: [lab/13-cache](lab/13-cache/README.md).
+- Status: confirmed on host 2026-11-26. `cache()` with `ttl: 1` returned the first value again two seconds later, and the loader ran once. Two runs agreed. A wait past five seconds was not measured on the host.
+- Lab: [lab/13-cache](lab/13-cache/README.md). Host: [lab/88-host-probes](lab/88-host-probes/README.md).
 - Minimal repro: `cache(loader, { key, ttl: 1 })`, call it again two seconds later.
 - Expected: the second call runs the loader. The page says the cached response is voided when the TTL passes, and that a one-second TTL is the short case. A `ttl` of 0 does not return the first value again.
 - Actual: both calls warn `Cache TTL cannot be less than 5 seconds! Updating ttl value to 5 seconds.` The stored `expires` is 5000ms after the call. Two seconds later the first value is still returned and the loader has not run again. The same happens for `ttl: 0`. About eight seconds after the `ttl: 0` call, the loader runs and the new value is returned, so a key past the rewritten five seconds is not kept. The page's one-day sample returned `testsub` twice from one loader call. `PromiseCache.cache` multiplies `ttl` by 1000 and replaces anything under 5000 with 5000. The published JSDoc example uses `ttl: 24 * 60 * 60 * 1000` and says that expires after one day. The type says seconds, so that number is 1000 days, and the snippet is `return await` in a non-async function. The page states no maximum value size.

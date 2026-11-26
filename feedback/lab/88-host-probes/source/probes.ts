@@ -1,55 +1,47 @@
-import {reddit, redis} from '@devvit/web/server'
+import {cache, redis} from '@devvit/web/server'
 
-function body(bytes: number): {b: string} {
-  const fixed = '{"b":""}'.length
-  return {b: 'a'.repeat(Math.max(0, bytes - fixed))}
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-/** F17: one custom post, setPostData at 2048 and 2049 bytes, then delete it. */
-export async function probeF17(): Promise<void> {
-  const run = await redis.incrBy('probe:f17b:runs', 1)
-  if (run > 1) {
-    console.log(`PROBE F17 skip run=${run}`)
+/** F10 past expiration, then F18 cache ttl of 1 second. Deletes the redis key. */
+export async function probeF10(): Promise<void> {
+  const run = await redis.incrBy('probe:f10:runs', 1)
+  if (run > 2) {
+    await redis.del('probe:f10:past')
+    console.log(`PROBE F10 skip run=${run}`)
     return
   }
-  let postId = ''
+  const key = 'probe:f10:past'
   try {
-    const post = await reddit.submitCustomPost({title: 'breaklab probe f17'})
-    postId = post.id
-    const small = body(2048)
-    const large = body(2049)
-    const smallLen = Buffer.byteLength(JSON.stringify(small))
-    const largeLen = Buffer.byteLength(JSON.stringify(large))
-    let smallResult = 'ok'
-    let largeResult = 'ok'
-    try {
-      await post.setPostData(small)
-      const stored = await post.getPostData()
-      smallResult = `stored=${stored ? Buffer.byteLength(JSON.stringify(stored)) : 'missing'}`
-    } catch (error) {
-      smallResult = `threw ${(error instanceof Error ? error.message : String(error)).slice(0, 400)}`
-    }
-    try {
-      await post.setPostData(large)
-      const stored = await post.getPostData()
-      largeResult = `stored=${stored ? Buffer.byteLength(JSON.stringify(stored)) : 'missing'}`
-    } catch (error) {
-      largeResult = `threw ${(error instanceof Error ? error.message : String(error)).slice(0, 400)}`
-    }
-    console.log(`PROBE F17 post=${postId} small=${smallLen}:${smallResult} large=${largeLen}:${largeResult}`)
+    await redis.set(key, 'v', {expiration: new Date(Date.now() - 10_000)})
+    const now = await redis.get(key)
+    const when = await redis.expireTime(key)
+    const delta = typeof when === 'number' ? when - Math.floor(Date.now() / 1000) : 'na'
+    await sleep(2000)
+    const later = await redis.get(key)
+    console.log(
+      `PROBE F10 run=${run} now=${JSON.stringify(now)} expireDelta=${delta} later=${JSON.stringify(later)}`,
+    )
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.log(`PROBE F17 threw ${message.slice(0, 200)}`)
-  } finally {
-    if (postId) {
-      try {
-        const post = await reddit.getPostById(postId)
-        await post.delete()
-        console.log(`PROBE F17 deleted=${postId}`)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        console.log(`PROBE F17 delete-failed ${postId} ${message.slice(0, 160)}`)
-      }
-    }
+    console.log(`PROBE F10 threw ${message.slice(0, 200)}`)
   }
+  let loads = 0
+  try {
+    const first = await cache(async () => {
+      loads += 1
+      return 'one'
+    }, {key: `probe:f18:${run}`, ttl: 1})
+    await sleep(2000)
+    const second = await cache(async () => {
+      loads += 1
+      return 'two'
+    }, {key: `probe:f18:${run}`, ttl: 1})
+    console.log(`PROBE F18 run=${run} first=${first} second=${second} loads=${loads}`)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.log(`PROBE F18 threw ${message.slice(0, 200)}`)
+  }
+  await redis.del(key)
 }

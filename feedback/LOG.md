@@ -515,18 +515,21 @@ The non-web-container path listens on localhost and puts that URL in `redirect_u
 
 A JSON object of 2048 bytes was reported as size 2096. 2049 bytes was reported as 2097. Both exceed a host limit of 2000 bytes. The client stores both. Posts `t3_1y65idp` and `t3_1y65jn8` were deleted. This stays a row of F58 and does not raise it. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
 
+## 2026-11-26 16:56 UTC — Past expiration is readable, then gone. Cache `ttl: 1` holds
+
+A `Date` ten seconds in the past left the key readable. `expireTime` was `0`. Two seconds later the key was missing. Two runs agreed. `cache()` with `ttl: 1` returned the first value again two seconds later, and the loader ran once. Ranks stay 15 and 14. Severity stays moderate. Ratings unchanged. Details: `feedback/lab/88-host-probes/README.md`.
+
 ## Next step
 
 Host checks for `breaklab-probe` only. Playtest is already running from `/home/deskline/work/breaklab-host/breaklab-probe` against `r/breaklab_probe_dev` (the CLI created that name). Do not start a second playtest. Do not open a browser. Do not run `devvit publish`. Do not run `devvit new`. Do not touch `fallstack`, `ReviewLock`, or `modmirror`. Do not ban, mute, PM, or modmail. Do not post outside `r/breaklab_probe_dev`. Delete posts, flair, and keys after the result is recorded. Do not commit `node_modules`.
 
-Run the checks from server code with no viewer. The `probe` cron is `*/30 * * * * *`. Log one tagged line per result, `PROBE F10 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
+Run the checks from server code with no viewer. The `probe` cron is `*/30 * * * * *`. Log one tagged line per result, `PROBE F58 ...`. Save redacted logs and the probe source in `feedback/lab/88-host-probes/`. For each check, the lab README records the earlier client or stub result, the host result, and whether they match. Then update that finding's Status and re-rank if the severity changes. A host rejection is a real result. If upload or playtest fails, save the exact command and output and do not invent a host result.
 
-F68, F1, F11, F15, F16, F12, and the F17 post-data row are recorded. Do not re-run those. Both post-data sizes were rejected. The posts were deleted.
+F68, F1, F11, F15, F16, F12, F17, F10, and F18 are recorded. Do not re-run those.
 
 Order, and stop after the first one that has not been recorded:
 
-1. F10 and F18. Past-`Date` expiration and a cache TTL under 5 seconds. Check `ttl` and presence over time.
-2. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
+1. F58. Only these three: `getConversations({ limit: 101 })`, `getHotPosts` with `pageSize` 101 on the test subreddit, and a flair template with color `nope` on the test subreddit, deleted afterwards. Record the host response.
 
-Commit and push after each check or small group. The current check is F10 and F18.
+Commit and push after the check. The current check is F58.
 
