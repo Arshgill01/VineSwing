@@ -148,7 +148,7 @@ The counts are the number of distinct forum posts where the critique appears (th
 
 ## 6. Channels still pending
 
-`general.json` and `office-hours-chat.json` hadn't arrived when this was written (16:30 UTC). They'll be searched for
+`general.json` and `office-hours-chat.json` hadn't arrived when this was written (16:15 UTC). They'll be searched for
 staff statements and added here as §2b when they arrive. The `LOG.md` entry tracks it.
 
 ---

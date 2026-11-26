@@ -47,3 +47,11 @@ Times are UTC. The last entry always names the exact next step.
 - Interim MORNING.md written.
 - **Next:** (a) launch three background prototype builders: one-hedge, physics-parliament, pollen. (b) Round 3:
   a load-bearing / same-session-payoff mutation of One Hedge, judged against One Hedge.
+
+## 2026-11-26 12:35 — resumed after a ~16 h stall (usage limit)
+- Done before the stall but not logged: round 3 (Lilypad vs One Hedge: One Hedge 3–0), round 4 (Topiary, i.e. One Hedge v2
+  with worn-lawn traces, an instant load-bearing replay and pruning: beat One Hedge 3–0, then in a check beat Pollen and
+  Stormcraft 3–0 but **lost to Physics Parliament 2–1**), and the red team on Topiary. Verdicts are in `overnight/verdicts/`.
+- Lost in the stall: the round 5 round robin (Topiary / Physics Parliament / Hedgerow; 8 of 9 judges died) and the three
+  prototype builders (partial work is on disk). The scratchpad judging folders were wiped too.
+- **Next:** rerun the round 5 round robin, salvage the prototypes, rewrite MORNING.md, commit and push.
