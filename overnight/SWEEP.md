@@ -38,3 +38,17 @@ Your own snapshot becomes someone else's opponent within minutes. That gives sam
 3. **Switchyard, re-crafted** (Neon's concept; Arsh saw potential). Tap-placed track pieces, many valid solutions, and a wall of other players' solutions.
 
 Kill rule: if Arsh doesn't replay a toy at least three times unprompted, it's out. Neon red-teams each surviving toy.
+
+## What Reddit's most-played games add (Neon's survey: `research/09-reddit-top-games.md`; subscriber counts come from search-indexed pages because reddit.com blocks fetches, so treat them as approximate)
+- **Player creations become posts other players play:** 10 of the top 16. Honk passed 300k subscribers *after* adding a level builder ([dev blog](https://developers.reddit.com/docs/blog/honk), checked). Its developer also made chook, a past hackathon winner. Others: Pixelary, Sword & Supper, Pocket Grids, Bunny Trials.
+- **Progress that persists across posts:** Sword & Supper (a persistent character with XP and loot, missions posted by players), Farm Merge Valley, Honk and Meowi.
+- **No top game has live 1v1.** Only Sword & Supper and BattleBirds offer real build-synergy depth. That's the open space Thicket aims at.
+- **Previous-winners research vs this:** both point the same way (player content as posts). The winners research described what *judges* reward. This survey shows what *players* stay for: progress that persists, and creations that become posts.
+
+## Toy 1 — Thicket (`prototypes/thicket/`): built 2026-11-28
+- **Built:** a 6-round run with a shop (3 coins per critter, reroll for 1), 10 critters with interacting abilities, merges and levels, a deterministic battle with animation, sound and art, opponents who are named ghost redditors (preview their line before you fight), and today's standings.
+- **Balance (bots, `balance.js`):** each critter's win rate when present is 38–48%. Draws are 18–20%, which is too high; tune later.
+- **Not built yet:** the Reddit layer. Planned, from the survey:
+  1. your best garden becomes a **challenge post** others try to beat, with a counter for how many redditors it beat;
+  2. yesterday's champion becomes the subreddit's daily **boss**;
+  3. **persistent** critter levels and trophies, plus subreddit flair.
