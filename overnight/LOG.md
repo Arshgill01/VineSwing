@@ -126,3 +126,7 @@ Added a tiny WebAudio synth to `prototypes/one-hedge/game.js` (no audio files): 
 wall tap, rising apple notes, gate-open arpeggio, gate-shut buzz, escape fanfare, planting ticks (high = legal, low = illegal), plant pop,
 rooted / didn't-root jingles. 🔊 toggle in the header (or `m`), remembered per browser. Headless check: unchanged results; oscillators fire on every
 swipe and stop when muted; no page errors. Next step: none for the agent; Arsh's decisions in MORNING §6.
+
+## 2026-11-28 — dead ends + undo (Arsh got stuck in the top-left pocket)
+The prototype had no dead-end feedback; today's garden has 24/118 trapped states. Added solver-backed dead-end warning and Undo; headless check
+passes; recorded `prototypes/one-hedge/shots/playthrough.webm`. Dead ends occur on 29/102 simulated days (FINDINGS). Next step: none; MORNING §6.

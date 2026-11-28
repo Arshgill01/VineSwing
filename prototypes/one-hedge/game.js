@@ -41,7 +41,7 @@
   // ---------- state ----------
   let mode = 'race';
   const t0 = performance.now();
-  const race = { pos: g.start, mask: 0, swipes: 0, segs: [], anim: null, queue: -1, done: false, moves: [], bonked: new Map(), fx: [], shake: 0, gateRattle: 0, result: null };
+  const race = { pos: g.start, mask: 0, swipes: 0, segs: [], anim: null, queue: -1, done: false, moves: [], bonked: new Map(), fx: [], shake: 0, gateRattle: 0, result: null, hist: [], trapped: false };
   const plant = { ghost: -1, info: null, planted: null, replayT0: 0, tomorrow: null, nightDone: false };
   let toast = null;
 
@@ -186,6 +186,7 @@
       if (R.stop !== S.GATE) SFX.nudge();
       return;
     }
+    race.hist.push({ pos: race.pos, mask: race.mask, swipes: race.swipes, segs: race.segs.length, moves: race.moves.length, bonk: null });
     race.swipes++;
     race.anim = { from: race.pos, dir, len: R.len, t: 0, dur: 60 + R.len * 52, to: R.exit ? -1 : R.pos, stop: R.stop, exit: R.exit, mask: R.mask };
     race.moves.push({ dir, from: race.pos, to: R.exit ? -1 : R.pos, stop: R.stop });
@@ -223,13 +224,14 @@
       race.squash = { dir: a.dir, t: 0 };
       if (a.stop >= 0) {
         const h = g.hedges[g.cells[a.stop]];
-        h.bonks++;
+        h.bonks++; race.hist[race.hist.length - 1].bonk = h;
         race.bonked.set(h, (race.bonked.get(h) || 0) + 1);
         race.fx.push({ kind: 'bonk', cell: a.stop, dir: a.dir, t: 0, text: h.owner + "'s hedge", sub: 'bonk #' + h.bonks });
         race.shake = 4; buzz(18); SFX.bonk();
         leaves(a.stop, a.dir, AGE[age(h)].top);
       } else if (a.stop === S.GATE) { gateShut(); race.shake = 2; }
       else { race.shake = 1.5; buzz(6); SFX.edge(); }
+      checkTrap();
       if (race.queue >= 0) { const q = race.queue; race.queue = -1; swipe(q); }
     }
   }
@@ -275,15 +277,32 @@
       rooted: () => [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.3, 0.2, 'sine', 0.1 + i * 0.12)),
       lost: () => { tone(392, 330, 0.25, 0.2, 'triangle', 0.1); tone(330, 262, 0.35, 0.2, 'triangle', 0.35); },
       ui: () => tone(660, 660, 0.04, 0.08, 'sine'),
+      undo: () => tone(700, 420, 0.09, 0.15, 'sine'),
+      trapped: () => { tone(300, 290, 0.18, 0.2, 'triangle'); tone(240, 200, 0.35, 0.2, 'triangle', 0.18); },
     };
     const api = { unlock, get muted() { return muted; },
       toggle() { muted = !muted; try { localStorage.setItem('hr-muted', muted ? '1' : '0'); } catch (e) { } if (out) out.gain.value = muted ? 0 : 0.5; return muted; } };
     for (const k in play) api[k] = (...a) => { try { if (ok()) play[k](...a); } catch (e) { } };
     return api;
   })();
+  // dead-end detection: sol.dGoal < 0 means no sequence of swipes can ever escape from this state
+  function checkTrap() {
+    const was = race.trapped;
+    race.trapped = sol.dGoal[race.pos * 8 + race.mask] < 0;
+    if (race.trapped && !was) { SFX.trapped(); buzz([20, 60, 20]); }
+    if (race.trapped !== was) setFooter();
+  }
+  function undo() {
+    if (race.anim || race.done || !race.hist.length) return;
+    const h = race.hist.pop();
+    if (h.bonk) { h.bonk.bonks--; const n = race.bonked.get(h.bonk) - 1; if (n > 0) race.bonked.set(h.bonk, n); else race.bonked.delete(h.bonk); }
+    Object.assign(race, { pos: h.pos, mask: h.mask, swipes: h.swipes, queue: -1, squash: null });
+    race.segs.length = h.segs; race.moves.length = h.moves;
+    SFX.undo(); checkTrap(); hud(); setFooter();
+  }
   function restart() {
     for (const [h, n] of race.bonked) h.bonks -= n;
-    Object.assign(race, { pos: g.start, mask: 0, swipes: 0, segs: [], anim: null, queue: -1, done: false, moves: [], bonked: new Map(), fx: [], exitT: 0 });
+    Object.assign(race, { pos: g.start, mask: 0, swipes: 0, segs: [], anim: null, queue: -1, done: false, moves: [], bonked: new Map(), fx: [], exitT: 0, hist: [], trapped: false });
     hud(); setFooter();
   }
   function renderRace(now) {
@@ -473,9 +492,10 @@
   function setFooter() {
     const hint = $('hint'), btns = $('btns');
     if (mode === 'race') {
-      hint.innerHTML = toast ? toast.text : race.swipes ? `Fewest swipes wins. Par is ${sol.par}.` : 'Swipe: grab 3 apples, escape at the top.';
-      btns.innerHTML = '<button id="b-restart">Restart</button><button id="b-skip">Plant a sapling →</button>';
-      $('b-restart').onclick = restart; $('b-skip').onclick = enterPlant;
+      hint.innerHTML = race.trapped ? '<span class="bad">Dead end: no way out from here. Undo a swipe.</span>'
+        : toast ? toast.text : race.swipes ? `Fewest swipes wins. Par is ${sol.par}.` : 'Swipe: grab 3 apples, escape at the top.';
+      btns.innerHTML = `<button id="b-undo" class="${race.trapped ? 'go' : ''}" style="flex:.55" ${race.hist.length ? '' : 'disabled'}>↶ Undo</button><button id="b-restart" style="flex:.7">Restart</button><button id="b-skip">Plant a sapling →</button>`;
+      $('b-undo').onclick = undo; $('b-restart').onclick = restart; $('b-skip').onclick = enterPlant;
     } else if (plant.tomorrow) {
       const m = plant.tomorrow.mine;
       hint.innerHTML = m.fate === 'rooted' ? '<span class="good">Your sapling took root.</span>' : `<span class="bad">Your sapling did not root (${m.fate}).</span>`;
@@ -564,7 +584,7 @@
     SFX.unlock();
     if (e.key === 'm') { setMute(SFX.toggle()); return; }
     const k = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3 }[e.key];
-    if (mode === 'race') { if (k != null) { swipe(k); e.preventDefault(); } if (e.key === 'r') restart(); }
+    if (mode === 'race') { if (k != null) { swipe(k); e.preventDefault(); } if (e.key === 'r') restart(); if (e.key === 'z' || e.key === 'Backspace') undo(); }
     else if (mode === 'plant' && !plant.planted && !plant.tomorrow) {
       if (k != null) { let c = plant.ghost < 0 ? 6 * W + 4 : plant.ghost; const x = c % W + DX[k], y = ((c / W) | 0) + DY[k]; if (x >= 0 && x < W && y >= 0 && y < H) setGhost(y * W + x); e.preventDefault(); }
       if (e.key === 'Enter') doPlant();

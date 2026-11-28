@@ -120,3 +120,16 @@ Goal first (greedy).
   chokepoint, not a pattern.
 - **Ties are common (20–64%),** so "first planted wins" is a bad tie-break. Goal-first ordering resolves them meaningfully.
 - **The page now roots Goal-first.** In the headless run the night grew par 10 → 11 and the "tomorrow" view reads "goal 11 ✓ hit".
+
+## Dead ends (found by Arsh playing it, 2026-11-28)
+- Today's page garden (day 34, par 11) has **24 of its 118 reachable states as dead ends**: places where no sequence of swipes can ever
+  escape. The worst is the top-left pocket by the exit: you can reach it in 3 swipes with no apples, and once you're in it you can only
+  cycle between (0,1), (1,1), (1,0), (0,3) and (0,12). The real route *finishes* through that same pocket, which is why it is tempting.
+- The page gave no signal at all, so a player just looped forever. **Fixed:** when the solver says the state can't escape (`sol.dGoal < 0`),
+  the hint turns red ("Dead end: no way out from here. Undo a swipe."), Undo turns green, and a low two-note sound plays. **Undo**
+  (button, `z` or Backspace) takes back one swipe, including its swipe count and bonk.
+- Across simulated living gardens (6 seeds × 17 days, 10 planters/day): dead ends on **29 of 102 days**, ~10% of reachable states on average,
+  and reachable within 3 swipes on 17 days (`trapstat`, main thread, not committed as a script). So day 34 is a bad day but not a rare one.
+- Design call [judgment]: keep dead ends (they're part of the puzzle) but always warn and always allow Undo. Optionally make the nightly
+  rooting reject saplings that create a dead end within 3 swipes of the start.
+- Full playthrough recording (trap → warning → undo → par-11 solve → planting → next morning, goal hit): `shots/playthrough.webm`.
