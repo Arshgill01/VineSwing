@@ -58,10 +58,10 @@
     const side = s => (s === 'A' ? A : B), other = s => (s === 'A' ? 'B' : 'A');
     snap([], 'start');
     // queue of pending events processed after each damage step
-    function damage(s, u, amt, fx, src) {
+    function damage(s, u, amt, fx, src, why) {
       if (!u || u.hp <= 0 || amt <= 0) return;
-      u.hp -= amt; fx.push({ k: 'dmg', s, uid: u.uid, n: amt, src });
-      if (u.hp > 0 && UNITS[u.id].kind === 'hurt') { u.atk += 2 * u.lvl; fx.push({ k: 'buff', s, uid: u.uid, text: `+${2 * u.lvl} atk` }); }
+      u.hp -= amt; fx.push({ k: 'dmg', s, uid: u.uid, n: amt, src, why: why || 'hit' });
+      if (u.hp > 0 && UNITS[u.id].kind === 'hurt') { u.atk += 2 * u.lvl; fx.push({ k: 'buff', s, uid: u.uid, text: `+${2 * u.lvl} atk`, why: 'hurt' }); }
     }
     function cleanup(fx) {
       // remove fainted, fire faint abilities (front to back), repeat until stable
@@ -75,11 +75,11 @@
             if (u.hp > 0) continue;
             changed = true; t.splice(i, 1); fx.push({ k: 'faint', s, uid: u.uid, id: u.id });
             const kind = UNITS[u.id].kind, l = u.lvl;
-            if (kind === 'faint' && u.id === 'ant' && t.length) { const f = t[(r() * t.length) | 0]; f.atk += 2 * l; f.hp += l; fx.push({ k: 'buff', s, uid: f.uid, text: `+${2 * l}/+${l}`, from: u.uid }); }
-            if (kind === 'faint' && u.id === 'worm' && t.length < BOARD) { const w = make('wormlet', { atk: 2 * l, hp: 2 * l }); t.splice(i, 0, w); fx.push({ k: 'summon', s, uid: w.uid }); i++; }
+            if (kind === 'faint' && u.id === 'ant' && t.length) { const f = t[(r() * t.length) | 0]; f.atk += 2 * l; f.hp += l; fx.push({ k: 'buff', s, uid: f.uid, text: `+${2 * l}/+${l}`, from: u.uid, why: 'ant' }); }
+            if (kind === 'faint' && u.id === 'worm' && t.length < BOARD) { const w = make('wormlet', { atk: 2 * l, hp: 2 * l }); t.splice(i, 0, w); fx.push({ k: 'summon', s, uid: w.uid, at: u.uid }); i++; }
             // friend behind whose friend-ahead fainted (the unit now at index i was behind it)
             const behind = t[i];
-            if (behind && i === i && UNITS[behind.id].kind === 'allyFaint' && behind.hp > 0) { behind.atk += 2 * behind.lvl; behind.hp += 2 * behind.lvl; fx.push({ k: 'buff', s, uid: behind.uid, text: `+${2 * behind.lvl}/+${2 * behind.lvl}` }); }
+            if (behind && i === i && UNITS[behind.id].kind === 'allyFaint' && behind.hp > 0) { behind.atk += 2 * behind.lvl; behind.hp += 2 * behind.lvl; fx.push({ k: 'buff', s, uid: behind.uid, text: `+${2 * behind.lvl}/+${2 * behind.lvl}`, why: 'frog' }); }
             i--;
           }
         }
@@ -92,9 +92,9 @@
     for (const { s, u } of starters) {
       if (u.hp <= 0 || !side(s).includes(u)) continue;
       const fx = [{ k: 'ability', s, uid: u.uid, id: u.id }], foes = side(other(s)), l = u.lvl;
-      if (u.id === 'bee' && foes.length) { const t = foes[(r() * foes.length) | 0]; damage(other(s), t, 2 * l, fx, u.uid); }
-      if (u.id === 'mole' && foes.length) { damage(other(s), foes[foes.length - 1], 3 * l, fx, u.uid); }
-      if (u.id === 'owl') side(s).forEach(f => { if (f !== u) { f.atk += l; fx.push({ k: 'buff', s, uid: f.uid, text: `+${l} atk` }); } });
+      if (u.id === 'bee' && foes.length) { const t = foes[(r() * foes.length) | 0]; damage(other(s), t, 2 * l, fx, u.uid, 'sting'); }
+      if (u.id === 'mole' && foes.length) { damage(other(s), foes[foes.length - 1], 3 * l, fx, u.uid, 'dig'); }
+      if (u.id === 'owl') side(s).forEach(f => { if (f !== u) { f.atk += l; fx.push({ k: 'buff', s, uid: f.uid, text: `+${l} atk`, from: u.uid, why: 'owl' }); } });
       cleanup(fx); snap(fx, UNITS[u.id].name);
     }
     let turns = 0;
@@ -103,11 +103,11 @@
       const da = b.atk, db = a.atk;
       damage('A', a, da, fx, b.uid); damage('B', b, db, fx, a.uid);
       // spines hit back
-      if (UNITS[a.id].kind === 'spines') damage('B', b, 2 * a.lvl, fx, a.uid);
-      if (UNITS[b.id].kind === 'spines') damage('A', a, 2 * b.lvl, fx, b.uid);
+      if (UNITS[a.id].kind === 'spines') damage('B', b, 2 * a.lvl, fx, a.uid, 'spines');
+      if (UNITS[b.id].kind === 'spines') damage('A', a, 2 * b.lvl, fx, b.uid, 'spines');
       // knock-outs
-      if (b.hp <= 0 && a.hp > 0 && UNITS[a.id].kind === 'ko') { a.atk += 2 * a.lvl; a.hp += 2 * a.lvl; fx.push({ k: 'buff', s: 'A', uid: a.uid, text: `+${2 * a.lvl}/+${2 * a.lvl}` }); }
-      if (a.hp <= 0 && b.hp > 0 && UNITS[b.id].kind === 'ko') { b.atk += 2 * b.lvl; b.hp += 2 * b.lvl; fx.push({ k: 'buff', s: 'B', uid: b.uid, text: `+${2 * b.lvl}/+${2 * b.lvl}` }); }
+      if (b.hp <= 0 && a.hp > 0 && UNITS[a.id].kind === 'ko') { a.atk += 2 * a.lvl; a.hp += 2 * a.lvl; fx.push({ k: 'buff', s: 'A', uid: a.uid, text: `+${2 * a.lvl}/+${2 * a.lvl}`, why: 'ko' }); }
+      if (a.hp <= 0 && b.hp > 0 && UNITS[b.id].kind === 'ko') { b.atk += 2 * b.lvl; b.hp += 2 * b.lvl; fx.push({ k: 'buff', s: 'B', uid: b.uid, text: `+${2 * b.lvl}/+${2 * b.lvl}`, why: 'ko' }); }
       cleanup(fx); snap(fx);
     }
     const result = A.length && !B.length ? 1 : B.length && !A.length ? -1 : 0;
