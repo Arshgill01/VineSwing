@@ -52,3 +52,10 @@ Kill rule: if Arsh doesn't replay a toy at least three times unprompted, it's ou
   1. your best garden becomes a **challenge post** others try to beat, with a counter for how many redditors it beat;
   2. yesterday's champion becomes the subreddit's daily **boss**;
   3. **persistent** critter levels and trophies, plus subreddit flair.
+
+## Verdict on Thicket — 2026-11-28, Arsh: "awful… 0 playability, 0 wanting to come back"
+Killed. Lessons:
+1. **No agency in the fight.** In an auto-battler you *watch*. Clash Royale hooks through real-time decisions (where and when you drop a card), and Thicket removed exactly that.
+2. **Genre transplants invite "why not the original?"** Going full Clash Royale only sharpens that question.
+3. **Twice now I designed from structure** (what judges reward, what the data says) instead of from a moment of fun. Next round starts from the *verb*: a crafted ~20-second feel test, judged by Arsh before any meta or Reddit layer is built.
+Toy 2 (lane duel) is cancelled: it's a Clash clone, so it has the same problem.
