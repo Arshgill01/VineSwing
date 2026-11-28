@@ -1,5 +1,7 @@
 # MORNING — brief for Arsh
 
+> **Superseded 2026-11-28 by `overnight/REASSESSMENT.md`.** Correction: the 53–69% Goal hit rate below is mostly produced by the server's root order (57% even with zero cooperative planters), not by the community. Arsh's playtest and the new Discord posts also changed the recommendation.
+
 _Updated 2026-11-26 after round 10, the final gauntlet (m21) and the prototype rejudge (m22). The run stalled for ~16 h on a usage limit (16:45 UTC yesterday → 12:30
 today), so this is late. Evidence: `overnight/CHAMPION.md` (every match) and `overnight/verdicts/` (every judge, verbatim)._
 

@@ -130,3 +130,8 @@ swipe and stop when muted; no page errors. Next step: none for the agent; Arsh's
 ## 2026-11-28 — dead ends + undo (Arsh got stuck in the top-left pocket)
 The prototype had no dead-end feedback; today's garden has 24/118 trapped states. Added solver-backed dead-end warning and Undo; headless check
 passes; recorded `prototypes/one-hedge/shots/playthrough.webm`. Dead ends occur on 29/102 simulated days (FINDINGS). Next step: none; MORNING §6.
+
+## 2026-11-28 — reassessment after Arsh's playtest, Neon's audit and the Nov 28 Discord snapshot
+Checked Neon's claims (the inline-gesture ban, the server-made Goal, the 82/102 single-route days are all true; the conversion stat is misapplied; the decimal scores are false precision).
+Diffed Discord (81 new msgs: Lumen, Fetch!, Yestermate, ThreadShift; ban wave; winners Dec 18). Wrote `overnight/REASSESSMENT.md`;
+MORNING marked superseded. Next step: Arsh decides on the plan in REASSESSMENT §5 (concept sweep → toys → pick → build).
