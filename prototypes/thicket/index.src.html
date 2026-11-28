@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Thicket</title>
+<style>
+  :root { --cream:#f5edd9; --ink:#23402a; --soft:#5d7a55; --wood:#b4855a; --red:#d4412f; --chip:#fffaf0; --leaf:#3f8a42; --gold:#e0a425; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--cream); color:var(--ink);
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+  #app { height:100vh; height:100dvh; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); max-width:480px; margin:0 auto; }
+  header { padding:10px 16px 4px; }
+  .row { display:flex; align-items:center; gap:8px; }
+  #title { font-size:20px; font-weight:800; letter-spacing:.2px; }
+  #b-mute { flex:none; margin-left:auto; background:none; border:0; font-size:18px; padding:2px 4px; line-height:1; color:var(--ink); }
+  #hud { display:flex; gap:8px; margin-top:6px; }
+  .pill { background:var(--chip); border-radius:999px; padding:4px 10px; font-size:14px; font-weight:800; box-shadow:0 1px 0 #0001; white-space:nowrap; display:flex; align-items:center; gap:5px; }
+  .pill small { font-weight:600; color:var(--soft); font-size:12px; }
+  .coin { width:14px; height:14px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #ffe08a, var(--gold) 60%, #b97c12); box-shadow:inset 0 -1px 0 #0002; display:inline-block; }
+  .pip { width:9px; height:9px; border-radius:50%; background:#d9cfb6; display:inline-block; }
+  .pip.w { background:var(--leaf); } .pip.l { background:var(--red); } .pip.d { background:var(--chip); box-shadow:inset 0 0 0 2px #b9ab8a; }
+
+  main { flex:1; position:relative; min-height:0; }
+  #arena { position:absolute; inset:0 12px; }
+  .hedge { position:absolute; left:-12px; right:-12px; height:30px; display:flex; align-items:center; justify-content:center;
+    background:repeating-radial-gradient(circle at 10px 15px, #4f9a46 0 9px, #3f8a42 9px 10px, transparent 10px 20px), #3f8a42; background-size:20px 30px;
+    box-shadow:inset 0 -3px 0 #2f6e33, 0 2px 0 #0001; }
+  .hedge span { background:var(--cream); border-radius:999px; padding:3px 10px; font-size:12.5px; font-weight:800; color:var(--ink); box-shadow:0 1px 0 #0002; max-width:88%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .slot { position:absolute; left:0; right:0; border-radius:14px; border:2px dashed #cdbf9e; transition:border-color .15s, background .15s; }
+  .slot.ok { border-color:var(--leaf); background:#3f8a4214; }
+  .slot.merge { border-color:var(--gold); background:#e0a42522; }
+  .crit { position:absolute; left:0; right:0; border-radius:14px; background:var(--chip); box-shadow:0 2px 0 #0000001a, 0 3px 10px #0000000d;
+    display:flex; align-items:center; gap:8px; padding:0 8px 0 4px; transition: top .28s cubic-bezier(.3,1.3,.5,1), opacity .25s, transform .18s; }
+  .crit.foe { background:#fbf3e2; }
+  .crit.sel { box-shadow:0 0 0 3px var(--leaf), 0 3px 10px #0002; }
+  .crit .ic { width:40px; height:40px; flex:none; position:relative; }
+  .crit .ic svg { width:40px; height:40px; display:block; }
+  .crit .nm { flex:1; min-width:0; line-height:1.1; }
+  .crit .nm b { font-size:14px; display:block; }
+  .crit .nm i { font-style:normal; font-size:11px; color:var(--soft); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lv { position:absolute; bottom:-3px; left:50%; transform:translateX(-50%); display:flex; gap:2px; }
+  .lv u { width:6px; height:6px; border-radius:50%; background:#d9cfb6; box-shadow:0 0 0 1px var(--chip); }
+  .lv u.on { background:var(--gold); }
+  .st { display:flex; gap:5px; flex:none; }
+  .st b { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; font-weight:900; box-shadow:inset 0 -2px 0 #0002; }
+  .st .a { background:#e0862a; } .st .h { background:#d4412f; }
+  .crit.hit { animation:hit .25s; }
+  @keyframes hit { 0%,100%{ transform:translateX(0) } 25%{ transform:translateX(-5px) } 75%{ transform:translateX(5px) } }
+  .crit.glow { animation:glow .5s; }
+  @keyframes glow { 0%{ box-shadow:0 0 0 0 #e0a425aa } 50%{ box-shadow:0 0 0 7px #e0a42566 } 100%{ box-shadow:0 0 0 0 #e0a42500 } }
+  .crit.poof { opacity:0; transform:scale(.6) rotate(-6deg); }
+  .crit.pop { animation:pop .35s; }
+  @keyframes pop { 0%{ transform:scale(.6) } 70%{ transform:scale(1.06) } 100%{ transform:scale(1) } }
+  .float { position:absolute; font-weight:900; font-size:18px; pointer-events:none; animation:float .9s forwards; text-shadow:0 1px 0 #fff, 0 0 6px #fff; z-index:5; }
+  .float.dmg { color:#c2321f; } .float.buf { color:#2d7a32; font-size:15px; }
+  @keyframes float { 0%{ transform:translateY(0); opacity:0 } 15%{ opacity:1 } 100%{ transform:translateY(-28px); opacity:0 } }
+  .tag { position:absolute; right:6px; font-size:10.5px; font-weight:800; color:var(--soft); letter-spacing:.4px; text-transform:uppercase; }
+
+  footer { padding:4px 12px 12px; }
+  #hint { font-size:14px; font-weight:700; text-align:center; min-height:36px; line-height:1.25; display:flex; align-items:center; justify-content:center; padding:0 6px; }
+  #hint .bad { color:#a3392b; } #hint .good { color:#2d6b33; }
+  #shop { display:flex; gap:8px; justify-content:center; min-height:92px; }
+  .sc { width:78px; height:90px; border-radius:16px; background:var(--chip); box-shadow:0 2px 0 #0000001a; position:relative; display:flex; flex-direction:column; align-items:center; padding-top:6px; transition:transform .15s, box-shadow .15s, opacity .2s; }
+  .sc svg { width:44px; height:44px; }
+  .sc .nm2 { font-size:11.5px; font-weight:800; margin-top:1px; }
+  .sc .st { position:absolute; bottom:-8px; gap:3px; } .sc .st b { width:22px; height:22px; font-size:12px; }
+  .sc .cost { position:absolute; top:-6px; right:-6px; display:flex; align-items:center; gap:2px; background:var(--chip); border-radius:999px; padding:1px 6px 1px 3px; font-size:12px; font-weight:900; box-shadow:0 1px 0 #0002; }
+  .sc .tier { position:absolute; top:5px; left:7px; font-size:9.5px; font-weight:900; color:var(--soft); }
+  .sc.sel { transform:translateY(-6px); box-shadow:0 0 0 3px var(--leaf), 0 6px 14px #0002; }
+  .sc.gone { opacity:0; pointer-events:none; }
+  .sc.poor { opacity:.5; }
+  .btns { display:flex; gap:8px; margin-top:14px; }
+  button { flex:1; border:0; border-radius:14px; padding:13px 8px; font:inherit; font-size:15.5px; font-weight:800; background:#e6dcc3; color:var(--ink); display:flex; align-items:center; justify-content:center; gap:6px; }
+  button.go { background:var(--leaf); color:#fff; }
+  button:disabled { opacity:.4; }
+  #card { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#23402a66; padding:16px; z-index:20; }
+  #card.hidden { display:none; }
+  .card { background:var(--cream); border-radius:22px; padding:20px 18px 16px; width:100%; max-width:358px; box-shadow:0 10px 30px #0004; }
+  .card h2 { margin:0 0 4px; font-size:24px; }
+  .card .big { font-size:38px; font-weight:900; line-height:1.1; margin:6px 0 2px; }
+  .card .line { font-size:15px; margin:6px 0; }
+  .card .muted { color:var(--soft); font-size:13px; }
+  .card .btns { margin-top:14px; }
+  .lb { margin:10px 0 2px; font-size:14px; }
+  .lb div { display:flex; justify-content:space-between; padding:5px 8px; border-radius:10px; }
+  .lb div.me { background:#3f8a4222; font-weight:800; }
+  .lb div span:last-child { display:flex; gap:3px; align-items:center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="row"><div id="title">Thicket</div><button id="b-mute" aria-label="Sound on">🔊</button></div>
+    <div id="hud"></div>
+  </header>
+  <main><div id="arena"></div></main>
+  <footer>
+    <div id="hint"></div>
+    <div id="shop"></div>
+    <div class="btns" id="btns"></div>
+  </footer>
+  <div id="card" class="hidden"></div>
+</div>
+<!--SCRIPTS-->
+</body>
+</html>
