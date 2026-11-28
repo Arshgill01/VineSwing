@@ -44,7 +44,7 @@
 <body>
 <div id="app">
   <header>
-    <div class="row"><div id="title">Hedgerow</div><div id="sub"></div></div>
+    <div class="row"><div id="title">Hedgerow</div><div id="sub"></div><button id="b-mute" aria-label="Sound on" style="margin-left:auto;background:none;border:0;font-size:18px;padding:2px 4px;cursor:pointer;line-height:1">🔊</button></div>
     <div id="hud"></div>
     <div id="legend"><span><i style="background:#5dbb46"></i>grew overnight</span><span><i style="background:#2f7f36"></i>1 day</span><span><i style="background:#b9772b"></i>wilts tonight</span></div>
   </header>
@@ -786,15 +786,18 @@
     if (!R.moved) {
       if (R.stop === S.GATE) gateShut();
       race.nudge = { dir, t: 0 };
+      if (R.stop !== S.GATE) SFX.nudge();
       return;
     }
     race.swipes++;
     race.anim = { from: race.pos, dir, len: R.len, t: 0, dur: 60 + R.len * 52, to: R.exit ? -1 : R.pos, stop: R.stop, exit: R.exit, mask: R.mask };
     race.moves.push({ dir, from: race.pos, to: R.exit ? -1 : R.pos, stop: R.stop });
+    SFX.roll(race.anim.dur);
     hud(); if (!toast) $('hint').innerHTML = `Fewest swipes wins. Par is ${sol.par}.`;
   }
   function gateShut() {
     race.gateRattle = 400;
+    SFX.gateShut();
     const left = 3 - popcount(race.mask);
     showToast('The exit gate is shut: ' + left + (left === 1 ? ' apple' : ' apples') + ' to go');
   }
@@ -812,13 +815,13 @@
       const x = a.from % W + DX[a.dir] * i, y = ((a.from / W) | 0) + DY[a.dir] * i;
       if (x < 0 || x >= W || y < 0 || y >= H) break;
       const ai = sol.appleAt[y * W + x];
-      if (ai >= 0 && !(race.mask & (1 << ai))) { race.mask |= 1 << ai; race.fx.push({ kind: 'apple', cell: y * W + x, t: 0 }); buzz(8); hud(); if (race.mask === 7) showToast('All apples! The gate is open'); }
+      if (ai >= 0 && !(race.mask & (1 << ai))) { race.mask |= 1 << ai; race.fx.push({ kind: 'apple', cell: y * W + x, t: 0 }); buzz(8); SFX.apple(popcount(race.mask)); hud(); if (race.mask === 7) { SFX.gateOpen(); showToast('All apples! The gate is open'); } }
     }
     if (a.t >= 1) {
       const [hx, hy] = [cx(a.from) + DX[a.dir] * a.len * cs, cy(a.from) + DY[a.dir] * a.len * cs];
       race.segs.push([cx(a.from), cy(a.from), hx, hy]);
       race.anim = null;
-      if (a.exit) { race.done = true; race.exitT = 0; race.exitDir = a.dir; race.exitFrom = [hx, hy]; buzz(30); setTimeout(raceCard, 750); return; }
+      if (a.exit) { race.done = true; race.exitT = 0; race.exitDir = a.dir; race.exitFrom = [hx, hy]; buzz(30); SFX.escape(); setTimeout(raceCard, 750); return; }
       race.pos = a.to;
       race.squash = { dir: a.dir, t: 0 };
       if (a.stop >= 0) {
@@ -826,10 +829,10 @@
         h.bonks++;
         race.bonked.set(h, (race.bonked.get(h) || 0) + 1);
         race.fx.push({ kind: 'bonk', cell: a.stop, dir: a.dir, t: 0, text: h.owner + "'s hedge", sub: 'bonk #' + h.bonks });
-        race.shake = 4; buzz(18);
+        race.shake = 4; buzz(18); SFX.bonk();
         leaves(a.stop, a.dir, AGE[age(h)].top);
       } else if (a.stop === S.GATE) { gateShut(); race.shake = 2; }
-      else { race.shake = 1.5; buzz(6); }
+      else { race.shake = 1.5; buzz(6); SFX.edge(); }
       if (race.queue >= 0) { const q = race.queue; race.queue = -1; swipe(q); }
     }
   }
@@ -837,6 +840,50 @@
     for (let i = 0; i < 7; i++) race.fx.push({ kind: 'leaf', x: cx(c) - DX[dir] * cs * 0.45, y: cy(c) - DY[dir] * cs * 0.45, vx: (Math.random() - 0.5) * 0.12 - DX[dir] * 0.08, vy: (Math.random() - 0.5) * 0.12 - DY[dir] * 0.08 - 0.03, t: 0, col });
   }
   function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } }
+  // ---------- sound: tiny WebAudio synth, no files. Unlocked on the first touch/key (browser autoplay rule). ----------
+  const SFX = (() => {
+    let ac = null, out = null, noiseBuf = null, muted = false;
+    try { muted = localStorage.getItem('hr-muted') === '1'; } catch (e) { }
+    function unlock() {
+      if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ac = new AC(); out = ac.createGain(); out.gain.value = muted ? 0 : 0.5; out.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const ok = () => ac && !muted && ac.state === 'running';
+    function tone(f0, f1, dur, vol, type, delay) {
+      const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function noise(dur, vol, freq, q, delay, sweepTo) {
+      const t = ac.currentTime + (delay || 0), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur); f.Q.value = q || 1;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.03, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02);
+    }
+    const NOTES = [523.25, 659.25, 783.99, 1046.5]; // C E G C
+    const play = {
+      roll: ms => noise(Math.max(0.08, ms / 1000), 0.12, 500, 0.8, 0, 1400),        // grassy whoosh, as long as the roll
+      bonk: () => { tone(150, 55, 0.18, 0.7, 'sine'); noise(0.22, 0.25, 2600, 0.7, 0.01); }, // thud + leaf rustle
+      edge: () => tone(220, 160, 0.07, 0.25, 'triangle'),                           // soft stop against the garden wall
+      nudge: () => tone(120, 100, 0.05, 0.15, 'square'),
+      apple: n => { const f = NOTES[Math.min(n, 3) - 1] || NOTES[0]; tone(f, f, 0.16, 0.3, 'triangle'); tone(f * 2, f * 2, 0.1, 0.08, 'sine', 0.02); },
+      gateOpen: () => NOTES.forEach((f, i) => tone(f, f, 0.22, 0.22, 'triangle', 0.18 + i * 0.07)),
+      gateShut: () => { tone(110, 90, 0.12, 0.25, 'square'); tone(110, 90, 0.12, 0.2, 'square', 0.13); },
+      escape: () => [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, f, i === 4 ? 0.45 : 0.14, 0.25, 'triangle', i * 0.08)),
+      tick: good => tone(good ? 880 : 200, good ? 880 : 180, 0.03, good ? 0.06 : 0.08, good ? 'sine' : 'square'),
+      plant: () => { tone(300, 620, 0.12, 0.35, 'sine'); noise(0.3, 0.18, 1800, 0.6, 0.05); },
+      rooted: () => [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.3, 0.2, 'sine', 0.1 + i * 0.12)),
+      lost: () => { tone(392, 330, 0.25, 0.2, 'triangle', 0.1); tone(330, 262, 0.35, 0.2, 'triangle', 0.35); },
+      ui: () => tone(660, 660, 0.04, 0.08, 'sine'),
+    };
+    const api = { unlock, get muted() { return muted; },
+      toggle() { muted = !muted; try { localStorage.setItem('hr-muted', muted ? '1' : '0'); } catch (e) { } if (out) out.gain.value = muted ? 0 : 0.5; return muted; } };
+    for (const k in play) api[k] = (...a) => { try { if (ok()) play[k](...a); } catch (e) { } };
+    return api;
+  })();
   function restart() {
     for (const [h, n] of race.bonked) h.bonks -= n;
     Object.assign(race, { pos: g.start, mask: 0, swipes: 0, segs: [], anim: null, queue: -1, done: false, moves: [], bonked: new Map(), fx: [], exitT: 0 });
@@ -924,12 +971,13 @@
     else { info.k = 0; info.n = baseRuns.length; info.runs = baseRuns; info.paths = runPaths; }
     plant.info = info;
     plant.replayT0 = performance.now();
+    SFX.tick(info.ok);
     setFooter();
   }
   function doPlant() {
     if (!plant.info || !plant.info.ok) return;
     plant.planted = { cell: plant.ghost, owner: 'u/you', k: plant.info.k, n: plant.info.n, par: plant.info.par };
-    buzz(25);
+    buzz(25); SFX.plant();
     // rank against the other saplings planted today by the same forward forecast
     // ties go to whoever planted first, as in the nightly growth
     const scores = othersScore;
@@ -1003,6 +1051,7 @@
     saps.push(mine);
     const res = S.night(L, saps);
     plant.tomorrow = { g: L.g, day: L.day, res, mine };
+    if (mine.fate === 'rooted') SFX.rooted(); else SFX.lost();
     mode = 'plant'; $('card').classList.add('hidden');
     hud(); setFooter();
   }
@@ -1107,14 +1156,16 @@
   }
   const isUI = e => e.target.closest && (e.target.closest('button') || e.target.closest('#card'));
   let lastTouch = 0; // phones fire compatibility mouse events after a tap; ignore them
-  window.addEventListener('touchstart', e => { lastTouch = performance.now(); if (isUI(e)) return; const t = e.changedTouches[0]; startGesture(t.clientX, t.clientY, true); }, { passive: true });
+  window.addEventListener('touchstart', e => { SFX.unlock(); lastTouch = performance.now(); if (isUI(e)) return; const t = e.changedTouches[0]; startGesture(t.clientX, t.clientY, true); }, { passive: true });
   window.addEventListener('touchmove', e => { if (!isUI(e)) e.preventDefault(); const t = e.changedTouches[0]; moveGesture(t.clientX, t.clientY); }, { passive: false });
   window.addEventListener('touchend', e => { lastTouch = performance.now(); const t = e.changedTouches[0]; endGesture(t.clientX, t.clientY); }, { passive: true });
   let mouseDown = false;
-  window.addEventListener('mousedown', e => { if (isUI(e) || touch || performance.now() - lastTouch < 800) return; mouseDown = true; startGesture(e.clientX, e.clientY, false); });
+  window.addEventListener('mousedown', e => { SFX.unlock(); if (isUI(e) || touch || performance.now() - lastTouch < 800) return; mouseDown = true; startGesture(e.clientX, e.clientY, false); });
   window.addEventListener('mousemove', e => { if (mouseDown) moveGesture(e.clientX, e.clientY); });
   window.addEventListener('mouseup', e => { if (mouseDown) { mouseDown = false; endGesture(e.clientX, e.clientY); } });
   window.addEventListener('keydown', e => {
+    SFX.unlock();
+    if (e.key === 'm') { setMute(SFX.toggle()); return; }
     const k = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3 }[e.key];
     if (mode === 'race') { if (k != null) { swipe(k); e.preventDefault(); } if (e.key === 'r') restart(); }
     else if (mode === 'plant' && !plant.planted && !plant.tomorrow) {
@@ -1123,6 +1174,9 @@
     }
   });
   window.addEventListener('resize', resize);
+  const muteBtn = $('b-mute');
+  function setMute(m) { if (muteBtn) { muteBtn.textContent = m ? '🔇' : '🔊'; muteBtn.setAttribute('aria-label', m ? 'Sound off' : 'Sound on'); } }
+  if (muteBtn) { setMute(SFX.muted); muteBtn.onclick = () => { SFX.unlock(); setMute(SFX.toggle()); SFX.ui(); }; }
 
   // ---------- loop ----------
   let last = performance.now();

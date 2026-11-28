@@ -120,3 +120,9 @@ Times are UTC. The last entry always names the exact next step.
   (familiar verb, quiet demo sub, simulated vs human players) can only be retired by real people and Arsh's choices, not more rounds.
 - **STATUS: COMPLETE.** MORNING.md is final. Next step: none for the agent. Arsh's decisions are in MORNING §6. If the watchdog
   re-prompts, reply with a one-line no-op; don't start new rounds or subagents unless Arsh asks.
+
+## 2026-11-28 — sound pass on the prototype (Arsh asked "it doesnt have sounds?")
+Added a tiny WebAudio synth to `prototypes/one-hedge/game.js` (no audio files): roll whoosh sized to the roll, bonk thud + leaf rustle,
+wall tap, rising apple notes, gate-open arpeggio, gate-shut buzz, escape fanfare, planting ticks (high = legal, low = illegal), plant pop,
+rooted / didn't-root jingles. 🔊 toggle in the header (or `m`), remembered per browser. Headless check: unchanged results; oscillators fire on every
+swipe and stop when muted; no page errors. Next step: none for the agent; Arsh's decisions in MORNING §6.
