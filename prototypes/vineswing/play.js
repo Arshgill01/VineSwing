@@ -18,7 +18,7 @@
       <canvas id="cv"></canvas>
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
-        <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${opts.challenge ? `<div class="rule">⚔ ${esc(B.ruleText(opts.challenge.rule))} · beat ${opts.challenge.t.toFixed(2)}</div>` : ''}<div class="split" id="split"></div></div>
+        <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${opts.challenge ? `<div class="rule" id="rule">⚔ ${esc(B.ruleText(opts.challenge.rule))} · beat ${opts.challenge.t.toFixed(2)}</div>` : ''}<div class="split" id="split"></div></div>
         <button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>
       </div>
       <div class="run-hint" id="hint"></div>
@@ -31,6 +31,9 @@
     let GH = [];
     if (live) { try { const all = B.ghosts(c, opts.rival || (opts.challenge && opts.challenge.ghost)); GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3); } catch (e) { console.error(e); } }
     if (test && opts.prevPlan) { const g = V.runPlan(C, opts.prevPlan, { path: true }); GH = [{ label: 'your last clear', hat: B.S.me.hat, path: g.path, done: g.done, t: g.t, col: '#3f8a42', kind: 'pb' }]; }
+    // relay: which part kills the most people (shown on each part's marker)
+    let relayKill = null;
+    if (live && c.relay) { const fa = B.fallsAll(c), tot = fa.reduce((q, f) => q + f.n, 0) || 1, sg = c.relay.segs; relayKill = sg.map((g, i) => Math.round(100 * fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((q, f) => q + f.n, 0) / tot)); }
     const falls = live ? B.falls(c) : [], signs = live && B.signs ? B.signs(c).slice(0, 4) : (opts.signs || []);
     const ghostAt = (g, t) => { const L = g.path.length / 3, i = Math.min(L - 1, Math.floor(t * 30)); return { x: g.path[i * 3], y: g.path[i * 3 + 1], hk: g.path[i * 3 + 2], end: i >= L - 1 }; };
     // split reference: your best if you have one, otherwise whoever you're chasing, otherwise the builder
@@ -50,10 +53,11 @@
       } };
     }
 
-    let s = V.newState(), hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
+    let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
+    let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
     let snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     const myRun = live && B.S.runs[c.id];
-    function reset() { s = V.newState(); hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; setSplit(null); fade = 1; snapCam = true; }
+    function reset() { s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; setSplit(null); fade = 1; snapCam = true; }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
@@ -71,8 +75,10 @@
     let lastFlow = -1;
     function setSplit(d) { if (d == null) { splitEl.className = 'split'; return; } splitEl.textContent = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2); splitEl.className = 'split on ' + (d < 0 ? 'ahead' : 'behind'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', 1500); }
     function hint(text) { if (hintEl.dataset.t === (text || '')) return; hintEl.dataset.t = text || ''; hintEl.innerHTML = text || ''; hintEl.classList.toggle('on', !!text); }
+    const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
       clk.textContent = s.t.toFixed(2);
+      if (ruleEl && s.started) { const L = B.ruleLive(opts.challenge.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns }), txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${opts.challenge.t.toFixed(2)}`; if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; } }
       if (s.flow !== lastFlow) { lastFlow = s.flow; flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
       if (!s.started && !finished && deadT === 0) {
         if (tut) hint('<b>Hold</b> anywhere to grab the vine');
@@ -94,7 +100,7 @@
       if (!check.done || Math.abs(check.t - s.t) > 1e-6) console.warn('replay mismatch', check.t, s.t);
       const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, tries: attemptsSinceSubmit, perfects: s.perfects, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns } };
       startSwarm(log.slice());
-      setTimeout(() => { slow = 1; (test ? testCard : tut ? tutCard : playCard)(res); }, 700);
+      setTimeout(() => { slow = 1; (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); }, 700);
     }
 
     // ---------- the swarm: every attempt you made, replayed at once (Super Meat Boy style) ----------
@@ -106,7 +112,7 @@
       const t = Math.max(0, (now - swarm.t0) / 1000);
       for (const r of swarm.runs) {
         const L = r.path.length / 3, i = Math.max(0, Math.min(L - 1, Math.floor(t * 30))), x = r.path[i * 3], y = r.path[i * 3 + 1], end = i >= L - 1;
-        if (end) { if (t * 30 - L < 12) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#d4412f'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), 6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } continue; }
+        if (end) { if (!r.done) { const a = Math.min(1, (t * 30 - L) / 6); ctx.globalAlpha = 0.75 * a; ctx.strokeStyle = '#c8452f'; ctx.lineWidth = 3; const X = v.X(x), Y = v.Y(y), q = 7; ctx.beginPath(); ctx.moveTo(X - q, Y - q); ctx.lineTo(X + q, Y + q); ctx.moveTo(X + q, Y - q); ctx.lineTo(X - q, Y + q); ctx.stroke(); ctx.globalAlpha = 1; } continue; }
         const hk = r.path[i * 3 + 2]; if (hk >= 0 && C.hooks[hk]) { const [px, py] = V.hookPos(C.hooks[hk], t); R.vine(ctx, v, px, py, x, y, 0.3, '#ffffff'); }
         R.hedgehog(ctx, v, x, y, x / V.R, 0.85, 0.45, { tint: th.night ? '#cbb7a0' : null });
       }
@@ -129,7 +135,7 @@
       const next = B.list('hot').find(x => x.id !== c.id && !(B.S.runs[x.id] && B.S.runs[x.id].best));
       const headline = out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       let chal = null;
-      if (opts.challenge) { const ch = opts.challenge, okRule = B.ruleOk(ch.rule, res.stats), fast = res.t < ch.t; chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(ch.by)}. Your reply is in the thread.` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - ch.t).toFixed(2)}s short of u/${esc(ch.by)}` }; if (chal.won) { B.answerChallenge(c, ch, res.t); SFX.gold(); } }
+      if (opts.challenge) { const ch = opts.challenge, okRule = B.ruleOk(ch.rule, res.stats), fast = Math.round(res.t * 100) < Math.round(ch.t * 100); chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(ch.by)}. Your reply is in the thread.` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - ch.t).toFixed(2)}s short of u/${esc(ch.by)}` }; if (chal.won) { B.answerChallenge(c, ch, res.t); SFX.gold(); } }
       const chase = ahead ? `<b>${(r.best - ahead.t) < 0.01 ? 'a hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind u/${esc(ahead.n)}` : `Fastest on this course`;
       const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)} · ` : ''}#${bd.mine.rank} of ${num(st.finishes)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
@@ -143,7 +149,11 @@
       if (next) $('#nx', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(next, { mode: 'play' }), 200); };
       $('#lb', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => A.openCourse(c, { focus: 'board' }), 200); };
       $('#sg', d).onclick = () => { SFX.tap(); A.signSheet && A.signSheet(c, lastFallX || bestSignX()); };
-      $('#ch', d).onclick = () => { SFX.tap(); const o = B.postChallenge(c, res.stats, res.t); A.toast(`⚔ Posted to the comments: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; };
+      $('#ch', d).onclick = () => { SFX.tap(); const rs = B.rulesFor(c, res.stats).slice(0, 3);
+        const md = h(`<div class="modal"><div class="sheet"><h2>⚔ Challenge the thread</h2><div class="muted mt2">Posts your verified ${res.t.toFixed(2)}s run as a comment, with a rule. Anyone who beats the time and keeps the rule takes the crown.</div>
+          <div class="chips">${rs.map((r0, i) => `<button data-r="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div><div class="row mt"><button class="btn alt" id="cn">Cancel</button></div></div></div>`);
+        el.appendChild(md); $('#cn', md).onclick = () => md.remove();
+        md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r]); md.remove(); SFX.place(); A.toast(`⚔ Posted: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; }); };
       $('#cp', d).onclick = () => {
         const txt = `Vineswing · ${c.title}\n${fmt(r.best)} · ${MEDAL_NAME[r.medal]} · ${'🌰'.repeat(r.acorns)}${'▫️'.repeat(Math.max(0, C.acorns.length - r.acorns))}\n#${bd.mine.rank} of ${num(st.finishes)} · ${r.tries} tries${B.S.me.streak ? ' · 🔥' + B.S.me.streak : ''}`;
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
@@ -163,6 +173,14 @@
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       $('#ed', d).onclick = () => { SFX.tap(); A.pop(); };
       $('#tpost', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => opts.onPost && opts.onPost(), 200); };
+    }
+    function practiceCard(res) {
+      SFX.finish();
+      const d = shade(`<div class="fin-head">${medal(1, true)}<div><div class="fin-k">Practice clear</div><div class="fin-sub">From the middle of the course</div></div></div>
+        <div class="fin-chase">To post it, clear it from the stump.</div>
+        <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Again</button><button class="btn alt" id="ed">${I('edit')} Back to editing</button></div>`);
+      $('#ag', d).onclick = () => { SFX.tap(); again(d); };
+      $('#ed', d).onclick = () => { SFX.tap(); A.pop(); };
     }
     function tutCard(res) {
       SFX.gold();
@@ -249,17 +267,19 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save(); if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, crossed: s.done, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, signs, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, crossed: s.done, relayKill, me: B.S.me.name, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, signs, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
       // speed lines: short streaks around you, only when you're really moving
       if (spd > 1150 && s.started && !s.dead && !sw) { const a = Math.min(0.35, (spd - 1150) / 1000), ux = s.vx / spd, uy = s.vy / spd, cx = v.X(s.x), cy = v.Y(s.y); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; for (let i = 0; i < 6; i++) { const f = Math.floor(now / 70), ox = (R.hsh(i + f) - 0.5) * 220, oy = (R.hsh(i * 7 + f) - 0.5) * 160, L = 18 + 26 * R.hsh(i + 3); ctx.globalAlpha = a * (0.5 + 0.5 * R.hsh(i + 5)); ctx.beginPath(); ctx.moveTo(cx + ox, cy + oy); ctx.lineTo(cx + ox - ux * L, cy + oy - uy * L); ctx.stroke(); } ctx.globalAlpha = 1; }
       // ghosts, in sync with your clock
       const gt = s.started ? s.t : 0;
+      const tagged = [];
       for (const g of GH) {
         const q = ghostAt(g, gt); if (q.end) continue;
         const near = Math.abs(q.x - s.x) < 420, al = s.started ? 0.42 : 0.3;
         if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], gt); R.vine(ctx, v, px, py, q.x, q.y, al * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
         R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.9, al, { hat: g.hat, tint: th.night ? '#cbb7a0' : null });
-        if (near && s.started && Math.abs(q.x - s.x) > 30) R.tag(ctx, g.label.split(' · ')[0], v.X(q.x), v.Y(q.y) - 34 * Math.max(0.62, k), g.col, 0.75);
+        const ty = v.Y(q.y) - 34 * Math.max(0.62, k), tx = v.X(q.x);
+        if (near && s.started && Math.abs(q.x - s.x) > 30 && tagged.every(o => Math.abs(o.x - tx) > 110 || Math.abs(o.y - ty) > 22)) { R.tag(ctx, g.label.split(' · ')[0], tx, ty, g.col, 0.75); tagged.push({ x: tx, y: ty }); }
       }
       // trail ribbon (gold when you're in flow)
       if (trail.length > 2) {

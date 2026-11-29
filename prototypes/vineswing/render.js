@@ -173,8 +173,8 @@
     const k = Math.max(0.6, v.k), y0 = v.Y(V.FLOOR) + 4, y1 = v.Y(470);
     ctx.strokeStyle = mine ? '#2f7fa6' : th.night ? '#e9d2a4aa' : '#7a5230aa'; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, v.Y(V.CEIL + 60)); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = `800 11px ${FONT}`; const w = ctx.measureText(label).width + 16;
-    ctx.fillStyle = mine ? '#2f7fa6' : '#7a5230'; rr(ctx, sx, y1 - 11, w, 22, 6); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, sx + 8, y1 + 4); void k;
+    const lx = sx + w > v.W - 8 ? sx - w : sx; ctx.fillStyle = mine ? '#2f7fa6' : '#7a5230'; rr(ctx, lx, y1 - 11, w, 22, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, lx + 8, y1 + 4); void k;
   }
   // full course; o = {t (ms), simT (s), target, hook, hookFlash, squash, acornsGot, leavesUsed, snapped, falls, signs, shakeHook}
   function world(ctx, v, c, cc, o) {
@@ -184,7 +184,7 @@
     cc.pillars.forEach(p => pillar(ctx, v, p, th)); cc.hangs.forEach(p => hang(ctx, v, p, th));
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
     if (o.signs) for (const s of o.signs) sign(ctx, v, s.x, s.text, s.votes, th, s.alpha);
-    if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) relayMark(ctx, v, sg.x0, `part ${i + 1} · u/${sg.by}`, th, sg.by === (o.me || '')); });
+    if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) relayMark(ctx, v, sg.x0, `part ${i + 1} · u/${sg.by}${o.relayKill && o.relayKill[i] != null ? ` · ☠ ${o.relayKill[i]}%` : ''}`, th, sg.by === (o.me || '')); });
     if (o.lock) { ctx.fillStyle = th.night ? '#00000055' : '#ffffff55'; ctx.fillRect(0, 0, Math.max(0, v.X(o.lock)), v.H); }
     // fall marks: where everyone else fell (the crowd's scars)
     if (o.falls) for (const f of o.falls) { const x = v.X(f.x); if (x < -30 || x > v.W + 30) continue; const n = f.n, r = Math.min(9, 2.5 + Math.sqrt(n)) * Math.max(0.6, k); ctx.globalAlpha = 0.45; ctx.strokeStyle = th.night ? '#e9b8b0' : '#5b2a1e'; ctx.lineWidth = 2 * Math.max(0.6, k); const yy = v.Y(V.FLOOR) - 30 * k; ctx.beginPath(); ctx.moveTo(x - r, yy - r); ctx.lineTo(x + r, yy + r); ctx.moveTo(x + r, yy - r); ctx.lineTo(x - r, yy + r); ctx.stroke(); ctx.globalAlpha = 1; }

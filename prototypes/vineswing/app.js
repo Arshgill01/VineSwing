@@ -288,7 +288,7 @@
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
       $('#b-day', el).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
-      $('#b-reset', el).onclick = () => { if (confirm('Reset all progress, drafts and posts?')) { B.reset(); popAll(); tab = 'today'; refresh(); } };
+      $('#b-reset', el).onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to wipe everything'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Reset'; } }, 3000); return; } B.reset(); popAll(); tab = 'today'; refresh(); };
     }
     push(el); render();
   }

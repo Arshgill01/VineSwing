@@ -30,10 +30,10 @@
     let lastRoute = null, piece = 'peg', zoom = 0.8, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, myFalls = [], flash = null, coachOn = !B.S.seenCoach;
     const undo = [];
     const el = h(`<div>
-      <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}"><button class="ib" id="un" aria-label="Undo">${I('undo')}</button><button class="ib" id="zm" aria-label="Zoom">${I('zout')}</button><button class="btn sm" id="test">${I('play')} Test</button></div>
+      <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}"><button class="ib" id="un" aria-label="Undo">${I('undo')}</button><button class="ib" id="zm" aria-label="Zoom">${I('zout')}</button><button class="ib" id="here" aria-label="Test from here" title="Test from here">${I('target')}</button><button class="btn sm" id="test">${I('play')} Test</button></div>
       <div class="ed-status" id="st"></div>
       <div class="field" id="fld" style="margin-bottom:8px"><canvas id="cv"></canvas><div class="bubble" id="bub" hidden></div>
-        ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> to move · drag empty space to scroll. Vines wrap around <b>knots</b> and bramble corners.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
+        ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> to move · drag empty space to scroll. Vines wrap around <b>knots</b> and whip you.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
       <div class="pal" id="pal">${V.PIECES.map(p => { const ok = unlocked.includes(p.t); return `<button data-p="${p.t}" class="${ok ? '' : 'lock'}"><canvas width="80" height="80"></canvas>${p.name}${ok ? '' : `<span class="lk">Lv ${p.lvl}</span>`}</button>`; }).join('')}</div></div>`);
     A.push(el, () => { alive = false; d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh(); });
     const cv = $('#cv', el), ctx = cv.getContext('2d'), fld = $('#fld', el), bub = $('#bub', el);
@@ -65,6 +65,7 @@
     $('#tt', el).addEventListener('input', () => { d.title = $('#tt', el).value; B.saveDraft(d); });
     $('#tt', el).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
     $('#test', el).onclick = () => { SFX.tap(); runTest(); };
+    $('#here', el).onclick = () => { SFX.tap(); runTest(true); };
 
     function resize() { const r = fld.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(fld);
@@ -83,8 +84,8 @@
       if (!drag.moved && dx * dx + dy * dy > 64) { drag.moved = true; if (drag.it) { snapshot(); drag.snap = true; sel = drag.it === 'finish' ? null : drag.it; } }
       if (!drag.moved) return;
       drag.last = p;
-      if (drag.it === 'finish') { const maxX = d.items.reduce((a, i) => Math.max(a, i.x + (i.t === 'pillar' || i.t === 'hang' ? V.PW : 0)), 600); d.len = clamp(snap(p.x - drag.off.x), Math.max(V.MINLEN, maxX + 120, d.lock ? d.lock + 500 : 0), d.lock ? Math.min(V.MAXLEN, d.lock + 1100) : V.MAXLEN); C = V.compile(d); }
-      else if (drag.it) { const L = limits(drag.it.t, d.len); drag.it.x = clamp(snap(p.x - drag.off.x), L.x0, L.x1); if (drag.it.t !== 'mush') drag.it.y = clamp(snap(p.y - drag.off.y), L.y0, L.y1); C = V.compile(d); }
+      if (drag.it === 'finish') { const maxX = d.items.reduce((a, i) => Math.max(a, i.x + (i.t === 'pillar' || i.t === 'hang' ? V.PW : 0)), 600); d.len = clamp(snap(p.x - drag.off.x), Math.max(V.MINLEN, maxX + 120, d.lock ? d.lock + 500 : 0), d.lock ? Math.min(V.RELAY_MAXLEN, d.lock + 1100) : V.MAXLEN); C = V.compile(d); }
+      else if (drag.it) { const L = limits(drag.it.t, d.len); drag.it.x = clamp(snap(p.x - drag.off.x), d.lock ? Math.max(L.x0, d.lock + 30) : L.x0, L.x1); if (drag.it.t !== 'mush') drag.it.y = clamp(snap(p.y - drag.off.y), L.y0, L.y1); C = V.compile(d); }
       else camX = clamp(drag.cam0 - dx / v.k, -40, d.len + 200 - v.VW);
     });
     const end = e => {
@@ -99,7 +100,7 @@
 
     function place(p) {
       if (sel) { sel = null; return; }
-      if (d.items.length >= V.MAXITEMS) { A.toast(`That's the limit (${V.MAXITEMS} pieces)`); return; }
+      const MAXI = d.lock ? V.RELAY_MAXITEMS : V.MAXITEMS; if (d.items.length >= MAXI) { A.toast(`That's the limit (${MAXI} pieces)`); return; }
       const L = limits(piece, d.len);
       if (p.x > d.len - 20) { A.toast(`${I('flag')} Drag the finish gate to make the course longer`, '', 2000); return; }
       if (d.lock && p.x < d.lock + 30) { A.toast('That part is already built. Add yours after the line', '', 2000); return; }
@@ -130,11 +131,16 @@
     }
 
     // ---------- test & post ----------
-    function runTest() {
+    function runTest(here) {
       if (!C.hooks.length) { A.toast('Place at least one peg first'); return; }
       d.title = $('#tt', el).value.trim(); B.saveDraft(d);
       const par = d.relayOf ? B.byId(d.relayOf) : null;
       const course = { id: 'draft', title: d.title || 'Untitled', by: B.S.me.name, len: d.len, items: d.items, sky: d.sky, relay: par ? { part: par.relay.part + 1, segs: par.relay.segs.concat([{ by: B.S.me.name, x0: d.lock }]) } : undefined };
+      if (here) { // practice from the left edge of the view: start just under the nearest pod there
+        const x0 = Math.max(V.START.x, camX + 80), pod = C.hooks.filter(h => h.x >= x0 - 60).sort((a, b) => a.x - b.x)[0];
+        if (!pod) { A.toast('No pod to start from here'); return; }
+        root.VP.open(course, { mode: 'test', practice: { x: pod.x - 150, y: Math.min(560, pod.y + 200) }, onClose: () => status() }); return;
+      }
       root.VP.open(course, { mode: 'test', prevPlan: d.cleared && d.cleared.plan, prevT: d.cleared && d.cleared.t,
         onFall: (x, rt) => { myFalls.push(x); if (myFalls.length > 40) myFalls.shift(); lastRoute = { pts: rt, ok: false }; },
         onClear: (res, any, rt) => { lastRoute = { pts: rt, ok: true }; if (res) { d.cleared = { t: res.t, plan: res.plan, log: res.log, mask: res.acornMask, tries: res.tries }; B.saveDraft(d); } status(); },
@@ -164,7 +170,7 @@
         const title = pt.value.trim() || 'Untitled'; d.title = title;
         const { c, out } = B.publish(d, title); SFX.gold();
         md.remove(); A.popAll(); A.openCourse(c);
-        A.toast(`${I('sparkle')} Posted! Redditors are on their way…`, 'lv', 3000); A.xpToasts(out);
+        A.toast(`${I('sparkle')} Posted · +50 XP. Redditors are on their way…`, 'lv', 3000); if (out.levelUp) setTimeout(() => A.xpToasts({ xp: [], levelUp: out.levelUp }), 3200);
       };
     }
 

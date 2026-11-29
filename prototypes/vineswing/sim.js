@@ -14,7 +14,7 @@
   const WHIP = 0.45, WHIPMAX = 1.32, CURL_DELAY = 0.16, CURLG = 1.65, KNOT = 12, ACORN_SURGE = 1.12;
   const PW = 70, BALL = 26, LEAF = 40, ACORN = 24, MUSH = 55;
   const START = { x: 110, y: 455 };
-  const MINLEN = 1400, MAXLEN = 6400, MAXITEMS = 90;
+  const MINLEN = 1400, MAXLEN = 6400, MAXITEMS = 90, RELAY_MAXLEN = 9800, RELAY_MAXITEMS = 140;
   // piece catalogue: what the builder offers. lvl = player level that unlocks it.
   const PIECES = [
     { t: 'peg', name: 'Peg', lvl: 1, tip: 'Hold to hook on' },
@@ -295,7 +295,7 @@
   }
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
-  const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, PIECES, HATS, BOBP,
+  const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
     rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);

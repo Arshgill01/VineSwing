@@ -29,7 +29,7 @@ const HAND = [
     { t: 'acorn', x: 880, y: 330 }, { t: 'acorn', x: 2120, y: -40 }, { t: 'acorn', x: 3020, y: 250 }] },
   { title: 'Gust Bust', by: 'juniper_finch19', sky: 'day', len: 4400, items: [
     ...P([[290, 250], [560, 220], [1150, 200], [1520, 240], [1800, 220], [2560, 230], [2840, 260], [3400, 240], [3680, 220], [3960, 250]]),
-    { t: 'leaf', x: 760, y: 300 }, { t: 'pillar', x: 1080, y: 600 }, { t: 'ball', x: 1660, y: 470 }, { t: 'leaf', x: 2000, y: 280 }, { t: 'hang', x: 2300, y: 140 },
+    { t: 'leaf', x: 760, y: 300 }, { t: 'pillar', x: 1080, y: 650 }, { t: 'ball', x: 1660, y: 560 }, { t: 'leaf', x: 2000, y: 280 }, { t: 'hang', x: 2300, y: 140 },
     { t: 'pillar', x: 2450, y: 560 }, { t: 'bob', x: 3120, y: 230, a: 70 }, { t: 'ball', x: 3540, y: 440 }, { t: 'pillar', x: 4120, y: 580 },
     { t: 'acorn', x: 1000, y: 330 }, { t: 'acorn', x: 2300, y: 330 }, { t: 'acorn', x: 3540, y: 260 }] },
   { title: 'Whip It', by: 'bracken_vole27', sky: 'night', len: 3600, items: [
@@ -141,17 +141,21 @@ for (const day of DAYS) {
 // every part is its own post (the whole vine so far + one new segment), like a reply chain
 {
   const authors = ['willow_wren40', 'moss_vole12', 'tansy_otter71', 'sedge_robin33', 'hazel_toad85', 'quince_moth27'];
+  // each redditor's part has a personality: warm-up, curl, whip, low ceiling, twigs, canopy climb (x relative to the part's start)
+  const PARTS = [
+    { w: 1300, items: [['peg', 0, 250], ['peg', 270, 220], ['peg', 540, 240], ['peg', 810, 200], ['peg', 1080, 230]] },
+    { w: 820, items: [['mush', 260], ['peg', 560, 70], ['peg', 800, 200], ['acorn', 260, 380]] },
+    { w: 780, items: [['peg', 250, 190], ['knot', 268, 350], ['peg', 640, 180], ['pillar', 450, 560]] },
+    { w: 800, items: [['hang', 120, 130], ['peg', 280, 290], ['hang', 430, 150], ['peg', 580, 300], ['pillar', 500, 610], ['peg', 790, 240]] },
+    { w: 820, items: [['twig', 250, 220], ['twig', 510, 200], ['peg', 780, 220], ['acorn', 640, 60]] },
+    { w: 860, items: [['peg', 240, 120], ['peg', 480, 20], ['peg', 720, -70], ['hang', 560, -300], ['peg', 860, 60], ['pillar', 360, 420]] },
+  ];
   let items = [], x = 290, parent = null, segs = [];
-  const seg = (x0, w) => { const g = gen(0.35 + R() * 0.4), out = []; const sh = x0 - 290; for (const it of g.items) { const nx = it.x + sh; if (nx >= x0 + (x0 === 290 ? -10 : 60) && nx < x0 + w) out.push({ ...it, x: Math.round(nx) }); } return out; };
   for (let k = 0; k < authors.length; k++) {
-    const x0 = k === 0 ? 290 : x, w = k === 0 ? 1300 : ri(700, 860);
-    let made = null;
-    for (let tries = 0; tries < 12 && !made; tries++) {
-      const add2 = seg(x0, w); if (!add2.some(i => i.t === 'peg' || i.t === 'twig' || i.t === 'bob')) continue;
-      const c = { title: 'Pass the Vine', len: x0 + w + 120, sky: 'dusk', items: items.concat(add2), relay: { parent, part: k + 1, segs: segs.concat([{ by: authors[k], x0 }]) } };
-      const cc = V.compile(c); if (!V.plan(cc, STYLES[1])) continue; made = c;
-    }
-    if (!made) { console.log('relay part failed', k + 1); break; }
+    const x0 = k === 0 ? 290 : x, P0 = PARTS[k];
+    const add2 = P0.items.map(([t, dx, y]) => t === 'mush' ? { t, x: x0 + dx } : { t, x: x0 + dx, y });
+    const made = { title: 'Pass the Vine', len: x0 + P0.w + 120, sky: 'dusk', items: items.concat(add2), relay: { parent, part: k + 1, segs: segs.concat([{ by: authors[k], x0 }]) } };
+    if (!V.plan(V.compile(made), STYLES[1]) && !V.plan(V.compile(made), STYLES[2])) { console.log('relay part unsolvable', k + 1); break; }
     if (!add(made, k < 3 ? 33 : 34, authors[k])) { console.log('relay add failed', k + 1); break; }
     made.age = 22 - k * 3.2; items = made.items.filter(i => i.t !== 'acorn'); x = made.len - 120; parent = made.id; segs = made.relay.segs; process.stdout.write('R');
   }

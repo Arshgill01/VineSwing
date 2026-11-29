@@ -113,7 +113,7 @@
   }
   // Pass the Vine: extend a relay part with your own segment (the vine so far is locked)
   function extendRelay(c) {
-    const lock = c.len - 120;
+    const lock = c.len - 120; if (lock + 500 > V.RELAY_MAXLEN) return null;
     const d = { id: 'd' + (S.did++), title: c.title, len: lock + 760, sky: c.sky, items: c.items.filter(i => i.t !== 'acorn').map(i => ({ ...i })), relayOf: c.id, lock, cleared: null, edited: Date.now() };
     S.drafts.unshift(d); save(); return d;
   }
@@ -174,6 +174,7 @@
     // somebody picks up your relay parts overnight and adds the next segment
     for (const c of S.mine.slice()) if (c.relay && !relayKids(c).length) {
       const r2 = V.rng(c.posted % 100000 + S.day), x0 = c.len - 120, items = c.items.filter(i => i.t !== 'acorn').map(i => ({ ...i }));
+      if (x0 + 1100 > V.RELAY_MAXLEN) continue;
       let x = x0, y = 220; for (let i = 0; i < 3; i++) { x += 250 + ((r2() * 40) | 0); y = Math.max(-60, Math.min(300, y + ((r2() * 140) | 0) - 70)); items.push({ t: 'peg', x, y }); if (i === 1 && r2() < 0.6) items.push({ t: 'knot', x: x + 110, y: y + 115 }); }
       const nc = { id: 'x' + (S.uid++), title: c.title, by: V.name(r2), day: S.day + 1, age: 20, len: x + 260, sky: c.sky, items, posted: Date.now(), likeP: 0.8, pop: 1, relay: { parent: c.id, part: c.relay.part + 1, segs: c.relay.segs.concat([{ by: '', x0 }]) } };
       nc.relay.segs[nc.relay.segs.length - 1].by = nc.by;
@@ -225,6 +226,7 @@
     crowdCache.set(key, out); return out;
   }
   // where people fell, bucketed
+  function fallsAll(c) { const b = new Map((c.com.falls || []).map(([x, n]) => [x, n])); for (const p of S.extraSims[c.id] || []) for (const x of p.f || []) { const k = Math.round(x / 50) * 50; b.set(k, (b.get(k) || 0) + 1); } return [...b.entries()].map(([x, n]) => ({ x, n })); }
   function falls(c) {
     const b = new Map((c.com.falls || []).map(([x, n]) => [x, n]));
     for (const p of S.extraSims[c.id] || []) for (const x of p.f || []) { const k = Math.round(x / 50) * 50; b.set(k, (b.get(k) || 0) + 1); }
@@ -279,7 +281,26 @@
   };
   function ruleText(rule) { return RULES[rule.k].name(rule.n); }
   function ruleOk(rule, st) { return RULES[rule.k].ok(st, rule.n); }
+  // live status during a run: { text, state: 'ok' | 'going' | 'broken' }
+  function ruleLive(rule, st) {
+    const k = rule.k, n = rule.n;
+    if (k === 'nomush') return st.bounces ? { text: 'touched a mushroom', state: 'broken' } : { text: 'no mushrooms', state: 'going' };
+    if (k === 'hooks') return { text: `${st.hooks}/${n} grabs`, state: st.hooks > n ? 'broken' : 'going' };
+    if (k === 'perfect') return { text: `${st.perfects}/${n} perfect`, state: st.perfects >= n ? 'ok' : 'going' };
+    if (k === 'whips') return { text: `${st.whips}/${n} whips`, state: st.whips >= n ? 'ok' : 'going' };
+    if (k === 'acorns') { const a = V.bits(st.acorns || 0); return { text: `${a}/${n} acorns`, state: a >= n ? 'ok' : 'going' }; }
+    return { text: '', state: 'going' };
+  }
   // pick the most brag-worthy rule a run satisfies
+  function rulesFor(c, st) {
+    const C = cc(c), opts = [];
+    if (C.mush.length && st.bounces === 0) opts.push({ k: 'nomush', n: 0 });
+    if (C.knots.length && st.whips >= 1) opts.push({ k: 'whips', n: st.whips });
+    if (C.acorns.length && V.bits(st.acorns || 0) === C.acorns.length) opts.push({ k: 'acorns', n: C.acorns.length });
+    if (st.perfects >= 2) opts.push({ k: 'perfect', n: st.perfects });
+    opts.push({ k: 'hooks', n: st.hooks });
+    return opts;
+  }
   function ruleFor(c, st, r) {
     const C = cc(c), opts = [];
     if (C.mush.length && st.bounces === 0) opts.push({ k: 'nomush', n: 0 });
@@ -306,11 +327,11 @@
     const L = S.chal[c.id] || (S.chal[c.id] = []); let e = L.find(y => y.id === ch.id); if (!e) { e = { id: ch.id, replies: [] }; L.push(e); }
     e.replies.push({ by: S.me.name, t: +t.toFixed(2), text: `${t.toFixed(2)}s, ${ruleText(ch.rule)}. Crown's mine.` }); save(); emit({ kind: 'me' });
   }
-  function postChallenge(c, st, t) {
-    const L = S.chal[c.id] || (S.chal[c.id] = []), rule = ruleFor(c, st, Math.random);
+  function postChallenge(c, st, t, rule) {
+    const L = S.chal[c.id] || (S.chal[c.id] = []); rule = rule || ruleFor(c, st, Math.random);
     const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); return o;
   }
 
   root.VB = { get S() { return S; }, LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
-    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, challenges, answerChallenge, postChallenge, ruleText, ruleOk, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
+    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
