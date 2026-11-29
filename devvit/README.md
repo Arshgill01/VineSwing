@@ -21,12 +21,12 @@ The upload follows the account-safety rules in `../AGENTS.md`:
 - one subreddit;
 - no bursts.
 
-On install, the app makes one post (`onAppInstall`, guarded by the Redis key `post:created`). Moderators can make another from the subreddit menu with "New Vineswing post".
+The app is `vineswingg` ("vineswing" was taken). Its playtest sub is r/vineswingg_dev, live from v0.1.1 (Nov 29). On install, the app makes one post (`onAppInstall`, guarded by the Redis key `post:created`). Moderators can make another from the subreddit menu with "New Vineswing post".
 
 ```
 npm run build
 devvit upload              # private upload; can be installed only on a sub with <200 members
-devvit install <sub>       # one sub, made by hand on reddit.com
+devvit install vineswingg_dev   # the one playtest sub (Devvit made it on first upload)
 ```
 
 The font is Nunito (SIL Open Font License). The audio is CC0; see `../prototypes/vineswing/audio/CREDITS.md`.

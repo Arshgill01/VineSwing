@@ -149,7 +149,7 @@
     }
     function publishSheet() {
       if (!d.cleared) { A.toast('Clear it first'); return; }
-      const md = h(`<div class="modal"><div class="sheet"><h2>Post to r/Vineswing</h2><div class="muted mt2">Your course becomes a post. Everyone who opens it races your ghost, and your clear (${fmt(d.cleared.t)}) is the time to beat.</div>
+      const md = h(`<div class="modal"><div class="sheet"><h2>Post to ${VB.SUB}</h2><div class="muted mt2">Your course becomes a post. Everyone who opens it races your ghost, and your clear (${fmt(d.cleared.t)}) is the time to beat.</div>
         <div class="row mt"><input class="field-in" id="pt" maxlength="28" placeholder="Course title" value="${esc(d.title || '')}"><button class="ib" id="dice" style="background:var(--soft);width:50px;height:50px;border-radius:14px;flex:none" aria-label="Suggest">${I('dice')}</button></div>
         <div class="skies">${R.SKIES.map(k => { const t = R.THEMES[k]; return `<button data-sky="${k}" style="background:linear-gradient(${t.sky[0]}, ${t.sky[2]});color:${k === 'dusk' || k === 'night' ? '#fff' : '#1f2b22'};text-shadow:none">${t.name}</button>`; }).join('')}</div>
         <div class="tiny mt">How it shows up in the feed</div><div class="li" style="border:0;padding:8px 0 0"><canvas class="th" id="ps"></canvas><div class="tx"><div class="t1"><span class="nm" id="pn"></span><span class="dot new"></span></div><div class="t2">u/${esc(B.S.me.name)} · just now · ${d.items.length} pieces${d.remixOf ? ' · remix' : ''}</div></div></div>

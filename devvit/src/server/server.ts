@@ -66,7 +66,7 @@ async function init(): Promise<Json> {
   if (u) { const raw = await redis.get(`save:${u.id}`); if (raw) { try { save = JSON.parse(raw) } catch { } } }
   const courses: Record<string, 1> = {}
   for (const id of Object.keys(C)) courses[id] = 1
-  return {username: u ? u.name : null, save, real, courses}
+  return {username: u ? u.name : null, sub: context.subredditName || null, save, real, courses}
 }
 
 async function saveGame(b: Json): Promise<Json> {
