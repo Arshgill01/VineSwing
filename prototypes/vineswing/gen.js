@@ -1,6 +1,6 @@
 // Generates the simulated community: courses "posted by redditors" (hand-made + generated), each verified
 // solvable by the planner, plus simulated players' results. Writes data.js.   Usage: node gen.js
-const V = require('./sim.js'), fs = require('fs'), path = require('path');
+const V = require('./sim.js'), K = require('./kinds.js'), fs = require('fs'), path = require('path');
 const R = V.rng(20261129);
 const pick = a => a[(R() * a.length) | 0], between = (a, b) => a + R() * (b - a), ri = (a, b) => Math.round(between(a, b));
 
@@ -15,33 +15,33 @@ const used = new Set(); const title = () => { let t; do t = pick(TITLES); while 
 // ---------- hand-made showcase courses ----------
 const P = (pts) => pts.map(([x, y]) => ({ t: 'peg', x, y }));
 const HAND = [
-  { title: 'Bramble Run', by: 'fern_rake55', sky: 'dawn', len: 3900, items: [
+  { title: 'Bramble Run', kind: 'classic', by: 'fern_rake55', sky: 'dawn', len: 3900, items: [
     ...P([[290, 250], [560, 210], [830, 250], [1110, 170], [1370, 100], [1640, 150], [2140, 190], [2470, 240], [2760, 200], [3040, 250], [3320, 190], [3600, 230]]),
     { t: 'knot', x: 845, y: 440 }, { t: 'mush', x: 1930 }, { t: 'pillar', x: 1510, y: 560 }, { t: 'pillar', x: 2330, y: 540 }, { t: 'pillar', x: 3170, y: 550 },
     { t: 'acorn', x: 1930, y: 470 }, { t: 'acorn', x: 1370, y: -60 }, { t: 'acorn', x: 3460, y: 420 }] },
-  { title: 'Low Ceiling', by: 'hollow_wren31', sky: 'day', len: 3400, items: [
+  { title: 'Low Ceiling', kind: 'canopy', by: 'hollow_wren31', sky: 'day', len: 3400, items: [
     ...P([[290, 250], [560, 260], [840, 300], [1120, 300], [1400, 310], [1680, 300], [1960, 290], [2240, 300], [2520, 280], [2800, 260], [3080, 250]]),
     { t: 'hang', x: 950, y: 150 }, { t: 'hang', x: 1520, y: 170 }, { t: 'hang', x: 2080, y: 150 }, { t: 'pillar', x: 1250, y: 600 }, { t: 'pillar', x: 2380, y: 590 },
     { t: 'acorn', x: 1260, y: 470 }, { t: 'acorn', x: 1800, y: 520 }, { t: 'acorn', x: 2950, y: 120 }] },
-  { title: 'Trust the Mushroom', by: 'puddle_toad62', sky: 'dusk', len: 3700, items: [
+  { title: 'Trust the Mushroom', kind: 'bounce', by: 'puddle_toad62', sky: 'dusk', len: 3700, items: [
     ...P([[290, 250], [560, 230], [1180, 120], [1500, 200], [2450, 60], [2750, 180], [3300, 230]]),
     { t: 'mush', x: 880 }, { t: 'pillar', x: 1380, y: 580 }, { t: 'mush', x: 1820 }, { t: 'mush', x: 2120 }, { t: 'ball', x: 2600, y: 430 }, { t: 'mush', x: 3020 },
     { t: 'acorn', x: 880, y: 330 }, { t: 'acorn', x: 2120, y: -40 }, { t: 'acorn', x: 3020, y: 250 }] },
-  { title: 'Gust Bust', by: 'juniper_finch19', sky: 'day', len: 4400, items: [
+  { title: 'Gust Bust', kind: 'classic', by: 'juniper_finch19', sky: 'day', len: 4400, items: [
     ...P([[290, 250], [560, 220], [1150, 200], [1520, 240], [1800, 220], [2560, 230], [2840, 260], [3400, 240], [3680, 220], [3960, 250]]),
     { t: 'leaf', x: 760, y: 300 }, { t: 'pillar', x: 1080, y: 650 }, { t: 'ball', x: 1660, y: 560 }, { t: 'leaf', x: 2000, y: 280 }, { t: 'hang', x: 2300, y: 140 },
     { t: 'pillar', x: 2450, y: 560 }, { t: 'bob', x: 3120, y: 230, a: 70 }, { t: 'ball', x: 3540, y: 440 }, { t: 'pillar', x: 4120, y: 580 },
     { t: 'acorn', x: 1000, y: 330 }, { t: 'acorn', x: 2300, y: 330 }, { t: 'acorn', x: 3540, y: 260 }] },
-  { title: 'Whip It', by: 'bracken_vole27', sky: 'night', len: 3600, items: [
+  { title: 'Whip It', kind: 'whip', by: 'bracken_vole27', sky: 'night', len: 3600, items: [
     ...P([[290, 250], [560, 200], [900, 180], [1250, 200], [1600, 170], [1950, 210], [2300, 180], [2650, 200], [3000, 190], [3300, 220]]),
     { t: 'knot', x: 580, y: 360 }, { t: 'knot', x: 1270, y: 360 }, { t: 'pillar', x: 1450, y: 520 },
     { t: 'hang', x: 2120, y: 60 }, { t: 'knot', x: 1970, y: 370 }, { t: 'pillar', x: 2830, y: 540 }, { t: 'knot', x: 2670, y: 360 },
     { t: 'acorn', x: 1100, y: 470 }, { t: 'acorn', x: 2120, y: 300 }, { t: 'acorn', x: 3000, y: 0 }] },
-  { title: 'The Canopy', by: 'rowan_heron58', sky: 'dawn', len: 4000, items: [
+  { title: 'The Canopy', kind: 'classic', by: 'rowan_heron58', sky: 'dawn', len: 4000, items: [
     ...P([[290, 250], [550, 170], [800, 80], [1050, -10], [1300, -100], [1560, -170], [1850, -120], [2250, 120], [2600, 260], [2900, 200], [3200, 120], [3500, 200]]),
     { t: 'hang', x: 1420, y: -330 }, { t: 'pillar', x: 960, y: 420 }, { t: 'pillar', x: 1450, y: 380 }, { t: 'ball', x: 2050, y: 200 }, { t: 'mush', x: 2420 }, { t: 'knot', x: 2920, y: 360 },
     { t: 'acorn', x: 1300, y: -260 }, { t: 'acorn', x: 2050, y: -60 }, { t: 'acorn', x: 3350, y: 420 }] },
-  { title: 'Twig Panic', by: 'sedge_moth31', sky: 'dusk', len: 3500, items: [
+  { title: 'Twig Panic', kind: 'twig', by: 'sedge_moth31', sky: 'dusk', len: 3500, items: [
     ...P([[290, 250], [560, 220]]), { t: 'twig', x: 830, y: 240 }, { t: 'twig', x: 1100, y: 210 }, ...P([[1380, 240]]), { t: 'twig', x: 1650, y: 200 }, { t: 'twig', x: 1920, y: 230 },
     { t: 'twig', x: 2190, y: 190 }, ...P([[2470, 230], [2750, 200]]), { t: 'twig', x: 3020, y: 230 }, ...P([[3280, 220]]),
     { t: 'pillar', x: 1240, y: 560 }, { t: 'pillar', x: 2330, y: 560 }, { t: 'hang', x: 1790, y: 70 },
@@ -102,14 +102,15 @@ function community(c, nPlayers, seed) {
 
 const courses = []; let id = 1;
 const DAYS = [31, 32, 33, 34, 35, 36, 37]; // 31..33 are history, 34 is today, 35+ arrive when you press "next day"
-function add(c, day, by) {
-  c.id = 'c' + (id++); c.day = day; c.by = by || V.name(R); c.title = c.title || title();
+let gid = 1;
+function add(c, day, by, fixedId) {
+  c.id = fixedId || (c.hand ? 'c' + (id++) : 'g' + (gid++)); c.day = day; c.by = by || V.name(R); c.title = c.title || title();
   c.age = ri(1, 23); // hours old within its day
   const N = c.hand ? ri(220, 300) : ri(50, 170);
   const com = community(c, N, id * 7919);
   if (!com) return false;
   const fin = com.players.filter(p => p.t).length / com.players.length;
-  if (!c.hand && !c.relay && (fin < 0.12 || fin > 0.92)) return false;
+  if (!c.hand && !c.relay && (fin < 0.07 || fin > 0.94)) return false;
   c.com = com;
   // the builder's clear sits at the top ~12% of finishers, so gold (beat the builder) means something
   const finP = com.players.filter(p => p.t).sort((a, b) => a.t - b.t), bp = finP[Math.max(0, Math.floor(finP.length * 0.12))];
@@ -121,21 +122,38 @@ function add(c, day, by) {
 }
 let t0 = Date.now();
 HAND.forEach((h, i) => { h.hand = true; if (!add(h, [34, 33, 33, 32, 34, 33, 32][i], h.by)) console.log('HAND FAILED', h.title); });
-for (const day of DAYS) {
-  let want = day === 34 ? 7 : day < 34 ? 6 : 6, made = courses.filter(c => c.day === day).length, guard = 0;
-  while (made < want && guard++ < 60) {
-    const diff = R(); const c = gen(diff); c.diff = +diff.toFixed(2);
-    // plan once without acorns to place acorns on/near the route
-    const cc = V.compile(c), p = V.plan(cc, STYLES[1]); if (!p) continue;
-    const run = V.runPlan(cc, p.plan, { path: true }); c.items.push(...acorns(c, run.path));
-    if (add(c, day)) { made++; process.stdout.write('.'); }
+// Each day's posts span the course types; at least one of them plays at the tier the next Course of the Day wants
+// (the week runs Gentle Monday → Brutal Sunday, see backend.js dayTier).
+const TYPES = ['bounce', 'whip', 'twig', 'canopy', 'rhythm', 'leap', 'marathon'];
+const WEEK = ['gentle', 'steady', 'steady', 'tricky', 'tough', 'tricky', 'brutal']; // day 31 = Monday
+const tierWant = day => WEEK[((day - 31) % 7 + 7) % 7];
+const quick = c => { const cc = V.compile(c), p = V.plan(cc, STYLES[1]) || V.plan(cc, STYLES[2]); if (!p) return null; let fin = 0; const r = V.rng(c.len); for (let k = 0; k < 40; k++) { const sk = Math.pow(r(), 1.25); if (V.simPlayer(cc, p.plan, 4242 + k, sk).t) fin++; } return { p, rate: fin / 40 }; };
+function make(kind, day, wantTier) {
+  for (let tries = 0; tries < 14; tries++) {
+    const d = wantTier ? Math.min(1, Math.max(0, ['gentle', 'steady', 'tricky', 'tough', 'brutal'].indexOf(wantTier) / 4 + (R() - 0.5) * 0.4)) : R();
+    const B = K.builders(R), c = kind === 'classic' ? gen(d) : B[kind](d); c.kind = kind; c.diff = +d.toFixed(2); c.sky = c.sky || sky();
+    const q = quick(c); if (!q || q.rate < 0.06 || q.rate > 0.95) continue;
+    if (wantTier && K.tierOf(q.rate).k !== wantTier && tries < 10) continue;
+    const run = V.runPlan(V.compile(c), q.p.plan, { path: true }); c.items.push(...acorns(c, run.path));
+    if (add(c, day)) { process.stdout.write(kind[0]); return c; }
   }
+  return null;
+}
+let rot = 0;
+for (const day of DAYS) {
+  const want = 6 - courses.filter(c => c.day === day && c.hand).length + (day === 34 ? 1 : 0);
+  const next = tierWant(day + 1); let gotNext = false;
+  for (let i = 0; i < Math.max(4, want); i++) {
+    const kind = i === 5 ? 'classic' : TYPES[(rot++) % TYPES.length];
+    const c = make(kind, day, !gotNext && i === 0 ? next : null); if (c && K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length).k === next) gotNext = true;
+  }
+  if (!gotNext) for (const kind of TYPES) { const c = make(kind, day, next); if (c) break; }
 }
 // remix chain example: a remix of Bramble Run
 {
   const base = courses.find(c => c.title === 'Bramble Run');
   const rm = { title: 'Bramble Run (hard mode)', remixOf: base.id, len: base.len, sky: 'night', items: base.items.map(i => ({ ...i })).filter(i => !(i.t === 'peg' && (i.x === 1640 || i.x === 3320))).concat([{ t: 'ball', x: 2060, y: 420 }, { t: 'hang', x: 2850, y: 120 }]) };
-  if (!add(rm, 34, 'thistle_stoat44')) console.log('remix failed');
+  rm.kind = 'classic'; if (!add(rm, 34, 'thistle_stoat44', 'c44')) console.log('remix failed');
 }
 // ---------- Pass the Vine: a relay where each redditor extends the last part by one segment ----------
 // every part is its own post (the whole vine so far + one new segment), like a reply chain
@@ -156,11 +174,11 @@ for (const day of DAYS) {
     const add2 = P0.items.map(([t, dx, y]) => t === 'mush' ? { t, x: x0 + dx } : { t, x: x0 + dx, y });
     const made = { title: 'Pass the Vine', len: x0 + P0.w + 120, sky: 'dusk', items: items.concat(add2), relay: { parent, part: k + 1, segs: segs.concat([{ by: authors[k], x0 }]) } };
     if (!V.plan(V.compile(made), STYLES[1]) && !V.plan(V.compile(made), STYLES[2])) { console.log('relay part unsolvable', k + 1); break; }
-    if (!add(made, k < 3 ? 33 : 34, authors[k])) { console.log('relay add failed', k + 1); break; }
+    if (!add(made, k < 3 ? 33 : 34, authors[k], 'c' + (45 + k))) { console.log('relay add failed', k + 1); break; }
     made.age = 22 - k * 3.2; items = made.items.filter(i => i.t !== 'acorn'); x = made.len - 120; parent = made.id; segs = made.relay.segs; process.stdout.write('R');
   }
 }
 console.log('\n' + courses.length + ' courses in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
-for (const c of courses) { const f = c.com.players.filter(p => p.t), ts = f.map(p => p.t).sort((a, b) => a - b); console.log(`${c.day} ${c.id.padEnd(4)} ${c.title.padEnd(26)} len ${c.len} items ${c.items.length} finish ${f.length}/${c.com.players.length} t ${ts[0]}..${ts[ts.length >> 1]}..${ts[ts.length - 1]} builder ${c.builderT}s like ${c.likeP.toFixed(2)}`); }
+for (const c of courses) { const f = c.com.players.filter(p => p.t), ts = f.map(p => p.t).sort((a, b) => a - b); console.log(`${c.day} ${c.id.padEnd(4)} ${(c.kind || '-').padEnd(9)} ${K.tierOf(f.length / c.com.players.length).k.padEnd(7)} ${c.title.padEnd(26)} len ${c.len} items ${c.items.length} finish ${f.length}/${c.com.players.length} t ${ts[0]}..${ts[ts.length >> 1]}..${ts[ts.length - 1]} builder ${c.builderT}s like ${c.likeP.toFixed(2)}`); }
 const out = '// generated by gen.js — the simulated community (courses + simulated players). Do not edit.\nwindow.VS_DATA = ' + JSON.stringify({ today: 34, courses }) + ';\n';
 fs.writeFileSync(path.join(__dirname, 'data.js'), out); console.log('data.js', (out.length / 1024).toFixed(0) + ' KB');

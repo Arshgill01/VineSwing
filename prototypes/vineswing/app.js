@@ -224,7 +224,7 @@
     const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId();
     const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : (B.S.day === c.day && !r ? '<span class="dot new"></span>' : '');
     return `<button class="li" data-open="${c.id}"><canvas class="th" data-strip="${c.id}"></canvas><div class="tx"><div class="t1"><span class="nm">${esc(c.title)}</span>${tag}</div>
-      <div class="t2">${extra ? extra : `u/${esc(c.by)} · ${pct(st.rate)} finish`}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
+      <div class="t2">${extra ? extra : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}u/${esc(c.by)} · ${pct(st.rate)} finish`}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
   }
   const feedCard = listItem;
   function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
@@ -240,7 +240,7 @@
   $('#b-bell').onclick = () => { SFX.tap(); openNotes(); };
   $('#b-you').onclick = () => { SFX.tap(); openYou(); };
   root0.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { SFX.tap(); tab = b.dataset.tab; $('#view').scrollTop = 0; refresh(); });
-  let feedKind = 'hot', postTab = 'board';
+  let feedKind = 'hot', postTab = 'board', kindFilter = 'all';
 
   function refresh() {
     root0.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -255,7 +255,7 @@
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, bd = B.board(c);
     const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 4);
     return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
-        <span class="chip">${me.streak ? `${I('flame')} ${me.streak}-day streak` : `Day ${B.S.day}`}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
+        <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${B.dayInfo().wd} · ${B.dayInfo().tier ? B.dayInfo().tier.name : 'Day ' + B.S.day}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
         <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}</div></div></div>
       <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
       ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · #${bd.mine.rank} of ${num(st.finishes)}</span></div>` : ''}
@@ -286,10 +286,12 @@
     // hosted: a tab of courses real redditors built (yours included once they're live)
     const segs = B.H ? [['real', 'Redditors'], ['hot', 'Hot'], ['new', 'New'], ['top', 'Top']] : [['hot', 'Hot'], ['new', 'New'], ['top', 'Top'], ['hard', 'Hardest']];
     if (!segs.some(x => x[0] === feedKind)) feedKind = segs[0][0];
-    const L = B.list(feedKind);
+    const L = B.list(feedKind).filter(c => kindFilter === 'all' || c.kind === kindFilter);
+    const kinds = root.VK ? Object.entries(root.VK.KINDS) : [];
     const empty = feedKind === 'real' && !L.length ? `<div class="empty" style="margin:28px 24px">No redditor has posted a course yet.<br>Build one: it goes live for every player here.</div><div class="pad"><button class="btn alt" id="b-mk2">${I('build')} Build a course</button></div>` : '';
+    const kchips = kinds.length ? `<div class="kchips">${[['all', { name: 'All types' }], ...kinds].map(([k, o]) => `<button data-kf="${k}" class="${kindFilter === k ? 'on' : ''}">${o.name}</button>`).join('')}</div>` : '';
     return `<div class="seg">${segs.map(([k, n]) => `<button data-k="${k}" class="${feedKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="list">${L.map(c => listItem(c)).join('')}</div>${empty}<div style="height:24px"></div>`;
+      ${kchips}<div class="list">${L.map(c => listItem(c)).join('')}</div>${empty}${!L.length && !empty ? '<div class="empty" style="margin:28px 24px">Nothing of this type here yet.</div>' : ''}<div style="height:24px"></div>`;
   }
   function viewBuild() {
     const D0 = B.S.drafts, mine = B.S.mine;
@@ -309,7 +311,7 @@
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
       $('#b-mk', v).onclick = () => { tab = 'build'; refresh(); };
     },
-    courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
+    courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); v.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { SFX.tap(); kindFilter = b.dataset.kf; refresh(); }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
     build(v) {
       $('#b-new', v).onclick = () => { SFX.tap(); templateSheet(); };
       v.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { SFX.tap(); root.VE.open(B.S.drafts.find(d => d.id === b.dataset.ed)); });
@@ -379,8 +381,8 @@
         : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up"><span>▲ ${x.up}</span>${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span></div></div>`).join('')}</div><div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.</div>`;
       el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${VB.SUB}<small>u/${esc(c.by)} · ${B.ageText(c)}${base ? ' · remix' : ''}${B.H && c.mine ? (c.live ? ' · live for everyone' : ' · only in your game') : ''}</small></div><div class="sp"></div></div>
         <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
-          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}${base ? ` · remix of ${esc(base.title)}` : ''}</div></div></div>
-          <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}</div></div>
+          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || !c.mine ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${st.plays >= 5 ? `<span class="tier ${B.tierOf(c).k}">${B.tierOf(c).name}</span>` : ''}</div>` : ''}</div></div>
+          <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
           ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · #${bd.mine.rank} of ${num(st.finishes)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}

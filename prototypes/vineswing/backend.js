@@ -70,12 +70,19 @@
   }
   // course of the day: picked from yesterday's posts; first-time creators get a nudge so new builders get seen
   const DAILY_FIXED = { 34: 'c1' };
+  // the week has a shape: Gentle Monday building to Brutal Sunday (day 31 is a Monday)
+  const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], WEEK_TIER = ['gentle', 'steady', 'steady', 'tricky', 'tough', 'tricky', 'brutal'];
+  function dayInfo(day) { day = day || S.day; const i = ((day - 31) % 7 + 7) % 7, K = root.VK; return { wd: WEEK[i], tier: K ? K.TIERS.find(t => t.k === WEEK_TIER[i]) : null }; }
+  function kindOf(c) { const K = root.VK; return c && c.kind && K && K.KINDS[c.kind] ? K.KINDS[c.kind] : null; }
+  function tierOf(c) { const K = root.VK; return K ? K.tierOf(stats(c).rate) : null; }
   function dailyId(day) {
     day = day || S.day; if (DAILY_FIXED[day]) return DAILY_FIXED[day];
     if (S.dailyPick && S.dailyPick[day]) return S.dailyPick[day];
     const cands = all().filter(c => c.day === day - 1 || (c.mine && c.day <= day - 1 && !c.featured));
     let best = null, bs = -1;
-    for (const c of cands) { const st = stats(c); let sc = c.likeP * (0.5 + Math.min(1, st.plays / 40)) * (1 - Math.abs(st.rate - 0.45)); if (c.mine && !S.me.featured && st.plays >= 20 && st.rate > 0.2 && st.rate < 0.9) sc *= 1.6; if (sc > bs) { bs = sc; best = c; } }
+    // pick for the day's tier, and don't repeat yesterday's kind of course
+    const want = dayInfo(day).tier, aim = want ? (want.min + Math.min(want.max, 0.85)) / 2 : 0.45, pid = DAILY_FIXED[day - 1] || (S.dailyPick && S.dailyPick[day - 1]), prev = pid ? byId(pid) : null;
+    for (const c of cands) { const st = stats(c); let sc = c.likeP * (0.5 + Math.min(1, st.plays / 40)) * (1 - Math.abs(st.rate - aim)); if (want && root.VK.tierOf(st.rate).k === want.k) sc *= 1.5; if (prev && prev.kind && prev.kind === c.kind) sc *= 0.6; if (c.mine && !S.me.featured && st.plays >= 20 && st.rate > 0.2 && st.rate < 0.9) sc *= 1.6; if (sc > bs) { bs = sc; best = c; } }
     const id = best ? best.id : 'c1'; S.dailyPick = S.dailyPick || {}; S.dailyPick[day] = id; save(); return id;
   }
   function daily() { return byId(dailyId()); }
@@ -390,6 +397,6 @@
   }
   if (H && H.username && !root.VS_INLINE) setTimeout(realNews, 1500);
 
-  root.VB = { get S() { return S; }, H, real, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+  root.VB = { dayInfo, kindOf, tierOf, get S() { return S; }, H, real, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
     note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
