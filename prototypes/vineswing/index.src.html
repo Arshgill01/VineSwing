@@ -11,12 +11,14 @@
     --font: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   [hidden] { display:none !important; }
-  html, body { margin:0; height:100%; overflow:hidden; background:#e8e2d2; color:var(--ink); font-family:var(--font); font-weight:500; font-size:15px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-font-smoothing:antialiased; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font-family:var(--font); font-weight:500; font-size:15px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-font-smoothing:antialiased; }
   button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; padding:0; }
   input { font:inherit; color:inherit; }
   svg.i { width:1em; height:1em; vertical-align:-0.14em; flex:none; }
   #app { position:relative; height:100%; max-width:520px; margin:0 auto; background:var(--bg); overflow:hidden; box-shadow:0 0 50px #0001; }
   .layer { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; background:var(--bg); padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  /* layers whose own bottom bar already pads for the home indicator: don't count the inset twice */
+  .layer:has(> #tabs), .layer:has(> .pal), .layer:has(.pal:last-child) { padding-bottom:0; }
   .layer.slide { animation:slidein .26s cubic-bezier(.2,.8,.2,1); }
   .layer.out { animation:slideout .18s ease-in forwards; }
   @keyframes slidein { from { transform:translateY(14px); opacity:0; } to { transform:none; opacity:1; } }
@@ -234,6 +236,13 @@
   .note .tx { flex:1; font-size:14px; font-weight:600; line-height:1.4; color:var(--ink2); }
   .note .tx small { display:block; color:var(--ink3); font-size:11.5px; margin-top:2px; }
   .note.unread .tx { color:var(--ink); } .note.unread { background:#3d8a460a; }
+  .r.real .n::after, .realdot { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--leaf); margin-left:6px; vertical-align:middle; }
+  .realdot { margin:0 2px 0 4px; }
+  .layer.inline { justify-content:center; gap:10px; padding:0; }
+  .layer.inline .hero { margin:0; border-radius:0; flex:1; min-height:0; }
+  .layer.inline .hero .cv { height:100%; }
+  .layer.inline .pad { padding:0 14px 12px; }
+  .layer.inline .hint { text-align:center; margin-top:7px; }
   #toasts { position:absolute; left:0; right:0; top:calc(96px + env(safe-area-inset-top)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
   .toast { background:#1f2b22eb; color:#fff; border-radius:14px; padding:11px 15px; font-size:14px; font-weight:600; box-shadow:0 6px 20px #0003; display:flex; gap:8px; align-items:center; max-width:100%; animation:tin .28s cubic-bezier(.2,.9,.25,1.1); pointer-events:auto; }
   .toast b { font-weight:800; }

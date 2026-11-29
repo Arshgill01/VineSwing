@@ -47,16 +47,43 @@
     const LADDER = [0, 2, 4, 7, 9]; // a major-pentatonic climb, never more than a sixth up (higher turns the pluck plasticky)
     const last = {};
     function b64(u) { const s = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
+    // iOS: audio may only start inside a real user gesture (touchend/click count, pointerdown may not), Web Audio
+    // obeys the silent switch unless the page is in "playback" mode, so we ask for that and keep a silent <audio> going.
+    let tag = null;
+    function silentWav() { const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+      let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return 'data:audio/wav;base64,' + btoa(s); }
+    function keepAlive() {
+      try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { }
+      try { if (!tag) { tag = document.createElement('audio'); tag.setAttribute('playsinline', ''); tag.setAttribute('x-webkit-airplay', 'deny'); tag.loop = true; tag.preload = 'auto'; tag.src = silentWav(); tag.volume = 0.01; }
+        if (tag.paused) { const p = tag.play(); if (p && p.catch) p.catch(() => { }); } } catch (e) { }
+    }
+    function load() {
+      if (Object.keys(A0).length) return Promise.all(Object.keys(A0).map(k => decode(k, b64(A0[k].data))));
+      // hosted build: clips are separate files listed in a manifest next to the page
+      const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return Promise.resolve();
+      return fetch(base + 'manifest.json').then(r => r.json()).then(M => { Object.assign(A0, M);
+        // the small clips first so the first swing has sound, music last
+        const ks = Object.keys(M).filter(k => M[k] && M[k].file).sort((a, b) => (a.startsWith('music') ? 1 : 0) - (b.startsWith('music') ? 1 : 0));
+        return ks.reduce((p, k) => p.then(() => fetch(base + M[k].file).then(r => r.arrayBuffer()).then(ab => decode(k, ab)).catch(() => { })), Promise.resolve()); }).catch(() => { });
+    }
+    function decode(k, ab) { return new Promise(res => { try { const p = ac.decodeAudioData(ab, b => { buf[k] = b; res(); if (musicKind && k.startsWith('music')) startMusic(musicKind, true); }, () => res()); if (p && p.catch) p.catch(() => res()); } catch (e) { res(); } }); }
     function unlock() {
-      if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+      keepAlive();
+      if (ac) { if (ac.state !== 'running') { const p = ac.resume(); if (p && p.then) p.then(() => { if (musicKind && !music) startMusic(musicKind, true); }, () => { }); } return; }
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
-      ac = new AC();
+      try { ac = new AC({ latencyHint: 'interactive' }); } catch (e) { ac = new AC(); }
+      // a one-sample silent buffer started inside the gesture is what actually unlocks older iOS WebKit
+      try { const sb = ac.createBuffer(1, 1, 22050), s0 = ac.createBufferSource(); s0.buffer = sb; s0.connect(ac.destination); s0.start(0); } catch (e) { }
+      if (ac.state !== 'running') { try { ac.resume(); } catch (e) { } }
+      ac.onstatechange = () => { if (ac.state === 'running' && musicKind && !music) startMusic(musicKind, true); };
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 2.5; comp.connect(ac.destination);
       sfxG = ac.createGain(); sfxG.gain.value = muted ? 0 : 0.9; sfxG.connect(comp);
       musG = ac.createGain(); musG.gain.value = muted || musicOff ? 0 : 1; musG.connect(comp);
-      loading = Promise.all(Object.keys(A0).map(k => new Promise(res => { try { ac.decodeAudioData(b64(A0[k].data), b => { buf[k] = b; res(); }, () => res()); } catch (e) { res(); } })))
-        .then(() => { if (musicKind) startMusic(musicKind, true); });
+      loading = load().then(() => { if (musicKind) startMusic(musicKind, true); });
     }
+    // the OS suspends audio when the app goes to the background; pick it back up on return
+    document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { try { tag && tag.pause(); } catch (e) { } } });
     const ok = () => ac && ac.state === 'running';
     function clip(k, o) {
       o = o || {}; const b = buf[k], m = A0[k]; if (!ok() || !b || muted) return;
@@ -118,7 +145,9 @@
     for (const k in play) api[k] = (...a) => { try { play[k](...a); } catch (e) { } };
     return api;
   })();
-  document.addEventListener('pointerdown', () => { SFX.unlock(); if (!SFX._menuOn) { SFX._menuOn = true; setTimeout(() => { if (!document.querySelector('.run')) SFX.music('menu'); }, 400); } }, { capture: true });
+  // unlock on every kind of gesture: iOS only honours touchend/click, desktop is happy with pointerdown
+  const gesture = () => { SFX.unlock(); if (!SFX._menuOn) { SFX._menuOn = true; setTimeout(() => { if (!document.querySelector('.run')) SFX.music('menu'); }, 400); } };
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, gesture, { capture: true, passive: true }));
 
   // ---------- layers ----------
   const app = $('#app'); const stack = [];
@@ -148,6 +177,13 @@
 
   // ---------- animated course preview: the crowd swarming through the course ----------
   const previews = new Set();
+  // hosted on Reddit: real people only, so the handful of real runs aren't buried under the simulated crowd
+  function realBoard(c, r) {
+    if (!B.H) return '';
+    const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
+    L.sort((a, b) => a.t - b.t);
+    return `<div class="sec">Redditors only</div><div class="card lb" style="margin:0 14px">${L.length ? L.slice(0, 15).map((x, i) => `<div class="r real${x.me ? ' me' : ''}" ${x.me ? '' : `data-rival="${esc(x.n)}"`}><span class="k">${i + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('') : '<div class="empty">No real redditor has finished this one yet. Be first.</div>'}</div>`;
+  }
   function preview(cv, c) {
     const C = B.cc(c); let crowd = [];
     try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
@@ -329,10 +365,10 @@
     const el = h('<div></div>');
     function render() {
       const st = B.stats(c), bd = B.board(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), C = B.cc(c), base = c.remixOf ? B.byId(c.remixOf) : null;
-      const rows = bd.rows.slice(0, 10).map(x => `<div class="r" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+      const rows = bd.rows.slice(0, 10).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
       if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 10).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 11); } else rows.push('<div class="gap">···</div>', mr); }
       const signs = B.signs(c), cms = B.comments(c), chs = postTab === 'comments' ? B.challenges(c) : [];
-      const body = postTab === 'board' ? `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.</div>`
+      const body = postTab === 'board' ? `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.${B.H ? ' <span class="realdot"></span> real redditor · the rest are simulated players for now.' : ''}</div>${realBoard(c, r)}`
         : postTab === 'signs' ? `<div class="card" style="margin:0 14px">${signs.length ? signs.map(sg => `<div class="sg"><span class="pl">${esc(sg.text)}</span><span class="w">${Math.round(sg.x / 100)}m · u/${esc(sg.by)}</span><button class="vote ${B.S.signVotes[sg.id] === 1 ? 'on' : ''}" data-vote="${sg.id}">▲ ${sg.votes}</button></div>`).join('') : '<div class="empty">No signs yet. Finish a run to plant one.</div>'}</div><div class="tiny" style="margin:8px 18px">The top signs stand in the course for everyone. On Reddit, each sign is a comment.</div>`
         : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up"><span>▲ ${x.up}</span>${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span><span>Reply</span></div></div>`).join('')}</div><div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.</div>`;
       el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">r/Vineswing<small>u/${esc(c.by)} · ${B.ageText(c)}${base ? ' · remix' : ''}</small></div><div class="sp"></div><button class="ib" id="rmx" aria-label="Remix">${I('remix')}</button></div>
@@ -409,6 +445,17 @@
   function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
 
   root.VA = { get depth() { return stack.length; }, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
+  // Reddit feed card (Devvit inline view): tap-only, so it's just the living preview and a Play button that opens the game
+  if (root.VS_INLINE) {
+    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id];
+    const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">Course of the Day</span>
+        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)} · ${num(st.plays)} runners · ${pct(st.rate)} finish</div></div></div>
+      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to grab a vine. Let go to fly.</div></div></div>`);
+    app.appendChild(el); preview($('#hero-cv', el), c);
+    const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };
+    $('#b-play', el).onclick = go; $('#hero', el).onclick = go;
+    return;
+  }
   B.startSim();
   refresh();
   if (!B.S.tut && !/notut/.test(location.search)) setTimeout(tutorial, 250);

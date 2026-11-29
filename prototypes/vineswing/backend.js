@@ -3,7 +3,7 @@
 // actually play them with jittered copies of YOUR clearing run, so their finish rate reflects your course.
 (function (root) {
   'use strict';
-  const V = root.VS, D = root.VS_DATA, KEY = 'vs-save-v3';
+  const V = root.VS, D = root.VS_DATA, HU = root.VS_HOST && root.VS_HOST.username, KEY = 'vs-save-v3' + (HU ? ':' + HU : ''); // one save per Reddit account on a shared device
   const LEVELS = [0, 50, 120, 220, 350, 520, 740, 1000, 1300, 1650, 2100, 2600];
   const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 }; // crown: featured creators only
   const ccCache = new Map();
@@ -15,7 +15,19 @@
   }
   let S = fresh();
   try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 3) S = Object.assign(fresh(), o); } } catch (e) { }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  // hosted on Reddit (Devvit): the page boots with your username, your save and the real leaderboards (window.VS_HOST)
+  const H = root.VS_HOST || null;
+  if (H) {
+    if (H.save && H.save.v === 3 && (H.save.savedAt || 0) >= (S.savedAt || 0)) S = Object.assign(fresh(), H.save);
+    if (H.username) S.me.name = H.username;
+  }
+  let pushT = null;
+  function save() {
+    S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
+    if (H && H.username) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
+  }
+  // real redditors on a course (from the server), minus yourself
+  function real(c) { const L = H && H.real && H.real[c.id]; return L ? L.filter(p => p.n !== S.me.name) : []; }
 
   const listeners = new Set(); const emit = (ev) => listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } });
 
@@ -24,7 +36,7 @@
   function all() { return COMMUNITY.filter(c => c.day <= S.day).concat(S.mine, S.extra || []); }
   function byId(id) { return COMMUNITY.find(c => c.id === id) || S.mine.find(c => c.id === id) || (S.extra || []).find(c => c.id === id) || null; }
   // a course's players: generated ones + any extra simulated arrivals (e.g. yours)
-  function players(c) { return c.com.players.concat(S.extraSims[c.id] || []); }
+  function players(c) { return real(c).concat(c.com ? c.com.players : [], S.extraSims[c.id] || []); }
   function pop() { return 1; } // every runner shown is a (simulated) person; no multipliers
   function stats(c) {
     const ps = players(c), fin = ps.filter(x => x.t), me = S.runs[c.id];
@@ -96,6 +108,8 @@
       gainXP(40 + Math.min(5, S.me.streak) * 5, `Course of the Day · streak ${S.me.streak}`, out);
     }
     save(); emit({ kind: 'me' });
+    // the server re-simulates the input log before the time counts
+    if (H && H.username && !c.mine && res.log && H.courses[c.id]) H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
     return out;
   }
   function rate(c, v) { const r = S.runs[c.id]; if (!r || r.rated != null) return; r.rated = v; save(); }
@@ -202,7 +216,7 @@
   // pick up to 5 runners worth racing: the builder, the person just ahead of you, the leader, your best, one who fell
   function ghosts(c, rivalName) {
     const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t && !p.rival).sort((a, b) => a.t - b.t);
-    const replay = (p, tryIdx) => p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
+    const replay = (p, tryIdx) => p.log ? V.runLog(C, p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
     const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
     if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add('u/' + c.by + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
     if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
@@ -216,10 +230,10 @@
   // the crowd for a post's preview: the #1 run leads, a spread of other finishers and some who fell swarm behind
   const crowdCache = new Map();
   function crowd(c, n) {
-    const key = c.id + ':' + players(c).length; if (crowdCache.has(key)) return crowdCache.get(key);
-    const C = cc(c), ps = players(c).filter(p => p.sd != null), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t), fell = ps.filter(p => !p.t);
+    const key = c.id + ':' + players(c).length + ':' + real(c).length; if (crowdCache.has(key)) return crowdCache.get(key);
+    const C = cc(c), ps = players(c).filter(p => p.sd != null || p.log), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t), fell = ps.filter(p => !p.t);
     const plan = p => c.com.plans[p.pi] || c.builderPlan, out = [];
-    const take = (p, tryIdx, lead) => { const r = V.simAttempt(C, plan(p), { seed: p.sd, skill: p.sk }, tryIdx); if (r && r.path) out.push({ path: r.path, done: r.done, hat: p.h, n: p.n, lead }); };
+    const take = (p, tryIdx, lead) => { const r = p.log ? V.runLog(C, p.log, { path: true }) : V.simAttempt(C, plan(p), { seed: p.sd, skill: p.sk }, tryIdx); if (r && r.path) out.push({ path: r.path, done: r.done, hat: p.h, n: p.n, lead }); };
     if (fin[0]) take(fin[0], fin[0].bt, true);
     const nf = Math.min(fin.length - 1, Math.round(n * 0.7)); for (let i = 1; i <= nf; i++) { const p = fin[Math.round(i * (fin.length - 1) / Math.max(1, nf))]; take(p, p.bt, false); }
     for (let i = 0; i < Math.min(fell.length, n - out.length); i++) { const p = fell[Math.floor(i * fell.length / Math.max(1, n - out.length))]; take(p, Math.max(0, p.tr - 1), false); }
@@ -312,7 +326,7 @@
   }
   function challenges(c) {
     const C = cc(c), seeded = [], r = V.rng((c.id + 'ch').split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 3));
-    const fin = players(c).filter(p => p.t && p.sd != null).sort((a, b) => a.t - b.t);
+    const fin = players(c).filter(p => p.t && p.sd != null && !p.real).sort((a, b) => a.t - b.t);
     for (const p of [fin[1], fin[Math.floor(fin.length * 0.3)]].filter(Boolean)) {
       const res = V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, p.bt); if (!res.done) continue;
       const st = { hooks: res.hooks, bounces: res.bounces, perfects: res.perfects, whips: res.whips, acorns: res.acorns }, rule = ruleFor(c, st, r);
@@ -332,6 +346,6 @@
     const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); return o;
   }
 
-  root.VB = { get S() { return S; }, LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+  root.VB = { get S() { return S; }, H, real, LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
     note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
