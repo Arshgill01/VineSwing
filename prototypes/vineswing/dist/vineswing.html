@@ -138,7 +138,7 @@
   /* the run: full bleed */
   .run { background:#cfe3d8; touch-action:none; }
   .run > canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  .run-top { position:absolute; left:0; right:0; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:flex-start; justify-content:space-between; padding:0 12px; z-index:2; pointer-events:none; }
+  .run-top { position:absolute; left:0; right:0; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:flex-start; justify-content:space-between; padding:0 12px; z-index:5; pointer-events:none; } /* above the finish card's shade, so back/restart keep working */
   .rb { pointer-events:auto; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; background:#ffffffb8; color:var(--ink); }
   .run.dark .rb { background:#ffffff2e; color:#f3efe0; }
   .clock { text-align:center; padding:4px 14px 6px; border-radius:18px; background:#ffffffa6; }
@@ -1787,7 +1787,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
     const ku = e => { if (e.code === 'Space') hold = false; };
     el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku);
-    function restart() { if (finished) return; if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
+    function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); SFX.tap(); restart(); };
     $('#x', el).onclick = e => { e.stopPropagation(); SFX.tap(); A.pop(); };
 

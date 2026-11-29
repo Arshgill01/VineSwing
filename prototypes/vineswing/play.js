@@ -67,7 +67,7 @@
     const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
     const ku = e => { if (e.code === 'Space') hold = false; };
     el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku);
-    function restart() { if (finished) return; if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
+    function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); SFX.tap(); restart(); };
     $('#x', el).onclick = e => { e.stopPropagation(); SFX.tap(); A.pop(); };
 
