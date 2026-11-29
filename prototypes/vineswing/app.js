@@ -79,7 +79,7 @@
       ac.onstatechange = () => { if (ac.state === 'running' && musicKind && !music) startMusic(musicKind, true); };
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 2.5; comp.connect(ac.destination);
       sfxG = ac.createGain(); sfxG.gain.value = muted ? 0 : 0.9; sfxG.connect(comp);
-      musG = ac.createGain(); musG.gain.value = muted || musicOff ? 0 : 1; musG.connect(comp);
+      musG = ac.createGain(); musG.gain.value = musicOff ? 0 : 1; musG.connect(comp);
       loading = load().then(() => { if (musicKind) startMusic(musicKind, true); });
     }
     // the OS suspends audio when the app goes to the background; pick it back up on return
@@ -109,7 +109,7 @@
       src.connect(g); g.connect(musG); src.start(t, m.start || 0); music = { src, g, k };
     }
     // jingles sit on top of the music: dip it for a moment
-    function duck() { if (!ok() || !musG || muted || musicOff) return; const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.setValueAtTime(musG.gain.value, t); musG.gain.linearRampToValueAtTime(0.45, t + 0.08); musG.gain.setValueAtTime(0.45, t + 1.2); musG.gain.linearRampToValueAtTime(1, t + 1.6); }
+    function duck() { if (!ok() || !musG || musicOff || muted) return; const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.setValueAtTime(musG.gain.value, t); musG.gain.linearRampToValueAtTime(0.45, t + 0.08); musG.gain.setValueAtTime(0.45, t + 1.2); musG.gain.linearRampToValueAtTime(1, t + 1.6); }
     function stopMusic(fade) { if (!music || !ac) return; const mm = music; music = null; const t = ac.currentTime; mm.g.gain.cancelScheduledValues(t); mm.g.gain.setValueAtTime(Math.max(0.0001, mm.g.gain.value), t); mm.g.gain.exponentialRampToValueAtTime(0.0001, t + (fade || 0.8)); setTimeout(() => { try { mm.src.stop(); } catch (e) { } }, (fade || 0.8) * 1000 + 100); }
     const play = {
       tap: () => clip('tap', { gap: 0.05, vary: 0.04 }),
@@ -139,9 +139,9 @@
       ambient(kind) { try { if (kind) startMusic('run'); else startMusic('menu', true); } catch (e) { } },
       music(kind) { try { if (kind) startMusic(kind); else stopMusic(); } catch (e) { } },
       setWind() { },
-      get muted() { return muted; }, get musicOff() { return musicOff; },
-      toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; if (musG) musG.gain.value = muted || musicOff ? 0 : 1; return muted; },
-      toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) musG.gain.value = muted || musicOff ? 0 : 1; return musicOff; } };
+      get muted() { return muted; }, get musicOff() { return musicOff; }, get levels() { return { sfx: sfxG ? sfxG.gain.value : null, music: musG ? musG.gain.value : null }; },
+      toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; return muted; },
+      toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) { const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.value = musicOff ? 0 : 1; } if (!musicOff && musicKind && !music) startMusic(musicKind, true); return musicOff; } };
     for (const k in play) api[k] = (...a) => { try { play[k](...a); } catch (e) { } };
     return api;
   })();
@@ -351,7 +351,7 @@
         <div class="sec">Hats <small>others see it on your ghost</small></div>
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
         <div class="sec">Sound</div>
-        <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff || SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-snd"><span>Sound check</span>${I('next')}</button></div>
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button><button class="sw" id="b-snd"><span>Sound check</span>${I('next')}</button></div>
         <div class="proto"><p>${B.H ? '<b>Playtest.</b> Your times and ghosts are real and verified, and you race other redditors (green dot). Everyone else is simulated for now, and courses you post stay in your game. Skip ahead to see how a new day plays.' : '<b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.'}</p>
           <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
       hydrate(el);
