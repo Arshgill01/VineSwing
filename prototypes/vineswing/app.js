@@ -446,8 +446,9 @@
     let d = 0; for (const [n, why] of out.xp || []) { setTimeout(() => { SFX.xp(); toast(`<b>+${n} XP</b> ${esc(why)}`, '', 2000); }, d); d += 380; }
     if (out.levelUp) setTimeout(() => { SFX.level(); const u = out.levelUp; toast(`${I('star')} Level ${u.l}${u.hats.length ? ' · new hat unlocked' : ''}`, 'lv', 3800); }, d + 200);
   }
-  // first launch: a 20-second course that teaches hold, let go, perfect release, the knot whip and the curl
-  const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 2550, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 570, y: 240 }, { t: 'peg', x: 850, y: 230 }, { t: 'knot', x: 870, y: 400 }, { t: 'peg', x: 1260, y: 200 }, { t: 'mush', x: 1650 }, { t: 'peg', x: 1980, y: 80 }, { t: 'peg', x: 2260, y: 200 }, { t: 'acorn', x: 1650, y: 420 }] };
+  // first launch: a 20-second course that teaches hold, let go, perfect release, the knot whip and the curl.
+  // The mushroom at 1480 catches an early drop and bounces you on to the big one (weakest sim players: 52% → ~80% clear)
+  const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 2550, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 570, y: 240 }, { t: 'peg', x: 850, y: 230 }, { t: 'knot', x: 870, y: 400 }, { t: 'peg', x: 1260, y: 240 }, { t: 'mush', x: 1650 }, { t: 'mush', x: 1480 }, { t: 'peg', x: 1980, y: 80 }, { t: 'peg', x: 2260, y: 200 }, { t: 'acorn', x: 1650, y: 420 }] };
   function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
 
   root.VA = { get depth() { return stack.length; }, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
