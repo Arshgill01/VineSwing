@@ -1,0 +1,215 @@
+// Vineswing "server": everything a Devvit backend would hold (posts, runs, leaderboards, notifications),
+// simulated locally. The community is generated (data.js); your own posts get simulated redditors who
+// actually play them with jittered copies of YOUR clearing run, so their finish rate reflects your course.
+(function (root) {
+  'use strict';
+  const V = root.VS, D = root.VS_DATA, KEY = 'vs-save-v2';
+  const LEVELS = [0, 50, 120, 220, 350, 520, 740, 1000, 1300, 1650, 2100, 2600];
+  const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 }; // crown: featured creators only
+  const ccCache = new Map();
+  const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
+
+  function fresh() {
+    return { v: 2, day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
+      runs: {}, mine: [], drafts: [], notes: [], extraSims: {}, rivals: {}, seen: {}, nid: 1, did: 1, uid: 1 };
+  }
+  let S = fresh();
+  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 2) S = Object.assign(fresh(), o); } } catch (e) { }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+
+  const listeners = new Set(); const emit = (ev) => listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } });
+
+  // ---------- courses ----------
+  const COMMUNITY = D.courses;
+  function all() { return COMMUNITY.filter(c => c.day <= S.day).concat(S.mine); }
+  function byId(id) { return COMMUNITY.find(c => c.id === id) || S.mine.find(c => c.id === id) || null; }
+  // a course's players: generated ones + any extra simulated arrivals (e.g. yours)
+  function players(c) { return c.com.players.concat(S.extraSims[c.id] || []); }
+  function pop() { return 1; } // every runner shown is a (simulated) person; no multipliers
+  function stats(c) {
+    const ps = players(c), fin = ps.filter(x => x.t), me = S.runs[c.id];
+    const plays = ps.length + (me ? 1 : 0), finishes = fin.length + (me && me.best ? 1 : 0);
+    const likes = Math.round(plays * c.likeP * 0.62) + (me && me.rated === 1 ? 1 : 0);
+    const tries = ps.length ? ps.reduce((a, x) => a + x.tr, 0) / ps.length : 0;
+    const comments = Math.round(plays * 0.035 + (c.title.length % 7));
+    return { plays, finishes, rate: plays ? finishes / plays : 0, likes, tries, comments, best: fin.length ? Math.min(...fin.map(x => x.t)) : null };
+  }
+  function ageText(c) { const h = (S.day - c.day) * 24 + (24 - c.age); if (h < 1) return 'just now'; if (h < 24) return Math.round(h) + 'h'; return Math.round(h / 24) + 'd'; }
+  function hotScore(c) { const s = stats(c), h = (S.day - c.day) * 24 + (24 - c.age); return (s.likes + 4) / Math.pow(h + 3, 1.25); }
+  function list(kind) {
+    const L = all().filter(c => !c.daily || true);
+    if (kind === 'new') return L.sort((a, b) => (b.day - a.day) || (a.age - b.age));
+    if (kind === 'top') return L.sort((a, b) => stats(b).likes - stats(a).likes);
+    if (kind === 'hard') return L.filter(c => stats(c).plays > 3).sort((a, b) => stats(a).rate - stats(b).rate);
+    return L.sort((a, b) => hotScore(b) - hotScore(a));
+  }
+  // course of the day: picked from yesterday's posts; first-time creators get a nudge so new builders get seen
+  const DAILY_FIXED = { 34: 'c1' };
+  function dailyId(day) {
+    day = day || S.day; if (DAILY_FIXED[day]) return DAILY_FIXED[day];
+    if (S.dailyPick && S.dailyPick[day]) return S.dailyPick[day];
+    const cands = all().filter(c => c.day === day - 1 || (c.mine && c.day <= day - 1 && !c.featured));
+    let best = null, bs = -1;
+    for (const c of cands) { const st = stats(c); let sc = c.likeP * (0.5 + Math.min(1, st.plays / 40)) * (1 - Math.abs(st.rate - 0.45)); if (c.mine && !S.me.featured && st.plays >= 20 && st.rate > 0.2 && st.rate < 0.9) sc *= 1.6; if (sc > bs) { bs = sc; best = c; } }
+    const id = best ? best.id : 'c1'; S.dailyPick = S.dailyPick || {}; S.dailyPick[day] = id; save(); return id;
+  }
+  function daily() { return byId(dailyId()); }
+  function postsOn(day) { return all().filter(c => c.day === day).length; }
+
+  // ---------- leaderboard ----------
+  function board(c) {
+    const ps = players(c).filter(x => x.t).sort((a, b) => a.t - b.t), me = S.runs[c.id];
+    let mine = null, faster = -1;
+    if (me && me.best) { faster = ps.filter(x => x.t < me.best).length; mine = { n: 'you', h: S.me.hat, t: me.best, ac: me.acorns, rank: faster + 1, me: true }; }
+    const rows = ps.map((x, i) => ({ n: x.n, h: x.h, t: x.t, ac: x.ac, rank: i + 1 + (mine && i >= faster ? 1 : 0), sim: x }));
+    return { rows, mine, total: stats(c).finishes };
+  }
+  function medalFor(c, t) { if (t == null) return 0; if (c.builderT && t <= c.builderT + 1e-6) return 3; if (c.builderT && t <= c.builderT * 1.25) return 2; return 1; }
+
+  // ---------- me / progression ----------
+  function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
+  function levelInfo() { const l = level(), lo = LEVELS[l - 1], hi = LEVELS[l] || lo + 600; return { l, xp: S.me.xp, lo, hi, frac: (S.me.xp - lo) / (hi - lo) }; }
+  function unlockedPieces() { const l = level(); return V.PIECES.filter(p => p.lvl <= l).map(p => p.t); }
+  function gainXP(n, why, out) {
+    const before = level(); S.me.xp += n; const after = level(); out.xp.push([n, why]);
+    for (let l = before + 1; l <= after; l++) {
+      const pieces = V.PIECES.filter(p => p.lvl === l).map(p => p.name), hats = Object.keys(HAT_AT).filter(h => HAT_AT[h] === l);
+      hats.forEach(h => { if (!S.me.hats.includes(h)) S.me.hats.push(h); });
+      out.levelUp = { l, pieces, hats };
+    }
+  }
+  // record a finished/failed run. returns what changed (xp, medal, rank) for the finish card
+  function submitRun(c, res) {
+    const out = { xp: [], newBest: false, prev: null, medal: 0, prevMedal: 0, levelUp: null, daily: false, firstClear: false, beatBuilder: false, acornsNew: 0 };
+    const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, rated: null, day: S.day });
+    r.tries += res.tries || 1;
+    if (!res.done) { save(); return out; }
+    out.prev = r.best; out.prevMedal = r.medal;
+    if (!r.best) { out.firstClear = true; gainXP(30, 'First clear', out); }
+    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; }
+    const newMask = r.mask | res.acornMask, gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
+    if (gained > 0) { out.acornsNew = gained; gainXP(10 * gained, gained + (gained > 1 ? ' acorns' : ' acorn'), out); }
+    const m = medalFor(c, r.best); out.medal = m;
+    if (m > r.medal) { if (m >= 2 && r.medal < 2) gainXP(15, 'Silver', out); if (m >= 3 && r.medal < 3) { gainXP(25, 'Beat the builder', out); out.beatBuilder = true; } r.medal = m; }
+    if (c.id === dailyId() && S.me.lastDaily !== S.day) {
+      out.daily = true; S.me.streak = S.me.lastDaily === S.day - 1 ? S.me.streak + 1 : 1; S.me.lastDaily = S.day; S.me.bestStreak = Math.max(S.me.bestStreak, S.me.streak);
+      gainXP(40 + Math.min(5, S.me.streak) * 5, `Course of the Day · streak ${S.me.streak}`, out);
+    }
+    save(); emit({ kind: 'me' });
+    return out;
+  }
+  function rate(c, v) { const r = S.runs[c.id]; if (!r || r.rated != null) return; r.rated = v; save(); }
+  function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
+
+  // ---------- notifications ----------
+  function note(text, kind, courseId) { S.notes.unshift({ id: S.nid++, text, kind, courseId, ts: Date.now(), read: false }); S.notes = S.notes.slice(0, 60); save(); emit({ kind: 'note', text, nkind: kind, courseId }); }
+  function unread() { return S.notes.filter(n => !n.read).length; }
+  function readAll() { S.notes.forEach(n => n.read = true); save(); emit({ kind: 'notes' }); }
+
+  // ---------- drafts & posting ----------
+  function newDraft(from) {
+    const d = { id: 'd' + (S.did++), title: from ? (from.title.length > 18 ? 'Remix' : from.title + ' remix') : '', len: from ? from.len : 2600, items: from ? from.items.map(i => ({ ...i })) : [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 560, y: 230 }], remixOf: from ? from.id : null, cleared: null, edited: Date.now() };
+    S.drafts.unshift(d); save(); return d;
+  }
+  function saveDraft(d) { d.edited = Date.now(); save(); }
+  function deleteDraft(d) { S.drafts = S.drafts.filter(x => x !== d); save(); }
+  function publish(d, title) {
+    const c = { id: 'u' + (S.uid++), title: title || 'Untitled', by: S.me.name, mine: true, day: S.day, age: 23.9, len: d.len, items: d.items.map(i => ({ ...i })), remixOf: d.remixOf,
+      builderPlan: d.cleared.plan, builderT: d.cleared.t, likeP: 0.6, pop: 1, com: { plans: [d.cleared.plan], planT: [d.cleared.t], players: [] }, posted: Date.now(), simQueue: 0 };
+    const variety = new Set(c.items.map(i => i.t)).size; c.likeP = Math.min(0.95, 0.62 + variety * 0.035);
+    S.mine.unshift(c); S.drafts = S.drafts.filter(x => x !== d);
+    S.runs[c.id] = { best: d.cleared.t, plan: d.cleared.plan, acorns: V.bits(d.cleared.mask || 0), mask: d.cleared.mask || 0, tries: d.cleared.tries || 1, medal: 3, rated: null, day: S.day, builder: true };
+    const out = { xp: [] }; gainXP(50, 'Posted a course', out);
+    save(); emit({ kind: 'posted', id: c.id }); return { c, out };
+  }
+
+  // ---------- live simulation of redditors playing YOUR courses ----------
+  function simArrival(c, quiet) {
+    const ex = S.extraSims[c.id] || (S.extraSims[c.id] = []), n = ex.length, seed = (c.posted % 100000) + n * 131 + 7;
+    const r = V.rng(seed), skill = Math.pow(r(), 0.8);
+    const sp = V.simPlayer(cc(c), c.builderPlan, seed, skill);
+    const p = { n: V.name(r), h: r() < 0.55 ? V.HATS[1 + ((r() * (V.HATS.length - 1)) | 0)] : 'none', pi: 0, sk: +skill.toFixed(3), sd: sp.seed, tr: sp.tries, bt: sp.bestTry, t: sp.t ? +sp.t.toFixed(3) : null, ac: V.bits(sp.acorns), f: sp.falls };
+    ex.push(p);
+    // likes follow how the course actually plays
+    const fin = ex.filter(x => x.t).length / ex.length, avgTries = ex.reduce((a, x) => a + x.tr, 0) / ex.length;
+    c.likeP = Math.max(0.3, Math.min(0.97, 0.6 + 0.3 * (1 - Math.abs(fin - 0.5) * 2) + new Set(c.items.map(i => i.t)).size * 0.025 - (avgTries > 15 ? 0.12 : 0)));
+    if (!quiet) {
+      const N = ex.length, mm = S.runs[c.id];
+      if (N === 1) note(`u/${p.n} just played your course “${c.title}”`, 'play', c.id);
+      else if (p.t && ex.filter(x => x.t).length === 1) note(`First finish on “${c.title}”: u/${p.n} in ${p.t.toFixed(2)}s after ${p.tr} ${p.tr === 1 ? 'try' : 'tries'}`, 'finish', c.id);
+      else if (p.t && c.builderT && p.t < c.builderT && !ex.slice(0, -1).some(x => x.t && x.t < c.builderT)) note(`u/${p.n} beat your builder time on “${c.title}” (${p.t.toFixed(2)}s)`, 'rival', c.id);
+      else if (!p.t && p.tr >= 12) note(`u/${p.n} rage-quit “${c.title}” after ${p.tr} tries`, 'quit', c.id);
+      else if ([5, 10, 20, 30].includes(N)) note(`“${c.title}” has ${N} plays · ${Math.round(fin * 100)}% finish`, 'milestone', c.id);
+    }
+    save(); emit({ kind: 'sim', id: c.id });
+  }
+  let simTimer = null;
+  function tick() {
+    // a newly posted course gets a trickle of players: fast at first (it's in New), then slower
+    for (const c of S.mine) {
+      const n = (S.extraSims[c.id] || []).length, cap = 44 + (S.day - c.day) * 60; if (n >= cap) continue;
+      const since = (Date.now() - c.posted) / 1000, want = Math.min(cap, since < 90 ? Math.floor((since - 2) / 3) : 29 + Math.floor((since - 90) / 15));
+      if (n < want) { simArrival(c, false); break; }
+    }
+  }
+  function startSim() { if (!simTimer) simTimer = setInterval(tick, 1600); }
+
+  // ---------- prototype control: advance the day ----------
+  function nextDay() {
+    const oldDaily = daily();
+    // fill your courses with a day's worth of players
+    for (const c of S.mine) { const ex = S.extraSims[c.id] || (S.extraSims[c.id] = []); while (ex.length < 44 + (S.day - c.day) * 60) simArrival(c, true); }
+    S.day++;
+    const d = daily();
+    if (d.mine && !d.featured) { d.featured = S.day; S.me.featured++; if (!S.me.hats.includes('crown')) S.me.hats.push('crown'); note(`Your course “${d.title}” is today's Course of the Day! You earned the crown hat.`, 'featured', d.id); const out = { xp: [] }; gainXP(300, 'Course of the Day', out); }
+    else note(`New Course of the Day: “${d.title}” by u/${d.by}`, 'daily', d.id);
+    // rivals: people beat your times overnight (on courses you've finished)
+    const r = V.rng(S.day * 977);
+    for (const id in S.runs) {
+      const run = S.runs[id], c = byId(id); if (!c || !run.best || run.builder || c.mine) continue;
+      if (r() < 0.45) { const nm = V.name(r), t = +(run.best - 0.05 - r() * 0.4).toFixed(3); if (t < 2) continue; (S.extraSims[id] || (S.extraSims[id] = [])).push({ n: nm, h: V.HATS[(r() * V.HATS.length) | 0], t, tr: 3 + ((r() * 20) | 0), ac: 1, f: [], rival: true }); note(`u/${nm} beat your time on “${c.title}” by ${(run.best - t).toFixed(2)}s`, 'rival', id); }
+    }
+    if (S.me.lastDaily !== S.day - 1 && S.me.streak) { S.me.streak = 0; }
+    save(); emit({ kind: 'day' });
+  }
+  function reset() { S = fresh(); ccCache.clear(); save(); emit({ kind: 'reset' }); }
+
+  // ---------- ghosts for a run ----------
+  // pick up to 5 runners worth racing: the builder, the person just ahead of you, the leader, your best, one who fell
+  function ghosts(c) {
+    const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t && !p.rival).sort((a, b) => a.t - b.t);
+    const replay = (p, tryIdx) => p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
+    const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
+    if (!c.mine && c.builderPlan) add('u/' + c.by + ' · builder', { h: 'none' }, V.runPlan(C, c.builderPlan, { path: true }), '#b8467a', 'builder');
+    if (me && me.plan) add('your best', { h: S.me.hat }, V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
+    const target = me && me.best ? fin.filter(p => p.t < me.best).pop() : fin[Math.floor(fin.length * 0.6)];
+    if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
+    if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
+    const faller = ps.find(p => !p.t && p.sd != null && p.tr > 1);
+    if (faller && out.length < 5) add('u/' + faller.n, faller, replay(faller, faller.tr - 1), '#7d5bd6', 'faller');
+    return out;
+  }
+  // where people fell, bucketed
+  function falls(c) {
+    const b = new Map((c.com.falls || []).map(([x, n]) => [x, n]));
+    for (const p of S.extraSims[c.id] || []) for (const x of p.f || []) { const k = Math.round(x / 50) * 50; b.set(k, (b.get(k) || 0) + 1); }
+    return [...b.entries()].map(([x, n]) => ({ x, n })).sort((a, b) => b.n - a.n).slice(0, 14);
+  }
+  // simulated top comments, the way a real post's comments would read
+  function comments(c) {
+    const st = stats(c), r = V.rng((c.title + c.id).split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), nm = () => 'u/' + V.name(r);
+    const pool = [];
+    if (st.rate < 0.3) pool.push('builder is a menace and i respect it', `${Math.round(st.tries + 8)} tries. i am not ok`, 'the part after the second bramble is just mean');
+    else if (st.rate > 0.7) pool.push('nice warmup course, good for the streak', 'chill one, gold on second try', 'this is the one i send to friends who never played');
+    else pool.push('finally got it. that release timing on the last swing is everything', 'beat the builder by 0.04 lets gooo', 'the acorn up top is a trap. ask me how i know');
+    if (c.items.some(i => i.t === 'mush')) pool.push('trust the mushroom. always trust the mushroom');
+    if (c.items.some(i => i.t === 'bob')) pool.push('the moving peg has no business being that fast');
+    if (c.items.some(i => i.t === 'leaf')) pool.push('gust leaf into the gap is SO satisfying');
+    if (c.remixOf) pool.push('remix is harder than the original, as it should be');
+    const out = []; while (out.length < 2 && pool.length) { const i = (r() * pool.length) | 0; out.push({ by: nm(), text: pool.splice(i, 1)[0], up: 3 + ((r() * 60) | 0) }); }
+    return out;
+  }
+
+  root.VB = { get S() { return S; }, LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+    note, unread, readAll, postsOn, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, falls, comments, save, on: f => listeners.add(f) };
+})(this);

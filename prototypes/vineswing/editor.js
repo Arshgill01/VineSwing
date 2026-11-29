@@ -1,0 +1,202 @@
+// Vineswing course builder: tap to place, drag to move, drag empty space to scroll. Clear it yourself, then post it.
+(function (root) {
+  'use strict';
+  const V = root.VS, R = root.VR, B = root.VB, A = root.VA;
+  const { $, h, esc, fmt, I, SFX } = A;
+  const SNAP = 10;
+  const snap = x => Math.round(x / SNAP) * SNAP, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const TITLE_IDEAS = ['Prickle Pass', 'Hedge Fund', 'Spore Shore', 'Quill Hill', 'Bramble On', 'Root Canal', 'Sap Happens', 'Hog Wild', 'Moss Boss', 'Nettle Rattle', 'Swing Low', 'Hold My Acorn', 'Peg Leg', 'Sweaty Palms', 'Late Release', 'Bob and Weave', 'Mind the Gap', 'The Needle', 'Trust Issues', 'Thorn Again', 'Vine Dining', 'Release Me', 'Gap Year', 'Hedgehog Day'];
+
+  function limits(t, len) {
+    const x0 = V.START.x + 110, x1 = len - 30;
+    if (t === 'peg') return { x0, x1, y0: -40, y1: 560 };
+    if (t === 'bob') return { x0, x1, y0: 40, y1: 480 };
+    if (t === 'mush') return { x0, x1, y0: V.FLOOR, y1: V.FLOOR };
+    if (t === 'pillar') return { x0: x0 - 30, x1: x1 - V.PW, y0: 330, y1: 680 };
+    if (t === 'hang') return { x0: x0 - 30, x1: x1 - V.PW, y0: -20, y1: 420 };
+    return { x0, x1, y0: -40, y1: 640 };
+  }
+  function hit(it, x, y) {
+    if (it.t === 'mush') return Math.abs(x - it.x) < 60 && y > V.FLOOR - 90;
+    if (it.t === 'pillar') return x > it.x - 12 && x < it.x + V.PW + 12 && y > it.y - 30;
+    if (it.t === 'hang') return x > it.x - 12 && x < it.x + V.PW + 12 && y < it.y + 30;
+    if (it.t === 'bob') return Math.abs(x - it.x) < 36 && Math.abs(y - it.y) < (it.a || 70) + 30;
+    return (x - it.x) ** 2 + (y - it.y) ** 2 < 38 * 38;
+  }
+
+  function open(d) {
+    const unlocked = B.unlockedPieces();
+    let lastRoute = null, piece = 'peg', zoom = 1, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, myFalls = [], flash = null, coachOn = !B.S.seenCoach;
+    const undo = [];
+    const el = h(`<div>
+      <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}"><button class="ib" id="un" aria-label="Undo">${I('undo')}</button><button class="ib" id="zm" aria-label="Zoom">${I('zout')}</button><button class="btn" id="test" style="width:auto;padding:9px 14px;font-size:15px">${I('play')} Test</button></div>
+      <div class="ed-status" id="st"></div>
+      <div class="field" id="fld" style="margin-bottom:8px"><canvas id="cv"></canvas><div class="bubble" id="bub" hidden></div>
+        ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> a piece to move it · <b>drag</b> empty space to scroll. The dashed ring is how far a vine reaches.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
+      <div class="pal" id="pal">${V.PIECES.map(p => { const ok = unlocked.includes(p.t); return `<button data-p="${p.t}" class="${ok ? '' : 'lock'}"><canvas width="80" height="80"></canvas>${p.name}${ok ? '' : `<span class="lk">Lv ${p.lvl}</span>`}</button>`; }).join('')}</div></div>`);
+    A.push(el, () => { alive = false; d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh(); });
+    const cv = $('#cv', el), ctx = cv.getContext('2d'), fld = $('#fld', el), bub = $('#bub', el);
+    el.querySelectorAll('#pal button').forEach(b => R.icon(b.querySelector('canvas').getContext('2d'), b.dataset.p, 80));
+    const cx = $('#cx', el); if (cx) cx.onclick = () => { $('#coach', el).remove(); B.S.seenCoach = true; B.save(); };
+
+    let C = V.compile(d);
+    function changed() { C = V.compile(d); if (d.cleared) { d.cleared = null; A.toast(`${I('edit')} Changed. Clear it again to post`, '', 1800); } B.saveDraft(d); status(); }
+    function snapshot() { undo.push(JSON.stringify({ items: d.items, len: d.len })); if (undo.length > 60) undo.shift(); }
+    function status() {
+      const n = d.items.length;
+      $('#st', el).innerHTML = d.cleared ? `<span class="ok">${I('check')} Cleared in ${fmt(d.cleared.t)}</span><span class="sp"></span><span>${n}/${V.MAXITEMS}</span><button class="btn gold" id="post" style="width:auto;padding:7px 14px;font-size:14px">${I('sparkle')} Post</button>`
+        : `<span>${myFalls.length ? `${myFalls.length} test ${myFalls.length === 1 ? 'fall' : 'falls'} marked · ` : ''}Clear it yourself to post</span><span class="sp"></span><span>${n}/${V.MAXITEMS} · ${(d.len / 100).toFixed(0)}m</span>`;
+      const pb = $('#post', el); if (pb) pb.onclick = () => { SFX.tap(); publishSheet(); };
+    }
+    status();
+    function setPiece(t) { piece = t; el.querySelectorAll('#pal button').forEach(b => b.classList.toggle('on', b.dataset.p === t)); }
+    setPiece('peg');
+    el.querySelectorAll('#pal button').forEach(b => b.onclick = () => {
+      const p = V.PIECES.find(q => q.t === b.dataset.p);
+      if (!unlocked.includes(p.t)) { A.toast(`${I('lock')} ${p.name} unlocks at level ${p.lvl}. Finish courses to level up`); return; }
+      SFX.pick(); setPiece(p.t); sel = null;
+    });
+    $('#x', el).onclick = () => { SFX.tap(); A.pop(); };
+    $('#un', el).onclick = () => { const u = undo.pop(); if (!u) { A.toast('Nothing to undo', '', 1200); return; } SFX.del(); const o = JSON.parse(u); d.items = o.items; d.len = o.len; sel = null; changed(); };
+    $('#zm', el).onclick = () => { zoom = zoom === 1 ? 0.55 : 1; $('#zm', el).innerHTML = I(zoom === 1 ? 'zout' : 'zin'); SFX.tap(); };
+    $('#tt', el).addEventListener('input', () => { d.title = $('#tt', el).value; B.saveDraft(d); });
+    $('#tt', el).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+    $('#test', el).onclick = () => { SFX.tap(); runTest(); };
+
+    function resize() { const r = fld.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
+    new ResizeObserver(resize).observe(fld);
+    const toWorld = e => { const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top; return { sx, sy, x: sx / v.k + camX, y: (sy - (H - R.VH * v.k)) / v.k + R.TOP }; };
+
+    // ---------- pointer ----------
+    cv.addEventListener('pointerdown', e => {
+      if (!v) return; cv.setPointerCapture(e.pointerId); const p = toWorld(e);
+      let it = null; for (let i = d.items.length - 1; i >= 0; i--) if (hit(d.items[i], p.x, p.y)) { it = d.items[i]; break; }
+      if (!it && Math.abs(p.x - (d.len + 48)) < 70 && p.y > 140) it = 'finish';
+      drag = { it, p0: p, cam0: camX, moved: false, off: it && it !== 'finish' ? { x: p.x - it.x, y: p.y - it.y } : { x: p.x - d.len, y: 0 }, snap: false };
+      bub.hidden = true;
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!drag) return; const p = toWorld(e), dx = p.sx - drag.p0.sx, dy = p.sy - drag.p0.sy;
+      if (!drag.moved && dx * dx + dy * dy > 64) { drag.moved = true; if (drag.it) { snapshot(); drag.snap = true; sel = drag.it === 'finish' ? null : drag.it; } }
+      if (!drag.moved) return;
+      drag.last = p;
+      if (drag.it === 'finish') { const maxX = d.items.reduce((a, i) => Math.max(a, i.x + (i.t === 'pillar' || i.t === 'hang' ? V.PW : 0)), 600); d.len = clamp(snap(p.x - drag.off.x), Math.max(V.MINLEN, maxX + 120), V.MAXLEN); C = V.compile(d); }
+      else if (drag.it) { const L = limits(drag.it.t, d.len); drag.it.x = clamp(snap(p.x - drag.off.x), L.x0, L.x1); if (drag.it.t !== 'mush') drag.it.y = clamp(snap(p.y - drag.off.y), L.y0, L.y1); C = V.compile(d); }
+      else camX = clamp(drag.cam0 - dx / v.k, -40, d.len + 200 - v.VW);
+    });
+    const end = e => {
+      if (!drag) return; const p = toWorld(e);
+      if (!drag.moved) {
+        if (drag.it && drag.it !== 'finish') { sel = sel === drag.it ? null : drag.it; SFX.pick(); }
+        else if (!drag.it) place(p);
+      } else if (drag.it) { SFX.place(); changed(); }
+      drag = null;
+    };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', () => { drag = null; });
+
+    function place(p) {
+      if (sel) { sel = null; return; }
+      if (d.items.length >= V.MAXITEMS) { A.toast(`That's the limit (${V.MAXITEMS} pieces)`); return; }
+      const L = limits(piece, d.len);
+      if (p.x > d.len - 20) { A.toast(`${I('flag')} Drag the finish gate to make the course longer`, '', 2000); return; }
+      if (piece === 'acorn' && d.items.filter(i => i.t === 'acorn').length >= 3) { A.toast('3 acorns max per course'); return; }
+      snapshot();
+      const it = { t: piece, x: clamp(snap(p.x - (piece === 'pillar' || piece === 'hang' ? V.PW / 2 : 0)), L.x0, L.x1), y: piece === 'mush' ? V.FLOOR : clamp(snap(p.y), L.y0, L.y1) };
+      if (piece === 'bob') it.a = 70;
+      d.items.push(it); flash = { it, t: 0 }; SFX.place(); changed();
+    }
+    function bubble() {
+      if (!sel || drag || !v) { bub.hidden = true; return; }
+      const it = sel, sx = v.X(it.x + (it.t === 'pillar' || it.t === 'hang' ? V.PW / 2 : 0));
+      let sy = it.t === 'mush' ? v.Y(V.FLOOR - 70) : it.t === 'pillar' ? v.Y(it.y - 14) : it.t === 'hang' ? v.Y(Math.max(R.TOP + 60, it.y - 60)) : v.Y(it.y - (it.t === 'bob' ? (it.a || 70) : 0) - 26);
+      sy = Math.max(52, sy);
+      if (bub.hidden || bub._for !== it) {
+        bub._for = it;
+        bub.innerHTML = `<button data-a="del">${I('trash')} Delete</button>${it.t === 'bob' ? `<button data-a="amp">↕ ${it.a >= 90 ? 'Far' : it.a >= 70 ? 'Mid' : 'Near'}</button>` : ''}<button data-a="dup">${I('copy')} Copy</button>`;
+        bub.querySelectorAll('button').forEach(b => b.onpointerdown = e => e.stopPropagation());
+        bub.querySelectorAll('button').forEach(b => b.onclick = e => {
+          e.stopPropagation(); const a = b.dataset.a; snapshot();
+          if (a === 'del') { d.items = d.items.filter(x => x !== it); sel = null; SFX.del(); }
+          else if (a === 'amp') { it.a = it.a >= 90 ? 45 : it.a >= 70 ? 95 : 70; SFX.pick(); bub._for = null; }
+          else if (a === 'dup') { if (d.items.length >= V.MAXITEMS) return; const L = limits(it.t, d.len); const cp = { ...it, x: clamp(it.x + 140, L.x0, L.x1) }; if (cp.t === 'acorn' && d.items.filter(i => i.t === 'acorn').length >= 3) { A.toast('3 acorns max per course'); return; } d.items.push(cp); sel = cp; flash = { it: cp, t: 0 }; SFX.place(); }
+          changed();
+        });
+      }
+      bub.hidden = false; bub.style.left = clamp(sx, 90, W - 90) + 'px'; bub.style.top = sy + 'px';
+    }
+
+    // ---------- test & post ----------
+    function runTest() {
+      if (!C.hooks.length) { A.toast('Place at least one peg first'); return; }
+      d.title = $('#tt', el).value.trim(); B.saveDraft(d);
+      const course = { id: 'draft', title: d.title || 'Untitled', by: B.S.me.name, len: d.len, items: d.items };
+      root.VP.open(course, { mode: 'test', prevPlan: d.cleared && d.cleared.plan, prevT: d.cleared && d.cleared.t,
+        onFall: (x, rt) => { myFalls.push(x); if (myFalls.length > 40) myFalls.shift(); lastRoute = { pts: rt, ok: false }; },
+        onClear: (res, any, rt) => { lastRoute = { pts: rt, ok: true }; if (res) { d.cleared = { t: res.t, plan: res.plan, mask: res.acornMask, tries: res.tries }; B.saveDraft(d); } status(); },
+        onClose: () => status(),
+        onPost: () => publishSheet() });
+    }
+    function publishSheet() {
+      if (!d.cleared) { A.toast('Clear it first'); return; }
+      const md = h(`<div class="modal"><div class="sheet"><h2>Post to r/Vineswing</h2><div class="muted mt2">Your course becomes a post. Everyone who opens it races your ghost, and your clear (${fmt(d.cleared.t)}) is the time to beat.</div>
+        <div class="row mt"><input class="field-in" id="pt" maxlength="28" placeholder="Course title" value="${esc(d.title || '')}"><button class="ib" id="dice" style="background:#e6dcc3;width:50px;height:50px;border-radius:14px" aria-label="Suggest">${I('dice')}</button></div>
+        <div class="tiny mt2">Feed preview</div><div class="card fc mt2" style="box-shadow:0 1px 0 #0001"><canvas class="strip" id="ps"></canvas><div class="b"><div class="t1"><span class="nm" id="pn"></span><span class="pill new">New</span></div><div class="meta"><span>u/${esc(B.S.me.name)}</span><span>just now</span><span>${d.items.length} pieces</span>${d.remixOf ? `<span>${I('remix')} remix of ${esc((B.byId(d.remixOf) || {}).title || '')}</span>` : ''}</div></div></div>
+        <button class="btn gold mt" id="pp">${I('sparkle')} Post it</button><button class="btn alt mt2" id="pc">Not yet</button>
+        <div class="tiny" style="text-align:center;margin-top:10px">Prototype: this stays on your device. Simulated redditors will play it.</div></div></div>`);
+      el.appendChild(md);
+      const pt = $('#pt', md), pn = $('#pn', md), upd = () => { pn.textContent = pt.value.trim() || 'Untitled'; };
+      upd(); pt.oninput = upd;
+      $('#dice', md).onclick = () => { SFX.tap(); pt.value = TITLE_IDEAS[(Math.random() * TITLE_IDEAS.length) | 0]; upd(); };
+      requestAnimationFrame(() => { const cvp = $('#ps', md), r = cvp.getBoundingClientRect(); cvp.width = r.width * dpr; cvp.height = r.height * dpr; const c2 = cvp.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); R.strip(c2, r.width, r.height, d, C); });
+      $('#pc', md).onclick = () => md.remove();
+      $('#pp', md).onclick = () => {
+        const title = pt.value.trim() || 'Untitled'; d.title = title;
+        const { c, out } = B.publish(d, title); SFX.gold();
+        md.remove(); A.popAll(); A.openCourse(c);
+        A.toast(`${I('sparkle')} Posted! Redditors are on their way…`, 'lv', 3000); A.xpToasts(out);
+      };
+    }
+
+    // ---------- draw ----------
+    let last = performance.now();
+    function frame(now) {
+      if (!alive) return;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
+      if (drag && drag.moved && drag.it && drag.last) { const ex = drag.last.sx; if (ex < 36) camX = Math.max(-40, camX - 500 * dt); else if (ex > W - 36) camX = Math.min(d.len + 200 - W / v.k, camX + 500 * dt); }
+      v = R.view(W, H, camX, zoom);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      R.world(ctx, v, d, C, { t: now, simT: now / 1000 });
+      // your test falls
+      for (const x of myFalls) { const sx = v.X(x); ctx.strokeStyle = '#a3392baa'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.moveTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.stroke(); }
+      // your last test attempt, as a dotted line (green if it cleared)
+      if (lastRoute && lastRoute.pts.length > 4) { ctx.fillStyle = lastRoute.ok ? '#3f8a42aa' : '#a3392b88'; for (let i = 0; i < lastRoute.pts.length; i += 4) { const sx = v.X(lastRoute.pts[i]); if (sx < -5 || sx > W + 5) continue; ctx.beginPath(); ctx.arc(sx, v.Y(lastRoute.pts[i + 1]), 2.2, 0, Math.PI * 2); ctx.fill(); } }
+      // reach rings: selected peg, and the start's reach
+      const ring = (x, y, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([6, 7]); ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), V.RANGE * v.k, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); };
+      if (sel && (sel.t === 'peg' || sel.t === 'bob')) ring(sel.x, sel.y, '#3f8a42aa');
+      if (drag && drag.moved && drag.it && drag.it !== 'finish' && (drag.it.t === 'peg' || drag.it.t === 'bob')) ring(drag.it.x, drag.it.y, '#3f8a42');
+      // the hedgehog waits on the stump
+      R.hedgehog(ctx, v, V.START.x, V.START.y + Math.sin(now / 300) * 2, 0, 1, 1, { hat: B.S.me.hat });
+      // selection outline
+      const outline = (it, col) => { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([]); ctx.beginPath();
+        if (it.t === 'pillar') R.rr(ctx, v.X(it.x) - 6, v.Y(it.y) - 14 * v.k, V.PW * v.k + 12, v.Y(V.FLOOR) - v.Y(it.y) + 14 * v.k, 12);
+        else if (it.t === 'hang') R.rr(ctx, v.X(it.x) - 6, 0, V.PW * v.k + 12, v.Y(it.y) + 14 * v.k, 12);
+        else if (it.t === 'mush') ctx.ellipse(v.X(it.x), v.Y(V.FLOOR - 30), 70 * v.k, 44 * v.k, 0, 0, Math.PI * 2);
+        else ctx.arc(v.X(it.x), v.Y(it.y), 30 * v.k, 0, Math.PI * 2);
+        ctx.stroke(); };
+      if (sel) outline(sel, '#23402a');
+      if (flash) { flash.t += dt; ctx.globalAlpha = Math.max(0, 1 - flash.t / 0.4); outline(flash.it, '#e0a425'); ctx.globalAlpha = 1; if (flash.t > 0.4) flash = null; }
+      // finish handle
+      { const fx = v.X(d.len + 48), fy = v.Y(170); ctx.fillStyle = '#23402a'; R.rr(ctx, fx - 34, fy - 13, 68, 26, 13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `800 12px ${R.FONT}`; ctx.textAlign = 'center'; ctx.fillText('⟷ drag', fx, fy + 4); }
+      // mini-map
+      { const mw = Math.min(180, W * 0.45), mh = 26, mx = W - mw - 10, my = 10; ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = '#fffaf0'; R.rr(ctx, mx - 3, my - 3, mw + 6, mh + 6, 8); ctx.fill(); ctx.translate(mx, my); R.strip(ctx, mw, mh, d, C); ctx.restore();
+        const sx = mw / (d.len + 150); ctx.strokeStyle = '#23402a'; ctx.lineWidth = 2; R.rr(ctx, mx + Math.max(0, camX) * sx, my - 1, Math.min(mw, v.VW * sx), mh + 2, 4); ctx.stroke(); }
+      bubble();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    root.__ve = { d, get v() { return v; }, get camX() { return camX; }, setCam: x => { camX = x; }, place: (x, y) => place({ x, y }), setPiece, get sel() { return sel; } };
+    return el;
+  }
+  root.VE = { open };
+})(this);
