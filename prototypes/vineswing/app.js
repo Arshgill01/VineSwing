@@ -71,6 +71,10 @@
       ping: () => { tone(1046.5, 1046.5, 0.12, 0.12, 'sine'); tone(1568, 1568, 0.25, 0.1, 'sine', 0.09); },
       level: () => arp([523.25, 659.25, 783.99, 1046.5, 1318.5, 1568], 0.07, 0.2),
       xp: () => tone(1200, 1500, 0.05, 0.06, 'square'),
+      // perfect releases climb a pentatonic scale as your flow builds
+      perfect: f => { const sc = [587.33, 659.25, 783.99, 880, 1046.5, 1174.66], n = sc[Math.max(0, Math.min(5, (f || 1) - 1))]; tone(n, n, 0.32, 0.16, 'triangle'); tone(n * 2, n * 2, 0.22, 0.05, 'sine', 0.01); noise(0.12, 0.05, 7000, 1.5); },
+      wrap: () => { tone(392, 262, 0.16, 0.16, 'triangle'); noise(0.06, 0.08, 1800, 2); },
+      snap: () => { noise(0.08, 0.3, 2200, 3); tone(240, 120, 0.1, 0.15, 'square'); },
     };
     const api = { unlock, setWind(v) { if (!windG || !ok()) { if (windG) windG.gain.value = 0; return; } windG.gain.setTargetAtTime(v * 0.22, ac.currentTime, 0.08); wind._f.frequency.setTargetAtTime(400 + v * 1400, ac.currentTime, 0.1); },
       get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (out) out.gain.value = muted ? 0 : 0.5; return muted; } };
@@ -105,12 +109,13 @@
     el.querySelectorAll('canvas[data-strip]').forEach(cv => { const c = B.byId(cv.dataset.strip); if (!c) return; const r = cv.getBoundingClientRect(), dpr = Math.min(2, root.devicePixelRatio || 1), w = r.width || 340, hh = r.height || 62; cv.width = w * dpr; cv.height = hh * dpr; const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); R.strip(ctx, w, hh, c, B.cc(c)); });
   }
 
-  // ---------- animated course preview (a ghost replaying the course) ----------
+  // ---------- animated course preview: the crowd swarming through the course ----------
   const previews = new Set();
   function preview(cv, c) {
-    const C = B.cc(c); let gh = null;
-    try { const gs = B.ghosts(c); gh = gs.find(g => g.kind === 'leader' && g.done) || gs.find(g => g.done) || gs[0]; } catch (e) { }
-    const P0 = { cv, c, C, gh, t0: performance.now(), camX: 0, alive: true };
+    const C = B.cc(c); let crowd = [];
+    try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
+    const lead = crowd.find(g => g.lead) || crowd[0] || null; crowd.forEach((g, i) => { g.delay = g === lead ? 0 : 0.08 + (i % 9) * 0.07; });
+    const P0 = { cv, c, C, crowd, lead, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null };
     previews.add(P0); return P0;
   }
   function drawPreviews(now) {
@@ -119,160 +124,184 @@
       const r = P0.cv.getBoundingClientRect(); if (!r.width || !r.height) continue;
       const dpr = Math.min(2, root.devicePixelRatio || 1); if (P0.cv.width !== Math.round(r.width * dpr)) { P0.cv.width = Math.round(r.width * dpr); P0.cv.height = Math.round(r.height * dpr); }
       const ctx = P0.cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const g = P0.gh, dur = g ? g.path.length / 3 / 30 : 8, t = ((now - P0.t0) / 1000) % (dur + 1.2), tt = Math.min(t, dur);
-      let x = V.START.x, y = V.START.y, hk = -1;
-      if (g) { const i = Math.min(g.path.length / 3 - 1, Math.floor(tt * 30)) * 3; x = g.path[i]; y = g.path[i + 1]; hk = g.path[i + 2]; }
-      const k = r.height / 330, vw = r.width / k, want = Math.max(-20, x - vw * 0.35), cy = Math.max(y + 60 - 330, Math.min(y - 60, (y + 240) / 2 - 165)), wantY = Math.max(-70, Math.min(V.FLOOR + 40 - 330, cy));
-      if (t < 0.05 || P0.camY == null) { P0.camX = want; P0.camY = wantY; } P0.camX += (want - P0.camX) * 0.12; P0.camY += (wantY - P0.camY) * 0.1; P0.camY = Math.max(y - (r.height - 30) / k, Math.min(y - 46 / k, P0.camY)); P0.camX = Math.max(x - (r.width - 40) / k, Math.min(x - 40 / k, P0.camX));
-      const v = R.view(r.width, r.height, P0.camX, 1, k, P0.camY);
-      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt });
-      if (hk >= 0) { const [px, py] = V.hookPos(P0.C.hooks[hk], tt); R.vine(ctx, v, px, py, x, y, 1); }
-      R.hedgehog(ctx, v, x, y, x / V.R, 1, 1, { hat: g ? g.hat : 'none' });
-      if (g) R.tag(ctx, g.label, v.X(x), v.Y(y) - 34 * v.k - 4, '#d0721e', 0.9);
+      const g = P0.lead, dur = g ? g.path.length / 3 / 30 + 0.8 : 8, t = ((now - P0.t0) / 1000) % (dur + 1.6), tt = Math.min(t, dur);
+      const at = (q, tt) => { const L = q.path.length / 3, i = Math.max(0, Math.min(L - 1, Math.floor((tt - (q.delay || 0)) * 30))); return { x: q.path[i * 3], y: q.path[i * 3 + 1], hk: q.path[i * 3 + 2], end: i >= L - 1 }; };
+      const p = g ? at(g, tt) : { x: V.START.x, y: V.START.y, hk: -1 };
+      const k = Math.min(r.height / 700, r.width / 560), vw = r.width / k, vh = r.height / k;
+      const wantX = Math.max(-40, p.x - vw * 0.42), wantY = Math.min(V.FLOOR + 50 - vh, p.y - vh * 0.38);
+      if (t < 0.05 || P0.camY == null) { P0.camX = wantX; P0.camY = wantY; }
+      P0.camX += (wantX - P0.camX) * 0.08; P0.camY += (wantY - P0.camY) * 0.06;
+      const v = R.view2(r.width, r.height, P0.camX, P0.camY, k);
+      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls });
+      for (const q of P0.crowd) {
+        if (q === g) continue; const a = at(q, tt);
+        if (a.end) { if (!q.done && tt * 30 - q.path.length / 3 < 20) { ctx.globalAlpha = 0.6; ctx.fillStyle = '#c8452f'; ctx.beginPath(); ctx.arc(v.X(a.x), v.Y(a.y), 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } continue; }
+        if (a.hk >= 0 && P0.C.hooks[a.hk]) { const [px, py] = V.hookPos(P0.C.hooks[a.hk], tt); R.vine(ctx, v, px, py, a.x, a.y, 0.25, '#ffffff'); }
+        R.hedgehog(ctx, v, a.x, a.y, a.x / V.R, 0.85, 0.5, { hat: q.hat, tint: P0.th.night ? '#cbb7a0' : null });
+      }
+      if (g) { if (p.hk >= 0 && P0.C.hooks[p.hk]) { const [px, py] = V.hookPos(P0.C.hooks[p.hk], tt); R.vine(ctx, v, px, py, p.x, p.y, 1); } R.hedgehog(ctx, v, p.x, p.y, p.x / V.R, 1, 1, { hat: g.hat }); }
     }
     requestAnimationFrame(drawPreviews);
   }
   requestAnimationFrame(drawPreviews);
 
   // ---------- shared bits ----------
-  function myMedal(c) { const r = B.S.runs[c.id]; return r && r.best ? r.medal : 0; }
-  function feedCard(c, opts) {
-    const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId();
-    const tag = isDaily ? `<span class="pill daily">${I('sparkle')} Today</span>` : c.mine ? `<span class="pill mine">Yours</span>` : (B.S.day === c.day && !r ? '<span class="pill new">New</span>' : '');
-    return `<button class="fc card" data-open="${c.id}"><canvas class="strip" data-strip="${c.id}"></canvas><div class="b">
-      <div class="t1"><span class="nm">${esc(c.title)}</span>${tag}${r && r.best ? medal(r.medal) : ''}</div>
-      <div class="meta"><span>u/${esc(c.by)}</span><span>${B.ageText(c)}</span><span>${I('people')} ${num(st.plays)}</span><span>${I('flag')} ${pct(st.rate)}</span><span>${I('heart')} ${num(st.likes)}</span>${c.remixOf ? `<span>${I('remix')} remix</span>` : ''}</div></div></button>`;
-  }
-  function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
   function untilMidnight() { const d = new Date(), m = new Date(d); m.setHours(24, 0, 0, 0); const s = (m - d) / 1000; return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`; }
+  function listItem(c, extra) {
+    const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId();
+    const tag = isDaily ? `<span class="tag">Today</span>` : c.mine ? `<span class="tag mine">Yours</span>` : (B.S.day === c.day && !r ? '<span class="dot new"></span>' : '');
+    return `<button class="li" data-open="${c.id}"><canvas class="th" data-strip="${c.id}"></canvas><div class="tx"><div class="t1"><span class="nm">${esc(c.title)}</span>${tag}</div>
+      <div class="t2">${extra ? extra : `u/${esc(c.by)} · ${pct(st.rate)} finish`}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
+  }
+  const feedCard = listItem;
+  function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
 
-  // ---------- tabs ----------
+  // ---------- home: three tabs + your avatar ----------
   let tab = 'today';
-  const root0 = h(`<div class="layer" id="home"><div class="top"><div class="brand"><canvas id="logo"></canvas><div>Vineswing<small>r/Vineswing</small></div></div><div class="sp"></div>
-    <button class="ib" id="b-bell" aria-label="Notifications">${I('bell')}<span class="badge" id="bell-n" hidden></span></button><button class="ib" id="b-mute" aria-label="Sound"></button></div>
+  const root0 = h(`<div class="layer" id="home"><div class="top"><div class="brand"><canvas id="logo"></canvas>Vineswing<small>r/Vineswing</small></div><div class="sp"></div>
+    <button class="ib" id="b-bell" aria-label="Notifications">${I('bell')}<span class="badge" id="bell-n" hidden></span></button><button class="ib av" id="b-you" aria-label="You"><canvas id="me-av"></canvas></button></div>
     <div class="scroll" id="view"></div>
-    <nav id="tabs">${[['today', 'Today'], ['courses', 'Courses'], ['build', 'Build'], ['you', 'You']].map(([k, n]) => `<button data-tab="${k}">${I(k)}${n}</button>`).join('')}</nav></div>`);
+    <nav id="tabs">${[['today', 'Today'], ['courses', 'Courses'], ['build', 'Build']].map(([k, n]) => `<button data-tab="${k}">${I(k)}${n}</button>`).join('')}</nav></div>`);
   app.appendChild(root0); app.appendChild(h('<div id="toasts"></div>'));
-  avatar($('#logo'), 'sprig', 30);
-  const muteBtn = $('#b-mute'); const setMute = () => { muteBtn.innerHTML = I(SFX.muted ? 'mute' : 'sound'); }; setMute(); muteBtn.onclick = () => { SFX.toggle(); setMute(); };
+  avatar($('#logo'), 'sprig', 26);
   $('#b-bell').onclick = () => { SFX.tap(); openNotes(); };
+  $('#b-you').onclick = () => { SFX.tap(); openYou(); };
   root0.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { SFX.tap(); tab = b.dataset.tab; $('#view').scrollTop = 0; refresh(); });
-  let feedKind = 'hot';
+  let feedKind = 'hot', postTab = 'board';
 
   function refresh() {
     root0.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    const n = B.unread(), bn = $('#bell-n'); bn.hidden = !n; bn.textContent = n;
+    const n = B.unread(), bn = $('#bell-n'); bn.hidden = !n;
+    avatar($('#me-av'), B.S.me.hat, 34);
     const view = $('#view'), keep = view.scrollTop;
-    view.innerHTML = ({ today: viewToday, courses: viewCourses, build: viewBuild, you: viewYou })[tab]();
+    view.innerHTML = ({ today: viewToday, courses: viewCourses, build: viewBuild })[tab]();
     hydrate(view); wireOpen(view); (wire[tab] || (() => { }))(view);
     view.scrollTop = keep;
   }
   function viewToday() {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, bd = B.board(c);
-    const hot = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
-    const res = r && r.best ? `<div class="you-res">${medal(r.medal)}<div style="flex:1">Your best <span class="t">${fmt(r.best)}</span><div class="tiny">#${bd.mine.rank} of ${num(st.finishes)} finishers · ${acornRow(r.acorns, B.cc(c).acorns.length)}</div></div></div>` : '';
-    const posts = B.S.mine.slice(0, 2);
-    return `<div class="pad row" style="justify-content:space-between;margin-top:2px"><span class="muted">Day ${B.S.day} · next in ${untilMidnight()}</span><span class="pill" style="background:${me.streak ? '#e0a42530' : '#e6dcc3'};color:${me.streak ? '#8a5d08' : 'var(--soft)'}">${I('flame')} ${me.streak ? me.streak + ' day streak' : 'Start a streak'}</span></div>
-      <div class="hero card"><canvas class="cv" id="hero-cv"></canvas><div class="body">
-        <span class="kicker">${I('sparkle')} Course of the Day</span>
-        <h1>${esc(c.title)}</h1><div class="by">by <b>u/${esc(c.by)}</b> · top of yesterday's ${B.postsOn(B.S.day - 1)} new courses</div>
-        <div class="stats"><span>${I('people')} ${num(st.plays)} runners</span><span>${I('flag')} ${pct(st.rate)} finish</span><span>${I('crown')} builder ${fmt(c.builderT)}</span></div>
-        ${res}<button class="btn mt" id="b-daily">${I('play')} ${r && r.best ? 'Beat your time' : 'Play today\'s course'}</button>
-        <button class="btn alt mt2" data-open="${c.id}">Leaderboard &amp; comments</button></div></div>
+    const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 4);
+    return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
+        <span class="chip">${me.streak ? `${I('flame')} ${me.streak}-day streak` : `Day ${B.S.day}`}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
+        <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}</div></div></div>
+      <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
+      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · #${bd.mine.rank} of ${num(st.finishes)}</span></div>` : ''}
+      <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
       ${yesterday()}
-      <div class="h2">Hot on r/Vineswing <button id="b-all">See all ${I('next')}</button></div>
-      <div class="feed">${hot.map(x => feedCard(x)).join('')}</div>
-      <div class="h2">Make your own</div>
-      <button class="card tile" id="b-mk" style="margin:0 16px;width:calc(100% - 32px);text-align:left"><div class="ic">${I('build')}</div><div class="tx"><b>Build a course</b><span>It becomes a post. Redditors race your ghost, and the best ones become Course of the Day.</span></div></button>
-      ${posts.length ? `<div class="h2">Your posts</div><div class="feed">${posts.map(x => feedCard(x)).join('')}</div>` : ''}
-      <div style="height:24px"></div>`;
+      <div class="sec">From the community <button id="b-all">See all</button></div>
+      <div class="list">${more.map(x => listItem(x)).join('')}</div>
+      <div class="sec">Make your own</div>
+      <button class="card tile" id="b-mk" style="margin:0 14px;width:calc(100% - 28px)"><div class="ic">${I('build')}</div><div class="tx"><b>Build a course</b><span>Every course here was posted by someone in r/Vineswing. The best become Course of the Day.</span></div></button>
+      <div style="height:28px"></div>`;
   }
-  // yesterday's course: how it ended (continuity between days)
+  // yesterday's course: how it ended
   function yesterday() {
     const id = B.dailyId(B.S.day - 1); const y = id && B.byId(id); if (!y || B.S.day <= 34) return '';
-    const bd = B.board(y), st = B.stats(y), w = bd.rows[0], r = B.S.runs[y.id];
-    return `<div class="h2">Yesterday</div><button class="card tile" data-open="${y.id}" style="margin:0 16px;width:calc(100% - 32px);text-align:left"><div class="ic">${I('flag')}</div><div class="tx"><b>${esc(y.title)}</b><span>${num(st.plays)} runners · fastest u/${esc(w ? w.n : '?')} ${fmt(w && w.t)}${r && r.best ? ` · you #${bd.mine.rank}` : ' · you sat this one out'}</span></div>${r && r.best ? medal(r.medal) : ''}</button>`;
+    const bd = B.board(y), w = bd.rows[0], r = B.S.runs[y.id];
+    return `<div class="sec">Yesterday</div><div class="list">${listItem(y, `won by u/${esc(w ? w.n : '?')} ${fmt(w && w.t)}${r && r.best ? ` · you #${bd.mine.rank}` : ''}`)}</div>`;
   }
   function viewCourses() {
     const L = B.list(feedKind);
     return `<div class="seg">${[['hot', 'Hot'], ['new', 'New'], ['top', 'Top'], ['hard', 'Hardest']].map(([k, n]) => `<button data-k="${k}" class="${feedKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="feed">${L.map(c => feedCard(c)).join('')}</div><div style="height:24px"></div>`;
+      <div class="list">${L.map(c => listItem(c)).join('')}</div><div style="height:24px"></div>`;
   }
   function viewBuild() {
-    const lv = B.level(), D0 = B.S.drafts, mine = B.S.mine;
-    return `<div class="card" style="margin:6px 16px 0"><div class="steps">
-        <div><i>1</i>Place pegs, mushrooms and brambles</div><div><i>2</i>Clear it yourself. Your run is the builder time</div><div><i>3</i>Post it. Redditors race your ghost, and the best courses become Course of the Day</div></div>
-        <div style="padding:0 14px 14px"><button class="btn" id="b-new">${I('plus')} New course</button></div></div>
-      ${D0.length ? `<div class="h2">Drafts</div><div class="feed">${D0.map(d => `<div class="card tile"><div class="ic">${I('edit')}</div><div class="tx"><b>${esc(d.title || 'Untitled draft')}</b><span>${d.items.length} pieces · ${d.cleared ? 'cleared in ' + fmt(d.cleared.t) + ', ready to post' : 'not cleared yet'}${d.remixOf ? ' · remix' : ''}</span></div><button class="ib" data-ed="${d.id}">${I('next')}</button></div>`).join('')}</div>` : ''}
-      <div class="h2">Your posts</div>
-      ${mine.length ? `<div class="feed">${mine.map(c => feedCard(c)).join('')}</div>` : '<div class="empty">Nothing posted yet. Your first course is one clear away.</div>'}
-      <div class="h2">Pieces</div><div class="card" style="margin:0 16px">${V.PIECES.map(p => `<div class="row" style="padding:8px 14px;gap:12px;${p.lvl > lv ? 'opacity:.5' : ''}"><canvas data-icon="${p.t}" width="72" height="72" style="width:36px;height:36px"></canvas><div style="flex:1"><b style="font-size:14.5px">${p.name}</b><div class="tiny">${p.tip}</div></div>${p.lvl > lv ? `<span class="pill">${I('lock')} Lv ${p.lvl}</span>` : `<span class="pill" style="background:#3f8a421a;color:var(--leaf2)">${I('check')}</span>`}</div>`).join('')}</div>
+    const D0 = B.S.drafts, mine = B.S.mine;
+    return `<div class="card" style="margin:8px 14px 0"><div class="steps">
+        <div><i>1</i>Place pods, knots, mushrooms and brambles</div><div><i>2</i>Clear it yourself. Your time is the one to beat</div><div><i>3</i>Post it. Redditors race your ghost</div></div>
+        <div style="padding:0 16px 16px"><button class="btn" id="b-new">${I('plus')} New course</button></div></div>
+      ${D0.length ? `<div class="sec">Drafts</div><div class="card" style="margin:0 14px">${D0.map(d => `<button class="tile" data-ed="${d.id}"><div class="ic">${I('edit')}</div><div class="tx"><b>${esc(d.title || 'Untitled draft')}</b><span>${d.items.length} pieces · ${d.cleared ? 'cleared in ' + fmt(d.cleared.t) + ', ready to post' : 'not cleared yet'}${d.remixOf ? ' · remix' : ''}</span></div>${I('next')}</button>`).join('')}</div>` : ''}
+      <div class="sec">Your posts</div>
+      ${mine.length ? `<div class="list">${mine.map(c => listItem(c)).join('')}</div>` : '<div class="empty">Nothing posted yet. Your first course is one clear away.</div>'}
       <div style="height:24px"></div>`;
-  }
-  function viewYou() {
-    const me = B.S.me, li = B.levelInfo(), runs = Object.values(B.S.runs).filter(r => !r.builder);
-    const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
-    const hatReq = h => h === 'none' ? 'Bare' : h === 'crown' ? 'Get featured' : 'Lv ' + B.HAT_AT[h];
-    const hatName = { none: 'None', sprig: 'Sprig', acorn: 'Acorn cap', daisy: 'Daisy', beanie: 'Beanie', bow: 'Bow', shroom: 'Toadstool', crown: 'Crown' };
-    return `<div class="card" style="margin:6px 16px 0;padding:16px;display:flex;gap:14px;align-items:center"><canvas data-av="${me.hat}" data-s="76" style="width:76px;height:76px"></canvas>
-        <div style="flex:1"><div style="font-size:20px;font-weight:900">u/${esc(me.name)}</div><div class="muted">Level ${li.l} · ${me.xp} XP${li.hi ? ` · ${li.hi - me.xp} to next` : ''}</div><div class="xpbar"><i style="width:${Math.round(li.frac * 100)}%"></i></div></div></div>
-      <div class="h2">Stats</div><div class="grid"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>top streak</span></div></div>
-      <div class="h2">Hats <span class="tiny" style="text-transform:none;letter-spacing:0">others see it on your ghost</span></div>
-      <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="56"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
-      <div class="h2">Your posts</div>${B.S.mine.length ? `<div class="feed">${B.S.mine.map(c => feedCard(c)).join('')}</div>` : '<div class="empty">No posts yet.</div>'}
-      <div class="proto"><p><b>Prototype controls.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them (including your posts). Nothing is sent anywhere.</p>
-        <div class="row"><button class="btn alt" id="b-day">${I('next')} Skip to tomorrow</button><button class="btn red" id="b-reset" style="flex:0 0 auto;width:auto;padding:14px 16px">Reset</button></div></div>`;
   }
   const wire = {
     today(v) {
       const hc = $('#hero-cv', v); if (hc) preview(hc, B.daily());
+      $('#hero', v).onclick = () => { SFX.tap(); openCourse(B.daily()); };
       $('#b-daily', v).onclick = () => { SFX.tap(); startRun(B.daily()); };
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
       $('#b-mk', v).onclick = () => { tab = 'build'; refresh(); };
     },
     courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); },
     build(v) {
-      v.querySelectorAll('canvas[data-icon]').forEach(c => R.icon(c.getContext('2d'), c.dataset.icon, 72));
       $('#b-new', v).onclick = () => { SFX.tap(); root.VE.open(B.newDraft()); };
       v.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { SFX.tap(); root.VE.open(B.S.drafts.find(d => d.id === b.dataset.ed)); });
     },
-    you(v) {
-      v.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); refresh(); });
-      $('#b-day', v).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
-      $('#b-reset', v).onclick = () => { if (confirm('Reset all progress, drafts and posts?')) { B.reset(); popAll(); tab = 'today'; refresh(); } };
-    },
   };
 
+  // ---------- you (profile) ----------
+  function openYou() {
+    const el = h('<div></div>');
+    function render() {
+      const me = B.S.me, li = B.levelInfo(), runs = Object.values(B.S.runs).filter(r => !r.builder);
+      const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
+      const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Get featured' : 'Lv ' + B.HAT_AT[hh];
+      const hatName = { none: 'None', sprig: 'Sprig', acorn: 'Acorn cap', daisy: 'Daisy', beanie: 'Beanie', bow: 'Bow', shroom: 'Toadstool', crown: 'Crown' };
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>Level ${li.l} · ${me.xp} XP</small></div><div class="sp"></div><button class="ib" id="b-mute" aria-label="Sound">${I(SFX.muted ? 'mute' : 'sound')}</button></div>
+        <div class="scroll"><div style="display:flex;justify-content:center;margin-top:6px"><canvas data-av="${me.hat}" data-s="96" style="width:96px;height:96px"></canvas></div>
+        <div class="pad"><div class="xpbar thin"><i style="width:${Math.round(li.frac * 100)}%"></i></div><div class="tiny" style="text-align:center;margin-top:6px">${li.hi - me.xp} XP to level ${li.l + 1}</div></div>
+        <div class="grid mt"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>best streak</span></div></div>
+        <div class="sec">Hats <small>others see it on your ghost</small></div>
+        <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
+        <div class="proto"><p><b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.</p>
+          <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
+      hydrate(el);
+      $('#x', el).onclick = () => { SFX.tap(); pop(); };
+      $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
+      el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
+      $('#b-day', el).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
+      $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
+      $('#b-reset', el).onclick = () => { if (confirm('Reset all progress, drafts and posts?')) { B.reset(); popAll(); tab = 'today'; refresh(); } };
+    }
+    push(el); render();
+  }
+
   // ---------- course page (= the post) ----------
-  function openCourse(c) {
-    if (!c) return;
-    const el = h('<div></div>'); let pv = null;
+  function openCourse(c, o) {
+    if (!c) return; o = o || {}; if (o.focus) postTab = o.focus;
+    const el = h('<div></div>');
     function render() {
       const st = B.stats(c), bd = B.board(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), C = B.cc(c), base = c.remixOf ? B.byId(c.remixOf) : null;
-      const rows = bd.rows.slice(0, 8).map(x => `<div class="r"><span class="k">#${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
-      if (bd.mine) { const inTop = bd.rows.slice(0, 8).some(x => x.t > bd.mine.t); const mr = `<div class="r me"><span class="k">#${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; if (inTop) { const i = bd.rows.slice(0, 8).findIndex(x => x.t > bd.mine.t); rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 9); } else rows.push('<div class="gap">···</div>', mr); }
-      el.innerHTML = `<div class="top"><button class="ib back" id="x">${I('back')}</button><div class="ttl">r/Vineswing<small>${isDaily ? 'Course of the Day · ' : ''}u/${esc(c.by)} · ${B.ageText(c)}</small></div><div class="sp"></div><button class="ib" id="rmx" aria-label="Remix">${I('remix')}</button></div>
-        <div class="scroll"><div class="hero card" style="margin-top:0"><canvas class="cv" id="pv"></canvas><div class="body">
-          ${isDaily ? `<span class="kicker">${I('sparkle')} Course of the Day</span>` : c.mine ? '<span class="pill mine">Your post</span>' : ''}
-          <h1>${esc(c.title)}</h1><div class="by">by <b>u/${esc(c.by)}</b>${base ? ` · remix of <b data-open="${base.id}" style="text-decoration:underline">${esc(base.title)}</b>` : ''}</div>
-          <div class="stats"><span>${I('people')} ${num(st.plays)} played</span><span>${I('flag')} ${pct(st.rate)} finish</span><span>${I('heart')} ${num(st.likes)}</span><span>${I('restart')} ${st.tries.toFixed(1)} tries avg</span></div>
-          <div class="stats" style="margin-top:6px"><span>${I('crown')} builder ${fmt(c.builderT)}</span><span>🌰 ${C.acorns.length} acorn${C.acorns.length === 1 ? '' : 's'}</span><span>${(c.len / 100).toFixed(0)}m long</span></div>
-          ${r && r.best ? `<div class="you-res">${medal(r.medal)}<div style="flex:1">${MEDAL_NAME[r.medal]} · <span class="t">${fmt(r.best)}</span><div class="tiny">${c.mine ? 'your builder time' : r.medal < 3 ? `gold = beat the builder's ${fmt(c.builderT)}` : 'you beat the builder'} · ${acornRow(r.acorns, C.acorns.length)}</div></div></div>` : ''}
-          <button class="btn mt" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div></div>
-        <div class="h2">Leaderboard <span class="tiny" style="text-transform:none;letter-spacing:0">${num(bd.total)} finishers</span></div>
-        <div class="card lb" style="margin:0 16px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div>
-        <div class="h2">Top comments <span class="tiny" style="text-transform:none;letter-spacing:0">${I('comment')} ${st.comments} on the post</span></div>
-        <div class="card" style="margin:0 16px">${B.comments(c).map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up">▲ ${x.up}</div></div>`).join('')}</div>
-        <div style="padding:16px"><button class="btn alt" id="rmx2">${I('remix')} Remix this course</button><div class="tiny" style="text-align:center;margin-top:8px">Copies it into a new draft; your post will credit u/${esc(c.by)}.</div></div></div>`;
-      hydrate(el); wireOpen(el);
-      pv = preview($('#pv', el), c);
+      const rows = bd.rows.slice(0, 10).map(x => `<div class="r"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+      if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 10).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 11); } else rows.push('<div class="gap">···</div>', mr); }
+      const signs = B.signs(c), cms = B.comments(c);
+      const body = postTab === 'board' ? `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div>`
+        : postTab === 'signs' ? `<div class="card" style="margin:0 14px">${signs.length ? signs.map(sg => `<div class="sg"><span class="pl">${esc(sg.text)}</span><span class="w">${Math.round(sg.x / 100)}m · u/${esc(sg.by)}</span><button class="vote ${B.S.signVotes[sg.id] === 1 ? 'on' : ''}" data-vote="${sg.id}">▲ ${sg.votes}</button></div>`).join('') : '<div class="empty">No signs yet. Finish a run to plant one.</div>'}</div><div class="tiny" style="margin:8px 18px">The top signs stand in the course for everyone. On Reddit, each sign is a comment.</div>`
+        : `<div class="card" style="margin:0 14px">${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span><span>Reply</span></div></div>`).join('')}</div>`;
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">r/Vineswing<small>u/${esc(c.by)} · ${B.ageText(c)}${base ? ' · remix' : ''}</small></div><div class="sp"></div><button class="ib" id="rmx" aria-label="Remix">${I('remix')}</button></div>
+        <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
+          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}${base ? ` · remix of ${esc(base.title)}` : ''}</div></div></div>
+          <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span><span><b>${C.acorns.length}</b> acorns</span></div></div>
+          ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · #${bd.mine.rank} of ${num(st.finishes)}` : ''}</span></div>` : ''}
+          <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
+          <div class="seg mt">${[['board', 'Leaderboard'], ['signs', `Signs · ${signs.length}`], ['comments', `Comments · ${st.comments}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+          <div style="margin-top:10px">${body}</div>
+          <div style="padding:22px 18px 28px;text-align:center"><button class="link" id="rmx2">${I('remix')} Remix this course</button></div></div>`;
+      hydrate(el);
+      preview($('#pv', el), c);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#go', el).onclick = () => { SFX.tap(); startRun(c); };
       $('#rmx', el).onclick = $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
+      el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
+      el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSign(b.dataset.vote, 1); });
     }
+    function keepRender() { const sc = $('.scroll', el), k = sc ? sc.scrollTop : 0; render(); const sc2 = $('.scroll', el); if (sc2) sc2.scrollTop = k; }
     push(el); render(); el._render = render;
-    const off = ev => { if (el.isConnected && (ev.kind === 'sim' && ev.id === c.id || ev.kind === 'me')) { const sc = $('.scroll', el), k = sc ? sc.scrollTop : 0; render(); const sc2 = $('.scroll', el); if (sc2) sc2.scrollTop = k; } };
-    B.on(off);
+    B.on(ev => { if (el.isConnected && (ev.kind === 'sim' && ev.id === c.id || ev.kind === 'me')) keepRender(); });
+  }
+
+  // ---------- signs: plant a tip in the course ----------
+  function signSheet(c, x) {
+    let pick = null;
+    const md = h(`<div class="modal"><div class="sheet"><h2>Leave a sign</h2><div class="muted mt2">It stands at ${Math.round(x / 100)}m, where you last fell. Upvoted signs show up in everyone's run.</div>
+      <div class="chips">${B.SIGN_TEXT.map((t, i) => `<button data-i="${i}">${esc(t)}</button>`).join('')}</div>
+      <div class="row mt"><button class="btn alt" id="cn">Cancel</button><button class="btn" id="ok" disabled>Plant it</button></div></div></div>`);
+    (document.querySelector('.layer:last-of-type') || app).appendChild(md);
+    md.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SFX.pick(); md.querySelectorAll('[data-i]').forEach(q => q.classList.remove('on')); b.classList.add('on'); pick = B.SIGN_TEXT[+b.dataset.i]; $('#ok', md).disabled = false; });
+    $('#cn', md).onclick = () => md.remove();
+    md.onclick = e => { if (e.target === md) md.remove(); };
+    $('#ok', md).onclick = () => { B.addSign(c, x, pick); SFX.place(); md.remove(); toast(`${I('flag')} Sign planted. If people upvote it, it stays in the course.`); };
   }
 
   // ---------- notifications ----------
@@ -280,14 +309,14 @@
     const el = h('<div></div>');
     const ic = { play: 'people', finish: 'flag', rival: 'target', quit: 'skull', milestone: 'star', featured: 'crown', daily: 'sparkle' };
     const ago = ts => { const s = (Date.now() - ts) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago'; };
-    el.innerHTML = `<div class="top"><button class="ib back" id="x">${I('back')}</button><div class="ttl">Notifications</div></div><div class="scroll"><div class="card" style="margin:4px 16px 20px">${B.S.notes.length ? B.S.notes.map(n => `<button class="note ${n.read ? '' : 'unread'}" data-open="${n.courseId || ''}"><span class="ic ${n.kind}">${I(ic[n.kind] || 'bell')}</span><span class="tx">${esc(n.text)}<small>${ago(n.ts)}</small></span></button>`).join('') : '<div class="empty">Nothing yet. Post a course and redditors will start showing up here.</div>'}</div></div>`;
+    el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">Notifications</div></div><div class="scroll"><div class="card" style="margin:4px 14px 20px">${B.S.notes.length ? B.S.notes.map(n => `<button class="note ${n.read ? '' : 'unread'}" data-open="${n.courseId || ''}"><span class="ic ${n.kind}">${I(ic[n.kind] || 'bell')}</span><span class="tx">${esc(n.text)}<small>${ago(n.ts)}</small></span></button>`).join('') : '<div class="empty">Nothing yet. Post a course and redditors will start showing up here.</div>'}</div></div>`;
     push(el, () => B.readAll()); wireOpen(el); $('#x', el).onclick = () => pop();
   }
 
   // live events → toasts (the subreddit reacting to you)
   B.on(ev => {
     if (ev.kind === 'note') { SFX.ping(); const t = toast(`${I(ev.nkind === 'rival' ? 'target' : ev.nkind === 'featured' ? 'crown' : 'bell')} ${esc(ev.text)}`, ev.nkind === 'featured' ? 'lv' : '', 3600); if (ev.courseId) { t.style.cursor = 'pointer'; t.onclick = () => openCourse(B.byId(ev.courseId)); } }
-    if (!stack.length || ev.kind === 'note') { const n = B.unread(), bn = $('#bell-n'); if (bn) { bn.hidden = !n; bn.textContent = n; } }
+    if (!stack.length || ev.kind === 'note') { const n = B.unread(), bn = $('#bell-n'); if (bn) bn.hidden = !n; }
   });
   B.on(ev => { if ((ev.kind === 'sim' || ev.kind === 'me') && !stack.length && tab !== 'today') refresh(); });
 
@@ -295,10 +324,14 @@
   function startRun(c) { root.VP.open(c, { mode: 'play' }); }
   function xpToasts(out) {
     let d = 0; for (const [n, why] of out.xp || []) { setTimeout(() => { SFX.xp(); toast(`<b>+${n} XP</b> ${esc(why)}`, '', 2000); }, d); d += 380; }
-    if (out.levelUp) setTimeout(() => { SFX.level(); const u = out.levelUp; toast(`${I('star')} Level ${u.l}!${u.pieces.length ? ' New piece: ' + u.pieces.join(', ') : ''}${u.hats.length ? ' · New hat' : ''}`, 'lv', 3800); }, d + 200);
+    if (out.levelUp) setTimeout(() => { SFX.level(); const u = out.levelUp; toast(`${I('star')} Level ${u.l}${u.hats.length ? ' · new hat unlocked' : ''}`, 'lv', 3800); }, d + 200);
   }
+  // first launch: a 20-second course that teaches hold, let go, perfect release, and reeling in
+  const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 2050, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 570, y: 240 }, { t: 'peg', x: 850, y: 230 }, { t: 'peg', x: 1130, y: 220 }, { t: 'peg', x: 1420, y: 230 }, { t: 'peg', x: 1720, y: 240 }, { t: 'acorn', x: 1000, y: 120 }] };
+  function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
 
-  root.VA = { get depth() { return stack.length; }, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, wireOpen, preview };
+  root.VA = { get depth() { return stack.length; }, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou };
   B.startSim();
   refresh();
+  if (!B.S.tut && !/notut/.test(location.search)) setTimeout(tutorial, 250);
 })(this);

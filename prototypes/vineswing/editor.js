@@ -9,12 +9,13 @@
 
   function limits(t, len) {
     const x0 = V.START.x + 110, x1 = len - 30;
-    if (t === 'peg') return { x0, x1, y0: -40, y1: 560 };
-    if (t === 'bob') return { x0, x1, y0: 40, y1: 480 };
+    if (t === 'peg' || t === 'twig') return { x0, x1, y0: -220, y1: 560 };
+    if (t === 'knot') return { x0, x1, y0: -200, y1: 600 };
+    if (t === 'bob') return { x0, x1, y0: -120, y1: 480 };
     if (t === 'mush') return { x0, x1, y0: V.FLOOR, y1: V.FLOOR };
     if (t === 'pillar') return { x0: x0 - 30, x1: x1 - V.PW, y0: 330, y1: 680 };
-    if (t === 'hang') return { x0: x0 - 30, x1: x1 - V.PW, y0: -20, y1: 420 };
-    return { x0, x1, y0: -40, y1: 640 };
+    if (t === 'hang') return { x0: x0 - 30, x1: x1 - V.PW, y0: -300, y1: 420 };
+    return { x0, x1, y0: -220, y1: 640 };
   }
   function hit(it, x, y) {
     if (it.t === 'mush') return Math.abs(x - it.x) < 60 && y > V.FLOOR - 90;
@@ -26,13 +27,13 @@
 
   function open(d) {
     const unlocked = B.unlockedPieces();
-    let lastRoute = null, piece = 'peg', zoom = 1, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, myFalls = [], flash = null, coachOn = !B.S.seenCoach;
+    let lastRoute = null, piece = 'peg', zoom = 0.8, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, myFalls = [], flash = null, coachOn = !B.S.seenCoach;
     const undo = [];
     const el = h(`<div>
-      <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}"><button class="ib" id="un" aria-label="Undo">${I('undo')}</button><button class="ib" id="zm" aria-label="Zoom">${I('zout')}</button><button class="btn" id="test" style="width:auto;padding:9px 14px;font-size:15px">${I('play')} Test</button></div>
+      <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}"><button class="ib" id="un" aria-label="Undo">${I('undo')}</button><button class="ib" id="zm" aria-label="Zoom">${I('zout')}</button><button class="btn sm" id="test">${I('play')} Test</button></div>
       <div class="ed-status" id="st"></div>
       <div class="field" id="fld" style="margin-bottom:8px"><canvas id="cv"></canvas><div class="bubble" id="bub" hidden></div>
-        ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> a piece to move it · <b>drag</b> empty space to scroll. The dashed ring is how far a vine reaches.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
+        ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> to move · drag empty space to scroll. Vines wrap around <b>knots</b> and bramble corners.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
       <div class="pal" id="pal">${V.PIECES.map(p => { const ok = unlocked.includes(p.t); return `<button data-p="${p.t}" class="${ok ? '' : 'lock'}"><canvas width="80" height="80"></canvas>${p.name}${ok ? '' : `<span class="lk">Lv ${p.lvl}</span>`}</button>`; }).join('')}</div></div>`);
     A.push(el, () => { alive = false; d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh(); });
     const cv = $('#cv', el), ctx = cv.getContext('2d'), fld = $('#fld', el), bub = $('#bub', el);
@@ -44,7 +45,7 @@
     function snapshot() { undo.push(JSON.stringify({ items: d.items, len: d.len })); if (undo.length > 60) undo.shift(); }
     function status() {
       const n = d.items.length;
-      $('#st', el).innerHTML = d.cleared ? `<span class="ok">${I('check')} Cleared in ${fmt(d.cleared.t)}</span><span class="sp"></span><span>${n}/${V.MAXITEMS}</span><button class="btn gold" id="post" style="width:auto;padding:7px 14px;font-size:14px">${I('sparkle')} Post</button>`
+      $('#st', el).innerHTML = d.cleared ? `<span class="ok">${I('check')} Cleared in ${fmt(d.cleared.t)}</span><span class="sp"></span><span>${n}/${V.MAXITEMS}</span><button class="btn gold sm" id="post" style="height:34px">${I('sparkle')} Post</button>`
         : `<span>${myFalls.length ? `${myFalls.length} test ${myFalls.length === 1 ? 'fall' : 'falls'} marked · ` : ''}Clear it yourself to post</span><span class="sp"></span><span>${n}/${V.MAXITEMS} · ${(d.len / 100).toFixed(0)}m</span>`;
       const pb = $('#post', el); if (pb) pb.onclick = () => { SFX.tap(); publishSheet(); };
     }
@@ -58,7 +59,7 @@
     });
     $('#x', el).onclick = () => { SFX.tap(); A.pop(); };
     $('#un', el).onclick = () => { const u = undo.pop(); if (!u) { A.toast('Nothing to undo', '', 1200); return; } SFX.del(); const o = JSON.parse(u); d.items = o.items; d.len = o.len; sel = null; changed(); };
-    $('#zm', el).onclick = () => { zoom = zoom === 1 ? 0.55 : 1; $('#zm', el).innerHTML = I(zoom === 1 ? 'zout' : 'zin'); SFX.tap(); };
+    $('#zm', el).onclick = () => { zoom = zoom === 0.8 ? 0.5 : 0.8; $('#zm', el).innerHTML = I(zoom === 0.8 ? 'zout' : 'zin'); SFX.tap(); };
     $('#tt', el).addEventListener('input', () => { d.title = $('#tt', el).value; B.saveDraft(d); });
     $('#tt', el).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
     $('#test', el).onclick = () => { SFX.tap(); runTest(); };
@@ -129,25 +130,30 @@
     function runTest() {
       if (!C.hooks.length) { A.toast('Place at least one peg first'); return; }
       d.title = $('#tt', el).value.trim(); B.saveDraft(d);
-      const course = { id: 'draft', title: d.title || 'Untitled', by: B.S.me.name, len: d.len, items: d.items };
+      const course = { id: 'draft', title: d.title || 'Untitled', by: B.S.me.name, len: d.len, items: d.items, sky: d.sky };
       root.VP.open(course, { mode: 'test', prevPlan: d.cleared && d.cleared.plan, prevT: d.cleared && d.cleared.t,
         onFall: (x, rt) => { myFalls.push(x); if (myFalls.length > 40) myFalls.shift(); lastRoute = { pts: rt, ok: false }; },
-        onClear: (res, any, rt) => { lastRoute = { pts: rt, ok: true }; if (res) { d.cleared = { t: res.t, plan: res.plan, mask: res.acornMask, tries: res.tries }; B.saveDraft(d); } status(); },
+        onClear: (res, any, rt) => { lastRoute = { pts: rt, ok: true }; if (res) { d.cleared = { t: res.t, plan: res.plan, log: res.log, mask: res.acornMask, tries: res.tries }; B.saveDraft(d); } status(); },
         onClose: () => status(),
         onPost: () => publishSheet() });
     }
     function publishSheet() {
       if (!d.cleared) { A.toast('Clear it first'); return; }
       const md = h(`<div class="modal"><div class="sheet"><h2>Post to r/Vineswing</h2><div class="muted mt2">Your course becomes a post. Everyone who opens it races your ghost, and your clear (${fmt(d.cleared.t)}) is the time to beat.</div>
-        <div class="row mt"><input class="field-in" id="pt" maxlength="28" placeholder="Course title" value="${esc(d.title || '')}"><button class="ib" id="dice" style="background:#e6dcc3;width:50px;height:50px;border-radius:14px" aria-label="Suggest">${I('dice')}</button></div>
-        <div class="tiny mt2">Feed preview</div><div class="card fc mt2" style="box-shadow:0 1px 0 #0001"><canvas class="strip" id="ps"></canvas><div class="b"><div class="t1"><span class="nm" id="pn"></span><span class="pill new">New</span></div><div class="meta"><span>u/${esc(B.S.me.name)}</span><span>just now</span><span>${d.items.length} pieces</span>${d.remixOf ? `<span>${I('remix')} remix of ${esc((B.byId(d.remixOf) || {}).title || '')}</span>` : ''}</div></div></div>
+        <div class="row mt"><input class="field-in" id="pt" maxlength="28" placeholder="Course title" value="${esc(d.title || '')}"><button class="ib" id="dice" style="background:var(--soft);width:50px;height:50px;border-radius:14px;flex:none" aria-label="Suggest">${I('dice')}</button></div>
+        <div class="skies">${R.SKIES.map(k => { const t = R.THEMES[k]; return `<button data-sky="${k}" style="background:linear-gradient(${t.sky[0]}, ${t.sky[2]});color:${k === 'dusk' || k === 'night' ? '#fff' : '#1f2b22'};text-shadow:none">${t.name}</button>`; }).join('')}</div>
+        <div class="tiny mt">How it shows up in the feed</div><div class="li" style="border:0;padding:8px 0 0"><canvas class="th" id="ps"></canvas><div class="tx"><div class="t1"><span class="nm" id="pn"></span><span class="dot new"></span></div><div class="t2">u/${esc(B.S.me.name)} · just now · ${d.items.length} pieces${d.remixOf ? ' · remix' : ''}</div></div></div>
         <button class="btn gold mt" id="pp">${I('sparkle')} Post it</button><button class="btn alt mt2" id="pc">Not yet</button>
         <div class="tiny" style="text-align:center;margin-top:10px">Prototype: this stays on your device. Simulated redditors will play it.</div></div></div>`);
       el.appendChild(md);
       const pt = $('#pt', md), pn = $('#pn', md), upd = () => { pn.textContent = pt.value.trim() || 'Untitled'; };
       upd(); pt.oninput = upd;
+      if (!d.sky) d.sky = R.themeOf(d) === R.THEMES.night ? 'night' : R.SKIES.find(k => R.THEMES[k] === R.themeOf(d)) || 'day';
+      const drawPs = () => { const cvp = $('#ps', md), r = cvp.getBoundingClientRect(); cvp.width = r.width * dpr; cvp.height = r.height * dpr; const c2 = cvp.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); R.strip(c2, r.width, r.height, d, C); };
+      const skyBtns = () => md.querySelectorAll('[data-sky]').forEach(b => b.classList.toggle('on', b.dataset.sky === d.sky));
+      md.querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { SFX.pick(); d.sky = b.dataset.sky; B.saveDraft(d); skyBtns(); drawPs(); }); skyBtns();
       $('#dice', md).onclick = () => { SFX.tap(); pt.value = TITLE_IDEAS[(Math.random() * TITLE_IDEAS.length) | 0]; upd(); };
-      requestAnimationFrame(() => { const cvp = $('#ps', md), r = cvp.getBoundingClientRect(); cvp.width = r.width * dpr; cvp.height = r.height * dpr; const c2 = cvp.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); R.strip(c2, r.width, r.height, d, C); });
+      requestAnimationFrame(drawPs);
       $('#pc', md).onclick = () => md.remove();
       $('#pp', md).onclick = () => {
         const title = pt.value.trim() || 'Untitled'; d.title = title;

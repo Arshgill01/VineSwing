@@ -3,7 +3,15 @@
 // That is what lets a real server re-simulate a submitted run to verify its time.
 (function (root) {
   'use strict';
-  const DT = 1 / 120, G = 1700, RANGE = 330, VMAX = 1500, VBOOST = 1850, FLOOR = 720, CEIL = -420, R = 20, PUMP = 420;
+  const DT = 1 / 120, G = 1700, RANGE = 330, ASSIST = 40, VMAX = 1500, VBOOST = 1850, FLOOR = 720, CEIL = -420, R = 20;
+  // the swing (v2). Holding reels the vine in (angular momentum is conserved, so a shorter vine whips you faster).
+  // Letting go is graded by your direction of travel: 10-35 deg up and forward is a Perfect release (x1.10 and +1 flow),
+  // -5 to 50 deg is Good (x1.05). Flow (0-5) raises your top speed; a sloppy release drops it to 0.
+  const REEL = 95, REEL_DELAY = 0.1, MINROPE = 64, TWIG_T = 0.55, FLOWMAX = 5, FLOWV = 70;
+  // Vines wrap around knots and bramble corners (Worms-rope style): the pivot jumps to the corner, the radius shrinks,
+  // and you get whipped around it. Holding in mid-air with nothing in reach curls you into a ball: heavier, and a curled
+  // landing on a mushroom is a super bounce.
+  const WHIP = 0.3, WHIPMAX = 1.22, CURL_DELAY = 0.12, CURLG = 1.65, KNOT = 12;
   const PW = 70, BALL = 26, LEAF = 40, ACORN = 24, MUSH = 55;
   const START = { x: 110, y: 455 };
   const MINLEN = 1400, MAXLEN = 6400, MAXITEMS = 90;
@@ -17,6 +25,8 @@
     { t: 'ball', name: 'Thorn ball', lvl: 3, tip: 'Floating hazard' },
     { t: 'leaf', name: 'Gust leaf', lvl: 4, tip: 'Speed boost' },
     { t: 'bob', name: 'Bob peg', lvl: 5, tip: 'Peg that moves' },
+    { t: 'twig', name: 'Snap twig', lvl: 6, tip: 'Breaks after half a second' },
+    { t: 'knot', name: 'Knot', lvl: 1, tip: 'Vines wrap around it' },
   ];
 
   function rng(seed) { let x = (Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) ^ 0xc2b2ae35) >>> 0 || 1; for (let i = 0; i < 4; i++) { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; } return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
@@ -25,17 +35,23 @@
   // ---------- course compile ----------
   // course = { id, title, by, len, items:[{t,x,y,a?}] }
   function compile(c) {
-    const cc = { len: c.len, hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [] };
+    const cc = { len: c.len, twigs: 0, knots: [], wraps: [], hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [] };
     for (const it of c.items) {
       if (it.t === 'peg') cc.hooks.push({ x: it.x, y: it.y, a: 0 });
       else if (it.t === 'bob') cc.hooks.push({ x: it.x, y: it.y, a: it.a || 70 });
+      else if (it.t === 'twig') { if (cc.twigs < 30) cc.hooks.push({ x: it.x, y: it.y, a: 0, tw: cc.twigs++ }); }
       else if (it.t === 'mush') cc.mush.push({ x: it.x });
       else if (it.t === 'pillar') cc.pillars.push({ x: it.x, y: it.y });
       else if (it.t === 'hang') cc.hangs.push({ x: it.x, y: it.y });
       else if (it.t === 'ball') cc.balls.push({ x: it.x, y: it.y });
       else if (it.t === 'leaf') cc.leaves.push({ x: it.x, y: it.y });
       else if (it.t === 'acorn') cc.acorns.push({ x: it.x, y: it.y });
+      else if (it.t === 'knot') cc.knots.push({ x: it.x, y: it.y });
     }
+    // everything a vine can catch on: knots, the top corners of brambles, the bottom corners of hanging brambles
+    for (const k of cc.knots) cc.wraps.push([k.x, k.y]);
+    for (const p of cc.pillars) cc.wraps.push([p.x, p.y], [p.x + PW, p.y]);
+    for (const p of cc.hangs) cc.wraps.push([p.x, p.y], [p.x + PW, p.y]);
     return cc;
   }
   // bob pegs: smooth up-down on a 2.4 s cycle (smoothstep of a triangle wave: no trig, so it's deterministic)
@@ -43,34 +59,83 @@
   function bobOff(t, a) { if (!a) return 0; let ph = t / BOBP; ph -= Math.floor(ph); const u = ph < 0.5 ? ph * 2 : 2 - ph * 2, sm = u * u * (3 - 2 * u); return (sm * 2 - 1) * a; }
   function hookPos(h, t) { return h.a ? [h.x, h.y + bobOff(t, h.a)] : [h.x, h.y]; }
 
-  function newState() { return { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, len: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null }; }
+  function newState() { return { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, airHold: 0, curl: false, snap: 0, flow: 0, grade: -1, perfects: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null }; }
   function clone(s) { return { ...s }; }
   // nearest hook in range, preferring hooks ahead of the player
   function target(cc, s) {
     let best = -1, bd = 1e9;
     for (let i = 0; i < cc.hooks.length; i++) {
-      const [px, py] = hookPos(cc.hooks[i], s.t), d2 = sq(px - s.x) + sq(py - s.y);
-      if (d2 > RANGE * RANGE) continue;
+      const hk = cc.hooks[i]; if (hk.tw != null && (s.snap & (1 << hk.tw))) continue;
+      const [px, py] = hookPos(hk, s.t), dx = px - s.x, dy = py - s.y, d2 = dx * dx + dy * dy;
+      // a little magnetism toward pegs you're flying at
+      const reach = dx * s.vx + dy * s.vy > 0 ? RANGE + ASSIST : RANGE;
+      if (d2 > reach * reach) continue;
       const score = Math.sqrt(d2) + (px < s.x - 40 ? 400 : 0);
       if (score < bd) { bd = score; best = i; }
     }
     return best;
   }
   // one fixed step. returns an event string or null ('hook','release','bounce','boost','acorn','thorns','finish')
+  // release grade from the direction of travel (no trig: compare slopes). 2 perfect (10-35 deg), 1 good (-5-50), 0 sloppy
+  function grade(vx, vy) { if (vx <= 0) return 0; const r = -vy / vx; if (r >= 0.176 && r <= 0.700) return 2; if (r >= -0.087 && r <= 1.19) return 1; return 0; }
   function step(cc, s, hold) {
     if (s.dead || s.done) return null;
     let ev = null;
     if (!s.started) { if (!hold) return null; s.started = true; s.vx = 260; s.vy = -120; }
-    if (hold && s.hook < 0) { const t = target(cc, s); if (t >= 0) { const [px, py] = hookPos(cc.hooks[t], s.t); s.hook = t; s.len = Math.sqrt(sq(px - s.x) + sq(py - s.y)); ev = 'hook'; } }
-    if (!hold && s.hook >= 0) { s.hook = -1; ev = 'release'; s.vx *= 1.08; s.vy *= 1.08; }
-    s.vy += G * DT;
+    if (!hold) s.lock = false;
+    if (hold && s.hook < 0 && !s.lock) { const t = target(cc, s); if (t >= 0) { const [px, py] = hookPos(cc.hooks[t], s.t); s.hook = t; s.len = s.len0 = Math.sqrt(sq(px - s.x) + sq(py - s.y)); s.hookT = 0; s.wraps = null; s.curl = false; s.airHold = 0; ev = 'hook'; } }
+    if (!hold && s.hook >= 0) {
+      s.hook = -1; s.wraps = null; const gr = grade(s.vx, s.vy), m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02; s.grade = gr;
+      s.vx *= m; s.vy *= m;
+      if (gr === 2) { s.flow = Math.min(FLOWMAX, s.flow + 1); s.perfects++; } else if (gr === 0) s.flow = 0;
+      ev = 'release';
+    }
+    // curl: holding in the air with nothing to grab (after a short grace so an early press still just grabs)
+    if (s.hook < 0 && hold && !s.lock) { s.airHold += DT; s.curl = s.airHold > CURL_DELAY; } else { s.airHold = 0; s.curl = false; }
+    const ox = s.x, oy = s.y;
+    s.vy += (s.curl ? G * CURLG : G) * DT;
     s.x += s.vx * DT; s.y += s.vy * DT;
     if (s.hook >= 0) {
-      const [px, py] = hookPos(cc.hooks[s.hook], s.t), dx = s.x - px, dy = s.y - py, d = Math.sqrt(dx * dx + dy * dy) || 1;
-      if (d > s.len) {
-        const nx = dx / d, ny = dy / d; s.x = px + nx * s.len; s.y = py + ny * s.len;
-        const vr = s.vx * nx + s.vy * ny; if (vr > 0) { s.vx -= vr * nx; s.vy -= vr * ny; }
-        const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy); if (sp > 1) { const k = 1 + PUMP * DT / sp; s.vx *= k; s.vy *= k; }
+      const hk = cc.hooks[s.hook]; s.hookT += DT;
+      if (hk.tw != null && s.hookT >= TWIG_T) { s.hook = -1; s.wraps = null; s.snap |= 1 << hk.tw; s.lock = true; s.flow = 0; ev = 'snap'; }
+      else {
+        const [hx, hy] = hookPos(hk, s.t);
+        // wrap / unwrap. W = list of corner pivots, each [x, y, dir, segLen]
+        let W = s.wraps, px = W ? W[W.length - 1][0] : hx, py = W ? W[W.length - 1][1] : hy, unw = false;
+        if (W) { // unwrap when the vine swings back past straight around the last corner
+          const c = W[W.length - 1], qx = W.length > 1 ? W[W.length - 2][0] : hx, qy = W.length > 1 ? W[W.length - 2][1] : hy;
+          const cr = (c[0] - qx) * (s.y - c[1]) - (c[1] - qy) * (s.x - c[0]);
+          if (cr * c[2] < 0) { unw = true; s.len += c[3]; W = W.length > 1 ? W.slice(0, -1) : null; s.wraps = W; px = W ? W[W.length - 1][0] : hx; py = W ? W[W.length - 1][1] : hy; ev = ev || 'unwrap'; }
+        }
+        if (!unw && cc.wraps.length && (!W || W.length < 4)) { // did the vine sweep across a corner this tick?
+          const ax = ox - px, ay = oy - py, bx = s.x - px, by = s.y - py, sw = ax * by - ay * bx;
+          if (sw !== 0) {
+            let best = -1, bf = 2;
+            for (let i = 0; i < cc.wraps.length; i++) {
+              const cx = cc.wraps[i][0] - px, cy = cc.wraps[i][1] - py, d2 = cx * cx + cy * cy;
+              if (d2 < 9 || d2 > s.len * s.len) continue;
+              // C = a*A + b*B with a, b > 0 means C lies in the wedge the vine swept (A = old vine, B = new vine)
+              const b = (ax * cy - ay * cx) / sw, a = (cx * by - cy * bx) / sw;
+              if (a > 0 && b > 0) { const f = b / (a + b); if (f < bf) { bf = f; best = i; } }
+            }
+            if (best >= 0) {
+              const C = cc.wraps[best], seg = Math.sqrt(sq(C[0] - px) + sq(C[1] - py)), r0 = s.len;
+              if (r0 - seg > 18) {
+                s.len = r0 - seg; W = (W || []).concat([[C[0], C[1], sw > 0 ? 1 : -1, seg]]); s.wraps = W; px = C[0]; py = C[1];
+                // the whip: a shorter radius flings you round the corner
+                const k = Math.min(WHIPMAX, 1 + WHIP * (1 - s.len / r0)); s.vx *= k; s.vy *= k; ev = 'wrap';
+              }
+            }
+          }
+        }
+        const dx = s.x - px, dy = s.y - py, d = Math.sqrt(dx * dx + dy * dy) || 1, L0 = s.len;
+        if (s.hookT > REEL_DELAY && s.len > MINROPE) s.len = Math.max(MINROPE, s.len - REEL * DT);
+        if (d > s.len) {
+          const nx = dx / d, ny = dy / d; s.x = px + nx * s.len; s.y = py + ny * s.len;
+          const vr = s.vx * nx + s.vy * ny; if (vr > 0) { s.vx -= vr * nx; s.vy -= vr * ny; }
+          // reeling in on a taut vine conserves angular momentum: v * r stays constant, so you speed up
+          if (s.len < L0 && d >= L0 - 1) { const k = L0 / s.len; s.vx *= k; s.vy *= k; }
+        }
       }
     }
     // gust leaves: a shove forward along your heading (each leaf once per run)
@@ -82,11 +147,11 @@
       }
     }
     if (s.boost > 0) s.boost -= DT;
-    const cap = s.boost > 0 ? VBOOST : VMAX, sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    const cap = s.boost > 0 ? VBOOST + s.flow * FLOWV : VMAX + s.flow * FLOWV, sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
     if (sp > cap) { const k = cap / sp; s.vx *= k; s.vy *= k; }
     s.rot += s.vx * DT / R;
     for (let i = 0; i < cc.acorns.length; i++) { if (s.acorns & (1 << i)) continue; const A = cc.acorns[i]; if (sq(s.x - A.x) + sq(s.y - A.y) < sq(ACORN + R)) { s.acorns |= 1 << i; ev = 'acorn'; } }
-    for (const m of cc.mush) if (s.x > m.x - MUSH && s.x < m.x + MUSH && s.y > FLOOR - 40 && s.vy > 0) { s.vy = -1250; s.y = FLOOR - 41; ev = 'bounce'; }
+    for (const m of cc.mush) if (s.x > m.x - MUSH && s.x < m.x + MUSH && s.y > FLOOR - 40 && s.vy > 0) { s.vy = s.curl ? -1560 : -1250; s.y = FLOOR - 41; ev = s.curl ? 'superbounce' : 'bounce'; }
     for (const p of cc.pillars) if (s.x + R > p.x && s.x - R < p.x + PW && s.y + R > p.y + 4) { s.dead = true; s.deathBy = 'pillar'; return 'thorns'; }
     for (const p of cc.hangs) if (s.x + R > p.x && s.x - R < p.x + PW && s.y - R < p.y - 4) { s.dead = true; s.deathBy = 'hang'; return 'thorns'; }
     for (const b of cc.balls) if (sq(s.x - b.x) + sq(s.y - b.y) < sq(BALL + R - 5)) { s.dead = true; s.deathBy = 'ball'; return 'thorns'; }
@@ -123,15 +188,26 @@
     if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
     return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, deathBy: s.deathBy, path, hooks, evs };
   }
+  // replay a raw human input log (ticks where hold flipped). This is the canonical record of a human run:
+  // the server re-simulates it to verify the time, and the same log draws the ghost.
+  function runLog(cc, log, opt) {
+    opt = opt || {}; const s = newState(), path = opt.path ? [] : null; let hold = false, li = 0;
+    for (let n = 0; n < (opt.maxTicks || 120 * 90) && !s.dead && !s.done; n++) {
+      while (li < log.length && log[li] <= n) { hold = !hold; li++; }
+      step(cc, s, hold);
+      if (path && n % 4 === 0) path.push(Math.round(s.x), Math.round(s.y), s.hook);
+    }
+    if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
+    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, deathBy: s.deathBy, path, perfects: s.perfects };
+  }
   // convert a recorded human input log (ticks where hold flipped) into a plan
   function planFromLog(cc, log) {
     // log: array of ticks at which hold toggled, starting with a press at tick 0 (start)
-    const s = newState(), plan = []; let hold = false, li = 0, hookTick = -1, relTick = -1, pressTick = 0, cur = null;
+    const s = newState(), plan = []; let hold = false, li = 0, hookTick = -1, relTick = -1, pressTick = 0, cur = null, open = false;
     for (let n = 0; n < 120 * 90 && !s.dead && !s.done; n++) {
-      while (li < log.length && log[li] <= n) { hold = !hold; if (hold) pressTick = n; li++; }
+      while (li < log.length && log[li] <= n) { hold = !hold; if (hold) pressTick = n; else if (cur && open) { cur[0] = Math.max(1, n - hookTick - 1); relTick = n; open = false; } li++; }
       const ev = step(cc, s, hold);
-      if (ev === 'hook') { if (cur) { cur[1] = Math.max(0, pressTick - relTick); plan.push(cur); } cur = [1, 0]; hookTick = n; }
-      if (ev === 'release' && cur) { cur[0] = Math.max(1, n - hookTick - 1); relTick = n; }
+      if (ev === 'hook') { if (cur) { cur[1] = Math.max(0, pressTick - relTick); plan.push(cur); } cur = [1, 0]; hookTick = n; open = true; }
     }
     if (cur) { cur[1] = 0; plan.push(cur); }
     return plan;
@@ -218,7 +294,7 @@
   }
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
-  const api = { DT, G, RANGE, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, PIECES, HATS, BOBP,
-    rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, planFromLog, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
+  const api = { DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, PIECES, HATS, BOBP,
+    rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);

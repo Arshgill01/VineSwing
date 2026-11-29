@@ -3,18 +3,18 @@
 // actually play them with jittered copies of YOUR clearing run, so their finish rate reflects your course.
 (function (root) {
   'use strict';
-  const V = root.VS, D = root.VS_DATA, KEY = 'vs-save-v2';
+  const V = root.VS, D = root.VS_DATA, KEY = 'vs-save-v3';
   const LEVELS = [0, 50, 120, 220, 350, 520, 740, 1000, 1300, 1650, 2100, 2600];
   const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 }; // crown: featured creators only
   const ccCache = new Map();
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
 
   function fresh() {
-    return { v: 2, day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
+    return { v: 3, tut: false, signs: {}, signVotes: {}, day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
       runs: {}, mine: [], drafts: [], notes: [], extraSims: {}, rivals: {}, seen: {}, nid: 1, did: 1, uid: 1 };
   }
   let S = fresh();
-  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 2) S = Object.assign(fresh(), o); } } catch (e) { }
+  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 3) S = Object.assign(fresh(), o); } } catch (e) { }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
 
   const listeners = new Set(); const emit = (ev) => listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } });
@@ -69,11 +69,11 @@
   // ---------- me / progression ----------
   function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
   function levelInfo() { const l = level(), lo = LEVELS[l - 1], hi = LEVELS[l] || lo + 600; return { l, xp: S.me.xp, lo, hi, frac: (S.me.xp - lo) / (hi - lo) }; }
-  function unlockedPieces() { const l = level(); return V.PIECES.filter(p => p.lvl <= l).map(p => p.t); }
+  function unlockedPieces() { return V.PIECES.map(p => p.t); } // every piece from day one; levels give cosmetics
   function gainXP(n, why, out) {
     const before = level(); S.me.xp += n; const after = level(); out.xp.push([n, why]);
     for (let l = before + 1; l <= after; l++) {
-      const pieces = V.PIECES.filter(p => p.lvl === l).map(p => p.name), hats = Object.keys(HAT_AT).filter(h => HAT_AT[h] === l);
+      const pieces = [], hats = Object.keys(HAT_AT).filter(h => HAT_AT[h] === l);
       hats.forEach(h => { if (!S.me.hats.includes(h)) S.me.hats.push(h); });
       out.levelUp = { l, pieces, hats };
     }
@@ -86,7 +86,7 @@
     if (!res.done) { save(); return out; }
     out.prev = r.best; out.prevMedal = r.medal;
     if (!r.best) { out.firstClear = true; gainXP(30, 'First clear', out); }
-    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; }
+    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; }
     const newMask = r.mask | res.acornMask, gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
     if (gained > 0) { out.acornsNew = gained; gainXP(10 * gained, gained + (gained > 1 ? ' acorns' : ' acorn'), out); }
     const m = medalFor(c, r.best); out.medal = m;
@@ -114,11 +114,13 @@
   function saveDraft(d) { d.edited = Date.now(); save(); }
   function deleteDraft(d) { S.drafts = S.drafts.filter(x => x !== d); save(); }
   function publish(d, title) {
-    const c = { id: 'u' + (S.uid++), title: title || 'Untitled', by: S.me.name, mine: true, day: S.day, age: 23.9, len: d.len, items: d.items.map(i => ({ ...i })), remixOf: d.remixOf,
-      builderPlan: d.cleared.plan, builderT: d.cleared.t, likeP: 0.6, pop: 1, com: { plans: [d.cleared.plan], planT: [d.cleared.t], players: [] }, posted: Date.now(), simQueue: 0 };
+    // bots learn your course from your clearing run; if your run used mid-air tricks a plan can't express, they get a planner route instead
+    let bp = d.cleared.plan; const C0 = V.compile(d); if (!bp || !V.runPlan(C0, bp).done) { const p = V.plan(C0, { minR: 24, minG: 4, speedW: 0.5 }) || V.plan(C0, {}); bp = p ? p.plan : bp; }
+    const c = { id: 'u' + (S.uid++), title: title || 'Untitled', by: S.me.name, mine: true, day: S.day, age: 23.9, len: d.len, sky: d.sky, items: d.items.map(i => ({ ...i })), remixOf: d.remixOf,
+      builderPlan: bp, builderLog: d.cleared.log || null, builderT: d.cleared.t, likeP: 0.6, pop: 1, com: { plans: [bp], planT: [d.cleared.t], players: [] }, posted: Date.now(), simQueue: 0 };
     const variety = new Set(c.items.map(i => i.t)).size; c.likeP = Math.min(0.95, 0.62 + variety * 0.035);
     S.mine.unshift(c); S.drafts = S.drafts.filter(x => x !== d);
-    S.runs[c.id] = { best: d.cleared.t, plan: d.cleared.plan, acorns: V.bits(d.cleared.mask || 0), mask: d.cleared.mask || 0, tries: d.cleared.tries || 1, medal: 3, rated: null, day: S.day, builder: true };
+    S.runs[c.id] = { best: d.cleared.t, plan: d.cleared.plan, log: d.cleared.log || null, acorns: V.bits(d.cleared.mask || 0), mask: d.cleared.mask || 0, tries: d.cleared.tries || 1, medal: 3, rated: null, day: S.day, builder: true };
     const out = { xp: [] }; gainXP(50, 'Posted a course', out);
     save(); emit({ kind: 'posted', id: c.id }); return { c, out };
   }
@@ -180,14 +182,26 @@
     const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t && !p.rival).sort((a, b) => a.t - b.t);
     const replay = (p, tryIdx) => p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
     const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
-    if (!c.mine && c.builderPlan) add('u/' + c.by + ' · builder', { h: 'none' }, V.runPlan(C, c.builderPlan, { path: true }), '#b8467a', 'builder');
-    if (me && me.plan) add('your best', { h: S.me.hat }, V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
+    if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add('u/' + c.by + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
+    if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
     const target = me && me.best ? fin.filter(p => p.t < me.best).pop() : fin[Math.floor(fin.length * 0.6)];
     if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
     if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
     const faller = ps.find(p => !p.t && p.sd != null && p.tr > 1);
     if (faller && out.length < 5) add('u/' + faller.n, faller, replay(faller, faller.tr - 1), '#7d5bd6', 'faller');
     return out;
+  }
+  // the crowd for a post's preview: the #1 run leads, a spread of other finishers and some who fell swarm behind
+  const crowdCache = new Map();
+  function crowd(c, n) {
+    const key = c.id + ':' + players(c).length; if (crowdCache.has(key)) return crowdCache.get(key);
+    const C = cc(c), ps = players(c).filter(p => p.sd != null), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t), fell = ps.filter(p => !p.t);
+    const plan = p => c.com.plans[p.pi] || c.builderPlan, out = [];
+    const take = (p, tryIdx, lead) => { const r = V.simAttempt(C, plan(p), { seed: p.sd, skill: p.sk }, tryIdx); if (r && r.path) out.push({ path: r.path, done: r.done, hat: p.h, n: p.n, lead }); };
+    if (fin[0]) take(fin[0], fin[0].bt, true);
+    const nf = Math.min(fin.length - 1, Math.round(n * 0.7)); for (let i = 1; i <= nf; i++) { const p = fin[Math.round(i * (fin.length - 1) / Math.max(1, nf))]; take(p, p.bt, false); }
+    for (let i = 0; i < Math.min(fell.length, n - out.length); i++) { const p = fell[Math.floor(i * fell.length / Math.max(1, n - out.length))]; take(p, Math.max(0, p.tr - 1), false); }
+    crowdCache.set(key, out); return out;
   }
   // where people fell, bucketed
   function falls(c) {
@@ -210,6 +224,30 @@
     return out;
   }
 
+  // ---------- signs: tips planted in the course (on Reddit each one is a comment on the post) ----------
+  const SIGN_TEXT = ['Let go early', 'Let go late', 'Hold longer', 'Trust the mushroom', 'Curl here', 'Wind up here', 'Wrap the knot', 'Go low', 'Go high', "Don't panic", "Don't hang around",
+    'Perfect release here', 'Almost there', 'I believe in you', 'Why is this here', 'gg', 'The acorn is a trap', 'Breathe', 'Not like this'];
+  function signs(c) {
+    const r = V.rng((c.id + c.title).split('').reduce((a, ch) => a * 33 + ch.charCodeAt(0), 5)), fl = falls(c), out = [];
+    // what people would actually write at that spot, given what's there
+    const near = (x, t) => c.items.some(it => it.t === t && Math.abs(it.x - x) < 220);
+    const say = x => { const o = [];
+      if (near(x, 'mush')) o.push('Trust the mushroom', 'Curl here');
+      if (near(x, 'knot')) o.push('Wrap the knot', 'Hold longer');
+      if (near(x, 'pillar')) o.push('Go high', 'Let go late');
+      if (near(x, 'hang')) o.push('Go low', 'Let go early');
+      if (near(x, 'twig')) o.push("Don't hang around", 'Let go early');
+      if (x > c.len * 0.72) o.push('Almost there', "Don't panic");
+      o.push('Perfect release here', 'Breathe', 'Why is this here', 'Wind up here');
+      return o[(r() * Math.min(o.length, 4)) | 0]; };
+    fl.slice(0, 3).forEach((f, i) => { if (f.n >= 3) out.push({ id: c.id + ':s' + i, x: f.x - 40, text: say(f.x), by: V.name(r), votes: Math.round(f.n * (0.6 + r())) }); });
+    for (const m of S.signs[c.id] || []) out.push(m);
+    for (const o of out) o.votes = (o.baseVotes == null ? (o.baseVotes = o.votes) : o.baseVotes) + (S.signVotes[o.id] || 0);
+    return out.sort((a, b) => b.votes - a.votes);
+  }
+  function addSign(c, x, text) { const L = S.signs[c.id] || (S.signs[c.id] = []); const o = { id: c.id + ':m' + Date.now(), x: Math.round(x), text, by: S.me.name, votes: 1, mine: true }; L.push(o); save(); emit({ kind: 'me' }); return o; }
+  function voteSign(id, v) { S.signVotes[id] = (S.signVotes[id] || 0) === v ? 0 : v; save(); emit({ kind: 'me' }); }
+
   root.VB = { get S() { return S; }, LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
-    note, unread, readAll, postsOn, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, falls, comments, save, on: f => listeners.add(f) };
+    note, unread, readAll, postsOn, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
