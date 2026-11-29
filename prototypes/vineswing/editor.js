@@ -47,8 +47,8 @@
     function snapshot() { undo.push(JSON.stringify({ items: d.items, len: d.len })); if (undo.length > 60) undo.shift(); }
     function status() {
       const n = d.items.length;
-      $('#st', el).innerHTML = d.cleared ? `<span class="ok">${I('check')} Cleared in ${fmt(d.cleared.t)}</span><span class="sp"></span><span>${n}/${V.MAXITEMS}</span><button class="btn gold sm" id="post" style="height:34px">${I('sparkle')} Post</button>`
-        : `<span>${myFalls.length ? `${myFalls.length} test ${myFalls.length === 1 ? 'fall' : 'falls'} marked · ` : ''}${d.lock ? 'Add your part after the line' : 'Clear it yourself to post'}</span><span class="sp"></span><span>${n}/${V.MAXITEMS} · ${(d.len / 100).toFixed(0)}m</span>`;
+      $('#st', el).innerHTML = d.cleared ? `<span class="ok">${I('check')} Cleared in ${fmt(d.cleared.t)}</span><span class="sp"></span><span>${n}/${d.lock ? V.RELAY_MAXITEMS : V.MAXITEMS}</span><button class="btn gold sm" id="post" style="height:34px">${I('sparkle')} Post</button>`
+        : `<span>${myFalls.length ? `${myFalls.length} test ${myFalls.length === 1 ? 'fall' : 'falls'} marked · ` : ''}${d.lock ? 'Add your part after the line' : 'Clear it yourself to post'}</span><span class="sp"></span><span>${n}/${d.lock ? V.RELAY_MAXITEMS : V.MAXITEMS} · ${(d.len / 100).toFixed(0)}m</span>`;
       const pb = $('#post', el); if (pb) pb.onclick = () => { SFX.tap(); publishSheet(); };
     }
     status();
@@ -123,7 +123,7 @@
           e.stopPropagation(); const a = b.dataset.a; snapshot();
           if (a === 'del') { d.items = d.items.filter(x => x !== it); sel = null; SFX.del(); }
           else if (a === 'amp') { it.a = it.a >= 90 ? 45 : it.a >= 70 ? 95 : 70; SFX.pick(); bub._for = null; }
-          else if (a === 'dup') { if (d.items.length >= V.MAXITEMS) return; const L = limits(it.t, d.len); const cp = { ...it, x: clamp(it.x + 140, L.x0, L.x1) }; if (cp.t === 'acorn' && d.items.filter(i => i.t === 'acorn').length >= 3) { A.toast('3 acorns max per course'); return; } d.items.push(cp); sel = cp; flash = { it: cp, t: 0 }; SFX.place(); }
+          else if (a === 'dup') { if (d.items.length >= (d.lock ? V.RELAY_MAXITEMS : V.MAXITEMS)) return; const L = limits(it.t, d.len); const cp = { ...it, x: clamp(it.x + 140, L.x0, L.x1) }; if (cp.t === 'acorn' && d.items.filter(i => i.t === 'acorn').length >= 3) { A.toast('3 acorns max per course'); return; } d.items.push(cp); sel = cp; flash = { it: cp, t: 0 }; SFX.place(); }
           changed();
         });
       }

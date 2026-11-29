@@ -57,7 +57,7 @@
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
     let snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     const myRun = live && B.S.runs[c.id];
-    function reset() { s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; setSplit(null); fade = 1; snapCam = true; }
+    function reset() { s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = `⚔ ${B.ruleText(opts.challenge.rule)} · beat ${opts.challenge.t.toFixed(2)}`; } }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
@@ -96,10 +96,10 @@
 
     function onFinish() {
       finished = true; hold = false; slow = 0.25;
-      const plan = V.planFromLog(C, log), check = V.runLog(C, log);
-      if (!check.done || Math.abs(check.t - s.t) > 1e-6) console.warn('replay mismatch', check.t, s.t);
+      const plan = opts.practice ? null : V.planFromLog(C, log), check = opts.practice ? null : V.runLog(C, log);
+      if (check && (!check.done || Math.abs(check.t - s.t) > 1e-6)) console.warn('replay mismatch', check.t, s.t);
       const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, tries: attemptsSinceSubmit, perfects: s.perfects, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns } };
-      startSwarm(log.slice());
+      if (!opts.practice) startSwarm(log.slice());
       setTimeout(() => { slow = 1; (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); }, 700);
     }
 
