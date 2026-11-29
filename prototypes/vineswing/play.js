@@ -23,9 +23,9 @@
       </div>
       <div class="run-hint" id="hint"></div>
     </div>`);
-    A.push(el, () => { alive = false; SFX.setWind(0); SFX.ambient(null); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
+    A.push(el, () => { alive = false; SFX.music('menu'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
     const cv = $('#cv', el), ctx = cv.getContext('2d');
-    let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.ambient(th.night ? 'night' : 'day'), 80); };
+    let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
     // ghosts: at most three, the ones that matter (who you're chasing, your best, the builder)
     let GH = [];

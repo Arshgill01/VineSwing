@@ -37,86 +37,88 @@
   const acornRow = (n, total) => `<span class="acorns">${Array.from({ length: total || 3 }, (_, i) => `<span class="${i < n ? '' : 'off'}">🌰</span>`).join('')}</span>`;
   const MEDAL_NAME = ['', 'Finished', 'Silver', 'Gold'];
 
-  // ---------- sound: a wooden kalimba in a forest ----------
-  // Everything is soft, short and in one key (D major pentatonic). No square waves, no beeps, no constant hiss.
-  // Chain: voices -> dry + a small echo "room" -> gentle low-pass -> compressor -> out.
+  // ---------- sound: recorded samples (CC0) + a music loop ----------
+  // Clips come from window.VS_AUDIO (built from audio/manifest.json). Nothing is synthesized.
+  // Repeated sounds get a little random pitch so they never machine-gun; perfect releases climb a pentatonic ladder.
   const SFX = (() => {
-    let ac = null, out = null, bus = null, room = null, nb = null, air = null, airG = null, pad = null, muted = false;
-    try { muted = localStorage.getItem('vs-muted') === '1'; } catch (e) { }
-    const N = { D4: 293.66, A4: 440, D5: 587.33, E5: 659.25, Fs5: 739.99, A5: 880, B5: 987.77, D6: 1174.66, E6: 1318.51, Fs6: 1479.98, A6: 1760 };
-    const LADDER = [N.D5, N.E5, N.Fs5, N.A5, N.B5, N.D6];
+    const A0 = root.VS_AUDIO || {}, buf = {};
+    let ac = null, sfxG = null, musG = null, music = null, musicKind = null, muted = false, musicOff = false, loading = null;
+    try { muted = localStorage.getItem('vs-muted') === '1'; musicOff = localStorage.getItem('vs-music') === '0'; } catch (e) { }
+    const LADDER = [0, 2, 4, 7, 9]; // a major-pentatonic climb, never more than a sixth up (higher turns the pluck plasticky)
+    const last = {};
+    function b64(u) { const s = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
     function unlock() {
       if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
       ac = new AC();
-      out = ac.createGain(); out.gain.value = muted ? 0 : 0.7;
-      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
-      const tone = ac.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 6500;
-      bus = ac.createGain(); bus.connect(tone); tone.connect(comp); comp.connect(out); out.connect(ac.destination);
-      // the room: a short, dark echo that gives plucks some air
-      room = ac.createGain(); room.gain.value = 0.22;
-      const dl = ac.createDelay(1); dl.delayTime.value = 0.19; const fb = ac.createGain(); fb.gain.value = 0.28; const dk = ac.createBiquadFilter(); dk.type = 'lowpass'; dk.frequency.value = 1800;
-      room.connect(dl); dl.connect(dk); dk.connect(fb); fb.connect(dl); dk.connect(bus);
-      nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = (b + 0.02 * w) / 1.02; d[i] = w * 0.5 + b * 3; }
-      // air: a low, soft rush you only notice at real speed
-      air = ac.createBufferSource(); air.buffer = nb; air.loop = true; const af = ac.createBiquadFilter(); af.type = 'lowpass'; af.frequency.value = 420; af.Q.value = 0.3;
-      airG = ac.createGain(); airG.gain.value = 0; air.connect(af); af.connect(airG); airG.connect(bus); air.start(); air._f = af;
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 2.5; comp.connect(ac.destination);
+      sfxG = ac.createGain(); sfxG.gain.value = muted ? 0 : 0.9; sfxG.connect(comp);
+      musG = ac.createGain(); musG.gain.value = muted || musicOff ? 0 : 1; musG.connect(comp);
+      loading = Promise.all(Object.keys(A0).map(k => new Promise(res => { try { ac.decodeAudioData(b64(A0[k].data), b => { buf[k] = b; res(); }, () => res()); } catch (e) { res(); } })))
+        .then(() => { if (musicKind) startMusic(musicKind, true); });
     }
-    const ok = () => ac && !muted && ac.state === 'running';
-    const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
-    // kalimba-ish pluck: a sine body with a quick bright tine on top and a tiny soft click
-    function pluck(f, vol, dec, delay, wet) {
-      const t = ac.currentTime + (delay || 0), g = ac.createGain(), o = ac.createOscillator(), g2 = ac.createGain(), o2 = ac.createOscillator();
-      o.type = 'sine'; o.frequency.value = f; env(g, t, 0.004, vol, dec || 0.55);
-      o2.type = 'sine'; o2.frequency.value = f * 4.07; env(g2, t, 0.002, vol * 0.22, 0.07);
-      o.connect(g); o2.connect(g2); g.connect(bus); g2.connect(bus); if (wet !== 0) { g.connect(room); }
-      o.start(t); o2.start(t); o.stop(t + (dec || 0.55) + 0.1); o2.stop(t + 0.12);
+    const ok = () => ac && ac.state === 'running';
+    function clip(k, o) {
+      o = o || {}; const b = buf[k], m = A0[k]; if (!ok() || !b || muted) return;
+      const now = ac.currentTime; if (o.gap && last[k] && now - last[k] < o.gap) return; last[k] = now;
+      const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b;
+      src.playbackRate.value = (o.rate || 1) * (o.vary ? 1 + (Math.random() * 2 - 1) * o.vary : 1);
+      g.gain.value = (m.vol == null ? 0.7 : m.vol) * (o.vol == null ? 1 : o.vol);
+      src.connect(g); g.connect(sfxG);
+      const start = m.start || 0, dur = m.dur || Math.max(0.01, b.duration - start);
+      // short fade-out at the end of trimmed clips so nothing clicks
+      if (m.dur) { g.gain.setValueAtTime(g.gain.value, now + Math.max(0, dur / src.playbackRate.value - 0.04)); g.gain.linearRampToValueAtTime(0.0001, now + dur / src.playbackRate.value); }
+      src.start(now + (o.delay || 0), start, dur);
     }
-    function thump(f0, f1, dur, vol, delay) { const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); env(g, t, 0.004, vol, dur); o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05); }
-    function hush(dur, vol, type, f0, f1, q, delay) { const t = ac.currentTime + (delay || 0), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = nb; f.type = type; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur); f.Q.value = q || 0.7; env(g, t, Math.min(0.015, dur * 0.3), vol, dur); n.connect(f); f.connect(g); g.connect(bus); n.start(t, Math.random()); n.stop(t + dur + 0.05); }
-    // a slow, quiet pad under the run (two soft voices of a chord); dusk/day/dawn = D, night = B minor
-    function padOn(kind) {
-      padOff(); if (!ok()) return;
-      const t = ac.currentTime, g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 2.5);
-      const notes = kind === 'night' ? [123.47, 185, 246.94, 293.66] : [146.83, 220, 293.66, 369.99], os = [];
-      for (const f of notes) for (const dt of [-3, 3]) { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t); os.push(o); }
-      lp.connect(g); g.connect(bus); g.connect(room); pad = { g, os };
+    function startMusic(kind, quiet) {
+      musicKind = kind; if (!ok()) return;
+      const k = kind === 'menu' && buf.music_menu ? 'music_menu' : 'music_run', b = buf[k]; if (!b) return;
+      if (music && music.k === k) return;
+      stopMusic(0.6);
+      const m = A0[k] || {}, src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; src.loop = true;
+      if (m.loopStart != null) { src.loopStart = m.loopStart; src.loopEnd = m.loopEnd || b.duration; }
+      const t = ac.currentTime, vol = m.vol == null ? 0.35 : m.vol;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (quiet ? 2.5 : 1.2));
+      src.connect(g); g.connect(musG); src.start(t, m.start || 0); music = { src, g, k };
     }
-    function padOff() { if (!pad || !ac) return; const p = pad; pad = null; const t = ac.currentTime; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(Math.max(0.0001, p.g.gain.value), t); p.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); setTimeout(() => p.os.forEach(o => { try { o.stop(); } catch (e) { } }), 900); }
-    const arp = (fs, gap, vol) => fs.forEach((f, i) => pluck(f, vol, i === fs.length - 1 ? 0.9 : 0.5, i * gap));
+    // jingles sit on top of the music: dip it for a moment
+    function duck() { if (!ok() || !musG || muted || musicOff) return; const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.setValueAtTime(musG.gain.value, t); musG.gain.linearRampToValueAtTime(0.45, t + 0.08); musG.gain.setValueAtTime(0.45, t + 1.2); musG.gain.linearRampToValueAtTime(1, t + 1.6); }
+    function stopMusic(fade) { if (!music || !ac) return; const mm = music; music = null; const t = ac.currentTime; mm.g.gain.cancelScheduledValues(t); mm.g.gain.setValueAtTime(Math.max(0.0001, mm.g.gain.value), t); mm.g.gain.exponentialRampToValueAtTime(0.0001, t + (fade || 0.8)); setTimeout(() => { try { mm.src.stop(); } catch (e) { } }, (fade || 0.8) * 1000 + 100); }
     const play = {
-      tap: () => hush(0.03, 0.05, 'bandpass', 1400, 0, 2),
-      pick: () => pluck(N.A5, 0.05, 0.25, 0, 0),
-      place: () => { thump(180, 110, 0.09, 0.12); hush(0.06, 0.05, 'bandpass', 2600, 0, 1); },
-      del: () => hush(0.14, 0.06, 'lowpass', 1800, 400),
-      start: () => pluck(N.D5, 0.08, 0.4),
-      // the grab: a soft wooden tock and a little leaf rustle, never a pitch
-      hook: () => { thump(230, 160, 0.05, 0.13); hush(0.05, 0.05, 'bandpass', 3200, 0, 1.2); },
-      release: sp => hush(0.16, 0.04 + sp * 0.05, 'lowpass', 500, 1300 + sp * 900),
-      perfect: f => { const n = LADDER[Math.max(0, Math.min(5, (f || 1) - 1))]; pluck(n, 0.16, 0.7); },
-      whip: f => { const n = LADDER[Math.max(0, Math.min(5, (f || 1) - 1))]; pluck(n * 0.75, 0.1, 0.3); pluck(n, 0.15, 0.7, 0.06); hush(0.22, 0.05, 'lowpass', 400, 1600); },
-      wrap: () => pluck(N.D4, 0.08, 0.25, 0, 0),
-      bounce: () => { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(330, t + 0.12); o.frequency.exponentialRampToValueAtTime(280, t + 0.22); env(g, t, 0.006, 0.14, 0.24); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3); },
-      superbounce: () => { play.bounce(); pluck(N.A5, 0.1, 0.5, 0.05); pluck(N.D6, 0.1, 0.7, 0.11); },
-      boost: () => hush(0.38, 0.08, 'bandpass', 500, 2400, 0.6),
-      acorn: () => { pluck(N.B5, 0.09, 0.4); pluck(N.E6, 0.08, 0.6, 0.06); },
-      snap: () => { hush(0.05, 0.12, 'highpass', 2200, 0, 0.7); thump(320, 200, 0.04, 0.06); },
-      splat: () => { thump(150, 60, 0.22, 0.2); hush(0.22, 0.08, 'lowpass', 700, 200); },
-      pass: () => pluck(N.Fs6, 0.04, 0.3, 0, 0),
-      finish: () => arp([N.D5, N.Fs5, N.A5, N.D6], 0.08, 0.13),
-      gold: () => { arp([N.D5, N.Fs5, N.A5, N.D6, N.Fs6], 0.075, 0.13); pluck(N.A6, 0.05, 1.1, 0.42); },
-      ping: () => { pluck(N.A5, 0.07, 0.4); pluck(N.D6, 0.06, 0.6, 0.09); },
-      level: () => arp([N.D5, N.E5, N.Fs5, N.A5, N.B5, N.D6], 0.06, 0.11),
+      tap: () => clip('tap', { gap: 0.05, vary: 0.04 }),
+      pick: () => clip('tap', { rate: 1.15, gap: 0.05 }),
+      place: () => clip('place', { vary: 0.06 }),
+      del: () => clip('delete'),
+      start: () => { },
+      hook: () => clip('grab', { gap: 0.06, vary: 0.06 }),
+      release: sp => clip('release', { gap: 0.08, vary: 0.05, vol: 0.6 + 0.4 * (sp || 0) }),
+      perfect: f => clip('perfect', { rate: Math.pow(2, LADDER[Math.max(0, Math.min(4, (f || 1) - 1))] / 12) }),
+      whip: f => { clip('whip', { vary: 0.04 }); clip('perfect', { rate: Math.pow(2, LADDER[Math.max(0, Math.min(4, (f || 1) - 1))] / 12), vol: 0.8, delay: 0.05 }); },
+      wrap: () => clip('whip', { rate: 0.85, vol: 0.5 }),
+      bounce: () => clip('bounce', { vary: 0.05 }),
+      superbounce: () => clip(buf.superbounce ? 'superbounce' : 'bounce', buf.superbounce ? {} : { rate: 1.25 }),
+      boost: () => clip('boost'),
+      acorn: () => clip('acorn', { vary: 0.03 }),
+      snap: () => clip('snap', { vary: 0.08 }),
+      splat: () => clip('fall', { vary: 0.05 }),
+      pass: () => clip('acorn', { rate: 1.5, vol: 0.35 }),
+      finish: () => { duck(); clip('finish'); },
+      gold: () => { duck(); clip(buf.gold ? 'gold' : 'finish'); },
+      ping: () => clip('ping'),
+      level: () => { duck(); clip(buf.level ? 'level' : 'gold'); },
       xp: () => { },
     };
-    const api = { unlock,
-      ambient(kind) { try { if (kind) padOn(kind); else padOff(); } catch (e) { } },
-      setWind(v) { if (!airG || !ok()) { if (airG) airG.gain.value = 0; return; } const a = Math.max(0, v - 0.55) / 0.45; airG.gain.setTargetAtTime(a * a * 0.05, ac.currentTime, 0.15); air._f.frequency.setTargetAtTime(320 + a * 380, ac.currentTime, 0.2); },
-      get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (out) out.gain.value = muted ? 0 : 0.7; if (muted) padOff(); return muted; } };
-    for (const k in play) api[k] = (...a) => { try { if (ok()) play[k](...a); } catch (e) { } };
+    const api = { unlock, loaded: () => Object.keys(buf), get state() { return ac ? ac.state : 'none'; }, get playing() { return music ? music.k : null; },
+      ambient(kind) { try { if (kind) startMusic('run'); else startMusic('menu', true); } catch (e) { } },
+      music(kind) { try { if (kind) startMusic(kind); else stopMusic(); } catch (e) { } },
+      setWind() { },
+      get muted() { return muted; }, get musicOff() { return musicOff; },
+      toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; if (musG) musG.gain.value = muted || musicOff ? 0 : 1; return muted; },
+      toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) musG.gain.value = muted || musicOff ? 0 : 1; return musicOff; } };
+    for (const k in play) api[k] = (...a) => { try { play[k](...a); } catch (e) { } };
     return api;
   })();
-  document.addEventListener('pointerdown', () => SFX.unlock(), { capture: true });
+  document.addEventListener('pointerdown', () => { SFX.unlock(); if (!SFX._menuOn) { SFX._menuOn = true; setTimeout(() => { if (!document.querySelector('.run')) SFX.music('menu'); }, 400); } }, { capture: true });
 
   // ---------- layers ----------
   const app = $('#app'); const stack = [];
@@ -300,7 +302,7 @@
       const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
       const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Get featured' : 'Lv ' + B.HAT_AT[hh];
       const hatName = { none: 'None', sprig: 'Sprig', acorn: 'Acorn cap', daisy: 'Daisy', beanie: 'Beanie', bow: 'Bow', shroom: 'Toadstool', crown: 'Crown' };
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>Level ${li.l} · ${me.xp} XP</small></div><div class="sp"></div><button class="ib" id="b-mute" aria-label="Sound">${I(SFX.muted ? 'mute' : 'sound')}</button></div>
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>Level ${li.l} · ${me.xp} XP</small></div><div class="sp"></div><button class="ib" id="b-mus" aria-label="Music" style="font-size:13px;font-weight:800;width:auto;padding:0 10px;border-radius:12px;${SFX.musicOff ? 'opacity:.45;text-decoration:line-through' : ''}">♪ Music</button><button class="ib" id="b-mute" aria-label="Sound">${I(SFX.muted ? 'mute' : 'sound')}</button></div>
         <div class="scroll"><div style="display:flex;justify-content:center;margin-top:6px"><canvas data-av="${me.hat}" data-s="96" style="width:96px;height:96px"></canvas></div>
         <div class="pad"><div class="xpbar thin"><i style="width:${Math.round(li.frac * 100)}%"></i></div><div class="tiny" style="text-align:center;margin-top:6px">${li.hi - me.xp} XP to level ${li.l + 1}</div></div>
         <div class="grid mt"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>best streak</span></div></div>
@@ -311,10 +313,11 @@
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
+      $('#b-mus', el).onclick = () => { SFX.toggleMusic(); render(); };
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
       $('#b-day', el).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
-      $('#b-snd', el).onclick = () => { SFX.unlock(); const seq = [['hook'], ['release', 0.5], ['hook'], ['perfect', 1], ['hook'], ['perfect', 2], ['hook'], ['perfect', 3], ['whip', 4], ['bounce'], ['superbounce'], ['acorn'], ['snap'], ['splat'], ['finish'], ['gold']]; seq.forEach(([k, a0], i) => setTimeout(() => SFX[k](a0), 250 + i * 520)); SFX.ambient('day'); setTimeout(() => SFX.ambient(null), 250 + seq.length * 520 + 800); };
+      $('#b-snd', el).onclick = () => { SFX.unlock(); const seq = [['hook'], ['release', 0.5], ['hook'], ['perfect', 1], ['hook'], ['perfect', 2], ['hook'], ['perfect', 3], ['whip', 4], ['bounce'], ['superbounce'], ['acorn'], ['snap'], ['splat'], ['finish'], ['gold']]; seq.forEach(([k, a0], i) => setTimeout(() => SFX[k](a0), 250 + i * 520)); };
       $('#b-reset', el).onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to wipe everything'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Reset'; } }, 3000); return; } B.reset(); popAll(); tab = 'today'; refresh(); };
     }
     push(el); render();

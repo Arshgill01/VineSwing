@@ -1,0 +1,84 @@
+{
+ "grab": {
+  "file": "grab.wav",
+  "vol": 0.42
+ },
+ "release": {
+  "file": "release.wav",
+  "vol": 0.35
+ },
+ "perfect": {
+  "file": "perfect.wav",
+  "vol": 0.62
+ },
+ "whip": {
+  "file": "whip.wav",
+  "vol": 2.0
+ },
+ "bounce": {
+  "file": "bounce.wav",
+  "vol": 0.55
+ },
+ "superbounce": {
+  "file": "superbounce.wav",
+  "vol": 0.68
+ },
+ "boost": {
+  "file": "boost.wav",
+  "vol": 0.52
+ },
+ "acorn": {
+  "file": "acorn.wav",
+  "vol": 0.5
+ },
+ "snap": {
+  "file": "snap.wav",
+  "vol": 0.55
+ },
+ "fall": {
+  "file": "fall.wav",
+  "vol": 0.58
+ },
+ "finish": {
+  "file": "finish.wav",
+  "vol": 0.72
+ },
+ "gold": {
+  "file": "gold.wav",
+  "vol": 0.78
+ },
+ "level": {
+  "file": "level.wav",
+  "vol": 0.75
+ },
+ "ping": {
+  "file": "ping.wav",
+  "vol": 0.45
+ },
+ "tap": {
+  "file": "tap.wav",
+  "vol": 0.3
+ },
+ "place": {
+  "file": "place.wav",
+  "vol": 0.5
+ },
+ "delete": {
+  "file": "delete.wav",
+  "vol": 0.4
+ },
+ "music_run": {
+  "file": "music_run.mp3",
+  "vol": 0.28,
+  "loopStart": 0.03,
+  "loopEnd": 63.95,
+  "start": 0.03
+ },
+ "music_menu": {
+  "file": "music_menu.mp3",
+  "vol": 0.22,
+  "loopStart": 0.03,
+  "loopEnd": 46.8,
+  "start": 0.03
+ }
+}
