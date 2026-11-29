@@ -179,7 +179,7 @@
   const previews = new Set();
   // hosted on Reddit: real people only, so the handful of real runs aren't buried under the simulated crowd
   function realBoard(c, r) {
-    if (!B.H) return '';
+    if (!B.H || c.hosted) return '';
     const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
     L.sort((a, b) => a.t - b.t);
     return `<div class="sec">Redditors only</div><div class="card lb" style="margin:0 14px">${L.length ? L.slice(0, 15).map((x, i) => `<div class="r real${x.me ? ' me' : ''}" ${x.me ? '' : `data-rival="${esc(x.n)}"`}><span class="k">${i + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('') : '<div class="empty">No real redditor has finished this one yet. Be first.</div>'}</div>`;
@@ -257,7 +257,7 @@
     return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
         <span class="chip">${me.streak ? `${I('flame')} ${me.streak}-day streak` : `Day ${B.S.day}`}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
         <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}</div></div></div>
-      <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
+      <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
       ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · #${bd.mine.rank} of ${num(st.finishes)}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
       ${yesterday()}
@@ -274,7 +274,7 @@
     const c = relayTip(); if (!c) return '';
     const who = c.relay.segs.map(s0 => s0.by), r = B.S.runs[c.id];
     return `<div class="sec">Pass the Vine <small>${who.length} redditors so far</small></div>
-      <button class="card tile" data-open="${c.id}" style="margin:0 14px;width:calc(100% - 28px)"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx"><b>Part ${c.relay.part} by u/${esc(c.by)}</b><span>${r && r.best ? 'You cleared it. Add part ' + (c.relay.part + 1) + '?' : 'Clear the whole vine, then add the next part.'}</span></div>${I('next')}</button>`;
+      <button class="card tile" data-open="${c.id}" style="margin:0 14px;width:calc(100% - 28px)"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx"><b>Part ${c.relay.part} <em class="by">u/${esc(c.by)}</em></b><span>${r && r.best ? 'You cleared it. Add part ' + (c.relay.part + 1) + '?' : 'Clear the whole vine, then add the next part.'}</span></div>${I('next')}</button>`;
   }
   // yesterday's course: how it ended
   function yesterday() {
@@ -283,9 +283,13 @@
     return `<div class="sec">Yesterday</div><div class="list">${listItem(y, `won by u/${esc(w ? w.n : '?')} ${fmt(w && w.t)}${r && r.best ? ` · you #${bd.mine.rank}` : ''}`)}</div>`;
   }
   function viewCourses() {
+    // hosted: a tab of courses real redditors built (yours included once they're live)
+    const segs = B.H ? [['real', 'Redditors'], ['hot', 'Hot'], ['new', 'New'], ['top', 'Top']] : [['hot', 'Hot'], ['new', 'New'], ['top', 'Top'], ['hard', 'Hardest']];
+    if (!segs.some(x => x[0] === feedKind)) feedKind = segs[0][0];
     const L = B.list(feedKind);
-    return `<div class="seg">${[['hot', 'Hot'], ['new', 'New'], ['top', 'Top'], ['hard', 'Hardest']].map(([k, n]) => `<button data-k="${k}" class="${feedKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="list">${L.map(c => listItem(c)).join('')}</div><div style="height:24px"></div>`;
+    const empty = feedKind === 'real' && !L.length ? `<div class="empty" style="margin:28px 24px">No redditor has posted a course yet.<br>Build one: it goes live for every player here.</div><div class="pad"><button class="btn alt" id="b-mk2">${I('build')} Build a course</button></div>` : '';
+    return `<div class="seg">${segs.map(([k, n]) => `<button data-k="${k}" class="${feedKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="list">${L.map(c => listItem(c)).join('')}</div>${empty}<div style="height:24px"></div>`;
   }
   function viewBuild() {
     const D0 = B.S.drafts, mine = B.S.mine;
@@ -305,7 +309,7 @@
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
       $('#b-mk', v).onclick = () => { tab = 'build'; refresh(); };
     },
-    courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); },
+    courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
     build(v) {
       $('#b-new', v).onclick = () => { SFX.tap(); templateSheet(); };
       v.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { SFX.tap(); root.VE.open(B.S.drafts.find(d => d.id === b.dataset.ed)); });
@@ -338,14 +342,16 @@
       const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
       const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Get featured' : 'Lv ' + B.HAT_AT[hh];
       const hatName = { none: 'None', sprig: 'Sprig', acorn: 'Acorn cap', daisy: 'Daisy', beanie: 'Beanie', bow: 'Bow', shroom: 'Toadstool', crown: 'Crown' };
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>Level ${li.l} · ${me.xp} XP</small></div><div class="sp"></div><button class="ib" id="b-mus" aria-label="Music" style="font-size:13px;font-weight:800;width:auto;padding:0 10px;border-radius:12px;${SFX.musicOff ? 'opacity:.45;text-decoration:line-through' : ''}">♪ Music</button><button class="ib" id="b-mute" aria-label="Sound">${I(SFX.muted ? 'mute' : 'sound')}</button></div>
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>Level ${li.l} · ${me.xp} XP</small></div><div class="sp"></div></div>
         <div class="scroll"><div style="display:flex;justify-content:center;margin-top:6px"><canvas data-av="${me.hat}" data-s="96" style="width:96px;height:96px"></canvas></div>
         <div class="pad"><div class="xpbar thin"><i style="width:${Math.round(li.frac * 100)}%"></i></div><div class="tiny" style="text-align:center;margin-top:6px">${li.hi - me.xp} XP to level ${li.l + 1}</div></div>
         <div class="grid mt"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>best streak</span></div></div>
         <div class="sec">Hats <small>others see it on your ghost</small></div>
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
-        <div class="proto"><p><b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.</p>
-          <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-snd">Sound check</button><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
+        <div class="sec">Sound</div>
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff || SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-snd"><span>Sound check</span>${I('next')}</button></div>
+        <div class="proto"><p>${B.H ? '<b>Playtest.</b> Your times and ghosts are real and verified, and you race other redditors (green dot). Everyone else is simulated for now, and courses you post stay in your game. Skip ahead to see how a new day plays.' : '<b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.'}</p>
+          <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
@@ -366,15 +372,15 @@
     function render() {
       const st = B.stats(c), bd = B.board(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), C = B.cc(c), base = c.remixOf ? B.byId(c.remixOf) : null;
       const rows = bd.rows.slice(0, 10).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
-      if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 10).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 11); } else rows.push('<div class="gap">···</div>', mr); }
+      if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 10).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 11); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
       const signs = B.signs(c), cms = B.comments(c), chs = postTab === 'comments' ? B.challenges(c) : [];
-      const body = postTab === 'board' ? `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.${B.H ? ' <span class="realdot"></span> real redditor · the rest are simulated players for now.' : ''}</div>${realBoard(c, r)}`
-        : postTab === 'signs' ? `<div class="card" style="margin:0 14px">${signs.length ? signs.map(sg => `<div class="sg"><span class="pl">${esc(sg.text)}</span><span class="w">${Math.round(sg.x / 100)}m · u/${esc(sg.by)}</span><button class="vote ${B.S.signVotes[sg.id] === 1 ? 'on' : ''}" data-vote="${sg.id}">▲ ${sg.votes}</button></div>`).join('') : '<div class="empty">No signs yet. Finish a run to plant one.</div>'}</div><div class="tiny" style="margin:8px 18px">The top signs stand in the course for everyone. On Reddit, each sign is a comment.</div>`
-        : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up"><span>▲ ${x.up}</span>${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span><span>Reply</span></div></div>`).join('')}</div><div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.</div>`;
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${VB.SUB}<small>u/${esc(c.by)} · ${B.ageText(c)}${base ? ' · remix' : ''}</small></div><div class="sp"></div><button class="ib" id="rmx" aria-label="Remix">${I('remix')}</button></div>
+      const body = postTab === 'board' ? `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.${B.H && !c.hosted ? ' <span class="realdot"></span> real redditor · the rest are simulated players for now.' : ''}</div>${realBoard(c, r)}`
+        : postTab === 'signs' ? `<div class="card" style="margin:0 14px">${signs.length ? signs.map(sg => `<div class="sg"><span class="pl">${esc(sg.text)}</span><span class="w">${Math.round(sg.x / 100)}m · u/${esc(sg.by)}${sg.real ? ' <span class="realdot"></span>' : ''}</span><button class="vote ${(sg.real ? sg.voted : B.S.signVotes[sg.id] === 1) ? 'on' : ''}" data-vote="${sg.id}">▲ ${sg.votes}</button></div>`).join('') : '<div class="empty">No signs yet. Finish a run to plant one.</div>'}</div><div class="tiny" style="margin:8px 18px">The top signs stand in the course for everyone.${B.H ? ' Signs with a green dot were planted by real redditors.' : ' On Reddit, each sign is a comment.'}</div>`
+        : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up"><span>▲ ${x.up}</span>${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span></div></div>`).join('')}</div><div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.</div>`;
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${VB.SUB}<small>u/${esc(c.by)} · ${B.ageText(c)}${base ? ' · remix' : ''}${B.H && c.mine ? (c.live ? ' · live for everyone' : ' · only in your game') : ''}</small></div><div class="sp"></div></div>
         <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
           <div class="over"><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}${base ? ` · remix of ${esc(base.title)}` : ''}</div></div></div>
-          <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> acorns</span>` : ''}</div></div>
+          <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}</div></div>
           ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · #${bd.mine.rank} of ${num(st.finishes)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}
@@ -385,9 +391,9 @@
       preview($('#pv', el), c);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#go', el).onclick = () => { SFX.tap(); startRun(c); };
-      $('#rmx', el).onclick = $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
+      $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
       el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
-      el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSign(b.dataset.vote, 1); });
+      el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSign(b.dataset.vote, 1, c); });
       el.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { SFX.tap(); const ch = B.challenges(c).find(x => x.id === b.dataset.ch); if (ch) root.VP.open(c, { mode: 'play', challenge: ch }); });
       el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); root.VP.open(c, { mode: 'play', rival: b.dataset.rival }); });
       const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first. Only finishers can pass the vine on`); return; } root.VE.open(B.extendRelay(c)); };
@@ -445,13 +451,22 @@
   function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
 
   root.VA = { get depth() { return stack.length; }, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
+  // the real redditors on today's course, for the feed card
+  function inlineBoard(c, r) {
+    if (!B.H) return '';
+    const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
+    L.sort((a, b) => a.t - b.t); const mi = L.findIndex(x => x.me), top = L.slice(0, 3); if (mi > 2) top.push(L[mi]);
+    if (!L.length) return `<div class="flb empty"><span class="realdot"></span> No redditor on the board yet. Be the first.</div>`;
+    return `<div class="flb"><div class="fh"><span><span class="realdot"></span> Redditors on today's board</span><b>${num(L.length)}</b></div>${top.map(x => `<div class="fr${x.me ? ' me' : ''}"><span class="k">${L.indexOf(x) + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('')}</div>`;
+  }
   // Reddit feed card (Devvit inline view): tap-only, so it's just the living preview and a Play button that opens the game
   if (root.VS_INLINE) {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id];
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">Course of the Day</span>
-        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)} · ${num(st.plays)} runners · ${pct(st.rate)} finish</div></div></div>
+        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)} · ${num(st.plays)} ${st.plays === 1 ? 'runner' : 'runners'} · ${pct(st.rate)} finish</div></div></div>
+      ${inlineBoard(c, r)}
       <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to grab a vine. Let go to fly.</div></div></div>`);
-    app.appendChild(el); preview($('#hero-cv', el), c);
+    app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
     const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };
     $('#b-play', el).onclick = go; $('#hero', el).onclick = go;
     return;
@@ -459,4 +474,6 @@
   B.startSim();
   refresh();
   if (!B.S.tut && !/notut/.test(location.search)) setTimeout(tutorial, 250);
+  // opened from a shared link: go straight to that course
+  else setTimeout(() => { const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c); if (x && !stack.length) openCourse(x); }, 350);
 })(this);

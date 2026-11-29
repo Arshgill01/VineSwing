@@ -30,14 +30,16 @@
     let lastRoute = null, piece = 'peg', zoom = 0.8, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, myFalls = [], flash = null, coachOn = !B.S.seenCoach;
     const undo = [];
     const el = h(`<div>
-      <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}"><button class="ib" id="un" aria-label="Undo">${I('undo')}</button><button class="ib" id="zm" aria-label="Zoom">${I('zout')}</button><button class="ib" id="here" aria-label="Test from here" title="Test from here">${I('target')}</button><button class="btn sm" id="test">${I('play')} Test</button></div>
+      <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}" enterkeyhint="done" autocomplete="off"><button class="btn sm" id="test">${I('play')} Test</button></div>
       <div class="ed-status" id="st"></div>
-      <div class="field" id="fld" style="margin-bottom:8px"><canvas id="cv"></canvas><div class="bubble" id="bub" hidden></div>
+      <div class="field" id="fld" style="margin-bottom:8px"><canvas id="cv"></canvas><div class="bubble" id="bub" hidden></div><div class="ed-tools"><button class="tb" id="un" aria-label="Undo">${I('undo')}</button><button class="tb" id="zm" aria-label="Zoom">${I('zout')}</button><button class="tb" id="here" aria-label="Test from here">${I('target')}</button></div>
         ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> to move · drag empty space to scroll. Vines wrap around <b>knots</b> and whip you.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
       <div class="pal" id="pal">${V.PIECES.map(p => { const ok = unlocked.includes(p.t); return `<button data-p="${p.t}" class="${ok ? '' : 'lock'}"><canvas width="80" height="80"></canvas>${p.name}${ok ? '' : `<span class="lk">Lv ${p.lvl}</span>`}</button>`; }).join('')}</div></div>`);
     A.push(el, () => { alive = false; d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh(); });
     const cv = $('#cv', el), ctx = cv.getContext('2d'), fld = $('#fld', el), bub = $('#bub', el);
     el.querySelectorAll('#pal button').forEach(b => R.icon(b.querySelector('canvas').getContext('2d'), b.dataset.p, 80));
+    // the palette scrolls sideways: fade its right edge until you reach the end
+    { const pal = $('#pal', el), f = () => pal.classList.toggle('end', pal.scrollLeft + pal.clientWidth >= pal.scrollWidth - 4); pal.addEventListener('scroll', f, { passive: true }); setTimeout(f, 50); }
     const cx = $('#cx', el); if (cx) cx.onclick = () => { $('#coach', el).remove(); B.S.seenCoach = true; B.save(); };
 
     let C = V.compile(d);
@@ -154,7 +156,7 @@
         <div class="skies">${R.SKIES.map(k => { const t = R.THEMES[k]; return `<button data-sky="${k}" style="background:linear-gradient(${t.sky[0]}, ${t.sky[2]});color:${k === 'dusk' || k === 'night' ? '#fff' : '#1f2b22'};text-shadow:none">${t.name}</button>`; }).join('')}</div>
         <div class="tiny mt">How it shows up in the feed</div><div class="li" style="border:0;padding:8px 0 0"><canvas class="th" id="ps"></canvas><div class="tx"><div class="t1"><span class="nm" id="pn"></span><span class="dot new"></span></div><div class="t2">u/${esc(B.S.me.name)} · just now · ${d.items.length} pieces${d.remixOf ? ' · remix' : ''}</div></div></div>
         <button class="btn gold mt" id="pp">${I('sparkle')} Post it</button><button class="btn alt mt2" id="pc">Not yet</button>
-        <div class="tiny" style="text-align:center;margin-top:10px">Prototype: this stays on your device. Simulated redditors will play it.</div></div></div>`);
+        <div class="tiny" style="text-align:center;margin-top:10px">${B.H ? `It goes live for every player in ${VB.SUB}, inside the game. Simulated players race it too until real ones arrive.` : "Prototype: this stays on your device. Simulated redditors will play it."}</div></div></div>`);
       el.appendChild(md);
       if (d.relayOf) { $('#pt', md).value = d.title; $('#pt', md).disabled = true; $('#dice', md).remove(); md.querySelector('.skies').remove(); md.querySelector('h2').textContent = 'Pass the vine on'; md.querySelector('.muted').textContent = `Your part becomes part ${B.byId(d.relayOf).relay.part + 1}: a new post with the whole vine so far plus yours. Anyone who clears it can add the next part.`; }
       const pt = $('#pt', md), pn = $('#pn', md), upd = () => { pn.textContent = pt.value.trim() || 'Untitled'; };

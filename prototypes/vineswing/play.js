@@ -155,6 +155,8 @@
         md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r]); md.remove(); SFX.place(); A.toast(`⚔ Posted: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; }); };
       $('#cp', d).onclick = () => {
         const txt = `Vineswing · ${c.title}\n${fmt(r.best)} · ${MEDAL_NAME[r.medal]} · ${'🌰'.repeat(r.acorns)}${'▫️'.repeat(Math.max(0, C.acorns.length - r.acorns))}\n#${bd.mine.rank} of ${num(st.finishes)} · ${r.tries} tries${B.S.me.streak ? ' · 🔥' + B.S.me.streak : ''}`;
+        // on Reddit: the native share sheet, carrying the course so the link opens straight into it
+        if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
       };
     }
@@ -309,7 +311,11 @@
       ctx.globalAlpha = 1; for (let i = rings.length - 1; i >= 0; i--) if (rings[i].t > rings[i].d) rings.splice(i, 1);
       for (const q of parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1100 * dt; ctx.globalAlpha = Math.max(0, 1 - q.t / q.d); ctx.fillStyle = q.col; ctx.beginPath(); if (q.leaf) ctx.ellipse(v.X(q.x), v.Y(q.y), q.r * 1.6 * Math.max(0.62, k), q.r * 0.8 * Math.max(0.62, k), q.t * 8, 0, Math.PI * 2); else ctx.arc(v.X(q.x), v.Y(q.y), q.r * Math.max(0.62, k), 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1; for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].d) parts.splice(i, 1);
-      for (const q of pops) { q.t += dt; const a = Math.max(0, 1 - q.t / 0.9); ctx.globalAlpha = a; ctx.font = `800 ${q.small ? 13 : 20}px ${R.FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = th.night ? '#1d2b45' : '#fffaf0'; const yy = v.Y(q.y) - q.t * 34, xx = Math.max(70, Math.min(W - 70, v.X(q.x))); ctx.strokeText(q.text, xx, yy); ctx.fillStyle = th.night ? '#ffe98a' : q.col; ctx.fillText(q.text, xx, yy); }
+      const placed = [];
+      for (const q of pops) { q.t += dt; const a = Math.max(0, 1 - q.t / 0.9); ctx.globalAlpha = a; ctx.font = `800 ${q.small ? 13 : 20}px ${R.FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = th.night ? '#1d2b45' : '#fffaf0'; let yy = v.Y(q.y) - q.t * 34; const xx = Math.max(70, Math.min(W - 70, v.X(q.x))), hw = ctx.measureText(q.text).width / 2 + 6, lh = q.small ? 17 : 24;
+        // newer labels step up above older ones instead of printing on top of them
+        for (let g = 0; g < 6 && placed.some(o => Math.abs(o.x - xx) < o.hw + hw && Math.abs(o.y - yy) < (o.lh + lh) / 2); g++) yy -= lh;
+        placed.push({ x: xx, y: yy, hw, lh }); ctx.strokeText(q.text, xx, yy); ctx.fillStyle = th.night ? '#ffe98a' : q.col; ctx.fillText(q.text, xx, yy); }
       ctx.globalAlpha = 1; for (let i = pops.length - 1; i >= 0; i--) if (pops[i].t > 0.9) pops.splice(i, 1);
       ctx.restore();
       // progress: a hairline at the very top with everyone on it

@@ -1,10 +1,11 @@
 // Headless phone pass (390x844, touch): tutorial, every screen, the daily course (two falls then a clear, so the
 // swarm replay has something to show), a sign, then build + clear + post a course and skip a day.
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/home/deskline/.npm/_npx/d71ea5ed3eabc9b3/node_modules/playwright'); }
-const path = require('path'), SH = path.join(__dirname, 'shots'), only = process.argv[2] || 'all';
+const path = require('path'), SH = process.env.SHOTS || path.join(__dirname, 'shots'), only = process.argv[2] || 'all';
+const VW = +(process.env.VW || 390), VH = +(process.env.VH || 844);
 const T0 = Date.now();
 (async () => {
-  const b = await pw.chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+  const b = await pw.chromium.launch(); const p = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 2, hasTouch: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push('console: ' + m.text()); });
   await p.goto('file://' + path.join(__dirname, 'index.html')); await p.waitForTimeout(1200);
   const shot = n => { console.log('shot', n, ((Date.now() - T0) / 1000).toFixed(1)); return p.screenshot({ path: `${SH}/${n}.png` }); };

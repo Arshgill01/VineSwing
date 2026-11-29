@@ -7,12 +7,19 @@ This folder wraps the prototype in `../prototypes/vineswing` as a Devvit Web app
 
 ## What's real and what's simulated
 
-The server handles three things:
+The server code is `src/server/logic.ts`; it doesn't depend on Devvit, and the local tests run it against an in-memory Redis. What it handles:
 - **Identity.** Your Reddit username is your name in the game.
-- **Saves.** Your progress is stored in Redis, so it follows you between devices.
-- **Leaderboards.** Each course has one. A time counts only after the server replays your input log through the same deterministic physics (`sim.js`) and the run actually finishes.
+- **Saves.** Progress is stored in Redis, so it follows you between devices. Each account on a shared device gets its own save.
+- **Leaderboards.** Each course has one. A time counts only after the server replays the input log through `sim.js` and the run finishes.
+- **Player-built courses and Pass the Vine parts.**
+  - Each course is checked piece by piece, and the builder's clear is replayed before it's accepted.
+  - For a relay part, the earlier parts must be unchanged.
+  - Courses show up for every player in the game's Courses → Redditors tab.
+  - The app never posts them to Reddit. That's deliberate: bursts of app-made posts are a ban trigger.
+- **Signs.** These come from the fixed phrase kit (players can't write free text), with upvotes. Limits: 12 courses and 30 signs per player per day.
+- **Sharing.** Share opens Reddit's share sheet. The shared link carries the course, so it opens straight into it.
 
-In-game boards mark real redditors with a green dot and list them separately under "Redditors only". Everything else is still the prototype's simulated community: the other runners, Course of the Day picks, posting courses, Pass the Vine, signs and challenges. Testers should be told this.
+Real players get a green dot. The other runners, Course of the Day picks, challenges and comments are still simulated, and real players' courses get no simulated comments.
 
 ## Upload
 

@@ -43,10 +43,12 @@ fs.writeFileSync(path.join(PUB, 'splash.html'), page(INLINE, true))
 // the courses the server verifies against
 const ctx = {window: {}}; vm.runInNewContext(fs.readFileSync(path.join(G, 'data.js'), 'utf8'), ctx)
 const courses = {}
-for (const c of ctx.window.VS_DATA.courses) courses[c.id] = {len: c.len, items: c.items}
+for (const c of ctx.window.VS_DATA.courses) courses[c.id] = {id: c.id, title: c.title, len: c.len, items: c.items, relay: c.relay}
 fs.writeFileSync(path.join(HERE, 'src/server/courses.json'), JSON.stringify(courses))
 
 await build({entryPoints: [path.join(HERE, 'src/client/host.ts')], bundle: true, format: 'esm', target: 'es2020', platform: 'browser', outfile: path.join(PUB, 'host.js'), minify: true, logLevel: 'warning'})
+// the game logic on its own, for the local test server (fake Redis)
+await build({entryPoints: [path.join(HERE, 'src/server/logic.ts')], bundle: true, format: 'cjs', target: 'node22', platform: 'node', outfile: path.join(HERE, 'dist/logic.cjs'), logLevel: 'warning'})
 await build({entryPoints: [path.join(HERE, 'src/server/index.ts')], bundle: true, format: 'cjs', target: 'node22', platform: 'node', outfile: path.join(HERE, 'dist/server/index.cjs'), minify: true, logLevel: 'warning'})
 const size = d => fs.readdirSync(d, {recursive: true}).reduce((a, f) => { const p = path.join(d, f); return a + (fs.statSync(p).isFile() ? fs.statSync(p).size : 0) }, 0)
 console.log('courses', Object.keys(courses).length, '· public', (size(PUB) / 1024 / 1024).toFixed(2), 'MB · server', (fs.statSync(path.join(HERE, 'dist/server/index.cjs')).size / 1024).toFixed(0), 'KB')
