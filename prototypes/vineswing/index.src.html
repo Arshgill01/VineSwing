@@ -116,6 +116,7 @@
   .lb .r .n { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .lb .r .tm { font-variant-numeric:tabular-nums; font-weight:800; }
   .lb .r.me { background:#3d8a4612; }
+  .lb .r[data-rival] { cursor:pointer; } .lb .r[data-rival]:active { background:#0000000a; }
   .lb .gap { text-align:center; color:var(--ink3); font-size:12px; padding:0 0 4px; }
   .av { width:26px; height:26px; flex:none; }
 
@@ -125,6 +126,10 @@
   .cm .u { font-size:12px; font-weight:700; color:var(--ink3); }
   .cm .x { margin-top:2px; font-weight:600; line-height:1.4; }
   .cm .up { display:flex; gap:12px; font-size:12px; font-weight:700; color:var(--ink3); margin-top:5px; align-items:center; }
+  .cm.ch { background:#d99a1e0d; }
+  .cm .race { margin-left:auto; background:var(--ink); color:#fff; border-radius:9px; padding:5px 11px; font-weight:800; font-size:12.5px; }
+  .cm .rp { margin:8px 0 0 10px; padding-left:10px; border-left:2px solid var(--line); }
+  .rule { margin-top:6px; display:inline-block; font-size:12.5px; font-weight:800; padding:3px 9px; border-radius:999px; background:#1f2b22b3; color:#ffe28a; }
   .sg { display:flex; align-items:center; gap:12px; padding:11px 16px; border-top:1px solid var(--line); }
   .sg:first-child { border-top:0; }
   .sg .pl { background:#e9d2a4; color:#4a3420; border-radius:6px; padding:4px 8px; font-weight:800; font-size:13.5px; }
@@ -241,6 +246,9 @@
   @keyframes sp { to { transform:rotate(360deg); } }
   .pop { animation:popin .5s cubic-bezier(.2,1.6,.4,1); }
   @keyframes popin { from { transform:scale(.3); opacity:0; } }
+  .chain { display:flex; flex-wrap:wrap; gap:4px 4px; align-items:center; margin-top:10px; font-size:12.5px; color:var(--ink3); }
+  .chain button { background:var(--soft); border-radius:8px; padding:5px 8px; font-weight:700; font-size:12.5px; color:var(--ink2); }
+  .chain button.on { background:#e9d2a4; color:#4a3420; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   .chips button { background:#e9d2a4; color:#4a3420; border-radius:8px; padding:8px 11px; font-weight:800; font-size:14px; }
   .chips button.on { background:var(--ink); color:#fff; }

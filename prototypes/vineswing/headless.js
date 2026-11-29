@@ -43,10 +43,14 @@ const T0 = Date.now();
   await p.evaluate(() => window.VA.popAll()); await p.waitForTimeout(400);
   await shot('10-today-after');
   await p.click('#hero'); await p.waitForTimeout(700); await p.click('[data-pt=signs]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('.layer:last-child .scroll').scrollTo(0, 400)); await p.waitForTimeout(200); await shot('10b-post-signs');
+  await p.click('[data-pt=comments]'); await p.waitForTimeout(400); await shot('10c-post-challenges');
+  await p.click('[data-ch]'); await p.waitForTimeout(700); await shot('10d-challenge-run');
+  for (let k = 0; k < 3; k++) { r = await botRun(() => window.__vp.c.builderPlan); if (r.done) break; await p.waitForTimeout(800); }
+  await p.waitForTimeout(1500); await shot('10e-challenge-result');
   await p.evaluate(() => window.VA.popAll());
   // build a course
-  await p.click('[data-tab=build]'); await p.waitForTimeout(200); await p.click('#b-new'); await p.waitForTimeout(500);
-  await shot('11-editor-empty');
+  await p.click('[data-tab=build]'); await p.waitForTimeout(200); await p.click('#b-new'); await p.waitForTimeout(400); await shot('11-templates'); await p.click('[data-tp="0"]'); await p.waitForTimeout(500);
+  await shot('11b-editor-empty');
   await p.evaluate(() => { const E = window.__ve; [[830, 240], [1100, 160], [1370, 230], [1640, 200]].forEach(([x, y]) => { E.setPiece('peg'); E.place(x, y); }); E.setPiece('knot'); E.place(960, 360); E.setPiece('pillar'); E.place(1240, 560); E.setPiece('mush'); E.place(1900, 720); E.setPiece('acorn'); E.place(1240, 420); E.setCam(600); });
   await p.waitForTimeout(400); await shot('12-editor-placed');
   await p.fill('#tt', 'Headless Hop');
@@ -58,9 +62,25 @@ const T0 = Date.now();
   await p.click('#pp'); await p.waitForTimeout(1500); await shot('15-posted');
   await p.waitForTimeout(16000); await shot('16-post-live');
   await p.evaluate(() => window.VA.popAll()); await p.waitForTimeout(300);
+  // Pass the Vine: clear the newest part, then add the next one
+  await p.click('[data-tab=today]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('#view').scrollTo(0, 900)); await p.waitForTimeout(200); await shot('20-today-relay');
+  await p.evaluate(() => { const c = VB.all().filter(c => c.relay).sort((a, b) => b.relay.part - a.relay.part)[0]; window.VA.openCourse(c); }); await p.waitForTimeout(900); await p.evaluate(() => document.querySelector('.layer:last-child .scroll').scrollTo(0, 330)); await p.waitForTimeout(200); await shot('21-relay-post');
+  await p.click('#go'); await p.waitForTimeout(600);
+  for (let k = 0; k < 4; k++) { r = await botRun(() => window.__vp.c.builderPlan, k ? null : [null, null, null, null, null, null, null, null, null, '22-relay-run']); if (r.done) break; await p.waitForTimeout(800); }
+  console.log('relay run', JSON.stringify(r)); await p.waitForTimeout(1500);
+  await p.evaluate(() => window.VA.popAll()); await p.evaluate(() => { const c = VB.all().filter(c => c.relay).sort((a, b) => b.relay.part - a.relay.part)[0]; window.VA.openCourse(c); }); await p.waitForTimeout(600);
+  await p.click('#extend'); await p.waitForTimeout(600);
+  await p.evaluate(() => { const E = window.__ve, L = E.d.lock; [[L + 230, 200], [L + 480, 120], [L + 730, 200]].forEach(([x, y]) => { E.setPiece('peg'); E.place(x, y); }); E.setPiece('knot'); E.place(L + 590, 250); E.d.len = L + 900; });
+  await p.waitForTimeout(400); await shot('23-relay-editor');
+  await p.click('#test'); await p.waitForTimeout(500);
+  for (let k = 0; k < 4; k++) { r = await botRun(() => (window.VS.plan(window.__vp.C, { minR: 24, minG: 4, speedW: 0.5 }) || window.VS.plan(window.__vp.C, {})).plan); if (r.done) break; await p.waitForTimeout(900); }
+  console.log('relay test', JSON.stringify(r)); await p.waitForTimeout(1400);
+  await p.click('#tpost'); await p.waitForTimeout(600); await shot('24-relay-post-sheet'); await p.click('#pp'); await p.waitForTimeout(1500); await shot('25-relay-posted');
+  await p.evaluate(() => window.VA.popAll()); await p.waitForTimeout(300);
   await p.click('#b-bell'); await p.waitForTimeout(400); await shot('17-notes');
   await p.evaluate(() => window.VA.popAll());
-  await p.click('#b-you'); await p.waitForTimeout(300); await p.click('#b-day'); await p.waitForTimeout(6000); await shot('19-today-day35');
+  await p.click('#b-you'); await p.waitForTimeout(300); await p.click('#b-day'); await p.waitForTimeout(8000); await shot('19-today-day35');
+  await p.click('#b-bell'); await p.waitForTimeout(400); await shot('19b-notes-day35'); await p.evaluate(() => window.VA.popAll());
   console.log(JSON.stringify({ errs, state: await p.evaluate(() => ({ day: VB.S.day, xp: VB.S.me.xp, lvl: VB.level(), mine: VB.S.mine.map(c => ({ t: c.title, sims: (VB.S.extraSims[c.id] || []).length, st: VB.stats(c) })), notes: VB.S.notes.slice(0, 6).map(n => n.text) })) }, null, 1));
   await b.close();
 })();

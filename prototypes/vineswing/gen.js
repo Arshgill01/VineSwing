@@ -16,8 +16,8 @@ const used = new Set(); const title = () => { let t; do t = pick(TITLES); while 
 const P = (pts) => pts.map(([x, y]) => ({ t: 'peg', x, y }));
 const HAND = [
   { title: 'Bramble Run', by: 'fern_rake55', sky: 'dawn', len: 3900, items: [
-    ...P([[290, 250], [560, 210], [830, 250], [1110, 170], [1370, 100], [1640, 150], [2200, 210], [2470, 240], [2760, 200], [3040, 250], [3320, 190], [3600, 230]]),
-    { t: 'knot', x: 950, y: 370 }, { t: 'mush', x: 1930 }, { t: 'pillar', x: 1510, y: 560 }, { t: 'pillar', x: 2330, y: 540 }, { t: 'pillar', x: 3170, y: 550 },
+    ...P([[290, 250], [560, 210], [830, 250], [1110, 170], [1370, 100], [1640, 150], [2140, 190], [2470, 240], [2760, 200], [3040, 250], [3320, 190], [3600, 230]]),
+    { t: 'knot', x: 845, y: 440 }, { t: 'mush', x: 1930 }, { t: 'pillar', x: 1510, y: 560 }, { t: 'pillar', x: 2330, y: 540 }, { t: 'pillar', x: 3170, y: 550 },
     { t: 'acorn', x: 1930, y: 470 }, { t: 'acorn', x: 1370, y: -60 }, { t: 'acorn', x: 3460, y: 420 }] },
   { title: 'Low Ceiling', by: 'hollow_wren31', sky: 'day', len: 3400, items: [
     ...P([[290, 250], [560, 260], [840, 300], [1120, 300], [1400, 310], [1680, 300], [1960, 290], [2240, 300], [2520, 280], [2800, 260], [3080, 250]]),
@@ -34,12 +34,12 @@ const HAND = [
     { t: 'acorn', x: 1000, y: 330 }, { t: 'acorn', x: 2300, y: 330 }, { t: 'acorn', x: 3540, y: 260 }] },
   { title: 'Whip It', by: 'bracken_vole27', sky: 'night', len: 3600, items: [
     ...P([[290, 250], [560, 200], [900, 180], [1250, 200], [1600, 170], [1950, 210], [2300, 180], [2650, 200], [3000, 190], [3300, 220]]),
-    { t: 'knot', x: 670, y: 320 }, { t: 'knot', x: 1010, y: 300 }, { t: 'knot', x: 1360, y: 320 }, { t: 'pillar', x: 1450, y: 520 }, { t: 'knot', x: 1710, y: 290 },
-    { t: 'hang', x: 2120, y: 60 }, { t: 'knot', x: 2410, y: 300 }, { t: 'pillar', x: 2830, y: 540 }, { t: 'knot', x: 3110, y: 310 },
+    { t: 'knot', x: 580, y: 360 }, { t: 'knot', x: 1270, y: 360 }, { t: 'pillar', x: 1450, y: 520 },
+    { t: 'hang', x: 2120, y: 60 }, { t: 'knot', x: 1970, y: 370 }, { t: 'pillar', x: 2830, y: 540 }, { t: 'knot', x: 2670, y: 360 },
     { t: 'acorn', x: 1100, y: 470 }, { t: 'acorn', x: 2120, y: 300 }, { t: 'acorn', x: 3000, y: 0 }] },
   { title: 'The Canopy', by: 'rowan_heron58', sky: 'dawn', len: 4000, items: [
     ...P([[290, 250], [550, 170], [800, 80], [1050, -10], [1300, -100], [1560, -170], [1850, -120], [2250, 120], [2600, 260], [2900, 200], [3200, 120], [3500, 200]]),
-    { t: 'hang', x: 1420, y: -330 }, { t: 'pillar', x: 960, y: 420 }, { t: 'pillar', x: 1450, y: 380 }, { t: 'ball', x: 2050, y: 200 }, { t: 'mush', x: 2420 }, { t: 'knot', x: 3010, y: 320 },
+    { t: 'hang', x: 1420, y: -330 }, { t: 'pillar', x: 960, y: 420 }, { t: 'pillar', x: 1450, y: 380 }, { t: 'ball', x: 2050, y: 200 }, { t: 'mush', x: 2420 }, { t: 'knot', x: 2920, y: 360 },
     { t: 'acorn', x: 1300, y: -260 }, { t: 'acorn', x: 2050, y: -60 }, { t: 'acorn', x: 3350, y: 420 }] },
   { title: 'Twig Panic', by: 'sedge_moth31', sky: 'dusk', len: 3500, items: [
     ...P([[290, 250], [560, 220]]), { t: 'twig', x: 830, y: 240 }, { t: 'twig', x: 1100, y: 210 }, ...P([[1380, 240]]), { t: 'twig', x: 1650, y: 200 }, { t: 'twig', x: 1920, y: 230 },
@@ -64,7 +64,7 @@ function gen(diff) {
     if (k === 'chain') { const n = ri(1, 3); for (let i = 0; i < n; i++) { x += ri(240, 300); peg(x, clampY(y + ri(-70, 70))); } }
     else if (k === 'climb') { const n = ri(2, 3); for (let i = 0; i < n; i++) { x += ri(230, 260); peg(x, clampY(y - ri(60, 90))); } }
     else if (k === 'drop') { const n = ri(2, 3); for (let i = 0; i < n; i++) { x += ri(250, 290); peg(x, clampY(y + ri(50, 80))); } }
-    else if (k === 'knot') { items.push({ t: 'knot', x: Math.round(x + ri(100, 140)), y: Math.round(y + ri(100, 130)) }); x += ri(300, 350); peg(x, clampY(y + ri(-60, 20))); }
+    else if (k === 'knot') { items.push({ t: 'knot', x: Math.round(x + ri(0, 40)), y: Math.round(y + ri(140, 180)) }); x += ri(300, 380); peg(x, clampY(y + ri(-60, 20))); }
     else if (k === 'pillar') { const px = x + ri(110, 160); items.push({ t: 'pillar', x: px, y: ri(500, 600) - diff * 40 }); x += ri(270, 300); peg(x, clampY(ri(190, 250))); }
     else if (k === 'mush') { x += ri(300, 380); items.push({ t: 'mush', x }); x += ri(260, 330); peg(x, ri(180, 250)); }
     else if (k === 'curl') { x += ri(320, 380); items.push({ t: 'mush', x }); x += ri(300, 340); peg(x, ri(20, 90)); }
@@ -109,7 +109,7 @@ function add(c, day, by) {
   const com = community(c, N, id * 7919);
   if (!com) return false;
   const fin = com.players.filter(p => p.t).length / com.players.length;
-  if (!c.hand && (fin < 0.12 || fin > 0.92)) return false;
+  if (!c.hand && !c.relay && (fin < 0.12 || fin > 0.92)) return false;
   c.com = com;
   // the builder's clear sits at the top ~12% of finishers, so gold (beat the builder) means something
   const finP = com.players.filter(p => p.t).sort((a, b) => a.t - b.t), bp = finP[Math.max(0, Math.floor(finP.length * 0.12))];
@@ -136,6 +136,25 @@ for (const day of DAYS) {
   const base = courses.find(c => c.title === 'Bramble Run');
   const rm = { title: 'Bramble Run (hard mode)', remixOf: base.id, len: base.len, sky: 'night', items: base.items.map(i => ({ ...i })).filter(i => !(i.t === 'peg' && (i.x === 1640 || i.x === 3320))).concat([{ t: 'ball', x: 2060, y: 420 }, { t: 'hang', x: 2850, y: 120 }]) };
   if (!add(rm, 34, 'thistle_stoat44')) console.log('remix failed');
+}
+// ---------- Pass the Vine: a relay where each redditor extends the last part by one segment ----------
+// every part is its own post (the whole vine so far + one new segment), like a reply chain
+{
+  const authors = ['willow_wren40', 'moss_vole12', 'tansy_otter71', 'sedge_robin33', 'hazel_toad85', 'quince_moth27'];
+  let items = [], x = 290, parent = null, segs = [];
+  const seg = (x0, w) => { const g = gen(0.35 + R() * 0.4), out = []; const sh = x0 - 290; for (const it of g.items) { const nx = it.x + sh; if (nx >= x0 + (x0 === 290 ? -10 : 60) && nx < x0 + w) out.push({ ...it, x: Math.round(nx) }); } return out; };
+  for (let k = 0; k < authors.length; k++) {
+    const x0 = k === 0 ? 290 : x, w = k === 0 ? 1300 : ri(700, 860);
+    let made = null;
+    for (let tries = 0; tries < 12 && !made; tries++) {
+      const add2 = seg(x0, w); if (!add2.some(i => i.t === 'peg' || i.t === 'twig' || i.t === 'bob')) continue;
+      const c = { title: 'Pass the Vine', len: x0 + w + 120, sky: 'dusk', items: items.concat(add2), relay: { parent, part: k + 1, segs: segs.concat([{ by: authors[k], x0 }]) } };
+      const cc = V.compile(c); if (!V.plan(cc, STYLES[1])) continue; made = c;
+    }
+    if (!made) { console.log('relay part failed', k + 1); break; }
+    if (!add(made, k < 3 ? 33 : 34, authors[k])) { console.log('relay add failed', k + 1); break; }
+    made.age = 22 - k * 3.2; items = made.items.filter(i => i.t !== 'acorn'); x = made.len - 120; parent = made.id; segs = made.relay.segs; process.stdout.write('R');
+  }
 }
 console.log('\n' + courses.length + ' courses in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
 for (const c of courses) { const f = c.com.players.filter(p => p.t), ts = f.map(p => p.t).sort((a, b) => a - b); console.log(`${c.day} ${c.id.padEnd(4)} ${c.title.padEnd(26)} len ${c.len} items ${c.items.length} finish ${f.length}/${c.com.players.length} t ${ts[0]}..${ts[ts.length >> 1]}..${ts[ts.length - 1]} builder ${c.builderT}s like ${c.likeP.toFixed(2)}`); }

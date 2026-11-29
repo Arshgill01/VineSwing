@@ -41,12 +41,14 @@
     const cx = $('#cx', el); if (cx) cx.onclick = () => { $('#coach', el).remove(); B.S.seenCoach = true; B.save(); };
 
     let C = V.compile(d);
+    if (d.lock) camX = d.lock - 160;
+    const relPar = d.relayOf ? B.byId(d.relayOf) : null, relayInfo = relPar ? { part: relPar.relay.part + 1, segs: relPar.relay.segs.concat([{ by: B.S.me.name, x0: d.lock }]) } : null;
     function changed() { C = V.compile(d); if (d.cleared) { d.cleared = null; A.toast(`${I('edit')} Changed. Clear it again to post`, '', 1800); } B.saveDraft(d); status(); }
     function snapshot() { undo.push(JSON.stringify({ items: d.items, len: d.len })); if (undo.length > 60) undo.shift(); }
     function status() {
       const n = d.items.length;
       $('#st', el).innerHTML = d.cleared ? `<span class="ok">${I('check')} Cleared in ${fmt(d.cleared.t)}</span><span class="sp"></span><span>${n}/${V.MAXITEMS}</span><button class="btn gold sm" id="post" style="height:34px">${I('sparkle')} Post</button>`
-        : `<span>${myFalls.length ? `${myFalls.length} test ${myFalls.length === 1 ? 'fall' : 'falls'} marked · ` : ''}Clear it yourself to post</span><span class="sp"></span><span>${n}/${V.MAXITEMS} · ${(d.len / 100).toFixed(0)}m</span>`;
+        : `<span>${myFalls.length ? `${myFalls.length} test ${myFalls.length === 1 ? 'fall' : 'falls'} marked · ` : ''}${d.lock ? 'Add your part after the line' : 'Clear it yourself to post'}</span><span class="sp"></span><span>${n}/${V.MAXITEMS} · ${(d.len / 100).toFixed(0)}m</span>`;
       const pb = $('#post', el); if (pb) pb.onclick = () => { SFX.tap(); publishSheet(); };
     }
     status();
@@ -71,7 +73,7 @@
     // ---------- pointer ----------
     cv.addEventListener('pointerdown', e => {
       if (!v) return; cv.setPointerCapture(e.pointerId); const p = toWorld(e);
-      let it = null; for (let i = d.items.length - 1; i >= 0; i--) if (hit(d.items[i], p.x, p.y)) { it = d.items[i]; break; }
+      let it = null; for (let i = d.items.length - 1; i >= 0; i--) if (!(d.lock && d.items[i].x < d.lock) && hit(d.items[i], p.x, p.y)) { it = d.items[i]; break; }
       if (!it && Math.abs(p.x - (d.len + 48)) < 70 && p.y > 140) it = 'finish';
       drag = { it, p0: p, cam0: camX, moved: false, off: it && it !== 'finish' ? { x: p.x - it.x, y: p.y - it.y } : { x: p.x - d.len, y: 0 }, snap: false };
       bub.hidden = true;
@@ -81,7 +83,7 @@
       if (!drag.moved && dx * dx + dy * dy > 64) { drag.moved = true; if (drag.it) { snapshot(); drag.snap = true; sel = drag.it === 'finish' ? null : drag.it; } }
       if (!drag.moved) return;
       drag.last = p;
-      if (drag.it === 'finish') { const maxX = d.items.reduce((a, i) => Math.max(a, i.x + (i.t === 'pillar' || i.t === 'hang' ? V.PW : 0)), 600); d.len = clamp(snap(p.x - drag.off.x), Math.max(V.MINLEN, maxX + 120), V.MAXLEN); C = V.compile(d); }
+      if (drag.it === 'finish') { const maxX = d.items.reduce((a, i) => Math.max(a, i.x + (i.t === 'pillar' || i.t === 'hang' ? V.PW : 0)), 600); d.len = clamp(snap(p.x - drag.off.x), Math.max(V.MINLEN, maxX + 120, d.lock ? d.lock + 500 : 0), d.lock ? Math.min(V.MAXLEN, d.lock + 1100) : V.MAXLEN); C = V.compile(d); }
       else if (drag.it) { const L = limits(drag.it.t, d.len); drag.it.x = clamp(snap(p.x - drag.off.x), L.x0, L.x1); if (drag.it.t !== 'mush') drag.it.y = clamp(snap(p.y - drag.off.y), L.y0, L.y1); C = V.compile(d); }
       else camX = clamp(drag.cam0 - dx / v.k, -40, d.len + 200 - v.VW);
     });
@@ -100,6 +102,7 @@
       if (d.items.length >= V.MAXITEMS) { A.toast(`That's the limit (${V.MAXITEMS} pieces)`); return; }
       const L = limits(piece, d.len);
       if (p.x > d.len - 20) { A.toast(`${I('flag')} Drag the finish gate to make the course longer`, '', 2000); return; }
+      if (d.lock && p.x < d.lock + 30) { A.toast('That part is already built. Add yours after the line', '', 2000); return; }
       if (piece === 'acorn' && d.items.filter(i => i.t === 'acorn').length >= 3) { A.toast('3 acorns max per course'); return; }
       snapshot();
       const it = { t: piece, x: clamp(snap(p.x - (piece === 'pillar' || piece === 'hang' ? V.PW / 2 : 0)), L.x0, L.x1), y: piece === 'mush' ? V.FLOOR : clamp(snap(p.y), L.y0, L.y1) };
@@ -130,7 +133,8 @@
     function runTest() {
       if (!C.hooks.length) { A.toast('Place at least one peg first'); return; }
       d.title = $('#tt', el).value.trim(); B.saveDraft(d);
-      const course = { id: 'draft', title: d.title || 'Untitled', by: B.S.me.name, len: d.len, items: d.items, sky: d.sky };
+      const par = d.relayOf ? B.byId(d.relayOf) : null;
+      const course = { id: 'draft', title: d.title || 'Untitled', by: B.S.me.name, len: d.len, items: d.items, sky: d.sky, relay: par ? { part: par.relay.part + 1, segs: par.relay.segs.concat([{ by: B.S.me.name, x0: d.lock }]) } : undefined };
       root.VP.open(course, { mode: 'test', prevPlan: d.cleared && d.cleared.plan, prevT: d.cleared && d.cleared.t,
         onFall: (x, rt) => { myFalls.push(x); if (myFalls.length > 40) myFalls.shift(); lastRoute = { pts: rt, ok: false }; },
         onClear: (res, any, rt) => { lastRoute = { pts: rt, ok: true }; if (res) { d.cleared = { t: res.t, plan: res.plan, log: res.log, mask: res.acornMask, tries: res.tries }; B.saveDraft(d); } status(); },
@@ -146,13 +150,14 @@
         <button class="btn gold mt" id="pp">${I('sparkle')} Post it</button><button class="btn alt mt2" id="pc">Not yet</button>
         <div class="tiny" style="text-align:center;margin-top:10px">Prototype: this stays on your device. Simulated redditors will play it.</div></div></div>`);
       el.appendChild(md);
+      if (d.relayOf) { $('#pt', md).value = d.title; $('#pt', md).disabled = true; $('#dice', md).remove(); md.querySelector('.skies').remove(); md.querySelector('h2').textContent = 'Pass the vine on'; md.querySelector('.muted').textContent = `Your part becomes part ${B.byId(d.relayOf).relay.part + 1}: a new post with the whole vine so far plus yours. Anyone who clears it can add the next part.`; }
       const pt = $('#pt', md), pn = $('#pn', md), upd = () => { pn.textContent = pt.value.trim() || 'Untitled'; };
       upd(); pt.oninput = upd;
       if (!d.sky) d.sky = R.themeOf(d) === R.THEMES.night ? 'night' : R.SKIES.find(k => R.THEMES[k] === R.themeOf(d)) || 'day';
       const drawPs = () => { const cvp = $('#ps', md), r = cvp.getBoundingClientRect(); cvp.width = r.width * dpr; cvp.height = r.height * dpr; const c2 = cvp.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); R.strip(c2, r.width, r.height, d, C); };
       const skyBtns = () => md.querySelectorAll('[data-sky]').forEach(b => b.classList.toggle('on', b.dataset.sky === d.sky));
       md.querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { SFX.pick(); d.sky = b.dataset.sky; B.saveDraft(d); skyBtns(); drawPs(); }); skyBtns();
-      $('#dice', md).onclick = () => { SFX.tap(); pt.value = TITLE_IDEAS[(Math.random() * TITLE_IDEAS.length) | 0]; upd(); };
+      if ($('#dice', md)) $('#dice', md).onclick = () => { SFX.tap(); pt.value = TITLE_IDEAS[(Math.random() * TITLE_IDEAS.length) | 0]; upd(); };
       requestAnimationFrame(drawPs);
       $('#pc', md).onclick = () => md.remove();
       $('#pp', md).onclick = () => {
@@ -172,15 +177,15 @@
       if (drag && drag.moved && drag.it && drag.last) { const ex = drag.last.sx; if (ex < 36) camX = Math.max(-40, camX - 500 * dt); else if (ex > W - 36) camX = Math.min(d.len + 200 - W / v.k, camX + 500 * dt); }
       v = R.view(W, H, camX, zoom);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      R.world(ctx, v, d, C, { t: now, simT: now / 1000 });
+      R.world(ctx, v, relayInfo ? Object.assign({}, d, { relay: relayInfo }) : d, C, { t: now, simT: now / 1000, lock: d.lock, me: B.S.me.name });
       // your test falls
       for (const x of myFalls) { const sx = v.X(x); ctx.strokeStyle = '#a3392baa'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.moveTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.stroke(); }
       // your last test attempt, as a dotted line (green if it cleared)
       if (lastRoute && lastRoute.pts.length > 4) { ctx.fillStyle = lastRoute.ok ? '#3f8a42aa' : '#a3392b88'; for (let i = 0; i < lastRoute.pts.length; i += 4) { const sx = v.X(lastRoute.pts[i]); if (sx < -5 || sx > W + 5) continue; ctx.beginPath(); ctx.arc(sx, v.Y(lastRoute.pts[i + 1]), 2.2, 0, Math.PI * 2); ctx.fill(); } }
       // reach rings: selected peg, and the start's reach
       const ring = (x, y, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([6, 7]); ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), V.RANGE * v.k, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); };
-      if (sel && (sel.t === 'peg' || sel.t === 'bob')) ring(sel.x, sel.y, '#3f8a42aa');
-      if (drag && drag.moved && drag.it && drag.it !== 'finish' && (drag.it.t === 'peg' || drag.it.t === 'bob')) ring(drag.it.x, drag.it.y, '#3f8a42');
+      if (sel && (sel.t === 'peg' || sel.t === 'bob' || sel.t === 'twig')) ring(sel.x, sel.y, '#3f8a42aa');
+      if (drag && drag.moved && drag.it && drag.it !== 'finish' && (drag.it.t === 'peg' || drag.it.t === 'bob' || drag.it.t === 'twig')) ring(drag.it.x, drag.it.y, '#3f8a42');
       // the hedgehog waits on the stump
       R.hedgehog(ctx, v, V.START.x, V.START.y + Math.sin(now / 300) * 2, 0, 1, 1, { hat: B.S.me.hat });
       // selection outline

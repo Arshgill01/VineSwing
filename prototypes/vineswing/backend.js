@@ -10,8 +10,8 @@
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
 
   function fresh() {
-    return { v: 3, tut: false, signs: {}, signVotes: {}, day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
-      runs: {}, mine: [], drafts: [], notes: [], extraSims: {}, rivals: {}, seen: {}, nid: 1, did: 1, uid: 1 };
+    return { v: 3, tut: false, signs: {}, signVotes: {}, chal: {}, day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
+      runs: {}, mine: [], extra: [], drafts: [], notes: [], extraSims: {}, rivals: {}, seen: {}, nid: 1, did: 1, uid: 1 };
   }
   let S = fresh();
   try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 3) S = Object.assign(fresh(), o); } } catch (e) { }
@@ -21,8 +21,8 @@
 
   // ---------- courses ----------
   const COMMUNITY = D.courses;
-  function all() { return COMMUNITY.filter(c => c.day <= S.day).concat(S.mine); }
-  function byId(id) { return COMMUNITY.find(c => c.id === id) || S.mine.find(c => c.id === id) || null; }
+  function all() { return COMMUNITY.filter(c => c.day <= S.day).concat(S.mine, S.extra || []); }
+  function byId(id) { return COMMUNITY.find(c => c.id === id) || S.mine.find(c => c.id === id) || (S.extra || []).find(c => c.id === id) || null; }
   // a course's players: generated ones + any extra simulated arrivals (e.g. yours)
   function players(c) { return c.com.players.concat(S.extraSims[c.id] || []); }
   function pop() { return 1; } // every runner shown is a (simulated) person; no multipliers
@@ -64,7 +64,7 @@
     const rows = ps.map((x, i) => ({ n: x.n, h: x.h, t: x.t, ac: x.ac, rank: i + 1 + (mine && i >= faster ? 1 : 0), sim: x }));
     return { rows, mine, total: stats(c).finishes };
   }
-  function medalFor(c, t) { if (t == null) return 0; if (c.builderT && t <= c.builderT + 1e-6) return 3; if (c.builderT && t <= c.builderT * 1.25) return 2; return 1; }
+  function medalFor(c, t) { if (t == null) return 0; if (c.builderT && Math.round(t * 100) <= Math.round(c.builderT * 100)) return 3; if (c.builderT && t <= c.builderT * 1.25) return 2; return 1; }
 
   // ---------- me / progression ----------
   function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
@@ -107,16 +107,26 @@
   function readAll() { S.notes.forEach(n => n.read = true); save(); emit({ kind: 'notes' }); }
 
   // ---------- drafts & posting ----------
-  function newDraft(from) {
-    const d = { id: 'd' + (S.did++), title: from ? (from.title.length > 18 ? 'Remix' : from.title + ' remix') : '', len: from ? from.len : 2600, items: from ? from.items.map(i => ({ ...i })) : [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 560, y: 230 }], remixOf: from ? from.id : null, cleared: null, edited: Date.now() };
+  function newDraft(from, tpl) {
+    const d = { id: 'd' + (S.did++), title: from ? (from.title.length > 18 ? 'Remix' : from.title + ' remix') : '', len: from ? from.len : tpl ? tpl.len : 2600, sky: from ? from.sky : tpl ? tpl.sky : undefined, items: from ? from.items.map(i => ({ ...i })) : tpl ? tpl.items.map(i => ({ ...i })) : [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 560, y: 230 }], remixOf: from ? from.id : null, cleared: null, edited: Date.now() };
     S.drafts.unshift(d); save(); return d;
   }
+  // Pass the Vine: extend a relay part with your own segment (the vine so far is locked)
+  function extendRelay(c) {
+    const lock = c.len - 120;
+    const d = { id: 'd' + (S.did++), title: c.title, len: lock + 760, sky: c.sky, items: c.items.filter(i => i.t !== 'acorn').map(i => ({ ...i })), relayOf: c.id, lock, cleared: null, edited: Date.now() };
+    S.drafts.unshift(d); save(); return d;
+  }
+  function relayChain(c) { const out = []; let x = c; while (x) { out.unshift(x); x = x.relay && x.relay.parent ? byId(x.relay.parent) : null; } return out; }
+  function relayKids(c) { return all().filter(x => x.relay && x.relay.parent === c.id); }
   function saveDraft(d) { d.edited = Date.now(); save(); }
   function deleteDraft(d) { S.drafts = S.drafts.filter(x => x !== d); save(); }
   function publish(d, title) {
     // bots learn your course from your clearing run; if your run used mid-air tricks a plan can't express, they get a planner route instead
     let bp = d.cleared.plan; const C0 = V.compile(d); if (!bp || !V.runPlan(C0, bp).done) { const p = V.plan(C0, { minR: 24, minG: 4, speedW: 0.5 }) || V.plan(C0, {}); bp = p ? p.plan : bp; }
-    const c = { id: 'u' + (S.uid++), title: title || 'Untitled', by: S.me.name, mine: true, day: S.day, age: 23.9, len: d.len, sky: d.sky, items: d.items.map(i => ({ ...i })), remixOf: d.remixOf,
+    const par = d.relayOf ? byId(d.relayOf) : null;
+    const c = { id: 'u' + (S.uid++), title: par ? par.title : title || 'Untitled', by: S.me.name, mine: true, day: S.day, age: 23.9, len: d.len, sky: d.sky, items: d.items.map(i => ({ ...i })), remixOf: d.remixOf,
+      relay: par ? { parent: par.id, part: par.relay.part + 1, segs: par.relay.segs.concat([{ by: S.me.name, x0: d.lock }]) } : undefined,
       builderPlan: bp, builderLog: d.cleared.log || null, builderT: d.cleared.t, likeP: 0.6, pop: 1, com: { plans: [bp], planT: [d.cleared.t], players: [] }, posted: Date.now(), simQueue: 0 };
     const variety = new Set(c.items.map(i => i.t)).size; c.likeP = Math.min(0.95, 0.62 + variety * 0.035);
     S.mine.unshift(c); S.drafts = S.drafts.filter(x => x !== d);
@@ -161,6 +171,17 @@
     const oldDaily = daily();
     // fill your courses with a day's worth of players
     for (const c of S.mine) { const ex = S.extraSims[c.id] || (S.extraSims[c.id] = []); while (ex.length < 44 + (S.day - c.day) * 60) simArrival(c, true); }
+    // somebody picks up your relay parts overnight and adds the next segment
+    for (const c of S.mine.slice()) if (c.relay && !relayKids(c).length) {
+      const r2 = V.rng(c.posted % 100000 + S.day), x0 = c.len - 120, items = c.items.filter(i => i.t !== 'acorn').map(i => ({ ...i }));
+      let x = x0, y = 220; for (let i = 0; i < 3; i++) { x += 250 + ((r2() * 40) | 0); y = Math.max(-60, Math.min(300, y + ((r2() * 140) | 0) - 70)); items.push({ t: 'peg', x, y }); if (i === 1 && r2() < 0.6) items.push({ t: 'knot', x: x + 110, y: y + 115 }); }
+      const nc = { id: 'x' + (S.uid++), title: c.title, by: V.name(r2), day: S.day + 1, age: 20, len: x + 260, sky: c.sky, items, posted: Date.now(), likeP: 0.8, pop: 1, relay: { parent: c.id, part: c.relay.part + 1, segs: c.relay.segs.concat([{ by: '', x0 }]) } };
+      nc.relay.segs[nc.relay.segs.length - 1].by = nc.by;
+      const p = V.plan(V.compile(nc), { minR: 24, minG: 4, speedW: 0.5 }) || V.plan(V.compile(nc), {}); if (!p) continue;
+      nc.builderPlan = p.plan; nc.builderT = +p.t.toFixed(3); nc.com = { plans: [p.plan], planT: [nc.builderT], players: [] };
+      (S.extra || (S.extra = [])).push(nc); for (let i = 0; i < 30; i++) simArrival(nc, true);
+      note(`u/${nc.by} picked up your part of “${c.title}” and added part ${nc.relay.part}`, 'relay', nc.id);
+    }
     S.day++;
     const d = daily();
     if (d.mine && !d.featured) { d.featured = S.day; S.me.featured++; if (!S.me.hats.includes('crown')) S.me.hats.push('crown'); note(`Your course “${d.title}” is today's Course of the Day! You earned the crown hat.`, 'featured', d.id); const out = { xp: [] }; gainXP(300, 'Course of the Day', out); }
@@ -178,13 +199,13 @@
 
   // ---------- ghosts for a run ----------
   // pick up to 5 runners worth racing: the builder, the person just ahead of you, the leader, your best, one who fell
-  function ghosts(c) {
+  function ghosts(c, rivalName) {
     const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t && !p.rival).sort((a, b) => a.t - b.t);
     const replay = (p, tryIdx) => p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
     const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
     if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add('u/' + c.by + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
     if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
-    const target = me && me.best ? fin.filter(p => p.t < me.best).pop() : fin[Math.floor(fin.length * 0.6)];
+    const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best).pop() : fin[Math.floor(fin.length * 0.6)]);
     if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
     if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
     const faller = ps.find(p => !p.t && p.sd != null && p.tr > 1);
@@ -240,7 +261,7 @@
       if (x > c.len * 0.72) o.push('Almost there', "Don't panic");
       o.push('Perfect release here', 'Breathe', 'Why is this here', 'Wind up here');
       return o[(r() * Math.min(o.length, 4)) | 0]; };
-    fl.slice(0, 3).forEach((f, i) => { if (f.n >= 3) out.push({ id: c.id + ':s' + i, x: f.x - 40, text: say(f.x), by: V.name(r), votes: Math.round(f.n * (0.6 + r())) }); });
+    const used = new Set(); fl.slice(0, 4).forEach((f, i) => { if (f.n < 3 || out.length >= 3) return; if (out.some(o => Math.abs(o.x - (f.x - 40)) < 220)) return; let t = say(f.x), g = 0; while (used.has(t) && g++ < 8) t = say(f.x); if (used.has(t)) return; used.add(t); out.push({ id: c.id + ':s' + i, x: f.x - 40, text: t, by: V.name(r), votes: Math.round(f.n * (0.6 + r())) }); });
     for (const m of S.signs[c.id] || []) out.push(m);
     for (const o of out) o.votes = (o.baseVotes == null ? (o.baseVotes = o.votes) : o.baseVotes) + (S.signVotes[o.id] || 0);
     return out.sort((a, b) => b.votes - a.votes);
@@ -248,6 +269,48 @@
   function addSign(c, x, text) { const L = S.signs[c.id] || (S.signs[c.id] = []); const o = { id: c.id + ':m' + Date.now(), x: Math.round(x), text, by: S.me.name, votes: 1, mine: true }; L.push(o); save(); emit({ kind: 'me' }); return o; }
   function voteSign(id, v) { S.signVotes[id] = (S.signVotes[id] || 0) === v ? 0 : v; save(); emit({ kind: 'me' }); }
 
+  // ---------- "Hold my acorn": challenge comments. A verified run plus a rule; beat both to take the crown ----------
+  const RULES = {
+    nomush: { name: n => 'no mushrooms', ok: (st, n) => st.bounces === 0 },
+    hooks: { name: n => `${n} grabs or fewer`, ok: (st, n) => st.hooks <= n },
+    perfect: { name: n => `${n}+ perfect releases`, ok: (st, n) => st.perfects >= n },
+    whips: { name: n => `${n}+ knot whips`, ok: (st, n) => st.whips >= n },
+    acorns: { name: n => `all ${n} acorns`, ok: (st, n) => V.bits(st.acorns || 0) >= n },
+  };
+  function ruleText(rule) { return RULES[rule.k].name(rule.n); }
+  function ruleOk(rule, st) { return RULES[rule.k].ok(st, rule.n); }
+  // pick the most brag-worthy rule a run satisfies
+  function ruleFor(c, st, r) {
+    const C = cc(c), opts = [];
+    if (C.mush.length && st.bounces === 0) opts.push({ k: 'nomush', n: 0 });
+    if (C.knots.length && st.whips >= 1) opts.push({ k: 'whips', n: st.whips });
+    if (C.acorns.length && V.bits(st.acorns || 0) === C.acorns.length) opts.push({ k: 'acorns', n: C.acorns.length });
+    if (st.perfects >= 3) opts.push({ k: 'perfect', n: st.perfects });
+    opts.push({ k: 'hooks', n: st.hooks });
+    return opts[Math.floor((r ? r() : 0) * Math.min(2, opts.length))];
+  }
+  function challenges(c) {
+    const C = cc(c), seeded = [], r = V.rng((c.id + 'ch').split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 3));
+    const fin = players(c).filter(p => p.t && p.sd != null).sort((a, b) => a.t - b.t);
+    for (const p of [fin[1], fin[Math.floor(fin.length * 0.3)]].filter(Boolean)) {
+      const res = V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, p.bt); if (!res.done) continue;
+      const st = { hooks: res.hooks, bounces: res.bounces, perfects: res.perfects, whips: res.whips, acorns: res.acorns }, rule = ruleFor(c, st, r);
+      const id = c.id + ':ch:' + p.n; if (seeded.some(x => x.rule.k === rule.k)) continue;
+      seeded.push({ id, by: p.n, t: +res.t.toFixed(2), rule, hat: p.h, ghost: p.n, up: 8 + ((r() * 70) | 0), replies: [] });
+    }
+    const mine = S.chal[c.id] || [];
+    for (const x of seeded) { const m = mine.find(y => y.id === x.id); if (m) x.replies = m.replies; }
+    return seeded.filter(x => !mine.some(y => y.id === x.id && y.own)).concat(mine.filter(y => y.own));
+  }
+  function answerChallenge(c, ch, t) {
+    const L = S.chal[c.id] || (S.chal[c.id] = []); let e = L.find(y => y.id === ch.id); if (!e) { e = { id: ch.id, replies: [] }; L.push(e); }
+    e.replies.push({ by: S.me.name, t: +t.toFixed(2), text: `${t.toFixed(2)}s, ${ruleText(ch.rule)}. Crown's mine.` }); save(); emit({ kind: 'me' });
+  }
+  function postChallenge(c, st, t) {
+    const L = S.chal[c.id] || (S.chal[c.id] = []), rule = ruleFor(c, st, Math.random);
+    const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); return o;
+  }
+
   root.VB = { get S() { return S; }, LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
-    note, unread, readAll, postsOn, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
+    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, challenges, answerChallenge, postChallenge, ruleText, ruleOk, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);

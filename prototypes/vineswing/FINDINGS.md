@@ -1,82 +1,84 @@
-# Vineswing: the full loop (prototype)
+# Vineswing v2
 
-Open `index.html`. It is one self-contained file and works offline on a phone or desktop (hold = mouse, touch or Space; R restarts).
+Open `index.html`. It's one self-contained file and works offline on a phone or desktop.
+- Controls: hold (touch, mouse or Space) to grab, let go to fly; R restarts.
+- First launch runs a 20-second tutorial. Add `?notut` to skip it.
 
-## What's in it
+v1, the first full loop, is commit a6c7427. v2 is a redesign driven by three rating rounds: mine plus Neon's. The reviews are in `/home/deskline/work/RedditGame/research/10-*.md` and `11-*.md`.
 
-- **The run:** the swing verb from feel test A.
-  - Extra pieces: hanging brambles, thorn balls, gust leaves (speed boost), bob pegs (move up and down), and acorns (optional pickups).
-  - Instant retry, plus a restart button.
-  - Medals: Finished; Silver (within 25% of the builder's time); Gold (beat the builder).
-- **Today:** the Course of the Day.
-  - An animated preview of the #1 runner's ghost.
-  - Streak, a countdown, and Yesterday's result.
-  - "Copy result for the comments", shaped like a Wordle share.
-- **Courses:** the subreddit's posts, sorted Hot / New / Top / Hardest.
-  - Every course is a post, with a thumbnail of the whole course.
-  - Each card shows runners, finish rate and likes.
-- **Post page:** the in-game view of one post.
-  - Leaderboard, top comments and a remix button.
-  - When you play it, you race up to five ghosts: the builder, the player just ahead of you, #1, your best run, and someone who fell.
-  - Marks show where the crowd fell.
-- **Build:** the course editor.
-  - Tap to place, drag to move, drag empty space to scroll; zoom; undo; copy; delete.
-  - Drag the finish gate to set the length.
-  - A reach ring shows how far a vine reaches from the selected peg.
-  - Your last test attempt is drawn as a dotted line, and your falls are marked.
-  - **You must clear the course to post it**, and your clear becomes the builder time.
-  - Post → it appears in the feed. Simulated redditors start playing it within seconds, and you get notifications: first finish, "beat your builder time", rage-quits, milestones.
-- **You:** level and XP.
-  - Leveling unlocks builder pieces (Lv 2 hanging, 3 thorn ball, 4 gust leaf, 5 bob peg).
-  - Leveling also unlocks hats, which show on your ghost. The crown is reserved for creators whose course gets featured.
-  - "Skip to tomorrow" simulates the night: a new Course of the Day (possibly yours), rivals beating your times, and your posts filling up.
+## The swing (sim.js)
 
-## What's real and what's simulated
+Deterministic at 120 Hz, using only `+ − × ÷ √`, so a server can replay any run and verify its time.
 
-- **Real:**
-  - The physics.
-  - The editor and the clear check.
-  - Replays: every run is stored as a tiny input plan and re-simulated deterministically. The game checks that your logged run replays to the identical time.
-- **Simulated:** the other people.
-  - 49 generated courses. Each one was solved by a planner bot before it was allowed in.
-  - 50–300 simulated players per course. Each retries with human-like timing noise and gets steadier with each try, and each has a name and a hat.
-  - Your own posts are played by bots using jittered copies of your clearing run. So a mean course really does get a low finish rate and rage-quits.
-- **Nothing leaves the device.** State is stored in localStorage; reset it in You → Reset.
+- **Reel in.** While you hold, the taut vine shortens at 95 px/s, down to a minimum of 96. Angular momentum is conserved, so a long hold whips you faster. The cost is that your release window narrows.
+- **Release grading.** Grading uses your direction of travel when you let go:
+  - **Perfect** is 10–35° up and forward: ×1.10 speed, a chime and +1 flow.
+  - **Good** is −5–50°: ×1.05.
+  - A **sloppy** release resets flow.
 
-## Why it ports to Devvit cleanly (design, not yet built)
+  Flow (0–5 pips) raises your top speed by 110 per pip. The fastest planner lines naturally chain Perfects, so the reward and the speed line agree.
+- **Knot whip.** The vine wraps around knots Worms-rope style: the pivot jumps to the knot, the radius shrinks, and you get whipped around it, at most ×1.32 plus +1 flow. The whip pays out once per knot per hold, so swinging back and forth can't farm it. The vine unwraps when you swing back past straight. A well-placed knot cuts a planner lap from 5.4s to 3.0s, so the course's builder decides how much risk is on offer.
+- **Curl.** Hold in mid-air with nothing in reach while you're past the top of your arc, and you curl into a ball: 1.65× gravity. Landing curled on a mushroom is a super bounce.
+- **More pieces.** Snap twigs break after 0.55 s. Acorns give +1 flow and a short surge. Hook magnetism adds +40 px of range toward pods you're flying at.
+- **Runs are raw input logs.** A run is the ticks where hold flipped. Bots use plans (`[hold, wait]` pairs) instead.
 
-- **A run is a plan.** A plan is a list of `[hold, wait]` tick pairs, so a 6-second run is about 20 numbers. Because physics uses only `+ − × ÷ √`, the server can re-simulate the plan to verify the time. That makes the leaderboards cheat-resistant at almost no cost.
-- **The same plans are the ghosts.** No path data needs to be stored.
-- **Posts:**
-  - Course of the Day is a daily scheduled post.
-  - A player's course becomes a post when it's published (`submitCustomPost` with the course JSON).
-- **Redis keys:**
-  - `course:{id}` holds the course.
-  - `lb:{id}` is a sorted set of times.
-  - `plan:{id}:{user}` holds the best plan for each user.
-  - `falls:{id}` is a histogram of where players fell.
-- **The crowd's notes** (first finish, someone beating your time) map to the server's stored state; how they get delivered is still open.
-- **Inline vs expanded:** inline mode only allows a tap, so the feed card and post page work inline. The run and the editor need expanded mode.
+## The run (play.js)
 
-## Honest caveats
+- **Screen and HUD.** The run is full-bleed. The only HUD is the clock, the flow pips, and Trackmania-style split deltas (−0.12 / +0.30) at 25/50/75% against your best or your rival.
+- **Camera.** It leads where you're going, zooms out with speed, and keeps the bramble hedge in view.
+- **Release arc.** A dotted preview shows where you'd fly if you let go now. It turns gold inside the Perfect window.
+- **Feel.**
+  - The vine shoots out and wobbles; the hedgehog hangs by its paws or curls into a ball.
+  - Hitstop on death, whips, super bounces and Perfect chains.
+  - A pentatonic chime climbs with your flow, plus speed streaks, haptics, and birds or crickets.
+- **Retry and finish.** Tap to retry instantly after a fall. At the finish, a Super Meat Boy swarm replays every failed attempt alongside the winning run, behind a three-block card: medal, time, and who you're chasing.
+- **Ghosts.** At most three: who you're chasing, your best, and the builder. Tap anyone on a leaderboard to race their ghost instead.
 
-- **The planner bots are good**, so leaderboard tops sit around 4–5 s. A first human finish ranks low, which is realistic but harsh.
-- **The new-creator boost is a design choice.** A first-time creator's course gets a 1.6× boost toward Course of the Day if it plays well (≥20 plays, 20–90% finish rate). It makes the "you got featured" moment reachable in the demo.
-- **The comments are templates** keyed to the course's stats.
-- **Not yet validated:**
-  - whether building on a phone is fun;
-  - whether people actually want to post.
-  
-  That is the test.
+## Look and UI
 
-## Files
+- **Skies.** Four skies (dawn, day, dusk, night), chosen by the builder. Each has parallax ridges, trees, motes or fireflies, and a forest canopy that every pod and knot hangs from.
+- **Today.** One big hero shows today's course with the real crowd of runners swarming through it. Under it is a single Play button, then quiet lists.
+- **Navigation.** Three tabs; your avatar opens You.
+- **Post page.** A hero, then a segmented Leaderboard / Signs / Comments.
 
-- `sim.js`: engine (physics, plans, planner, simulated players).
-- `gen.js`: builds `data.js`, the simulated community (`node gen.js`, about 45 s).
-- `render.js`: drawing.
-- `backend.js`: the simulated server.
-- `app.js`: shell, tabs and post pages.
-- `play.js`: the run.
-- `editor.js`: the course editor.
-- `build.js`: produces `index.html`.
-- `headless.js`: a full phone tour with a bot. It plays the daily course, then builds, clears and posts a course, waits for sims, and skips a day. Shots go to `shots/`.
+## Reddit layer
+
+- **Course of the Day.** Every course is a post, and the daily course is picked from community courses. A builder's clear is the gold time, and that time is calibrated to the top ~12% of players.
+- **Pass the Vine (relay).** Each part is a post holding the whole vine so far plus one redditor's segment.
+  - Only people who clear a part can add the next one, and the earlier parts are locked in the editor.
+  - Several people can extend the same part, so it branches like a reply thread.
+  - Each part is signed in-world ("part 4 · u/sedge_robin33").
+  - Overnight, a simulated redditor picks up your part and adds the next one.
+- **Signs.** These are Dark-Souls-style tips planted at a spot from a phrase kit ("Trust the mushroom", "Wrap the knot"). Upvoted signs stand in everyone's run. On Reddit, each sign would be a comment.
+- **Challenges ("hold my acorn").** A challenge is a verified run with a rule, posted as a comment:
+  - the rules are no mushrooms, N grabs or fewer, N+ perfects, N+ knot whips, or all acorns;
+  - "Take it" races that ghost under that rule;
+  - beat the time and keep the rule, and your reply takes the crown in the thread.
+- **Editor.**
+  - Every piece is unlocked from day one; levels give hats only.
+  - Four starter templates: Blank, Whip slingshot, Canopy climb, Mushroom bounce.
+  - A sky picker, a reach ring, your test falls and route, and you must clear your own course to post it.
+
+## What's simulated
+
+Everyone else is simulated, but none of the runs are faked:
+- **Generated content.** There are 50 generated courses, including 7 hand-made showcase courses and a 6-part relay. A planner bot solved each one before it was allowed in.
+- **Simulated players.** Each course has 50–300 simulated players who retry with timing noise that shrinks over attempts.
+- **Your posts.** They get played by bots using jittered copies of your clearing run.
+- **Text.** Comments, sign texts and challenge rules come from templates keyed to what's actually on the course.
+
+## Devvit port (designed, not built)
+
+- **Posts.** The Course of the Day is a scheduled post. Each player course and relay part is a custom post carrying the course JSON.
+- **Redis.**
+  - `course:{id}`, `lb:{id}` (a zset), `log:{id}:{user}` (the best run's input log);
+  - `signs:{id}` (sign id → x, text; votes come from the linked comment's score);
+  - `chal:{id}`, `relay:{id}:kids`, `falls:{id}` (a histogram).
+- **Verification.** The server re-simulates every submitted log, so leaderboards resist cheating. The same logs draw the ghosts.
+- **Inline vs expanded.** Inline is the hero with the crowd preview plus Play, tap-only. The run and the editor open in expanded mode.
+
+## Caveats
+
+- **Feel is tuned by reasoning and bots, not by human hands.** The reel rate, the Perfect window, the whip strength and the curl gravity all need a human playtest.
+- **The whip is very strong** on courses built around it. That's deliberate, but it could dominate.
+- **Building on a phone** is still the open question.

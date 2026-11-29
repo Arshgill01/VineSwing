@@ -151,6 +151,7 @@
     ctx.strokeStyle = '#3f8a42'; ctx.lineWidth = 6 * k; ctx.beginPath(); for (let yy = top; yy < bot; yy += 26 * k) { ctx.moveTo(x - 7 * k, yy); ctx.quadraticCurveTo(x + 2 * k, yy + 13 * k, x - 7 * k, yy + 26 * k); ctx.moveTo(x + 107 * k, yy + 9 * k); ctx.quadraticCurveTo(x + 98 * k, yy + 22 * k, x + 107 * k, yy + 35 * k); } ctx.stroke();
     ctx.fillStyle = '#f4b6c2'; for (let yy = top + 12 * k; yy < bot; yy += 52 * k) { ctx.beginPath(); ctx.arc(x, yy, 6 * k, 0, Math.PI * 2); ctx.arc(x + 100 * k, yy + 26 * k, 6 * k, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 7 * k, top, 86 * k, bot - top);
+    if (!(th && th._crossed)) { ctx.strokeStyle = '#d4412f'; ctx.lineWidth = Math.max(2, 4 * k); ctx.setLineDash([10 * k, 8 * k]); ctx.beginPath(); ctx.moveTo(x + 50 * k, top); ctx.lineTo(x + 50 * k, bot); ctx.stroke(); ctx.setLineDash([]); }
   }
   function stump(ctx, v) { const k = v.k, x = v.X(V.START.x), y = v.Y(V.START.y + V.R); if (x < -100) return; ctx.fillStyle = '#7a4f2f'; rr(ctx, x - 34 * k, y, 68 * k, v.Y(V.FLOOR) - y + 20 * k, 8 * k); ctx.fill(); ctx.fillStyle = '#c9a06f'; ctx.beginPath(); ctx.ellipse(x, y, 34 * k, 9 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#a77f52'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y, 20 * k, 5 * k, 0, 0, Math.PI * 2); ctx.stroke(); }
   // a tip sign stuck in the hedge: a comment that lives in the course
@@ -166,6 +167,15 @@
     ctx.globalAlpha = 1;
   }
 
+  // Pass the Vine: where each redditor's part begins
+  function relayMark(ctx, v, x, label, th, mine) {
+    const sx = v.X(x); if (sx < -140 || sx > v.W + 140) return;
+    const k = Math.max(0.6, v.k), y0 = v.Y(V.FLOOR) + 4, y1 = v.Y(470);
+    ctx.strokeStyle = mine ? '#2f7fa6' : th.night ? '#e9d2a4aa' : '#7a5230aa'; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, v.Y(V.CEIL + 60)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = `800 11px ${FONT}`; const w = ctx.measureText(label).width + 16;
+    ctx.fillStyle = mine ? '#2f7fa6' : '#7a5230'; rr(ctx, sx, y1 - 11, w, 22, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, sx + 8, y1 + 4); void k;
+  }
   // full course; o = {t (ms), simT (s), target, hook, hookFlash, squash, acornsGot, leavesUsed, snapped, falls, signs, shakeHook}
   function world(ctx, v, c, cc, o) {
     o = o || {}; const t = o.t || 0, simT = o.simT || 0, k = v.k, th = o.theme || themeOf(c);
@@ -174,6 +184,8 @@
     cc.pillars.forEach(p => pillar(ctx, v, p, th)); cc.hangs.forEach(p => hang(ctx, v, p, th));
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
     if (o.signs) for (const s of o.signs) sign(ctx, v, s.x, s.text, s.votes, th, s.alpha);
+    if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) relayMark(ctx, v, sg.x0, `part ${i + 1} · u/${sg.by}`, th, sg.by === (o.me || '')); });
+    if (o.lock) { ctx.fillStyle = th.night ? '#00000055' : '#ffffff55'; ctx.fillRect(0, 0, Math.max(0, v.X(o.lock)), v.H); }
     // fall marks: where everyone else fell (the crowd's scars)
     if (o.falls) for (const f of o.falls) { const x = v.X(f.x); if (x < -30 || x > v.W + 30) continue; const n = f.n, r = Math.min(9, 2.5 + Math.sqrt(n)) * Math.max(0.6, k); ctx.globalAlpha = 0.45; ctx.strokeStyle = th.night ? '#e9b8b0' : '#5b2a1e'; ctx.lineWidth = 2 * Math.max(0.6, k); const yy = v.Y(V.FLOOR) - 30 * k; ctx.beginPath(); ctx.moveTo(x - r, yy - r); ctx.lineTo(x + r, yy + r); ctx.moveTo(x + r, yy - r); ctx.lineTo(x - r, yy + r); ctx.stroke(); ctx.globalAlpha = 1; }
     cc.leaves.forEach((L, i) => leaf(ctx, v, L, t, o.leavesUsed & (1 << i)));
@@ -191,7 +203,7 @@
       if (o.hook === i && o.hookFlash) { ctx.strokeStyle = `rgba(255,255,255,${o.hookFlash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (16 + (1 - o.hookFlash) * 22) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke(); }
     });
     cc.acorns.forEach((A, i) => { if (!(o.acornsGot & (1 << i))) acorn(ctx, v, A, t); });
-    finish(ctx, v, cc.len, th); ground(ctx, v, th);
+    finish(ctx, v, cc.len, o.crossed ? { _crossed: true } : null); ground(ctx, v, th);
   }
   // the vine: a shoot animation (u 0..1), a little slack wobble, and a coil wound around the pod as you reel in
   function vine(ctx, v, px, py, x, y, alpha, col, o) {
@@ -212,11 +224,14 @@
   }
   // a knot: a stubby branch the vine catches on
   function knotArt(ctx, x, y, k, th, glow, o) {
-    const top = o && o.top != null ? o.top : y - 80 * k; ctx.strokeStyle = '#6b4a2c'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, 4.5 * k); ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 10 * k, (y + top) / 2, x - 4 * k, top); ctx.stroke();
-    if (glow) { ctx.fillStyle = '#ffffff55'; ctx.beginPath(); ctx.arc(x, y, 20 * k, 0, Math.PI * 2); ctx.fill(); }
+    const top = o && o.top != null ? o.top : y - 80 * k, kk = Math.max(0.7, k);
+    // hangs from the canopy on a thin woody tendril, like everything else
+    ctx.strokeStyle = '#6b4a2c88'; ctx.lineWidth = Math.max(1.2, 2 * k); ctx.beginPath(); ctx.moveTo(x + 6 * k, top); ctx.quadraticCurveTo(x - 8 * k, (y + top) / 2, x, y - 10 * k); ctx.stroke();
+    // a stubby mossy branch with a golden ring: a friendly pivot, not a hazard
+    ctx.strokeStyle = '#6b4a2c'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3, 7 * k); ctx.beginPath(); ctx.moveTo(x - 24 * k, y - 14 * k); ctx.lineTo(x + 22 * k, y + 10 * k); ctx.stroke();
     ctx.fillStyle = '#7a5230'; ctx.beginPath(); ctx.arc(x, y, V.KNOT * k, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#a77f52'; ctx.lineWidth = Math.max(1, 2 * k); ctx.beginPath(); ctx.arc(x, y, V.KNOT * 0.55 * k, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#5aa64a'; ctx.beginPath(); ctx.ellipse(x + 10 * k, y - 8 * k, 7 * k, 3.5 * k, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = glow ? '#ffd45e' : '#e8b84a'; ctx.lineWidth = Math.max(1.5, 2.5 * kk); ctx.beginPath(); ctx.arc(x, y, (V.KNOT + 4) * k, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#5aa64a'; ctx.beginPath(); ctx.ellipse(x - 18 * k, y - 16 * k, 7 * k, 3.5 * k, -0.5, 0, Math.PI * 2); ctx.fill();
   }
   // hats sit upright
   function hat(ctx, kind, r, tilt) {
@@ -291,5 +306,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, view, view2, world, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh };
+  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh };
 })(this);

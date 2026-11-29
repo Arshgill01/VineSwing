@@ -18,18 +18,18 @@
       <canvas id="cv"></canvas>
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
-        <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div><div class="split" id="split"></div></div>
+        <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${opts.challenge ? `<div class="rule">⚔ ${esc(B.ruleText(opts.challenge.rule))} · beat ${opts.challenge.t.toFixed(2)}</div>` : ''}<div class="split" id="split"></div></div>
         <button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>
       </div>
       <div class="run-hint" id="hint"></div>
     </div>`);
-    A.push(el, () => { alive = false; SFX.setWind(0); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
+    A.push(el, () => { alive = false; SFX.setWind(0); SFX.ambient(null); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
     const cv = $('#cv', el), ctx = cv.getContext('2d');
-    let alive = true;
+    let alive = true; SFX.ambient(th.night ? 'night' : 'day');
 
     // ghosts: at most three, the ones that matter (who you're chasing, your best, the builder)
     let GH = [];
-    if (live) { try { const all = B.ghosts(c); GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3); } catch (e) { console.error(e); } }
+    if (live) { try { const all = B.ghosts(c, opts.rival || (opts.challenge && opts.challenge.ghost)); GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3); } catch (e) { console.error(e); } }
     if (test && opts.prevPlan) { const g = V.runPlan(C, opts.prevPlan, { path: true }); GH = [{ label: 'your last clear', hat: B.S.me.hat, path: g.path, done: g.done, t: g.t, col: '#3f8a42', kind: 'pb' }]; }
     const falls = live ? B.falls(c) : [], signs = live && B.signs ? B.signs(c).slice(0, 4) : (opts.signs || []);
     const ghostAt = (g, t) => { const L = g.path.length / 3, i = Math.min(L - 1, Math.floor(t * 30)); return { x: g.path[i * 3], y: g.path[i * 3 + 1], hk: g.path[i * 3 + 2], end: i >= L - 1 }; };
@@ -51,16 +51,16 @@
     }
 
     let s = V.newState(), hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
-    let W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    let snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     const myRun = live && B.S.runs[c.id];
-    function reset() { s = V.newState(); hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; setSplit(null); fade = 1; }
+    function reset() { s = V.newState(); hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; setSplit(null); fade = 1; snapCam = true; }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
     // input: press and hold anywhere
     const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
     const up = () => { hold = false; };
-    const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); hold = true; e.preventDefault(); } if (e.code === 'KeyR') restart(); };
+    const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
     const ku = e => { if (e.code === 'Space') hold = false; };
     el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku);
     function restart() { if (finished) return; if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
@@ -78,18 +78,21 @@
         if (tut) hint('<b>Hold</b> anywhere to grab the vine');
         else hint(attempts === 1 && !(myRun && myRun.best) ? '<b>Hold</b> to swing · let go to fly' : '');
       } else if (tut && !finished) {
-        if (tutStep === 0) hint(s.hook >= 0 ? (V.grade(s.vx, s.vy) === 2 ? '<b>Let go!</b>' : 'Keep holding… swing up…') : '');
-        else if (tutStep === 1) hint(s.hook < 0 ? '<b>Hold</b> again for the next pod' : (V.grade(s.vx, s.vy) === 2 ? '<b>Now!</b>' : ''));
-        else if (tutStep === 2) hint(s.hook >= 0 ? 'Hold longer to <b>reel in</b> and whip faster' : '');
+        // hints come from where you are in the lesson course, not a script
+        const kn = C.knots[0], mu = C.mush[0], tgt = s.hook < 0 ? V.target(C, s) : -1;
+        if (kn && s.hook >= 0 && Math.abs(s.x - kn.x) < 260 && C.hooks[s.hook].x < kn.x + 40) hint(s.wraps ? '<b>Whip!</b> Let go when you fly forward' : 'Keep holding: the vine <b>wraps the knot</b>');
+        else if (mu && s.hook < 0 && s.x > mu.x - 520 && s.x < mu.x + 40 && tgt < 0) hint(s.curl ? 'Curled! <b>Land on the mushroom</b>' : '<b>Hold</b> in the air to curl up');
+        else if (s.x < 900 && s.hook >= 0) hint(V.grade(s.vx, s.vy) === 2 ? '<b>Let go!</b>' : 'Keep holding… swing up…');
+        else if (s.x < 900 && s.hook < 0 && tutStep > 0) hint('<b>Hold</b> again for the next pod');
         else hint('');
       } else hint('');
     }
 
     function onFinish() {
       finished = true; hold = false; slow = 0.25;
-      const plan = V.planFromLog(C, log), check = V.runPlan(C, plan);
+      const plan = V.planFromLog(C, log), check = V.runLog(C, log);
       if (!check.done || Math.abs(check.t - s.t) > 1e-6) console.warn('replay mismatch', check.t, s.t);
-      const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, tries: attemptsSinceSubmit, perfects: s.perfects };
+      const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, tries: attemptsSinceSubmit, perfects: s.perfects, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns } };
       startSwarm(log.slice());
       setTimeout(() => { slow = 1; (test ? testCard : tut ? tutCard : playCard)(res); }, 700);
     }
@@ -97,16 +100,18 @@
     // ---------- the swarm: every attempt you made, replayed at once (Super Meat Boy style) ----------
     function startSwarm(win) {
       const all = tries.slice(-18).map(l => V.runLog(C, l, { path: true })), w = V.runLog(C, win, { path: true });
-      swarm = { runs: all, win: w, t0: performance.now() + 900, dur: Math.max(w.t, ...all.map(r => r.t)) + 0.6 };
+      swarm = { runs: all, win: w, t0: performance.now() + 900, dur: Math.max(w.t, ...all.map(r => r.t)) + 0.6, snapped: false };
     }
     function drawSwarm(now, v) {
       const t = Math.max(0, (now - swarm.t0) / 1000);
       for (const r of swarm.runs) {
-        const L = r.path.length / 3, i = Math.min(L - 1, Math.floor(t * 30)), x = r.path[i * 3], y = r.path[i * 3 + 1], end = i >= L - 1;
+        const L = r.path.length / 3, i = Math.max(0, Math.min(L - 1, Math.floor(t * 30))), x = r.path[i * 3], y = r.path[i * 3 + 1], end = i >= L - 1;
         if (end) { if (t * 30 - L < 12) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#d4412f'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), 6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } continue; }
+        const hk = r.path[i * 3 + 2]; if (hk >= 0 && C.hooks[hk]) { const [px, py] = V.hookPos(C.hooks[hk], t); R.vine(ctx, v, px, py, x, y, 0.3, '#ffffff'); }
         R.hedgehog(ctx, v, x, y, x / V.R, 0.85, 0.45, { tint: th.night ? '#cbb7a0' : null });
       }
-      const L = swarm.win.path.length / 3, i = Math.min(L - 1, Math.floor(t * 30));
+      const L = swarm.win.path.length / 3, i = Math.max(0, Math.min(L - 1, Math.floor(t * 30))), wh = swarm.win.path[i * 3 + 2];
+      if (wh >= 0 && C.hooks[wh]) { const [px, py] = V.hookPos(C.hooks[wh], t); R.vine(ctx, v, px, py, swarm.win.path[i * 3], swarm.win.path[i * 3 + 1], 1); }
       R.hedgehog(ctx, v, swarm.win.path[i * 3], swarm.win.path[i * 3 + 1], swarm.win.path[i * 3] / V.R, 1, 1, { hat: B.S.me.hat });
       return { x: swarm.win.path[i * 3], y: swarm.win.path[i * 3 + 1], done: t > swarm.dur + 1.2 };
     }
@@ -123,19 +128,22 @@
       const delta = out.prev ? res.t - out.prev : null;
       const next = B.list('hot').find(x => x.id !== c.id && !(B.S.runs[x.id] && B.S.runs[x.id].best));
       const headline = out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
+      let chal = null;
+      if (opts.challenge) { const ch = opts.challenge, okRule = B.ruleOk(ch.rule, res.stats), fast = res.t < ch.t; chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(ch.by)}. Your reply is in the thread.` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - ch.t).toFixed(2)}s short of u/${esc(ch.by)}` }; if (chal.won) { B.answerChallenge(c, ch, res.t); SFX.gold(); } }
       const chase = ahead ? `<b>${(r.best - ahead.t) < 0.01 ? 'a hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind u/${esc(ahead.n)}` : `Fastest on this course`;
-      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)}` : 'Gold'} · #${bd.mine.rank} of ${num(st.finishes)}</div></div></div>
+      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)} · ` : ''}#${bd.mine.rank} of ${num(st.finishes)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
-        <div class="fin-chase">${ahead ? I('target') : I('crown')} ${chase}</div>
+        ${chal ? `<div class="fin-chase" style="color:${chal.won ? '#9a6c10' : 'var(--ink2)'}">${I(chal.won ? 'crown' : 'skull')} ${chal.text}</div>` : `<div class="fin-chase">${ahead ? I('target') : I('crown')} ${chase}</div>`}
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
         ${xpSum ? `<div class="xpbar"><i style="width:${Math.round(Math.max(0.04, li.frac) * 100)}%"></i><span>Lv ${li.l}</span><b>+${xpSum} XP</b></div>` : ''}
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
-        <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="sg">${I('flag')} Leave a sign</button><button id="cp">${I('copy')} Share</button></div>`);
+        <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="sg">${I('flag')} Sign</button><button id="ch">⚔ Challenge</button><button id="cp">${I('copy')} Share</button></div>`);
       A.xpToasts({ xp: [], levelUp: out.levelUp });
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       if (next) $('#nx', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(next, { mode: 'play' }), 200); };
       $('#lb', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => A.openCourse(c, { focus: 'board' }), 200); };
       $('#sg', d).onclick = () => { SFX.tap(); A.signSheet && A.signSheet(c, lastFallX || bestSignX()); };
+      $('#ch', d).onclick = () => { SFX.tap(); const o = B.postChallenge(c, res.stats, res.t); A.toast(`⚔ Posted to the comments: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; };
       $('#cp', d).onclick = () => {
         const txt = `Vineswing · ${c.title}\n${fmt(r.best)} · ${MEDAL_NAME[r.medal]} · ${'🌰'.repeat(r.acorns)}${'▫️'.repeat(Math.max(0, C.acorns.length - r.acorns))}\n#${bd.mine.rank} of ${num(st.finishes)} · ${r.tries} tries${B.S.me.streak ? ' · 🔥' + B.S.me.streak : ''}`;
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
@@ -186,26 +194,27 @@
         if (auto) auto.after(ev);
         if (ev === 'hook') { SFX.hook(); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; buzz(6); }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
-        else if (ev === 'superbounce') { SFX.bounce(); SFX.boost(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
+        else if (ev === 'whip') { SFX.wrap(); SFX.perfect(s.flow); buzz(14); hitstop = 0.025; const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; }
+        else if (ev === 'superbounce') { SFX.bounce(); SFX.boost(); hitstop = 0.03; C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
         else if (ev === 'release') {
           const sp = Math.min(1, Math.hypot(s.vx, s.vy) / 1400);
           if (s.grade === 2) {
-            SFX.perfect(s.flow); buzz(12);
+            SFX.perfect(s.flow); buzz(12); if (s.flow >= 2) hitstop = 0.025;
             rings.push({ x: s.x, y: s.y, t: 0, d: 0.5, col: s.flow >= 3 ? '#ffd45e' : '#ffffff', r0: 14, r1: 70 });
             for (let i = 0; i < 10; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 260 - s.vx * 0.15, vy: (Math.random() - 0.5) * 260 - s.vy * 0.15, t: 0, d: 0.55, col: i % 2 ? '#ffd45e' : '#9ee07f', r: 2.5 + Math.random() * 2, leaf: true });
             pops.push({ x: s.x, y: s.y - 40, text: s.flow >= 2 ? `Perfect ×${s.flow}` : 'Perfect', col: s.flow >= 3 ? '#b07b00' : '#2f6e32', t: 0, small: true });
-            if (tut && tutStep < 2) tutStep++;
+
           } else {
             SFX.release(sp);
             if (s.grade === 1) rings.push({ x: s.x, y: s.y, t: 0, d: 0.35, col: '#ffffff', r0: 10, r1: 40 });
           }
-          if (tut && tutStep === 0 && s.grade !== 2) { /* keep teaching */ }
+          if (tut && s.grade >= 1 && tutStep < 2) tutStep++;
           for (let i = 0; i < 5; i++) parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.1 + (Math.random() - 0.5) * 80, vy: -s.vy * 0.1 + (Math.random() - 0.5) * 80, t: 0, d: 0.4, col: '#7fbf5a', r: 2.5 });
         }
         else if (ev === 'snap') { SFX.snap(); buzz(20); const hk = C.hooks[hk0]; if (hk) for (let i = 0; i < 8; i++) parts.push({ x: hk.x, y: hk.y, vx: (Math.random() - 0.5) * 200, vy: -Math.random() * 150, t: 0, d: 0.9, col: '#c8a77a', r: 3 }); pops.push({ x: s.x, y: s.y - 40, text: 'snap!', col: '#8a5a36', t: 0, small: true }); }
         else if (ev === 'bounce') { SFX.bounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1; }); shake = 3; stretch = 0.25; }
         else if (ev === 'boost') { SFX.boost(); shake = 4; for (let i = 0; i < 16; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 300 - s.vx * 0.2, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.6, col: '#8fd27e', r: 3 + Math.random() * 3 }); }
-        else if (ev === 'acorn') { SFX.acorn(); for (let i = 0; i < 12; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 360, vy: -Math.random() * 360, t: 0, d: 0.6, col: i % 2 ? '#e0a425' : '#f3c25a', r: 3 }); }
+        else if (ev === 'acorn') { SFX.acorn(); pops.push({ x: s.x, y: s.y - 40, text: '+flow', col: '#9a6c10', t: 0, small: true }); for (let i = 0; i < 12; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 360, vy: -Math.random() * 360, t: 0, d: 0.6, col: i % 2 ? '#e0a425' : '#f3c25a', r: 3 }); }
         else if (ev === 'thorns') {
           SFX.splat(); shake = 9; deadT = 0.0001; hitstop = 0.09; buzz(40); lastFallX = s.x; tries.push(log.slice()); if (tries.length > 24) tries.shift();
           for (let i = 0; i < 22; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 520, t: 0, d: 0.7, col: i % 2 ? '#6e4528' : '#ecd1a4', r: 2.5 + Math.random() * 3 });
@@ -221,14 +230,14 @@
       if (!s.started && n === 0) routeArr = [];
 
       // ---------- camera: lead where you're going, pull back with speed, keep the hedge in view ----------
-      let sw = null; if (finished && swarm && performance.now() > swarm.t0) { const t = (now - swarm.t0) / 1000, L = swarm.win.path.length / 3, i = Math.min(L - 1, Math.floor(t * 30)); sw = { x: swarm.win.path[i * 3], y: swarm.win.path[i * 3 + 1] }; if (t > swarm.dur + 1.5) swarm.t0 = now + 400; }
+      let sw = null; if (finished && swarm && now > swarm.t0) { const t = Math.max(0, (now - swarm.t0) / 1000), L = swarm.win.path.length / 3, i = Math.max(0, Math.min(L - 1, Math.floor(t * 30))); sw = { x: swarm.win.path[i * 3], y: swarm.win.path[i * 3 + 1] }; if (t > swarm.dur + 1.5) swarm.t0 = now + 400; }
       const fx = sw ? sw.x : s.x, fy = sw ? sw.y : s.y;
-      const spd = Math.hypot(s.vx, s.vy), kBase = Math.min(H / 900, W / 560), kWant = sw ? kBase * 0.62 : kBase * (1 - 0.14 * Math.min(1, spd / 1600));
+      const spd = Math.hypot(s.vx, s.vy), kBase = Math.min(H / 900, W / 560), kWant = sw ? kBase * 0.62 : kBase * (1 - 0.22 * Math.min(1, spd / 1600));
       k += (kWant - k) * Math.min(1, rdt * 2.5);
-      const VWk = W / k, VHk = H / k, lead = Math.max(-40, Math.min(240, s.vx * 0.2));
-      const wantX = Math.max(-30, fx - VWk * 0.34 + (sw ? 120 : lead));
+      const VWk = W / k, VHk = H / k, lead = Math.max(-40, Math.min(VWk * 0.14, s.vx * 0.12));
+      const wantX = Math.max(-30, fx - VWk * 0.3 + (sw ? 120 : lead));
       const floorCam = sw ? V.FLOOR + 30 - VHk * 0.5 : V.FLOOR + 70 - VHk, wantY = Math.min(floorCam, fy - VHk * (sw ? 0.12 : 0.32));
-      if (n === 0 && !s.started) { camX = wantX; camY = wantY; }
+      if (snapCam || (sw && !swarm.snapped)) { k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
       camX += (wantX - camX) * Math.min(1, rdt * 5); camY += (wantY - camY) * Math.min(1, rdt * 3.5);
       const v = R.view2(W, H, camX, camY, k);
 
@@ -240,9 +249,9 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save(); if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, signs, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
-      // speed lines
-      if (spd > 1100 && s.started && !s.dead) { const a = Math.min(0.5, (spd - 1100) / 900), ux = s.vx / spd, uy = s.vy / spd; ctx.strokeStyle = th.night ? '#ffffff' : '#ffffff'; ctx.lineWidth = 1.5; for (let i = 0; i < 9; i++) { const px = R.hsh(i + Math.floor(now / 90)) * W, py = R.hsh(i * 7 + Math.floor(now / 90)) * H, L = 40 + 60 * R.hsh(i + 3); ctx.globalAlpha = a * R.hsh(i + 5); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - ux * L, py - uy * L); ctx.stroke(); } ctx.globalAlpha = 1; }
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, crossed: s.done, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, signs, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      // speed lines: short streaks around you, only when you're really moving
+      if (spd > 1150 && s.started && !s.dead && !sw) { const a = Math.min(0.35, (spd - 1150) / 1000), ux = s.vx / spd, uy = s.vy / spd, cx = v.X(s.x), cy = v.Y(s.y); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; for (let i = 0; i < 6; i++) { const f = Math.floor(now / 70), ox = (R.hsh(i + f) - 0.5) * 220, oy = (R.hsh(i * 7 + f) - 0.5) * 160, L = 18 + 26 * R.hsh(i + 3); ctx.globalAlpha = a * (0.5 + 0.5 * R.hsh(i + 5)); ctx.beginPath(); ctx.moveTo(cx + ox, cy + oy); ctx.lineTo(cx + ox - ux * L, cy + oy - uy * L); ctx.stroke(); } ctx.globalAlpha = 1; }
       // ghosts, in sync with your clock
       const gt = s.started ? s.t : 0;
       for (const g of GH) {
@@ -263,14 +272,14 @@
         const [px, py] = V.hookPos(C.hooks[s.hook], s.t); R.vine(ctx, v, px, py, s.x, s.y, 1, null, { u: vineU, wob, t: now, coil: s.wraps ? 0 : s.len0 - s.len, wraps: s.wraps });
         // where you'd fly if you let go now: gold when it's a Perfect release
         const gr = V.grade(s.vx, s.vy), m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
-        if (vx > 0) { ctx.fillStyle = gr === 2 ? '#ffd45e' : th.night ? '#ffffff' : '#ffffff'; for (let i = 1; i <= 7; i++) { const tt = i * 0.045, x = s.x + vx * tt, y = s.y + vy * tt + 0.5 * V.G * tt * tt; ctx.globalAlpha = (gr === 2 ? 0.85 : 0.35) * (1 - i / 9); ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), (gr === 2 ? 3.2 : 2.4) * Math.max(0.7, k), 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
+        if (vx > 0) { for (let i = 1; i <= 7; i++) { const tt = i * 0.045, x = s.x + vx * tt, y = s.y + vy * tt + 0.5 * V.G * tt * tt, rr0 = (gr === 2 ? 3.4 : 2.4) * Math.max(0.75, k); ctx.globalAlpha = (gr === 2 ? 0.95 : 0.55) * (1 - i / 9); ctx.fillStyle = '#1f2b2255'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0 + 1.6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = gr === 2 ? '#ffd45e' : '#ffffff'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
       }
       if (!s.dead && !sw) {
         const o = { hat: B.S.me.hat, tilt: Math.max(-0.3, Math.min(0.3, -s.vx / 3000)), stretch: Math.min(0.22, stretch + (s.hook < 0 && s.started ? Math.min(0.12, spd / 12000) : 0)), dir: Math.atan2(s.vy, s.vx), ruffle: s.flow >= 3 ? now / 60 : 0 };
         if (s.hook >= 0) { let [px, py] = V.hookPos(C.hooks[s.hook], s.t); if (s.wraps) { const w = s.wraps[s.wraps.length - 1]; px = w[0]; py = w[1]; } o.hang = Math.atan2(px - s.x, -(py - s.y)); }
         if (s.curl) { o.curl = true; o.stretch = 0; }
         R.hedgehog(ctx, v, s.x, s.y + (s.started ? 0 : Math.sin(now / 300) * 2), s.started ? s.rot : 0, 1, 1, o);
-      } else if (deadT < 0.35) R.hedgehog(ctx, v, s.x, s.y, 0, 1, 1 - deadT / 0.35, { wince: true, hat: B.S.me.hat });
+      } else if (s.dead && !sw && deadT < 0.35) R.hedgehog(ctx, v, s.x, s.y, 0, 1, 1 - deadT / 0.35, { wince: true, hat: B.S.me.hat });
       for (const q of rings) { q.t += dt; const u = Math.min(1, q.t / q.d), r = (q.r0 + (q.r1 - q.r0) * (1 - (1 - u) * (1 - u))) * Math.max(0.62, k); ctx.globalAlpha = 1 - u; ctx.strokeStyle = q.col; ctx.lineWidth = 3 * (1 - u) + 1; ctx.beginPath(); ctx.arc(v.X(q.x), v.Y(q.y), r, 0, Math.PI * 2); ctx.stroke(); }
       ctx.globalAlpha = 1; for (let i = rings.length - 1; i >= 0; i--) if (rings[i].t > rings[i].d) rings.splice(i, 1);
       for (const q of parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1100 * dt; ctx.globalAlpha = Math.max(0, 1 - q.t / q.d); ctx.fillStyle = q.col; ctx.beginPath(); if (q.leaf) ctx.ellipse(v.X(q.x), v.Y(q.y), q.r * 1.6 * Math.max(0.62, k), q.r * 0.8 * Math.max(0.62, k), q.t * 8, 0, Math.PI * 2); else ctx.arc(v.X(q.x), v.Y(q.y), q.r * Math.max(0.62, k), 0, Math.PI * 2); ctx.fill(); }
