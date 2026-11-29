@@ -37,56 +37,82 @@
   const acornRow = (n, total) => `<span class="acorns">${Array.from({ length: total || 3 }, (_, i) => `<span class="${i < n ? '' : 'off'}">🌰</span>`).join('')}</span>`;
   const MEDAL_NAME = ['', 'Finished', 'Silver', 'Gold'];
 
-  // ---------- sound (WebAudio synth) ----------
+  // ---------- sound: a wooden kalimba in a forest ----------
+  // Everything is soft, short and in one key (D major pentatonic). No square waves, no beeps, no constant hiss.
+  // Chain: voices -> dry + a small echo "room" -> gentle low-pass -> compressor -> out.
   const SFX = (() => {
-    let ac = null, out = null, nb = null, wind = null, windG = null, muted = false;
+    let ac = null, out = null, bus = null, room = null, nb = null, air = null, airG = null, pad = null, muted = false;
     try { muted = localStorage.getItem('vs-muted') === '1'; } catch (e) { }
+    const N = { D4: 293.66, A4: 440, D5: 587.33, E5: 659.25, Fs5: 739.99, A5: 880, B5: 987.77, D6: 1174.66, E6: 1318.51, Fs6: 1479.98, A6: 1760 };
+    const LADDER = [N.D5, N.E5, N.Fs5, N.A5, N.B5, N.D6];
     function unlock() {
       if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
-      ac = new AC(); out = ac.createGain(); out.gain.value = muted ? 0 : 0.5; out.connect(ac.destination);
-      nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      wind = ac.createBufferSource(); wind.buffer = nb; wind.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.6;
-      windG = ac.createGain(); windG.gain.value = 0; wind.connect(f); f.connect(windG); windG.connect(out); wind.start(); wind._f = f;
+      ac = new AC();
+      out = ac.createGain(); out.gain.value = muted ? 0 : 0.7;
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
+      const tone = ac.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 6500;
+      bus = ac.createGain(); bus.connect(tone); tone.connect(comp); comp.connect(out); out.connect(ac.destination);
+      // the room: a short, dark echo that gives plucks some air
+      room = ac.createGain(); room.gain.value = 0.22;
+      const dl = ac.createDelay(1); dl.delayTime.value = 0.19; const fb = ac.createGain(); fb.gain.value = 0.28; const dk = ac.createBiquadFilter(); dk.type = 'lowpass'; dk.frequency.value = 1800;
+      room.connect(dl); dl.connect(dk); dk.connect(fb); fb.connect(dl); dk.connect(bus);
+      nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = (b + 0.02 * w) / 1.02; d[i] = w * 0.5 + b * 3; }
+      // air: a low, soft rush you only notice at real speed
+      air = ac.createBufferSource(); air.buffer = nb; air.loop = true; const af = ac.createBiquadFilter(); af.type = 'lowpass'; af.frequency.value = 420; af.Q.value = 0.3;
+      airG = ac.createGain(); airG.gain.value = 0; air.connect(af); af.connect(airG); airG.connect(bus); air.start(); air._f = af;
     }
     const ok = () => ac && !muted && ac.state === 'running';
-    function tone(f0, f1, dur, vol, type, delay) { const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02); }
-    function noise(dur, vol, freq, q, delay, to) { const t = ac.currentTime + (delay || 0), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = nb; f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur); f.Q.value = q || 1; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random()); n.stop(t + dur + 0.02); }
-    const arp = (fs, gap, vol, type) => fs.forEach((f, i) => tone(f, f, i === fs.length - 1 ? 0.5 : 0.14, vol, type || 'triangle', i * gap));
-    const play = {
-      hook: () => { tone(520, 880, 0.07, 0.22, 'triangle'); noise(0.05, 0.12, 3000, 2); },
-      release: sp => { noise(0.22, 0.08 + sp * 0.12, 500, 0.7, 0, 1800 + sp * 1600); tone(300 + sp * 300, 500 + sp * 500, 0.12, 0.06, 'sine'); },
-      bounce: () => { tone(180, 640, 0.18, 0.3, 'sine'); tone(360, 1100, 0.12, 0.1, 'triangle', 0.02); },
-      boost: () => { noise(0.4, 0.22, 600, 0.8, 0, 3800); tone(400, 1200, 0.25, 0.12, 'sawtooth'); },
-      acorn: () => { tone(1320, 1320, 0.07, 0.16, 'square'); tone(1760, 1760, 0.14, 0.14, 'square', 0.06); },
-      splat: () => { noise(0.35, 0.35, 900, 0.6, 0, 200); tone(260, 70, 0.3, 0.3, 'sine'); },
-      start: () => tone(660, 990, 0.1, 0.15, 'triangle'),
-      finish: () => arp([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.08, 0.24),
-      gold: () => { arp([783.99, 987.77, 1174.66, 1567.98], 0.09, 0.22); noise(0.6, 0.06, 6000, 1, 0.3); },
-      pass: () => { tone(880, 880, 0.08, 0.12, 'sine'); tone(1175, 1175, 0.12, 0.1, 'sine', 0.07); },
-      tap: () => tone(900, 700, 0.05, 0.08, 'triangle'),
-      place: () => { tone(320, 200, 0.09, 0.22, 'triangle'); noise(0.05, 0.1, 1600, 2); },
-      pick: () => tone(500, 760, 0.06, 0.1, 'triangle'),
-      del: () => noise(0.18, 0.16, 2400, 0.8, 0, 500),
-      ping: () => { tone(1046.5, 1046.5, 0.12, 0.12, 'sine'); tone(1568, 1568, 0.25, 0.1, 'sine', 0.09); },
-      level: () => arp([523.25, 659.25, 783.99, 1046.5, 1318.5, 1568], 0.07, 0.2),
-      xp: () => tone(1200, 1500, 0.05, 0.06, 'square'),
-      // perfect releases climb a pentatonic scale as your flow builds
-      perfect: f => { const sc = [587.33, 659.25, 783.99, 880, 1046.5, 1174.66], n = sc[Math.max(0, Math.min(5, (f || 1) - 1))]; tone(n, n, 0.32, 0.16, 'triangle'); tone(n * 2, n * 2, 0.22, 0.05, 'sine', 0.01); noise(0.12, 0.05, 7000, 1.5); },
-      wrap: () => { tone(392, 262, 0.16, 0.16, 'triangle'); noise(0.06, 0.08, 1800, 2); },
-      snap: () => { noise(0.08, 0.3, 2200, 3); tone(240, 120, 0.1, 0.15, 'square'); },
-    };
-    // ambience: birds by day, crickets at night (quiet, sparse)
-    let ambT = null;
-    function ambient(kind) {
-      clearInterval(ambT); ambT = null; if (!kind) return;
-      ambT = setInterval(() => { try { if (!ok() || Math.random() < 0.45) return;
-        if (kind === 'night') { for (let i = 0; i < 6; i++) tone(4300, 4300, 0.03, 0.012, 'sine', i * 0.06); }
-        else { const f = 2300 + Math.random() * 1400, n = 2 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) tone(f, f * (1.1 + Math.random() * 0.2), 0.07, 0.018, 'sine', i * 0.11); }
-      } catch (e) { } }, 1300);
+    const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+    // kalimba-ish pluck: a sine body with a quick bright tine on top and a tiny soft click
+    function pluck(f, vol, dec, delay, wet) {
+      const t = ac.currentTime + (delay || 0), g = ac.createGain(), o = ac.createOscillator(), g2 = ac.createGain(), o2 = ac.createOscillator();
+      o.type = 'sine'; o.frequency.value = f; env(g, t, 0.004, vol, dec || 0.55);
+      o2.type = 'sine'; o2.frequency.value = f * 4.07; env(g2, t, 0.002, vol * 0.22, 0.07);
+      o.connect(g); o2.connect(g2); g.connect(bus); g2.connect(bus); if (wet !== 0) { g.connect(room); }
+      o.start(t); o2.start(t); o.stop(t + (dec || 0.55) + 0.1); o2.stop(t + 0.12);
     }
-    const api = { unlock, ambient, setWind(v) { if (!windG || !ok()) { if (windG) windG.gain.value = 0; return; } windG.gain.setTargetAtTime(v * 0.22, ac.currentTime, 0.08); wind._f.frequency.setTargetAtTime(400 + v * 1400, ac.currentTime, 0.1); },
-      get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (out) out.gain.value = muted ? 0 : 0.5; return muted; } };
+    function thump(f0, f1, dur, vol, delay) { const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); env(g, t, 0.004, vol, dur); o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05); }
+    function hush(dur, vol, type, f0, f1, q, delay) { const t = ac.currentTime + (delay || 0), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = nb; f.type = type; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur); f.Q.value = q || 0.7; env(g, t, Math.min(0.015, dur * 0.3), vol, dur); n.connect(f); f.connect(g); g.connect(bus); n.start(t, Math.random()); n.stop(t + dur + 0.05); }
+    // a slow, quiet pad under the run (two soft voices of a chord); dusk/day/dawn = D, night = B minor
+    function padOn(kind) {
+      padOff(); if (!ok()) return;
+      const t = ac.currentTime, g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 2.5);
+      const notes = kind === 'night' ? [123.47, 185, 246.94, 293.66] : [146.83, 220, 293.66, 369.99], os = [];
+      for (const f of notes) for (const dt of [-3, 3]) { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t); os.push(o); }
+      lp.connect(g); g.connect(bus); g.connect(room); pad = { g, os };
+    }
+    function padOff() { if (!pad || !ac) return; const p = pad; pad = null; const t = ac.currentTime; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(Math.max(0.0001, p.g.gain.value), t); p.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); setTimeout(() => p.os.forEach(o => { try { o.stop(); } catch (e) { } }), 900); }
+    const arp = (fs, gap, vol) => fs.forEach((f, i) => pluck(f, vol, i === fs.length - 1 ? 0.9 : 0.5, i * gap));
+    const play = {
+      tap: () => hush(0.03, 0.05, 'bandpass', 1400, 0, 2),
+      pick: () => pluck(N.A5, 0.05, 0.25, 0, 0),
+      place: () => { thump(180, 110, 0.09, 0.12); hush(0.06, 0.05, 'bandpass', 2600, 0, 1); },
+      del: () => hush(0.14, 0.06, 'lowpass', 1800, 400),
+      start: () => pluck(N.D5, 0.08, 0.4),
+      // the grab: a soft wooden tock and a little leaf rustle, never a pitch
+      hook: () => { thump(230, 160, 0.05, 0.13); hush(0.05, 0.05, 'bandpass', 3200, 0, 1.2); },
+      release: sp => hush(0.16, 0.04 + sp * 0.05, 'lowpass', 500, 1300 + sp * 900),
+      perfect: f => { const n = LADDER[Math.max(0, Math.min(5, (f || 1) - 1))]; pluck(n, 0.16, 0.7); },
+      whip: f => { const n = LADDER[Math.max(0, Math.min(5, (f || 1) - 1))]; pluck(n * 0.75, 0.1, 0.3); pluck(n, 0.15, 0.7, 0.06); hush(0.22, 0.05, 'lowpass', 400, 1600); },
+      wrap: () => pluck(N.D4, 0.08, 0.25, 0, 0),
+      bounce: () => { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(330, t + 0.12); o.frequency.exponentialRampToValueAtTime(280, t + 0.22); env(g, t, 0.006, 0.14, 0.24); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3); },
+      superbounce: () => { play.bounce(); pluck(N.A5, 0.1, 0.5, 0.05); pluck(N.D6, 0.1, 0.7, 0.11); },
+      boost: () => hush(0.38, 0.08, 'bandpass', 500, 2400, 0.6),
+      acorn: () => { pluck(N.B5, 0.09, 0.4); pluck(N.E6, 0.08, 0.6, 0.06); },
+      snap: () => { hush(0.05, 0.12, 'highpass', 2200, 0, 0.7); thump(320, 200, 0.04, 0.06); },
+      splat: () => { thump(150, 60, 0.22, 0.2); hush(0.22, 0.08, 'lowpass', 700, 200); },
+      pass: () => pluck(N.Fs6, 0.04, 0.3, 0, 0),
+      finish: () => arp([N.D5, N.Fs5, N.A5, N.D6], 0.08, 0.13),
+      gold: () => { arp([N.D5, N.Fs5, N.A5, N.D6, N.Fs6], 0.075, 0.13); pluck(N.A6, 0.05, 1.1, 0.42); },
+      ping: () => { pluck(N.A5, 0.07, 0.4); pluck(N.D6, 0.06, 0.6, 0.09); },
+      level: () => arp([N.D5, N.E5, N.Fs5, N.A5, N.B5, N.D6], 0.06, 0.11),
+      xp: () => { },
+    };
+    const api = { unlock,
+      ambient(kind) { try { if (kind) padOn(kind); else padOff(); } catch (e) { } },
+      setWind(v) { if (!airG || !ok()) { if (airG) airG.gain.value = 0; return; } const a = Math.max(0, v - 0.55) / 0.45; airG.gain.setTargetAtTime(a * a * 0.05, ac.currentTime, 0.15); air._f.frequency.setTargetAtTime(320 + a * 380, ac.currentTime, 0.2); },
+      get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (out) out.gain.value = muted ? 0 : 0.7; if (muted) padOff(); return muted; } };
     for (const k in play) api[k] = (...a) => { try { if (ok()) play[k](...a); } catch (e) { } };
     return api;
   })();
@@ -134,7 +160,7 @@
       const dpr = Math.min(2, root.devicePixelRatio || 1); if (P0.cv.width !== Math.round(r.width * dpr)) { P0.cv.width = Math.round(r.width * dpr); P0.cv.height = Math.round(r.height * dpr); }
       const ctx = P0.cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const g = P0.lead, dur = g ? g.path.length / 3 / 30 + 0.8 : 8, t = ((now - P0.t0) / 1000) % (dur + 1.6), tt = Math.min(t, dur);
-      const at = (q, tt) => { const L = q.path.length / 3, i = Math.max(0, Math.min(L - 1, Math.floor((tt - (q.delay || 0)) * 30))); return { x: q.path[i * 3], y: q.path[i * 3 + 1], hk: q.path[i * 3 + 2], end: i >= L - 1 }; };
+      const at = (q, tt) => R.pathAt(q.path, tt - (q.delay || 0));
       const p = g ? at(g, tt) : { x: V.START.x, y: V.START.y, hk: -1 };
       const k = Math.min(r.height / 700, r.width / 560), vw = r.width / k, vh = r.height / k;
       const wantX = Math.max(-40, p.x - vw * 0.42), wantY = Math.min(V.FLOOR + 50 - vh, p.y - vh * 0.38);
@@ -281,13 +307,14 @@
         <div class="sec">Hats <small>others see it on your ghost</small></div>
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
         <div class="proto"><p><b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.</p>
-          <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
+          <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-snd">Sound check</button><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
       $('#b-day', el).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
+      $('#b-snd', el).onclick = () => { SFX.unlock(); const seq = [['hook'], ['release', 0.5], ['hook'], ['perfect', 1], ['hook'], ['perfect', 2], ['hook'], ['perfect', 3], ['whip', 4], ['bounce'], ['superbounce'], ['acorn'], ['snap'], ['splat'], ['finish'], ['gold']]; seq.forEach(([k, a0], i) => setTimeout(() => SFX[k](a0), 250 + i * 520)); SFX.ambient('day'); setTimeout(() => SFX.ambient(null), 250 + seq.length * 520 + 800); };
       $('#b-reset', el).onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to wipe everything'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Reset'; } }, 3000); return; } B.reset(); popAll(); tab = 'today'; refresh(); };
     }
     push(el); render();

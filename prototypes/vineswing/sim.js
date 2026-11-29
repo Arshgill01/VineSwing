@@ -11,7 +11,7 @@
   // Vines wrap around knots and bramble corners (Worms-rope style): the pivot jumps to the corner, the radius shrinks,
   // and you get whipped around it. Holding in mid-air with nothing in reach curls you into a ball: heavier, and a curled
   // landing on a mushroom is a super bounce.
-  const WHIP = 0.45, WHIPMAX = 1.32, CURL_DELAY = 0.16, CURLG = 1.65, KNOT = 12, ACORN_SURGE = 1.12;
+  const CATCH = 0.07, WHIP = 0.45, WHIPMAX = 1.32, CURL_DELAY = 0.16, CURLG = 1.65, KNOT = 12, ACORN_SURGE = 1.12;
   const PW = 70, BALL = 26, LEAF = 40, ACORN = 24, MUSH = 55;
   const START = { x: 110, y: 455 };
   const MINLEN = 1400, MAXLEN = 6400, MAXITEMS = 90, RELAY_MAXLEN = 9800, RELAY_MAXITEMS = 140;
@@ -132,8 +132,11 @@
         const dx = s.x - px, dy = s.y - py, d = Math.sqrt(dx * dx + dy * dy) || 1, L0 = s.len;
         if (s.hookT > REEL_DELAY && s.len > MINROPE && d >= s.len - 2) s.len = Math.max(MINROPE, s.len - REEL * DT);
         if (d > s.len) {
-          const nx = dx / d, ny = dy / d; s.x = px + nx * s.len; s.y = py + ny * s.len;
-          const vr = s.vx * nx + s.vy * ny; if (vr > 0) { s.vx -= vr * nx; s.vy -= vr * ny; }
+          // the catch is elastic for the first few hundredths of a second, then the vine goes rigid:
+          // no single-tick kink in your path when you grab while flying away from the pod
+          const f = s.hookT >= CATCH ? 1 : s.hookT / CATCH, kp = 0.35 + 0.65 * f, kv = 0.4 + 0.6 * f;
+          const nx = dx / d, ny = dy / d, dd = s.len + (d - s.len) * (1 - kp); s.x = px + nx * dd; s.y = py + ny * dd;
+          const vr = s.vx * nx + s.vy * ny; if (vr > 0) { s.vx -= vr * kv * nx; s.vy -= vr * kv * ny; }
           // reeling in on a taut vine conserves angular momentum: v * r stays constant, so you speed up
           if (s.len < L0 && d >= L0 - 1) { const k = L0 / s.len; s.vx *= k; s.vy *= k; }
         }

@@ -15,6 +15,13 @@
   function themeOf(c) { if (c && THEMES[c.sky]) return THEMES[c.sky]; let h = 0; const s = String((c && (c.id || c.title)) || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return THEMES[SKIES[(h >>> 0) % 3]]; }
 
   function rr(ctx, x, y, w, h, r) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  // sample a recorded path (x, y, hook every 4 ticks = 30 Hz) at time t, blending between samples so ghosts glide
+  function pathAt(path, t) {
+    const L = path.length / 3, f = Math.max(0, t * 30), i = Math.floor(f);
+    if (i >= L - 1) return { x: path[(L - 1) * 3], y: path[(L - 1) * 3 + 1], hk: -1, end: true };
+    const u = f - i, a = i * 3, b = a + 3;
+    return { x: path[a] + (path[b] - path[a]) * u, y: path[a + 1] + (path[b + 1] - path[a + 1]) * u, hk: path[u < 0.5 ? a + 2 : b + 2], end: false };
+  }
   // a view maps world -> screen. k = pixels per world unit. top = world y at the top edge.
   function view(W, H, camX, zoom, k0, top) { const k = k0 || (H / VH) * (zoom || 1), off = top != null ? -(top - TOP) * k : (H - VH * k); const camY = TOP - off / k; return { W, H, k, camX, camY, VW: W / k, X: x => (x - camX) * k, Y: y => (y - TOP) * k + off }; }
   function view2(W, H, camX, camY, k) { return { W, H, k, camX, camY, VW: W / k, X: x => (x - camX) * k, Y: y => (y - camY) * k }; }
@@ -306,5 +313,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh };
+  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh };
 })(this);
