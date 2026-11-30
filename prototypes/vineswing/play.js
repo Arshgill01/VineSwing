@@ -29,7 +29,7 @@
 
     // ghosts: at most three, the ones that matter (who you're chasing, your best, the builder)
     let GH = [];
-    if (live) { try { const all = B.ghosts(c, opts.rival || (opts.challenge && opts.challenge.ghost)); GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3); } catch (e) { console.error(e); } }
+    if (live) { try { const all = B.ghosts(c, opts.rival || (opts.challenge && opts.challenge.ghost), opts.challenge); GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3); } catch (e) { console.error(e); } }
     if (test && opts.prevPlan) { const g = V.runPlan(C, opts.prevPlan, { path: true }); GH = [{ label: 'your last clear', hat: B.S.me.hat, path: g.path, done: g.done, t: g.t, col: '#3f8a42', kind: 'pb' }]; }
     // relay: which part kills the most people (shown on each part's marker)
     let relayKill = null;
@@ -134,9 +134,14 @@
       const next = B.list('hot').find(x => x.id !== c.id && !(B.S.runs[x.id] && B.S.runs[x.id].best));
       const headline = out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       let chal = null;
-      if (opts.challenge) { const ch = opts.challenge, okRule = B.ruleOk(ch.rule, res.stats), fast = Math.round(res.t * 100) < Math.round(ch.t * 100); chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(ch.by)}. Your reply is in the thread.` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - ch.t).toFixed(2)}s short of u/${esc(ch.by)}` }; if (chal.won) { B.answerChallenge(c, ch, res.t); SFX.gold(); } }
-      const chase = ahead ? `<b>${(r.best - ahead.t) < 0.01 ? 'a hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind u/${esc(ahead.n)}` : `Fastest on this course`;
-      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)} · ` : ''}#${bd.mine.rank} of ${num(st.finishes)}</div></div></div>
+      if (opts.challenge) {
+        const ch = opts.challenge, target = B.chTarget(ch), holder = ch.crown ? ch.crown.by : ch.by, okRule = B.ruleOk(ch.rule, res.stats), fast = Math.round(res.t * 100) < Math.round(target * 100);
+        chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(holder)}.${ch.real ? ' Everyone racing this challenge sees it.' : ' Your reply is in the thread.'}` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - target).toFixed(2)}s short of u/${esc(holder)}` };
+        if (chal.won) { SFX.gold(); B.answerChallenge(c, ch, res.t, res.log, out2 => { if (ch.real && out2.ok === undefined) A.toast("Couldn't reach the server. The crown didn't change hands", '', 2600); }); }
+      }
+      const rankLine = B.rankText(c);
+      const chase = ahead ? `<b>${(r.best - ahead.t) < 0.01 ? 'a hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind ${esc(B.who(ahead))}` : `Fastest on this course`;
+      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)} · ` : ''}${rankLine}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
         ${chal ? `<div class="fin-chase" style="color:${chal.won ? '#9a6c10' : 'var(--ink2)'}">${I(chal.won ? 'crown' : 'skull')} ${chal.text}</div>` : `<div class="fin-chase">${ahead ? I('target') : I('crown')} ${chase}</div>`}
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
@@ -149,17 +154,39 @@
       if (next) $('#nx', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(next, { mode: 'play' }), 200); };
       $('#lb', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => A.openCourse(c, { focus: 'board' }), 200); };
       $('#sg', d).onclick = () => { SFX.tap(); A.signSheet && A.signSheet(c, lastFallX || bestSignX()); };
-      $('#ch', d).onclick = () => { SFX.tap(); const rs = B.rulesFor(c, res.stats).slice(0, 3);
-        const md = h(`<div class="modal"><div class="sheet"><h2>⚔ Challenge the thread</h2><div class="muted mt2">Posts your verified ${res.t.toFixed(2)}s run as a comment, with a rule. Anyone who beats the time and keeps the rule takes the crown.</div>
-          <div class="chips">${rs.map((r0, i) => `<button data-r="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div><div class="row mt"><button class="btn alt" id="cn">Cancel</button></div></div></div>`);
+      $('#ch', d).onclick = () => { SFX.tap(); const rs = B.rulesFor(c, res.stats).slice(0, 3), onReddit = !!(B.H && B.H.username && B.H.courses && B.H.courses[c.id]), canCm = onReddit && B.H.canComment;
+        let withComment = canCm;
+        const md = h(`<div class="modal"><div class="sheet"><h2>⚔ Challenge the thread</h2><div class="muted mt2">${onReddit ? `Your verified ${res.t.toFixed(2)}s run goes up as a challenge for everyone playing, with a rule. Beat the time and keep the rule to take the crown.` : `Posts your verified ${res.t.toFixed(2)}s run as a comment, with a rule. Anyone who beats the time and keeps the rule takes the crown.`}</div>
+          <div class="chips">${rs.map((r0, i) => `<button data-r="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div>
+          ${canCm ? `<button class="optrow" id="cmt"><span>Also comment it in this thread<small>Posted from u/${esc(B.S.me.name)}</small></span><i class="tg on"></i></button>` : ''}
+          <div class="row mt"><button class="btn alt" id="cn">Cancel</button></div></div></div>`);
         el.appendChild(md); $('#cn', md).onclick = () => md.remove();
-        md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r]); md.remove(); SFX.place(); A.toast(`⚔ Posted: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; }); };
+        const cm = $('#cmt', md); if (cm) cm.onclick = () => { SFX.tap(); withComment = !withComment; $('.tg', cm).classList.toggle('on', withComment); };
+        md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+          const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r], res.log, withComment, r2 => {
+            if (!onReddit) return;
+            if (!r2.ok) A.toast(r2.error ? `Challenge not posted: ${esc(r2.error)}` : "Couldn't reach the server. Try again", '', 3000);
+            else if (withComment && !r2.commented) A.toast("Challenge is up, but the comment didn't post", '', 3000);
+          });
+          md.remove(); SFX.place(); A.toast(`⚔ ${onReddit ? 'Challenge up' : 'Posted'}: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4;
+        }); };
       $('#cp', d).onclick = () => {
         const txt = shareText(c, C, r);
-        // on Reddit: the native share sheet, carrying the course so the link opens straight into it
+        // on Reddit: comment your result in this thread (from your own account), or the native share sheet
+        if (B.H && B.H.username && B.H.canComment && B.H.courses && B.H.courses[c.id]) { shareSheet(c, txt, r); return; }
         if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
       };
+    }
+    function shareSheet(c, txt, r) {
+      const md = h(`<div class="modal"><div class="sheet"><h2>Share your run</h2><div class="share-pv">${esc(txt).replace(/\n/g, '<br>')}</div>
+        <div class="sh-btns"><button class="btn" id="cmr">${I('comment')} Comment it in this thread</button><button class="btn alt" id="ext">${I('copy')} Share a link</button></div>
+        <div class="tiny mt2" style="text-align:center">The comment is posted from u/${esc(B.S.me.name)}, with your verified best.</div>
+        <div class="row mt"><button class="link" id="cn">Cancel</button></div></div></div>`);
+      el.appendChild(md); $('#cn', md).onclick = () => md.remove();
+      $('#ext', md).onclick = () => { SFX.tap(); md.remove(); B.H.share && B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); };
+      $('#cmr', md).onclick = () => { SFX.tap(); const b = $('#cmr', md); b.disabled = true; b.textContent = 'Posting…';
+        B.postResult(c, o => { md.remove(); if (o.ok) { SFX.place(); A.toast(`${I('check')} Commented in the thread`, '', 2600); } else A.toast(o.error ? `Not posted: ${esc(o.error)}` : "Couldn't reach Reddit. Try again", '', 3000); }); };
     }
     // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
     const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀' };
@@ -176,7 +203,7 @@
       const l4 = [rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
       return [head, l2, strip(r.log), l4].filter(Boolean).join('\n');
     }
-    let lastFallX = null;
+    let lastFallX = null, farX = 0, tslow = 1; // farX: farthest you've fallen this session, marked on the progress line
     const bestSignX = () => { const f = falls[0]; return f ? f.x : C.len * 0.5; };
     function testCard(res) {
       SFX.finish();
@@ -203,7 +230,7 @@
       SFX.gold();
       const d = shade(`<div class="fin-head">${medal(3, true)}<div><div class="fin-k">You've got it</div><div class="fin-sub">${res.perfects} perfect releases</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small></div>
-        <div class="fin-chase">Every course here was built by someone in ${VB.SUB}. Today's is waiting.</div>
+        <div class="fin-chase">${B.HOSTED ? `A new Course of the Day every day, and courses built by players in ${VB.SUB}. Today's is waiting.` : `Every course here was built by someone in ${VB.SUB}. Today's is waiting.`}</div>
         <div class="fin-btns"><button class="btn" id="go">Let's go ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       $('#go', d).onclick = () => { SFX.tap(); A.pop(); opts.onDone && opts.onDone(); };
@@ -217,9 +244,11 @@
       const pf0 = performance.now(), mark = {};
       const rdt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
-      const dt = rdt * slow;
+      // tutorial: time eases down to 40% inside the Perfect window on the first swings, so a new player can see it and nail it
+      const want = tut && !finished && s.hook >= 0 && s.x < 900 && V.grade(s.vx, s.vy) === 2 ? 0.4 : 1; tslow += (want - tslow) * Math.min(1, rdt * 14);
+      const dt = rdt * slow * tslow;
       if (hitstop > 0) hitstop -= rdt;
-      else if (!finished) acc += rdt;
+      else if (!finished) acc += rdt * tslow;
       while (acc >= V.DT) {
         acc -= V.DT;
         if (auto) hold = auto.hold;
@@ -257,6 +286,9 @@
           for (let i = 0; i < 22; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 520, t: 0, d: 0.7, col: i % 2 ? '#6e4528' : '#ecd1a4', r: 2.5 + Math.random() * 3 });
           const near = falls.find(f => Math.abs(f.x - s.x) < 60);
           if (near && near.n > 3) pops.push({ x: s.x, y: s.y - 50, text: `you + ${num(near.n)} others`, col: '#a3392b', t: 0, small: true });
+          // a fall further than any before it this session: say how far, so a death still feels like progress
+          if (!tut && !opts.practice && s.x > farX + 60 && attempts > 1) { const pc = Math.round(100 * (s.x - V.START.x) / (C.len - V.START.x)); if (pc >= 15 && pc < 100) pops.push({ x: s.x, y: s.y - 78, text: `${pc}% · farthest yet`, col: '#2f6e32', t: 0, small: true }); }
+          farX = Math.max(farX, s.x);
           opts.onFall && opts.onFall(s.x, routeArr.slice());
         }
         else if (ev === 'finish') { onFinish(); buzz(30); for (let i = 0; i < 60; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 800, vy: -200 - Math.random() * 700, t: 0, d: 1.6, col: ['#e0a425', '#f4b6c2', '#3f8a42', '#ffffff'][i % 4], r: 2.5 + Math.random() * 2.5 }); }
@@ -311,9 +343,12 @@
       if (sw) { drawSwarm(now, v); }
       // you
       if (!sw && s.hook >= 0) {
-        const [px, py] = V.hookPos(C.hooks[s.hook], s.t); R.vine(ctx, v, px, py, rx, ry, 1, null, { u: vineU, wob, t: now, coil: s.wraps ? 0 : s.len0 - s.len, wraps: s.wraps });
+        const [px, py] = V.hookPos(C.hooks[s.hook], s.t), gr = V.grade(s.vx, s.vy);
+        // in the Perfect window the whole vine glows gold, so you can time the release out of the corner of your eye
+        if (gr === 2 && vineU >= 1) R.vine(ctx, v, px, py, rx, ry, 0.9, '#ffd45e', { u: vineU, wob, t: now, wraps: s.wraps, w: 3.6 });
+        R.vine(ctx, v, px, py, rx, ry, 1, null, { u: vineU, wob, t: now, coil: s.wraps ? 0 : s.len0 - s.len, wraps: s.wraps });
         // where you'd fly if you let go now: gold when it's a Perfect release
-        const gr = V.grade(s.vx, s.vy), m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
+        const m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
         if (vx > 0) { for (let i = 1; i <= 7; i++) { const tt = i * 0.045, x = rx + vx * tt, y = ry + vy * tt + 0.5 * V.G * tt * tt, rr0 = (gr === 2 ? 3.4 : 2.4) * Math.max(0.75, k); ctx.globalAlpha = (gr === 2 ? 0.95 : 0.55) * (1 - i / 9); ctx.fillStyle = '#1f2b2255'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0 + 1.6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = gr === 2 ? '#ffd45e' : '#ffffff'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
       }
       if (!s.dead && !sw) {
@@ -338,6 +373,7 @@
       { const x0 = 0, x1 = W, L = C.len - V.START.x, px = q => x0 + (x1 - x0) * Math.max(0, Math.min(1, (q - V.START.x) / L));
         ctx.fillStyle = th.night ? '#ffffff22' : '#00000014'; ctx.fillRect(0, 0, W, 3);
         ctx.fillStyle = s.flow >= 3 ? '#ffce54' : th.night ? '#cfe0c8' : '#3f8a42'; ctx.fillRect(0, 0, px(s.x), 3);
+        if (farX > V.START.x + 60) { const fx = px(farX); ctx.fillStyle = th.night ? '#ffffffb0' : '#1f2a1fa0'; ctx.fillRect(fx - 1, 0, 2, 7); ctx.beginPath(); ctx.moveTo(fx + 1, 1); ctx.lineTo(fx + 7, 3.5); ctx.lineTo(fx + 1, 6); ctx.fill(); }
         for (const g of GH) { const q = ghostAt(g, gt); ctx.fillStyle = g.col; ctx.fillRect(px(q.x) - 1, 0, 2, 6); } }
       if (fade > 0) { ctx.fillStyle = th.night ? `rgba(18,29,51,${fade * 0.6})` : `rgba(255,250,240,${fade * 0.6})`; ctx.fillRect(0, 0, W, H); }
       mark.draw = performance.now() - pf0;

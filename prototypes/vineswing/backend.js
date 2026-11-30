@@ -17,6 +17,11 @@
   try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 3) S = Object.assign(fresh(), o); } } catch (e) { }
   // hosted on Reddit (Devvit): the page boots with your username, your save and the real leaderboards (window.VS_HOST)
   const H = root.VS_HOST || null;
+  // on Reddit, u/ always means a real redditor: simulated runners are "pace ghosts" shown without it,
+  // and generated courses are credited to Vineswing, not to a made-up user
+  const HOSTED = !!(H && H.username);
+  const who = p => (!HOSTED || (p && p.real) ? 'u/' : '') + (p ? p.n : '?');
+  const author = c => HOSTED && !c.hosted && !c.mine ? 'Vineswing' : 'u/' + c.by;
   if (H) {
     if (H.save && H.save.v === 3 && (H.save.savedAt || 0) >= (S.savedAt || 0)) S = Object.assign(fresh(), H.save);
     if (H.username) S.me.name = H.username;
@@ -29,9 +34,15 @@
   // real redditors on a course (from the server), minus yourself
   // where you stand among real redditors on this course (null when you have no verified finish there)
   function realRank(c) {
-    const L = H && H.real && H.real[c.id], me = S.runs[c.id]; if (!L || !me || !me.best || !L.some(p => p.n === S.me.name)) return null;
-    const mine = Math.round(me.best * 1000) / 1000, rank = 1 + L.filter(p => p.n !== S.me.name && p.t < mine - 1e-6).length; // the server keeps times to the ms
-    return { rank, total: Math.max(L.length, (H.realN && H.realN[c.id]) || 0) };
+    const me = S.runs[c.id]; if (!HOSTED || !me || !me.best) return null;
+    const L = (H.real && H.real[c.id]) || [], others = L.filter(p => p.n !== S.me.name), mine = Math.round(me.best * 1000) / 1000; // the server keeps times to the ms
+    const rank = 1 + others.filter(p => p.t < mine - 1e-6).length;
+    return { rank, total: Math.max(others.length + 1, (H.realN && H.realN[c.id]) || 0) };
+  }
+  // "#3 of 12 redditors" on Reddit; "#11 of 69" (everyone, simulated players included) in the offline prototype
+  function rankText(c) {
+    const rr = realRank(c); if (rr) return rr.total === 1 ? 'First redditor to finish' : `#${rr.rank} of ${rr.total} redditors`;
+    const bd = board(c); return bd.mine ? `#${bd.mine.rank} of ${stats(c).finishes}` : '';
   }
   function real(c) { const L = H && H.real && H.real[c.id]; return L ? L.filter(p => p.n !== S.me.name) : []; }
 
@@ -135,9 +146,10 @@
     }
     save(); emit({ kind: 'me' });
     // the server re-simulates the input log before the time counts
-    if (H && H.username && res.log && H.courses[c.id]) H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); r.total && ((H.realN || (H.realN = {}))[c.id] = r.total); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
+    if (H && H.username && res.log && H.courses[c.id]) pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); r.total && ((H.realN || (H.realN = {}))[c.id] = r.total); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
     return out;
   }
+  let pendingRun = null;
   function rate(c, v) { const r = S.runs[c.id]; if (!r || r.rated != null) return; r.rated = v; save(); }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
 
@@ -191,16 +203,17 @@
     c.likeP = Math.max(0.3, Math.min(0.97, 0.6 + 0.3 * (1 - Math.abs(fin - 0.5) * 2) + new Set(c.items.map(i => i.t)).size * 0.025 - (avgTries > 15 ? 0.12 : 0)));
     if (!quiet) {
       const N = ex.length, mm = S.runs[c.id];
-      if (N === 1) note(`u/${p.n} just played your course “${c.title}”`, 'play', c.id);
-      else if (p.t && ex.filter(x => x.t).length === 1) note(`First finish on “${c.title}”: u/${p.n} in ${p.t.toFixed(2)}s after ${p.tr} ${p.tr === 1 ? 'try' : 'tries'}`, 'finish', c.id);
-      else if (p.t && c.builderT && p.t < c.builderT && !ex.slice(0, -1).some(x => x.t && x.t < c.builderT)) note(`u/${p.n} beat your builder time on “${c.title}” (${p.t.toFixed(2)}s)`, 'rival', c.id);
-      else if (!p.t && p.tr >= 12) note(`u/${p.n} rage-quit “${c.title}” after ${p.tr} tries`, 'quit', c.id);
+      if (N === 1) note(`${who(p)} just played your course “${c.title}”`, 'play', c.id);
+      else if (p.t && ex.filter(x => x.t).length === 1) note(`First finish on “${c.title}”: ${who(p)} in ${p.t.toFixed(2)}s after ${p.tr} ${p.tr === 1 ? 'try' : 'tries'}`, 'finish', c.id);
+      else if (p.t && c.builderT && p.t < c.builderT && !ex.slice(0, -1).some(x => x.t && x.t < c.builderT)) note(`${who(p)} beat your builder time on “${c.title}” (${p.t.toFixed(2)}s)`, 'rival', c.id);
+      else if (!p.t && p.tr >= 12) note(`${who(p)} rage-quit “${c.title}” after ${p.tr} tries`, 'quit', c.id);
       else if ([5, 10, 20, 30].includes(N)) note(`“${c.title}” has ${N} plays · ${Math.round(fin * 100)}% finish`, 'milestone', c.id);
     }
     save(); emit({ kind: 'sim', id: c.id });
   }
   let simTimer = null;
   function tick() {
+    if (HOSTED) return; // on Reddit your courses are raced by real players only
     // a newly posted course gets a trickle of players: fast at first (it's in New), then slower
     for (const c of S.mine) {
       const n = (S.extraSims[c.id] || []).length, cap = 44 + (S.day - c.day) * 60; if (n >= cap) continue;
@@ -225,12 +238,12 @@
       const p = V.plan(V.compile(nc), { minR: 24, minG: 4, speedW: 0.5 }) || V.plan(V.compile(nc), {}); if (!p) continue;
       nc.builderPlan = p.plan; nc.builderT = +p.t.toFixed(3); nc.com = { plans: [p.plan], planT: [nc.builderT], players: [] };
       (S.extra || (S.extra = [])).push(nc); for (let i = 0; i < 30; i++) simArrival(nc, true);
-      note(`u/${nc.by} picked up your part of “${c.title}” and added part ${nc.relay.part}`, 'relay', nc.id);
+      note(`${who({ n: nc.by })} picked up your part of “${c.title}” and added part ${nc.relay.part}`, 'relay', nc.id);
     }
     S.day++;
     const d = daily();
     if (d.mine && !d.featured) { d.featured = S.day; S.me.featured++; if (!S.me.hats.includes('crown')) S.me.hats.push('crown'); note(`Your course “${d.title}” is today's Course of the Day! You earned the crown hat.`, 'featured', d.id); const out = { xp: [] }; gainXP(300, 'Course of the Day', out); }
-    else note(`New Course of the Day: “${d.title}” by u/${d.by}`, 'daily', d.id);
+    else note(`New Course of the Day: “${d.title}” by ${author(d)}`, 'daily', d.id);
     // rivals: people beat your times overnight (on courses you've finished)
     const r = V.rng(S.day * 977);
     for (const id in S.runs) {
@@ -244,17 +257,19 @@
 
   // ---------- ghosts for a run ----------
   // pick up to 5 runners worth racing: the builder, the person just ahead of you, the leader, your best, one who fell
-  function ghosts(c, rivalName) {
+  function ghosts(c, rivalName, ch) {
     const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t && !p.rival).sort((a, b) => a.t - b.t);
     const replay = (p, tryIdx) => p.log ? V.runLog(C, p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
     const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
-    if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add('u/' + c.by + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
+    if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add(author(c) + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
+    // a real challenge carries the challenger's verified run: race that exact run
+    if (ch && ch.log) add('u/' + ch.by + ' · challenge', { h: ch.hat || 'none' }, V.runLog(C, ch.log, { path: true }), '#2c8fb8', 'target');
     if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
     const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best).pop() : fin[Math.floor(fin.length * 0.6)]);
-    if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
-    if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
+    if (target) add(who(target), target, replay(target, target.bt), '#2c8fb8', 'target');
+    if (fin[0] && fin[0] !== target) add(who(fin[0]) + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
     const faller = ps.find(p => !p.t && p.sd != null && p.tr > 1);
-    if (faller && out.length < 5) add('u/' + faller.n, faller, replay(faller, faller.tr - 1), '#7d5bd6', 'faller');
+    if (faller && out.length < 5) add(who(faller), faller, replay(faller, faller.tr - 1), '#7d5bd6', 'faller');
     return out;
   }
   // the crowd for a post's preview: the #1 run leads, a spread of other finishers and some who fell swarm behind
@@ -278,7 +293,7 @@
   }
   // simulated top comments, the way a real post's comments would read
   function comments(c) {
-    if (c.hosted) return []; // real players' courses get no made-up comments
+    if (c.hosted || HOSTED) return []; // no made-up comments on Reddit: the real ones are under the post
     const st = stats(c), r = V.rng((c.title + c.id).split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), nm = () => 'u/' + V.name(r);
     const pool = [];
     if (st.rate < 0.3) pool.push('builder is a menace and i respect it', `${Math.round(st.tries + 8)} tries. i am not ok`, 'the part after the second bramble is just mean');
@@ -366,6 +381,9 @@
     return opts[Math.floor((r ? r() : 0) * Math.min(2, opts.length))];
   }
   function challenges(c) {
+    // on Reddit: only real challenges, stored on the server and raced by everyone
+    if (H && H.username) return ((H.chal && H.chal[c.id]) || []).map(x => ({ id: x.id, by: x.by, t: x.t, rule: x.rule, hat: x.h, log: x.log, real: true, own: x.by === S.me.name,
+      crown: x.crown, replies: (x.replies || []).map(rp => ({ by: rp.by, t: rp.t, text: `${rp.t.toFixed(2)}s, ${ruleText(x.rule)}.` })) }));
     const C = cc(c), seeded = [], r = V.rng((c.id + 'ch').split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 3));
     const fin = players(c).filter(p => p.t && p.sd != null && !p.real).sort((a, b) => a.t - b.t);
     for (const p of [fin[1], fin[Math.floor(fin.length * 0.3)]].filter(Boolean)) {
@@ -378,13 +396,32 @@
     for (const x of seeded) { const m = mine.find(y => y.id === x.id); if (m) x.replies = m.replies; }
     return seeded.filter(x => !mine.some(y => y.id === x.id && y.own)).concat(mine.filter(y => y.own));
   }
-  function answerChallenge(c, ch, t) {
+  // the time a challenge answer has to beat: the crown holder's, else the challenger's
+  const chTarget = ch => ch.crown ? ch.crown.t : ch.t;
+  // answer a challenge. On Reddit the server re-simulates the run and decides; cb gets { won } when it has
+  function answerChallenge(c, ch, t, log, cb) {
+    if (ch.real && H && H.username) {
+      H.post('/api/answer', { id: c.id, ch: ch.id, log }).then(r => { if (r && r.ok) { (H.chal || (H.chal = {}))[c.id] = r.chal; emit({ kind: 'me' }); } cb && cb(r || {}); }).catch(() => cb && cb({}));
+      return;
+    }
     const L = S.chal[c.id] || (S.chal[c.id] = []); let e = L.find(y => y.id === ch.id); if (!e) { e = { id: ch.id, replies: [] }; L.push(e); }
     e.replies.push({ by: S.me.name, t: +t.toFixed(2), text: `${t.toFixed(2)}s, ${ruleText(ch.rule)}. Crown's mine.` }); save(); emit({ kind: 'me' });
   }
-  function postChallenge(c, st, t, rule) {
-    const L = S.chal[c.id] || (S.chal[c.id] = []); rule = rule || ruleFor(c, st, Math.random);
-    const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); return o;
+  // post a challenge. On Reddit it goes to the server (and, if asked, a comment from your account); cb gets the reply
+  function postChallenge(c, st, t, rule, log, comment, cb) {
+    rule = rule || ruleFor(c, st, Math.random);
+    if (H && H.username && H.courses && H.courses[c.id] && log) {
+      H.post('/api/challenge', { id: c.id, log, rule, h: S.me.hat, comment: !!comment }).then(r => { if (r && r.ok) { (H.chal || (H.chal = {}))[c.id] = r.chal; emit({ kind: 'me' }); } cb && cb(r || {}); }).catch(() => cb && cb({}));
+      return { t: +t.toFixed(2), rule };
+    }
+    const L = S.chal[c.id] || (S.chal[c.id] = []);
+    const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); cb && cb({ ok: true }); return o;
+  }
+  // post your verified best on this course as a comment from your own account (Reddit only)
+  function postResult(c, cb) {
+    if (!(H && H.username && H.canComment)) { cb && cb({ error: 'not on Reddit' }); return; }
+    // wait for the run you just finished to reach the board first
+    Promise.resolve(pendingRun).catch(() => { }).then(() => H.post('/api/result', { id: c.id })).then(r => cb && cb(r || {})).catch(() => cb && cb({}));
   }
 
   // hosted: what real redditors did since you were last here (raced your course, beat your time)
@@ -403,6 +440,6 @@
   }
   if (H && H.username && !root.VS_INLINE) setTimeout(realNews, 1500);
 
-  root.VB = { dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
-    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
+  root.VB = { who, author, rankText, HOSTED, dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, chTarget, postResult, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);

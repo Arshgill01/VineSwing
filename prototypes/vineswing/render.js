@@ -215,7 +215,7 @@
   // the vine: a shoot animation (u 0..1), a little slack wobble, and a coil wound around the pod as you reel in
   function vine(ctx, v, px, py, x, y, alpha, col, o) {
     o = o || {}; const k = v.k, u = o.u == null ? 1 : o.u, W = o.wraps;
-    ctx.globalAlpha = alpha; ctx.strokeStyle = col || '#3f8a42'; ctx.lineWidth = Math.max(2, 4 * k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = alpha; ctx.strokeStyle = col || '#3f8a42'; ctx.lineWidth = Math.max(2, 4 * k) * (o.w || 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // wrapped part: straight runs pegged to each corner
     let sx = v.X(px), sy = v.Y(py);
     if (W && W.length) { ctx.beginPath(); ctx.moveTo(sx, sy); for (const c of W) ctx.lineTo(v.X(c[0]), v.Y(c[1])); ctx.stroke(); const c = W[W.length - 1]; sx = v.X(c[0]); sy = v.Y(c[1]);

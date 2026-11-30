@@ -154,13 +154,19 @@
   .split { position:absolute; left:50%; top:100%; margin-left:-40px; width:80px; text-align:center; margin-top:6px; display:inline-block; font-size:13.5px; font-weight:800; padding:3px 9px; border-radius:999px; opacity:0; transform:translateY(-4px); transition:opacity .15s, transform .15s; font-variant-numeric:tabular-nums; }
   .split.on { opacity:1; transform:none; }
   .split.ahead { background:#3d8a46; color:#fff; } .split.behind { background:#c8452f; color:#fff; }
-  .run-hint { will-change:opacity, transform; position:absolute; left:50%; bottom:calc(16% + env(safe-area-inset-bottom)); transform:translate(-50%, 8px); z-index:2; pointer-events:none; background:#1f2b228c; color:#fff; font-size:15px; font-weight:600; border-radius:999px; padding:10px 18px; white-space:nowrap; opacity:0; transition:opacity .2s, transform .2s; }
+  .boot-cover { position:fixed; inset:0; background:var(--bg); z-index:9; }
+  .run-hint { will-change:opacity, transform; position:absolute; left:50%; top:calc(21% + env(safe-area-inset-top)); /* up in the sky, clear of the thumb */ transform:translate(-50%, 8px); z-index:2; pointer-events:none; background:#1f2b228c; color:#fff; font-size:15px; font-weight:600; border-radius:999px; padding:10px 18px; white-space:nowrap; opacity:0; transition:opacity .2s, transform .2s; }
   .run-hint.on { opacity:1; transform:translate(-50%, 0); }
   .run-hint b { color:#ffe28a; font-weight:900; }
   .shade { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding:10px; z-index:4; animation:fade .3s; background:linear-gradient(to top, #0e1a1240, #0e1a1200 60%); }
   @keyframes fade { from { opacity:0; } }
   .sheet { background:var(--bg); border-radius:26px; padding:20px 18px 16px; width:100%; max-height:100%; overflow-y:auto; box-shadow:0 12px 40px #0004; animation:up .34s cubic-bezier(.2,.9,.25,1.05); }
   @keyframes up { from { transform:translateY(60px); opacity:0; } }
+  .share-pv { margin-top:12px; padding:12px 14px; border-radius:14px; background:var(--soft); font-size:13.5px; line-height:1.5; font-weight:700; color:var(--ink2); overflow-wrap:anywhere; }
+  .sh-btns { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .optrow { display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; margin-top:12px; border-radius:14px; background:var(--soft); text-align:left; font-size:14.5px; font-weight:700; color:var(--ink); }
+  .optrow span { flex:1; min-width:0; }
+  .optrow small { display:block; margin-top:2px; font-size:12px; font-weight:600; color:var(--ink3); }
   .sheet h2 { margin:0; font-size:20px; font-weight:900; letter-spacing:-.2px; }
   .fin-head { display:flex; gap:12px; align-items:center; }
   .fin-k { font-size:18px; font-weight:900; }
@@ -979,7 +985,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // the vine: a shoot animation (u 0..1), a little slack wobble, and a coil wound around the pod as you reel in
   function vine(ctx, v, px, py, x, y, alpha, col, o) {
     o = o || {}; const k = v.k, u = o.u == null ? 1 : o.u, W = o.wraps;
-    ctx.globalAlpha = alpha; ctx.strokeStyle = col || '#3f8a42'; ctx.lineWidth = Math.max(2, 4 * k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = alpha; ctx.strokeStyle = col || '#3f8a42'; ctx.lineWidth = Math.max(2, 4 * k) * (o.w || 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // wrapped part: straight runs pegged to each corner
     let sx = v.X(px), sy = v.Y(py);
     if (W && W.length) { ctx.beginPath(); ctx.moveTo(sx, sy); for (const c of W) ctx.lineTo(v.X(c[0]), v.Y(c[1])); ctx.stroke(); const c = W[W.length - 1]; sx = v.X(c[0]); sy = v.Y(c[1]);
@@ -1101,6 +1107,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 3) S = Object.assign(fresh(), o); } } catch (e) { }
   // hosted on Reddit (Devvit): the page boots with your username, your save and the real leaderboards (window.VS_HOST)
   const H = root.VS_HOST || null;
+  // on Reddit, u/ always means a real redditor: simulated runners are "pace ghosts" shown without it,
+  // and generated courses are credited to Vineswing, not to a made-up user
+  const HOSTED = !!(H && H.username);
+  const who = p => (!HOSTED || (p && p.real) ? 'u/' : '') + (p ? p.n : '?');
+  const author = c => HOSTED && !c.hosted && !c.mine ? 'Vineswing' : 'u/' + c.by;
   if (H) {
     if (H.save && H.save.v === 3 && (H.save.savedAt || 0) >= (S.savedAt || 0)) S = Object.assign(fresh(), H.save);
     if (H.username) S.me.name = H.username;
@@ -1113,9 +1124,15 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // real redditors on a course (from the server), minus yourself
   // where you stand among real redditors on this course (null when you have no verified finish there)
   function realRank(c) {
-    const L = H && H.real && H.real[c.id], me = S.runs[c.id]; if (!L || !me || !me.best || !L.some(p => p.n === S.me.name)) return null;
-    const mine = Math.round(me.best * 1000) / 1000, rank = 1 + L.filter(p => p.n !== S.me.name && p.t < mine - 1e-6).length; // the server keeps times to the ms
-    return { rank, total: Math.max(L.length, (H.realN && H.realN[c.id]) || 0) };
+    const me = S.runs[c.id]; if (!HOSTED || !me || !me.best) return null;
+    const L = (H.real && H.real[c.id]) || [], others = L.filter(p => p.n !== S.me.name), mine = Math.round(me.best * 1000) / 1000; // the server keeps times to the ms
+    const rank = 1 + others.filter(p => p.t < mine - 1e-6).length;
+    return { rank, total: Math.max(others.length + 1, (H.realN && H.realN[c.id]) || 0) };
+  }
+  // "#3 of 12 redditors" on Reddit; "#11 of 69" (everyone, simulated players included) in the offline prototype
+  function rankText(c) {
+    const rr = realRank(c); if (rr) return rr.total === 1 ? 'First redditor to finish' : `#${rr.rank} of ${rr.total} redditors`;
+    const bd = board(c); return bd.mine ? `#${bd.mine.rank} of ${stats(c).finishes}` : '';
   }
   function real(c) { const L = H && H.real && H.real[c.id]; return L ? L.filter(p => p.n !== S.me.name) : []; }
 
@@ -1219,9 +1236,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     save(); emit({ kind: 'me' });
     // the server re-simulates the input log before the time counts
-    if (H && H.username && res.log && H.courses[c.id]) H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); r.total && ((H.realN || (H.realN = {}))[c.id] = r.total); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
+    if (H && H.username && res.log && H.courses[c.id]) pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); r.total && ((H.realN || (H.realN = {}))[c.id] = r.total); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
     return out;
   }
+  let pendingRun = null;
   function rate(c, v) { const r = S.runs[c.id]; if (!r || r.rated != null) return; r.rated = v; save(); }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
 
@@ -1275,16 +1293,17 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     c.likeP = Math.max(0.3, Math.min(0.97, 0.6 + 0.3 * (1 - Math.abs(fin - 0.5) * 2) + new Set(c.items.map(i => i.t)).size * 0.025 - (avgTries > 15 ? 0.12 : 0)));
     if (!quiet) {
       const N = ex.length, mm = S.runs[c.id];
-      if (N === 1) note(`u/${p.n} just played your course “${c.title}”`, 'play', c.id);
-      else if (p.t && ex.filter(x => x.t).length === 1) note(`First finish on “${c.title}”: u/${p.n} in ${p.t.toFixed(2)}s after ${p.tr} ${p.tr === 1 ? 'try' : 'tries'}`, 'finish', c.id);
-      else if (p.t && c.builderT && p.t < c.builderT && !ex.slice(0, -1).some(x => x.t && x.t < c.builderT)) note(`u/${p.n} beat your builder time on “${c.title}” (${p.t.toFixed(2)}s)`, 'rival', c.id);
-      else if (!p.t && p.tr >= 12) note(`u/${p.n} rage-quit “${c.title}” after ${p.tr} tries`, 'quit', c.id);
+      if (N === 1) note(`${who(p)} just played your course “${c.title}”`, 'play', c.id);
+      else if (p.t && ex.filter(x => x.t).length === 1) note(`First finish on “${c.title}”: ${who(p)} in ${p.t.toFixed(2)}s after ${p.tr} ${p.tr === 1 ? 'try' : 'tries'}`, 'finish', c.id);
+      else if (p.t && c.builderT && p.t < c.builderT && !ex.slice(0, -1).some(x => x.t && x.t < c.builderT)) note(`${who(p)} beat your builder time on “${c.title}” (${p.t.toFixed(2)}s)`, 'rival', c.id);
+      else if (!p.t && p.tr >= 12) note(`${who(p)} rage-quit “${c.title}” after ${p.tr} tries`, 'quit', c.id);
       else if ([5, 10, 20, 30].includes(N)) note(`“${c.title}” has ${N} plays · ${Math.round(fin * 100)}% finish`, 'milestone', c.id);
     }
     save(); emit({ kind: 'sim', id: c.id });
   }
   let simTimer = null;
   function tick() {
+    if (HOSTED) return; // on Reddit your courses are raced by real players only
     // a newly posted course gets a trickle of players: fast at first (it's in New), then slower
     for (const c of S.mine) {
       const n = (S.extraSims[c.id] || []).length, cap = 44 + (S.day - c.day) * 60; if (n >= cap) continue;
@@ -1309,12 +1328,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const p = V.plan(V.compile(nc), { minR: 24, minG: 4, speedW: 0.5 }) || V.plan(V.compile(nc), {}); if (!p) continue;
       nc.builderPlan = p.plan; nc.builderT = +p.t.toFixed(3); nc.com = { plans: [p.plan], planT: [nc.builderT], players: [] };
       (S.extra || (S.extra = [])).push(nc); for (let i = 0; i < 30; i++) simArrival(nc, true);
-      note(`u/${nc.by} picked up your part of “${c.title}” and added part ${nc.relay.part}`, 'relay', nc.id);
+      note(`${who({ n: nc.by })} picked up your part of “${c.title}” and added part ${nc.relay.part}`, 'relay', nc.id);
     }
     S.day++;
     const d = daily();
     if (d.mine && !d.featured) { d.featured = S.day; S.me.featured++; if (!S.me.hats.includes('crown')) S.me.hats.push('crown'); note(`Your course “${d.title}” is today's Course of the Day! You earned the crown hat.`, 'featured', d.id); const out = { xp: [] }; gainXP(300, 'Course of the Day', out); }
-    else note(`New Course of the Day: “${d.title}” by u/${d.by}`, 'daily', d.id);
+    else note(`New Course of the Day: “${d.title}” by ${author(d)}`, 'daily', d.id);
     // rivals: people beat your times overnight (on courses you've finished)
     const r = V.rng(S.day * 977);
     for (const id in S.runs) {
@@ -1328,17 +1347,19 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
 
   // ---------- ghosts for a run ----------
   // pick up to 5 runners worth racing: the builder, the person just ahead of you, the leader, your best, one who fell
-  function ghosts(c, rivalName) {
+  function ghosts(c, rivalName, ch) {
     const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t && !p.rival).sort((a, b) => a.t - b.t);
     const replay = (p, tryIdx) => p.log ? V.runLog(C, p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
     const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
-    if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add('u/' + c.by + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
+    if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add(author(c) + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
+    // a real challenge carries the challenger's verified run: race that exact run
+    if (ch && ch.log) add('u/' + ch.by + ' · challenge', { h: ch.hat || 'none' }, V.runLog(C, ch.log, { path: true }), '#2c8fb8', 'target');
     if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
     const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best).pop() : fin[Math.floor(fin.length * 0.6)]);
-    if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
-    if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
+    if (target) add(who(target), target, replay(target, target.bt), '#2c8fb8', 'target');
+    if (fin[0] && fin[0] !== target) add(who(fin[0]) + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
     const faller = ps.find(p => !p.t && p.sd != null && p.tr > 1);
-    if (faller && out.length < 5) add('u/' + faller.n, faller, replay(faller, faller.tr - 1), '#7d5bd6', 'faller');
+    if (faller && out.length < 5) add(who(faller), faller, replay(faller, faller.tr - 1), '#7d5bd6', 'faller');
     return out;
   }
   // the crowd for a post's preview: the #1 run leads, a spread of other finishers and some who fell swarm behind
@@ -1362,7 +1383,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   // simulated top comments, the way a real post's comments would read
   function comments(c) {
-    if (c.hosted) return []; // real players' courses get no made-up comments
+    if (c.hosted || HOSTED) return []; // no made-up comments on Reddit: the real ones are under the post
     const st = stats(c), r = V.rng((c.title + c.id).split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), nm = () => 'u/' + V.name(r);
     const pool = [];
     if (st.rate < 0.3) pool.push('builder is a menace and i respect it', `${Math.round(st.tries + 8)} tries. i am not ok`, 'the part after the second bramble is just mean');
@@ -1450,6 +1471,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     return opts[Math.floor((r ? r() : 0) * Math.min(2, opts.length))];
   }
   function challenges(c) {
+    // on Reddit: only real challenges, stored on the server and raced by everyone
+    if (H && H.username) return ((H.chal && H.chal[c.id]) || []).map(x => ({ id: x.id, by: x.by, t: x.t, rule: x.rule, hat: x.h, log: x.log, real: true, own: x.by === S.me.name,
+      crown: x.crown, replies: (x.replies || []).map(rp => ({ by: rp.by, t: rp.t, text: `${rp.t.toFixed(2)}s, ${ruleText(x.rule)}.` })) }));
     const C = cc(c), seeded = [], r = V.rng((c.id + 'ch').split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 3));
     const fin = players(c).filter(p => p.t && p.sd != null && !p.real).sort((a, b) => a.t - b.t);
     for (const p of [fin[1], fin[Math.floor(fin.length * 0.3)]].filter(Boolean)) {
@@ -1462,13 +1486,32 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     for (const x of seeded) { const m = mine.find(y => y.id === x.id); if (m) x.replies = m.replies; }
     return seeded.filter(x => !mine.some(y => y.id === x.id && y.own)).concat(mine.filter(y => y.own));
   }
-  function answerChallenge(c, ch, t) {
+  // the time a challenge answer has to beat: the crown holder's, else the challenger's
+  const chTarget = ch => ch.crown ? ch.crown.t : ch.t;
+  // answer a challenge. On Reddit the server re-simulates the run and decides; cb gets { won } when it has
+  function answerChallenge(c, ch, t, log, cb) {
+    if (ch.real && H && H.username) {
+      H.post('/api/answer', { id: c.id, ch: ch.id, log }).then(r => { if (r && r.ok) { (H.chal || (H.chal = {}))[c.id] = r.chal; emit({ kind: 'me' }); } cb && cb(r || {}); }).catch(() => cb && cb({}));
+      return;
+    }
     const L = S.chal[c.id] || (S.chal[c.id] = []); let e = L.find(y => y.id === ch.id); if (!e) { e = { id: ch.id, replies: [] }; L.push(e); }
     e.replies.push({ by: S.me.name, t: +t.toFixed(2), text: `${t.toFixed(2)}s, ${ruleText(ch.rule)}. Crown's mine.` }); save(); emit({ kind: 'me' });
   }
-  function postChallenge(c, st, t, rule) {
-    const L = S.chal[c.id] || (S.chal[c.id] = []); rule = rule || ruleFor(c, st, Math.random);
-    const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); return o;
+  // post a challenge. On Reddit it goes to the server (and, if asked, a comment from your account); cb gets the reply
+  function postChallenge(c, st, t, rule, log, comment, cb) {
+    rule = rule || ruleFor(c, st, Math.random);
+    if (H && H.username && H.courses && H.courses[c.id] && log) {
+      H.post('/api/challenge', { id: c.id, log, rule, h: S.me.hat, comment: !!comment }).then(r => { if (r && r.ok) { (H.chal || (H.chal = {}))[c.id] = r.chal; emit({ kind: 'me' }); } cb && cb(r || {}); }).catch(() => cb && cb({}));
+      return { t: +t.toFixed(2), rule };
+    }
+    const L = S.chal[c.id] || (S.chal[c.id] = []);
+    const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); cb && cb({ ok: true }); return o;
+  }
+  // post your verified best on this course as a comment from your own account (Reddit only)
+  function postResult(c, cb) {
+    if (!(H && H.username && H.canComment)) { cb && cb({ error: 'not on Reddit' }); return; }
+    // wait for the run you just finished to reach the board first
+    Promise.resolve(pendingRun).catch(() => { }).then(() => H.post('/api/result', { id: c.id })).then(r => cb && cb(r || {})).catch(() => cb && cb({}));
   }
 
   // hosted: what real redditors did since you were last here (raced your course, beat your time)
@@ -1487,8 +1530,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   if (H && H.username && !root.VS_INLINE) setTimeout(realNews, 1500);
 
-  root.VB = { dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
-    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
+  root.VB = { who, author, rankText, HOSTED, dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, chTarget, postResult, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
 
 </script>
@@ -1553,14 +1596,28 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       try { if (!tag) { tag = document.createElement('audio'); tag.setAttribute('playsinline', ''); tag.setAttribute('x-webkit-airplay', 'deny'); tag.loop = true; tag.preload = 'auto'; tag.src = silentWav(); tag.volume = 0.01; }
         if (tag.paused) { const p = tag.play(); if (p && p.catch) p.catch(() => { }); } } catch (e) { }
     }
+    // hosted build: clips are separate files listed in a manifest next to the page. Download them all in parallel as soon
+    // as the page loads (no gesture needed to fetch), so the very first swing already has sound once audio unlocks
+    const INLINE = Object.keys(A0).length > 0;
+    let prefetch = null;
+    function prefetchAll() {
+      if (prefetch || INLINE) return prefetch; const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return null;
+      prefetch = fetch(base + 'manifest.json').then(r => r.json()).then(M => {
+        Object.assign(A0, M); // per-clip volumes live in the manifest
+        const ks = Object.keys(M).filter(k => M[k] && M[k].file), get = k => fetch(base + M[k].file).then(r => r.arrayBuffer()).catch(() => null);
+        const fx = ks.filter(k => !k.startsWith('music')).map(k => [k, get(k)]);
+        // music is big: it waits until the effects are in
+        const mus = Promise.all(fx.map(x => x[1])).then(() => ks.filter(k => k.startsWith('music')).map(k => [k, get(k)]));
+        return { fx, mus };
+      }).catch(() => null);
+      return prefetch;
+    }
+    prefetchAll();
     function load() {
-      if (Object.keys(A0).length) return Promise.all(Object.keys(A0).map(k => decode(k, b64(A0[k].data))));
-      // hosted build: clips are separate files listed in a manifest next to the page
-      const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return Promise.resolve();
-      return fetch(base + 'manifest.json').then(r => r.json()).then(M => { Object.assign(A0, M);
-        // the small clips first so the first swing has sound, music last
-        const ks = Object.keys(M).filter(k => M[k] && M[k].file).sort((a, b) => (a.startsWith('music') ? 1 : 0) - (b.startsWith('music') ? 1 : 0));
-        return ks.reduce((p, k) => p.then(() => fetch(base + M[k].file).then(r => r.arrayBuffer()).then(ab => decode(k, ab)).catch(() => { })), Promise.resolve()); }).catch(() => { });
+      if (INLINE) return Promise.all(Object.keys(A0).map(k => decode(k, b64(A0[k].data))));
+      const P = prefetchAll(); if (!P) return Promise.resolve();
+      const dec = ([k, p]) => p.then(ab => ab && decode(k, ab));
+      return P.then(x => x && Promise.all(x.fx.map(dec)).then(() => x.mus).then(m => Promise.all(m.map(dec)))).catch(() => { });
     }
     function decode(k, ab) { return new Promise(res => { try { const p = ac.decodeAudioData(ab, b => { buf[k] = b; res(); if (musicKind && k.startsWith('music')) startMusic(musicKind, true); }, () => res()); if (p && p.catch) p.catch(() => res()); } catch (e) { res(); } }); }
     function unlock() {
@@ -1677,7 +1734,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (!B.H || c.hosted) return '';
     const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
     L.sort((a, b) => a.t - b.t);
-    return `<div class="sec">Redditors only</div><div class="card lb" style="margin:0 14px">${L.length ? L.slice(0, 15).map((x, i) => `<div class="r real${x.me ? ' me' : ''}" ${x.me ? '' : `data-rival="${esc(x.n)}"`}><span class="k">${i + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('') : '<div class="empty">No real redditor has finished this one yet. Be first.</div>'}</div>`;
+    return `<div class="sec" style="margin-top:0">Redditors</div><div class="card lb" style="margin:0 14px">${L.length ? L.slice(0, 15).map((x, i) => `<div class="r real${x.me ? ' me' : ''}" ${x.me ? '' : `data-rival="${esc(x.n)}"`}><span class="k">${i + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('') : '<div class="empty">No real redditor has finished this one yet. Be first.</div>'}</div>`;
   }
   function preview(cv, c) {
     const C = B.cc(c); let crowd = [];
@@ -1719,7 +1776,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId();
     const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : (B.S.day === c.day && !r ? '<span class="dot new"></span>' : '');
     return `<button class="li" data-open="${c.id}"><canvas class="th" data-strip="${c.id}"></canvas><div class="tx"><div class="t1"><span class="nm">${esc(c.title)}</span>${tag}</div>
-      <div class="t2">${extra ? extra : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}u/${esc(c.by)} · ${pct(st.rate)} finish`}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
+      <div class="t2">${extra ? extra : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}${esc(B.author(c))} · ${pct(st.rate)} finish`}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
   }
   const feedCard = listItem;
   function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
@@ -1751,9 +1808,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 4);
     return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
         <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${B.dayInfo().wd} · ${B.dayInfo().tier ? B.dayInfo().tier.name : 'Day ' + B.S.day}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
-        <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}</div></div></div>
+        <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div></div></div>
       <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
-      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · #${bd.mine.rank} of ${num(st.finishes)}</span></div>` : ''}
+      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · ${B.rankText(c)}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
       ${yesterday()}
       <div class="sec">From the community <button id="b-all">See all</button></div>
@@ -1769,13 +1826,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const c = relayTip(); if (!c) return '';
     const who = c.relay.segs.map(s0 => s0.by), r = B.S.runs[c.id];
     return `<div class="sec">Pass the Vine <small>${who.length} redditors so far</small></div>
-      <button class="card tile" data-open="${c.id}" style="margin:0 14px;width:calc(100% - 28px)"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx"><b>Part ${c.relay.part} <em class="by">u/${esc(c.by)}</em></b><span>${r && r.best ? 'You cleared it. Add part ' + (c.relay.part + 1) + '?' : 'Clear the whole vine, then add the next part.'}</span></div>${I('next')}</button>`;
+      <button class="card tile" data-open="${c.id}" style="margin:0 14px;width:calc(100% - 28px)"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx"><b>Part ${c.relay.part} <em class="by">${esc(B.author(c))}</em></b><span>${r && r.best ? 'You cleared it. Add part ' + (c.relay.part + 1) + '?' : 'Clear the whole vine, then add the next part.'}</span></div>${I('next')}</button>`;
   }
   // yesterday's course: how it ended
   function yesterday() {
     const id = B.dailyId(B.S.day - 1); const y = id && B.byId(id); if (!y || B.S.day <= 34) return '';
     const bd = B.board(y), w = bd.rows[0], r = B.S.runs[y.id];
-    return `<div class="sec">Yesterday</div><div class="list">${listItem(y, `won by u/${esc(w ? w.n : '?')} ${fmt(w && w.t)}${r && r.best ? ` · you #${bd.mine.rank}` : ''}`)}</div>`;
+    return `<div class="sec">Yesterday</div><div class="list">${listItem(y, `won by ${esc(w ? B.who(w) : '?')} ${fmt(w && w.t)}${r && r.best ? ` · you #${bd.mine.rank}` : ''}`)}</div>`;
   }
   function viewCourses() {
     // hosted: a tab of courses real redditors built (yours included once they're live)
@@ -1868,20 +1925,21 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const el = h('<div></div>');
     function render() {
       const st = B.stats(c), bd = B.board(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), C = B.cc(c), base = c.remixOf ? B.byId(c.remixOf) : null;
-      const rows = bd.rows.slice(0, 10).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+      const rows = bd.rows.slice(0, 10).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${esc(B.who(x.sim || x))}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
       if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 10).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 11); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
       const signs = B.signs(c), cms = B.comments(c), chs = postTab === 'comments' ? B.challenges(c) : [];
-      const body = postTab === 'board' ? `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.${B.H && !c.hosted ? ' <span class="realdot"></span> real redditor · the rest are simulated players for now.' : ''}</div>${realBoard(c, r)}`
+      const ghostBoard = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div>`, rb = realBoard(c, r);
+      const body = postTab === 'board' ? (rb ? `${rb}<div class="sec">Pace ghosts</div>${ghostBoard}<div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost. Pace ghosts are simulated players who really run the course, so there's always someone to chase.</div>` : `${ghostBoard}<div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.</div>`)
         : postTab === 'signs' ? `<div class="card" style="margin:0 14px">${signs.length ? signs.map(sg => `<div class="sg"><span class="pl">${esc(sg.text)}</span><span class="w">${Math.round(sg.x / 100)}m · u/${esc(sg.by)}${sg.real ? ' <span class="realdot"></span>' : ''}</span><button class="vote ${(sg.real ? sg.voted : B.S.signVotes[sg.id] === 1) ? 'on' : ''}" data-vote="${sg.id}">▲ ${sg.votes}</button></div>`).join('') : '<div class="empty">No signs yet. Finish a run to plant one.</div>'}</div><div class="tiny" style="margin:8px 18px">The top signs stand in the course for everyone.${B.H ? ' Signs with a green dot were planted by real redditors.' : ' On Reddit, each sign is a comment.'}</div>`
-        : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up"><span>▲ ${x.up}</span>${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span></div></div>`).join('')}</div><div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.</div>`;
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${VB.SUB}<small>u/${esc(c.by)} · ${B.ageText(c)}${base ? ' · remix' : ''}${B.H && c.mine ? (c.live ? ' · live for everyone' : ' · only in your game') : ''}</small></div><div class="sp"></div></div>
+        : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)}${x.real ? ' <span class="realdot"></span>' : ''} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up">${x.real ? `<span>${x.crown ? `${I('crown')} ${x.crown.by === B.S.me.name ? 'You hold it' : `u/${esc(x.crown.by)} holds it`} · ${x.crown.t.toFixed(2)}s` : 'Crown unclaimed'}</span>` : `<span>▲ ${x.up}</span>`}${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span></div></div>`).join('')}</div>${!chs.length && !cms.length ? `<div class="empty">No challenges yet. Finish a run and throw one down.</div>` : ''}<div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.${B.H && B.H.username ? ' Comments on the Reddit post are below the game.' : ''}</div>`;
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${VB.SUB}<small>${esc(B.author(c))} · ${B.ageText(c)}${base ? ' · remix' : ''}${B.H && c.mine ? (c.live ? ' · live for everyone' : ' · only in your game') : ''}</small></div><div class="sp"></div></div>
         <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
-          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || !c.mine ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${st.plays >= 5 ? `<span class="tier ${B.tierOf(c).k}">${B.tierOf(c).name}</span>` : ''}</div>` : ''}</div></div>
+          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || !c.mine ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${st.plays >= 5 ? `<span class="tier ${B.tierOf(c).k}">${B.tierOf(c).name}</span>` : ''}</div>` : ''}</div></div>
           <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
-          ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · #${bd.mine.rank} of ${num(st.finishes)}` : ''}</span></div>` : ''}
+          ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}
-          <div class="seg mt">${[['board', 'Leaderboard'], ['signs', `Signs · ${signs.length}`], ['comments', `Comments · ${st.comments}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+          <div class="seg mt">${[['board', 'Leaderboard'], ['signs', `Signs · ${signs.length}`], ['comments', B.H && B.H.username ? `Challenges · ${B.challenges(c).length}` : `Comments · ${st.comments}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
           <div style="margin-top:10px">${body}</div>
           <div style="padding:22px 18px 28px;text-align:center"><button class="link" id="rmx2">${I('remix')} Remix this course</button></div></div>`;
       hydrate(el);
@@ -1892,7 +1950,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
       el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSign(b.dataset.vote, 1, c); });
       el.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { SFX.tap(); const ch = B.challenges(c).find(x => x.id === b.dataset.ch); if (ch) root.VP.open(c, { mode: 'play', challenge: ch }); });
-      el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); root.VP.open(c, { mode: 'play', rival: b.dataset.rival }); });
+      el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing ${esc(b.dataset.rival)}'s ghost`, '', 1800); root.VP.open(c, { mode: 'play', rival: b.dataset.rival }); });
       const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first. Only finishers can pass the vine on`); return; } root.VE.open(B.extendRelay(c)); };
     }
     function keepRender() { const sc = $('.scroll', el), k = sc ? sc.scrollTop : 0; render(); const sc2 = $('.scroll', el); if (sc2) sc2.scrollTop = k; }
@@ -1961,7 +2019,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   if (root.VS_INLINE) {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id];
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">Course of the Day</span>
-        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">by u/${esc(c.by)} · ${num(st.plays)} ${st.plays === 1 ? 'runner' : 'runners'} · ${pct(st.rate)} finish</div></div></div>
+        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))} · ${num(st.plays)} ${st.plays === 1 ? 'runner' : 'runners'} · ${pct(st.rate)} finish</div></div></div>
       ${inlineBoard(c, r)}
       <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to grab a vine. Let go to fly.</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
@@ -1971,7 +2029,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   B.startSim();
   refresh();
-  if (!B.S.tut && !/notut/.test(location.search)) setTimeout(tutorial, 250);
+  // first launch: straight into the tutorial. A plain cover hides the home screen until the run is up (play.js loads after this file)
+  if (!B.S.tut && !/notut/.test(location.search) && !root.VS_INLINE) {
+    const cover = h('<div class="boot-cover"></div>'); document.body.appendChild(cover);
+    const go = () => { if (!root.VP) return setTimeout(go, 16); tutorial(); requestAnimationFrame(() => requestAnimationFrame(() => cover.remove())); };
+    go();
+  }
   // opened from a shared link: go straight to that course
   else setTimeout(() => { const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c); if (x && !stack.length) openCourse(x); }, 350);
 })(this);
@@ -2009,7 +2072,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
 
     // ghosts: at most three, the ones that matter (who you're chasing, your best, the builder)
     let GH = [];
-    if (live) { try { const all = B.ghosts(c, opts.rival || (opts.challenge && opts.challenge.ghost)); GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3); } catch (e) { console.error(e); } }
+    if (live) { try { const all = B.ghosts(c, opts.rival || (opts.challenge && opts.challenge.ghost), opts.challenge); GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3); } catch (e) { console.error(e); } }
     if (test && opts.prevPlan) { const g = V.runPlan(C, opts.prevPlan, { path: true }); GH = [{ label: 'your last clear', hat: B.S.me.hat, path: g.path, done: g.done, t: g.t, col: '#3f8a42', kind: 'pb' }]; }
     // relay: which part kills the most people (shown on each part's marker)
     let relayKill = null;
@@ -2114,9 +2177,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const next = B.list('hot').find(x => x.id !== c.id && !(B.S.runs[x.id] && B.S.runs[x.id].best));
       const headline = out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       let chal = null;
-      if (opts.challenge) { const ch = opts.challenge, okRule = B.ruleOk(ch.rule, res.stats), fast = Math.round(res.t * 100) < Math.round(ch.t * 100); chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(ch.by)}. Your reply is in the thread.` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - ch.t).toFixed(2)}s short of u/${esc(ch.by)}` }; if (chal.won) { B.answerChallenge(c, ch, res.t); SFX.gold(); } }
-      const chase = ahead ? `<b>${(r.best - ahead.t) < 0.01 ? 'a hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind u/${esc(ahead.n)}` : `Fastest on this course`;
-      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)} · ` : ''}#${bd.mine.rank} of ${num(st.finishes)}</div></div></div>
+      if (opts.challenge) {
+        const ch = opts.challenge, target = B.chTarget(ch), holder = ch.crown ? ch.crown.by : ch.by, okRule = B.ruleOk(ch.rule, res.stats), fast = Math.round(res.t * 100) < Math.round(target * 100);
+        chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(holder)}.${ch.real ? ' Everyone racing this challenge sees it.' : ' Your reply is in the thread.'}` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - target).toFixed(2)}s short of u/${esc(holder)}` };
+        if (chal.won) { SFX.gold(); B.answerChallenge(c, ch, res.t, res.log, out2 => { if (ch.real && out2.ok === undefined) A.toast("Couldn't reach the server. The crown didn't change hands", '', 2600); }); }
+      }
+      const rankLine = B.rankText(c);
+      const chase = ahead ? `<b>${(r.best - ahead.t) < 0.01 ? 'a hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind ${esc(B.who(ahead))}` : `Fastest on this course`;
+      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)} · ` : ''}${rankLine}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
         ${chal ? `<div class="fin-chase" style="color:${chal.won ? '#9a6c10' : 'var(--ink2)'}">${I(chal.won ? 'crown' : 'skull')} ${chal.text}</div>` : `<div class="fin-chase">${ahead ? I('target') : I('crown')} ${chase}</div>`}
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
@@ -2129,17 +2197,39 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (next) $('#nx', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(next, { mode: 'play' }), 200); };
       $('#lb', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => A.openCourse(c, { focus: 'board' }), 200); };
       $('#sg', d).onclick = () => { SFX.tap(); A.signSheet && A.signSheet(c, lastFallX || bestSignX()); };
-      $('#ch', d).onclick = () => { SFX.tap(); const rs = B.rulesFor(c, res.stats).slice(0, 3);
-        const md = h(`<div class="modal"><div class="sheet"><h2>⚔ Challenge the thread</h2><div class="muted mt2">Posts your verified ${res.t.toFixed(2)}s run as a comment, with a rule. Anyone who beats the time and keeps the rule takes the crown.</div>
-          <div class="chips">${rs.map((r0, i) => `<button data-r="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div><div class="row mt"><button class="btn alt" id="cn">Cancel</button></div></div></div>`);
+      $('#ch', d).onclick = () => { SFX.tap(); const rs = B.rulesFor(c, res.stats).slice(0, 3), onReddit = !!(B.H && B.H.username && B.H.courses && B.H.courses[c.id]), canCm = onReddit && B.H.canComment;
+        let withComment = canCm;
+        const md = h(`<div class="modal"><div class="sheet"><h2>⚔ Challenge the thread</h2><div class="muted mt2">${onReddit ? `Your verified ${res.t.toFixed(2)}s run goes up as a challenge for everyone playing, with a rule. Beat the time and keep the rule to take the crown.` : `Posts your verified ${res.t.toFixed(2)}s run as a comment, with a rule. Anyone who beats the time and keeps the rule takes the crown.`}</div>
+          <div class="chips">${rs.map((r0, i) => `<button data-r="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div>
+          ${canCm ? `<button class="optrow" id="cmt"><span>Also comment it in this thread<small>Posted from u/${esc(B.S.me.name)}</small></span><i class="tg on"></i></button>` : ''}
+          <div class="row mt"><button class="btn alt" id="cn">Cancel</button></div></div></div>`);
         el.appendChild(md); $('#cn', md).onclick = () => md.remove();
-        md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r]); md.remove(); SFX.place(); A.toast(`⚔ Posted: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; }); };
+        const cm = $('#cmt', md); if (cm) cm.onclick = () => { SFX.tap(); withComment = !withComment; $('.tg', cm).classList.toggle('on', withComment); };
+        md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+          const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r], res.log, withComment, r2 => {
+            if (!onReddit) return;
+            if (!r2.ok) A.toast(r2.error ? `Challenge not posted: ${esc(r2.error)}` : "Couldn't reach the server. Try again", '', 3000);
+            else if (withComment && !r2.commented) A.toast("Challenge is up, but the comment didn't post", '', 3000);
+          });
+          md.remove(); SFX.place(); A.toast(`⚔ ${onReddit ? 'Challenge up' : 'Posted'}: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4;
+        }); };
       $('#cp', d).onclick = () => {
         const txt = shareText(c, C, r);
-        // on Reddit: the native share sheet, carrying the course so the link opens straight into it
+        // on Reddit: comment your result in this thread (from your own account), or the native share sheet
+        if (B.H && B.H.username && B.H.canComment && B.H.courses && B.H.courses[c.id]) { shareSheet(c, txt, r); return; }
         if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
       };
+    }
+    function shareSheet(c, txt, r) {
+      const md = h(`<div class="modal"><div class="sheet"><h2>Share your run</h2><div class="share-pv">${esc(txt).replace(/\n/g, '<br>')}</div>
+        <div class="sh-btns"><button class="btn" id="cmr">${I('comment')} Comment it in this thread</button><button class="btn alt" id="ext">${I('copy')} Share a link</button></div>
+        <div class="tiny mt2" style="text-align:center">The comment is posted from u/${esc(B.S.me.name)}, with your verified best.</div>
+        <div class="row mt"><button class="link" id="cn">Cancel</button></div></div></div>`);
+      el.appendChild(md); $('#cn', md).onclick = () => md.remove();
+      $('#ext', md).onclick = () => { SFX.tap(); md.remove(); B.H.share && B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); };
+      $('#cmr', md).onclick = () => { SFX.tap(); const b = $('#cmr', md); b.disabled = true; b.textContent = 'Posting…';
+        B.postResult(c, o => { md.remove(); if (o.ok) { SFX.place(); A.toast(`${I('check')} Commented in the thread`, '', 2600); } else A.toast(o.error ? `Not posted: ${esc(o.error)}` : "Couldn't reach Reddit. Try again", '', 3000); }); };
     }
     // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
     const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀' };
@@ -2156,7 +2246,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const l4 = [rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
       return [head, l2, strip(r.log), l4].filter(Boolean).join('\n');
     }
-    let lastFallX = null;
+    let lastFallX = null, farX = 0, tslow = 1; // farX: farthest you've fallen this session, marked on the progress line
     const bestSignX = () => { const f = falls[0]; return f ? f.x : C.len * 0.5; };
     function testCard(res) {
       SFX.finish();
@@ -2183,7 +2273,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       SFX.gold();
       const d = shade(`<div class="fin-head">${medal(3, true)}<div><div class="fin-k">You've got it</div><div class="fin-sub">${res.perfects} perfect releases</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small></div>
-        <div class="fin-chase">Every course here was built by someone in ${VB.SUB}. Today's is waiting.</div>
+        <div class="fin-chase">${B.HOSTED ? `A new Course of the Day every day, and courses built by players in ${VB.SUB}. Today's is waiting.` : `Every course here was built by someone in ${VB.SUB}. Today's is waiting.`}</div>
         <div class="fin-btns"><button class="btn" id="go">Let's go ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       $('#go', d).onclick = () => { SFX.tap(); A.pop(); opts.onDone && opts.onDone(); };
@@ -2197,9 +2287,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const pf0 = performance.now(), mark = {};
       const rdt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
-      const dt = rdt * slow;
+      // tutorial: time eases down to 40% inside the Perfect window on the first swings, so a new player can see it and nail it
+      const want = tut && !finished && s.hook >= 0 && s.x < 900 && V.grade(s.vx, s.vy) === 2 ? 0.4 : 1; tslow += (want - tslow) * Math.min(1, rdt * 14);
+      const dt = rdt * slow * tslow;
       if (hitstop > 0) hitstop -= rdt;
-      else if (!finished) acc += rdt;
+      else if (!finished) acc += rdt * tslow;
       while (acc >= V.DT) {
         acc -= V.DT;
         if (auto) hold = auto.hold;
@@ -2237,6 +2329,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           for (let i = 0; i < 22; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 520, t: 0, d: 0.7, col: i % 2 ? '#6e4528' : '#ecd1a4', r: 2.5 + Math.random() * 3 });
           const near = falls.find(f => Math.abs(f.x - s.x) < 60);
           if (near && near.n > 3) pops.push({ x: s.x, y: s.y - 50, text: `you + ${num(near.n)} others`, col: '#a3392b', t: 0, small: true });
+          // a fall further than any before it this session: say how far, so a death still feels like progress
+          if (!tut && !opts.practice && s.x > farX + 60 && attempts > 1) { const pc = Math.round(100 * (s.x - V.START.x) / (C.len - V.START.x)); if (pc >= 15 && pc < 100) pops.push({ x: s.x, y: s.y - 78, text: `${pc}% · farthest yet`, col: '#2f6e32', t: 0, small: true }); }
+          farX = Math.max(farX, s.x);
           opts.onFall && opts.onFall(s.x, routeArr.slice());
         }
         else if (ev === 'finish') { onFinish(); buzz(30); for (let i = 0; i < 60; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 800, vy: -200 - Math.random() * 700, t: 0, d: 1.6, col: ['#e0a425', '#f4b6c2', '#3f8a42', '#ffffff'][i % 4], r: 2.5 + Math.random() * 2.5 }); }
@@ -2291,9 +2386,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (sw) { drawSwarm(now, v); }
       // you
       if (!sw && s.hook >= 0) {
-        const [px, py] = V.hookPos(C.hooks[s.hook], s.t); R.vine(ctx, v, px, py, rx, ry, 1, null, { u: vineU, wob, t: now, coil: s.wraps ? 0 : s.len0 - s.len, wraps: s.wraps });
+        const [px, py] = V.hookPos(C.hooks[s.hook], s.t), gr = V.grade(s.vx, s.vy);
+        // in the Perfect window the whole vine glows gold, so you can time the release out of the corner of your eye
+        if (gr === 2 && vineU >= 1) R.vine(ctx, v, px, py, rx, ry, 0.9, '#ffd45e', { u: vineU, wob, t: now, wraps: s.wraps, w: 3.6 });
+        R.vine(ctx, v, px, py, rx, ry, 1, null, { u: vineU, wob, t: now, coil: s.wraps ? 0 : s.len0 - s.len, wraps: s.wraps });
         // where you'd fly if you let go now: gold when it's a Perfect release
-        const gr = V.grade(s.vx, s.vy), m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
+        const m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
         if (vx > 0) { for (let i = 1; i <= 7; i++) { const tt = i * 0.045, x = rx + vx * tt, y = ry + vy * tt + 0.5 * V.G * tt * tt, rr0 = (gr === 2 ? 3.4 : 2.4) * Math.max(0.75, k); ctx.globalAlpha = (gr === 2 ? 0.95 : 0.55) * (1 - i / 9); ctx.fillStyle = '#1f2b2255'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0 + 1.6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = gr === 2 ? '#ffd45e' : '#ffffff'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
       }
       if (!s.dead && !sw) {
@@ -2318,6 +2416,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       { const x0 = 0, x1 = W, L = C.len - V.START.x, px = q => x0 + (x1 - x0) * Math.max(0, Math.min(1, (q - V.START.x) / L));
         ctx.fillStyle = th.night ? '#ffffff22' : '#00000014'; ctx.fillRect(0, 0, W, 3);
         ctx.fillStyle = s.flow >= 3 ? '#ffce54' : th.night ? '#cfe0c8' : '#3f8a42'; ctx.fillRect(0, 0, px(s.x), 3);
+        if (farX > V.START.x + 60) { const fx = px(farX); ctx.fillStyle = th.night ? '#ffffffb0' : '#1f2a1fa0'; ctx.fillRect(fx - 1, 0, 2, 7); ctx.beginPath(); ctx.moveTo(fx + 1, 1); ctx.lineTo(fx + 7, 3.5); ctx.lineTo(fx + 1, 6); ctx.fill(); }
         for (const g of GH) { const q = ghostAt(g, gt); ctx.fillStyle = g.col; ctx.fillRect(px(q.x) - 1, 0, 2, 6); } }
       if (fade > 0) { ctx.fillStyle = th.night ? `rgba(18,29,51,${fade * 0.6})` : `rgba(255,250,240,${fade * 0.6})`; ctx.fillRect(0, 0, W, H); }
       mark.draw = performance.now() - pf0;

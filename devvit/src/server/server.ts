@@ -13,7 +13,22 @@ async function whoami(): Promise<User | null> {
   return name ? {id, name} : null
 }
 
-const api = makeApi(redis as unknown as Db, whoami, () => context.subredditName || null)
+// the only things the server does on Reddit for a player, and only when they tap for it
+const acts = {
+  async comment(text: string): Promise<string | null> {
+    const id = context.postId
+    if (!id) return null
+    const c = await reddit.submitComment({id, text, runAs: 'USER'})
+    return c.id
+  },
+  async flair(username: string, text: string): Promise<void> {
+    const subredditName = context.subredditName
+    if (!subredditName) return
+    await reddit.setUserFlair({subredditName, username, text, backgroundColor: '#3f8a42', textColor: 'light'})
+  },
+}
+
+const api = makeApi(redis as unknown as Db, whoami, () => context.subredditName || null, acts)
 
 export async function onReq(req: IncomingMessage, rsp: ServerResponse): Promise<void> {
   try {
@@ -34,6 +49,9 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
     case '/api/course': return api.postCourse(await body(req))
     case '/api/sign': return api.addSign(await body(req))
     case '/api/vote': return api.voteSign(await body(req))
+    case '/api/challenge': return api.postChallenge(await body(req))
+    case '/api/answer': return api.answerChallenge(await body(req))
+    case '/api/result': return api.postResult(await body(req))
     case '/internal/on/app/install': return onInstall()
     case '/internal/menu/new-post': return menuNewPost()
     default: return {error: 'not found', status: 404}

@@ -43,7 +43,7 @@ fs.writeFileSync(path.join(PUB, 'splash.html'), page(INLINE, true))
 // the courses the server verifies against
 const ctx = {window: {}}; vm.runInNewContext(fs.readFileSync(path.join(G, 'data.js'), 'utf8'), ctx)
 const courses = {}
-for (const c of ctx.window.VS_DATA.courses) courses[c.id] = {id: c.id, title: c.title, len: c.len, items: c.items, relay: c.relay}
+for (const c of ctx.window.VS_DATA.courses) courses[c.id] = {id: c.id, title: c.title, len: c.len, items: c.items, relay: c.relay, builderT: c.builderT, by: c.by}
 fs.writeFileSync(path.join(HERE, 'src/server/courses.json'), JSON.stringify(courses))
 
 await build({entryPoints: [path.join(HERE, 'src/client/host.ts')], bundle: true, format: 'esm', target: 'es2020', platform: 'browser', outfile: path.join(PUB, 'host.js'), minify: true, logLevel: 'warning'})
