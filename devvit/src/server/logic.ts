@@ -97,6 +97,10 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const boards = await Promise.all(ids.map(board))
     const real: Record<string, Json[]> = {}
     ids.forEach((id, i) => { if (boards[i]?.length) real[id] = boards[i] as Json[] })
+    // how many redditors have finished each course (boards only carry the top few)
+    const counts = await Promise.all(ids.map(id => db.zCard(`lb:${id}`)))
+    const realN: Record<string, number> = {}
+    ids.forEach((id, i) => { if (counts[i]) realN[id] = counts[i] })
     const sids = Object.keys(await db.hGetAll('sgids')).filter(id => known.has(id))
     const sl = await Promise.all(sids.map(id => signs(id, u)))
     const sg: Record<string, Json[]> = {}
@@ -105,7 +109,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     if (u) { const raw = await db.get(`save:${u.id}`); if (raw) { try { save = JSON.parse(raw) } catch { } } }
     const courses: Record<string, 1> = {}
     for (const id of known) courses[id] = 1
-    return {username: u ? u.name : null, sub: sub(), save, real, courses, ucourses, signs: sg}
+    return {username: u ? u.name : null, sub: sub(), save, real, realN, courses, ucourses, signs: sg}
   }
 
   async function saveGame(b: Json): Promise<Json> {

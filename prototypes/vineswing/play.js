@@ -140,6 +140,7 @@
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
         ${chal ? `<div class="fin-chase" style="color:${chal.won ? '#9a6c10' : 'var(--ink2)'}">${I(chal.won ? 'crown' : 'skull')} ${chal.text}</div>` : `<div class="fin-chase">${ahead ? I('target') : I('crown')} ${chase}</div>`}
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
+        ${stripHtml(res.log)}
         ${xpSum ? `<div class="xpbar"><i style="width:${Math.round(Math.max(0.04, li.frac) * 100)}%"></i><span>Lv ${li.l}</span><b>+${xpSum} XP</b></div>` : ''}
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
         <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="sg">${I('flag')} Sign</button><button id="ch">⚔ Challenge</button><button id="cp">${I('copy')} Share</button></div>`);
@@ -154,11 +155,26 @@
         el.appendChild(md); $('#cn', md).onclick = () => md.remove();
         md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r]); md.remove(); SFX.place(); A.toast(`⚔ Posted: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; }); };
       $('#cp', d).onclick = () => {
-        const txt = `Vineswing · ${c.title}\n${fmt(r.best)} · ${MEDAL_NAME[r.medal]} · ${'🌰'.repeat(r.acorns)}${'▫️'.repeat(Math.max(0, C.acorns.length - r.acorns))}\n#${bd.mine.rank} of ${num(st.finishes)} · ${r.tries} tries${B.S.me.streak ? ' · 🔥' + B.S.me.streak : ''}`;
+        const txt = shareText(c, C, r);
         // on Reddit: the native share sheet, carrying the course so the link opens straight into it
         if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
       };
+    }
+    // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
+    const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀' };
+    function strip(log) { if (!log || !V.runStrip) return ''; const a = V.runStrip(C, log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
+    function stripHtml(log) { const t = strip(log); return t ? `<div class="fin-strip" title="Green: perfect release · yellow: good · white: loose">${t.replace('\n', '<br>')}</div>` : ''; }
+    function shareText(c, C, r) {
+      const isDaily = c.id === B.dailyId(), di = B.dayInfo(), kind = B.kindOf(c), tier = B.tierOf(c);
+      const head = isDaily ? `Vineswing · Course of the Day · ${di.wd}${di.tier ? ' · ' + di.tier.name : ''}\n${c.title}` : `Vineswing · ${c.title}${kind ? ' · ' + kind.name : ''}${tier ? ' · ' + tier.name : ''}`;
+      const medalE = ['', '🌿', '🥈', '🥇'][r.medal] || '', nAc = C.acorns.length;
+      // rank among real redditors only; the simulated players never count here
+      const rr = B.realRank ? B.realRank(c) : null, bd = B.board(c), st = B.stats(c);
+      const rank = B.H ? (rr ? (rr.total === 1 ? 'First redditor to finish' : `#${rr.rank} of ${rr.total} redditors`) : '') : `#${bd.mine.rank} of ${num(st.finishes)}`;
+      const l2 = [`${medalE} ${fmt(r.best)}`, nAc && r.acorns ? `🌰 ${r.acorns}/${nAc}` : '', `${r.tries} ${r.tries === 1 ? 'try' : 'tries'}`].filter(Boolean).join(' · ');
+      const l4 = [rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
+      return [head, l2, strip(r.log), l4].filter(Boolean).join('\n');
     }
     let lastFallX = null;
     const bestSignX = () => { const f = falls[0]; return f ? f.x : C.len * 0.5; };

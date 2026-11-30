@@ -27,6 +27,12 @@
     if (H && H.username) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
   }
   // real redditors on a course (from the server), minus yourself
+  // where you stand among real redditors on this course (null when you have no verified finish there)
+  function realRank(c) {
+    const L = H && H.real && H.real[c.id], me = S.runs[c.id]; if (!L || !me || !me.best || !L.some(p => p.n === S.me.name)) return null;
+    const mine = Math.round(me.best * 1000) / 1000, rank = 1 + L.filter(p => p.n !== S.me.name && p.t < mine - 1e-6).length; // the server keeps times to the ms
+    return { rank, total: Math.max(L.length, (H.realN && H.realN[c.id]) || 0) };
+  }
   function real(c) { const L = H && H.real && H.real[c.id]; return L ? L.filter(p => p.n !== S.me.name) : []; }
 
   const listeners = new Set(); const emit = (ev) => listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } });
@@ -129,7 +135,7 @@
     }
     save(); emit({ kind: 'me' });
     // the server re-simulates the input log before the time counts
-    if (H && H.username && res.log && H.courses[c.id]) H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
+    if (H && H.username && res.log && H.courses[c.id]) H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); r.total && ((H.realN || (H.realN = {}))[c.id] = r.total); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
     return out;
   }
   function rate(c, v) { const r = S.runs[c.id]; if (!r || r.rated != null) return; r.rated = v; save(); }
@@ -397,6 +403,6 @@
   }
   if (H && H.username && !root.VS_INLINE) setTimeout(realNews, 1500);
 
-  root.VB = { dayInfo, kindOf, tierOf, get S() { return S; }, H, real, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+  root.VB = { dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
     note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);

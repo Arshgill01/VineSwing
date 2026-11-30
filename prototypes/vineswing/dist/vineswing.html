@@ -171,6 +171,7 @@
   .fin-d.good { color:var(--leaf); }
   .fin-chase { margin-top:10px; font-size:14.5px; font-weight:600; color:var(--ink2); display:flex; gap:8px; align-items:center; }
   .fin-chase b { color:var(--ink); }
+  .fin-strip { margin-top:8px; font-size:15px; line-height:1.25; letter-spacing:1px; }
   .fin-stats { display:flex; gap:14px; margin-top:6px; font-size:12.5px; font-weight:600; color:var(--ink3); }
   .xpbar { position:relative; height:22px; border-radius:11px; background:var(--soft); overflow:hidden; margin-top:14px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:12px; font-weight:800; color:var(--ink2); }
   .xpbar i { position:absolute; left:0; top:0; bottom:0; background:#3d8a462b; border-radius:11px; transition:width .8s cubic-bezier(.2,.8,.2,1); }
@@ -520,6 +521,20 @@
     return plan;
   }
 
+  // a run as a row of symbols for sharing: one square per swing by how clean the release was, plus bounces and whips.
+  // Shows how you ran without giving the course away. Built from the verified input log, so it can't be dressed up.
+  function runStrip(cc, log) {
+    const s = newState(), out = []; let hold = false, li = 0;
+    for (let n = 0; n < 120 * 90 && !s.dead && !s.done; n++) {
+      while (li < log.length && log[li] <= n) { hold = !hold; li++; }
+      const ev = step(cc, s, hold);
+      if (ev === 'release') out.push(s.grade === 2 ? 'P' : s.grade === 1 ? 'G' : 'O');
+      else if (ev === 'bounce' || ev === 'superbounce') out.push('B');
+      else if (ev === 'whip') out.push('W');
+    }
+    return out;
+  }
+
   // ---------- planner: beam search over (hold r, wait g) per hook ----------
   const RS = []; for (let r = 4; r <= 168; r += 4) RS.push(r);
   const GS = [0, 3, 6, 10, 15, 21, 28, 36, 46, 58, 72, 90];
@@ -602,7 +617,7 @@
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
-    rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
+    rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);
 
@@ -1096,6 +1111,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (H && H.username) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
   }
   // real redditors on a course (from the server), minus yourself
+  // where you stand among real redditors on this course (null when you have no verified finish there)
+  function realRank(c) {
+    const L = H && H.real && H.real[c.id], me = S.runs[c.id]; if (!L || !me || !me.best || !L.some(p => p.n === S.me.name)) return null;
+    const mine = Math.round(me.best * 1000) / 1000, rank = 1 + L.filter(p => p.n !== S.me.name && p.t < mine - 1e-6).length; // the server keeps times to the ms
+    return { rank, total: Math.max(L.length, (H.realN && H.realN[c.id]) || 0) };
+  }
   function real(c) { const L = H && H.real && H.real[c.id]; return L ? L.filter(p => p.n !== S.me.name) : []; }
 
   const listeners = new Set(); const emit = (ev) => listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } });
@@ -1198,7 +1219,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     save(); emit({ kind: 'me' });
     // the server re-simulates the input log before the time counts
-    if (H && H.username && res.log && H.courses[c.id]) H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
+    if (H && H.username && res.log && H.courses[c.id]) H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); r.total && ((H.realN || (H.realN = {}))[c.id] = r.total); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
     return out;
   }
   function rate(c, v) { const r = S.runs[c.id]; if (!r || r.rated != null) return; r.rated = v; save(); }
@@ -1466,7 +1487,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   if (H && H.username && !root.VS_INLINE) setTimeout(realNews, 1500);
 
-  root.VB = { dayInfo, kindOf, tierOf, get S() { return S; }, H, real, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+  root.VB = { dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
     note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
 
@@ -1826,7 +1847,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
         <div class="sec">Sound</div>
         <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button><button class="sw" id="b-snd"><span>Sound check</span>${I('next')}</button></div>
-        <div class="proto"><p>${B.H ? '<b>Playtest.</b> Your times and ghosts are real and verified, and you race other redditors (green dot). Everyone else is simulated for now, and courses you post stay in your game. Skip ahead to see how a new day plays.' : '<b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.'}</p>
+        <div class="proto"><p>${B.H ? '<b>Playtest.</b> Your times and ghosts are real and verified, and you race other redditors (green dot). Players without a dot are simulated for now. Courses and relay parts you post go live for every player here. Skip ahead to see how a new day plays.' : '<b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.'}</p>
           <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
@@ -2099,6 +2120,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
         ${chal ? `<div class="fin-chase" style="color:${chal.won ? '#9a6c10' : 'var(--ink2)'}">${I(chal.won ? 'crown' : 'skull')} ${chal.text}</div>` : `<div class="fin-chase">${ahead ? I('target') : I('crown')} ${chase}</div>`}
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
+        ${stripHtml(res.log)}
         ${xpSum ? `<div class="xpbar"><i style="width:${Math.round(Math.max(0.04, li.frac) * 100)}%"></i><span>Lv ${li.l}</span><b>+${xpSum} XP</b></div>` : ''}
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
         <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="sg">${I('flag')} Sign</button><button id="ch">⚔ Challenge</button><button id="cp">${I('copy')} Share</button></div>`);
@@ -2113,11 +2135,26 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         el.appendChild(md); $('#cn', md).onclick = () => md.remove();
         md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r]); md.remove(); SFX.place(); A.toast(`⚔ Posted: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4; }); };
       $('#cp', d).onclick = () => {
-        const txt = `Vineswing · ${c.title}\n${fmt(r.best)} · ${MEDAL_NAME[r.medal]} · ${'🌰'.repeat(r.acorns)}${'▫️'.repeat(Math.max(0, C.acorns.length - r.acorns))}\n#${bd.mine.rank} of ${num(st.finishes)} · ${r.tries} tries${B.S.me.streak ? ' · 🔥' + B.S.me.streak : ''}`;
+        const txt = shareText(c, C, r);
         // on Reddit: the native share sheet, carrying the course so the link opens straight into it
         if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
       };
+    }
+    // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
+    const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀' };
+    function strip(log) { if (!log || !V.runStrip) return ''; const a = V.runStrip(C, log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
+    function stripHtml(log) { const t = strip(log); return t ? `<div class="fin-strip" title="Green: perfect release · yellow: good · white: loose">${t.replace('\n', '<br>')}</div>` : ''; }
+    function shareText(c, C, r) {
+      const isDaily = c.id === B.dailyId(), di = B.dayInfo(), kind = B.kindOf(c), tier = B.tierOf(c);
+      const head = isDaily ? `Vineswing · Course of the Day · ${di.wd}${di.tier ? ' · ' + di.tier.name : ''}\n${c.title}` : `Vineswing · ${c.title}${kind ? ' · ' + kind.name : ''}${tier ? ' · ' + tier.name : ''}`;
+      const medalE = ['', '🌿', '🥈', '🥇'][r.medal] || '', nAc = C.acorns.length;
+      // rank among real redditors only; the simulated players never count here
+      const rr = B.realRank ? B.realRank(c) : null, bd = B.board(c), st = B.stats(c);
+      const rank = B.H ? (rr ? (rr.total === 1 ? 'First redditor to finish' : `#${rr.rank} of ${rr.total} redditors`) : '') : `#${bd.mine.rank} of ${num(st.finishes)}`;
+      const l2 = [`${medalE} ${fmt(r.best)}`, nAc && r.acorns ? `🌰 ${r.acorns}/${nAc}` : '', `${r.tries} ${r.tries === 1 ? 'try' : 'tries'}`].filter(Boolean).join(' · ');
+      const l4 = [rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
+      return [head, l2, strip(r.log), l4].filter(Boolean).join('\n');
     }
     let lastFallX = null;
     const bestSignX = () => { const f = falls[0]; return f ? f.x : C.len * 0.5; };

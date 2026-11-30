@@ -217,6 +217,20 @@
     return plan;
   }
 
+  // a run as a row of symbols for sharing: one square per swing by how clean the release was, plus bounces and whips.
+  // Shows how you ran without giving the course away. Built from the verified input log, so it can't be dressed up.
+  function runStrip(cc, log) {
+    const s = newState(), out = []; let hold = false, li = 0;
+    for (let n = 0; n < 120 * 90 && !s.dead && !s.done; n++) {
+      while (li < log.length && log[li] <= n) { hold = !hold; li++; }
+      const ev = step(cc, s, hold);
+      if (ev === 'release') out.push(s.grade === 2 ? 'P' : s.grade === 1 ? 'G' : 'O');
+      else if (ev === 'bounce' || ev === 'superbounce') out.push('B');
+      else if (ev === 'whip') out.push('W');
+    }
+    return out;
+  }
+
   // ---------- planner: beam search over (hold r, wait g) per hook ----------
   const RS = []; for (let r = 4; r <= 168; r += 4) RS.push(r);
   const GS = [0, 3, 6, 10, 15, 21, 28, 36, 46, 58, 72, 90];
@@ -299,6 +313,6 @@
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
-    rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
+    rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);
