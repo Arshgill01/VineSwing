@@ -423,7 +423,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       day: d, at: nowFn(), parentId: targetId || null, beatUser: target ? target.by : null, beatBy: target ? +diff.toFixed(2) : null, score: 1,
     }
     await db.hSet(`co:${pk}:${d}`, {[commentId]: JSON.stringify(entry)})
-    await db.expire(`co:${pk}:${d}`, 604_800)
+    await db.expire(`co:${pk}:${d}`, 7_776_000)
     await db.hSet('co:map', {[commentId]: `${pk}:${d}`})
     const th = await threadList(d, false)
     return {ok: true, entry, thread: th.entries, pickId: th.pickId}
@@ -556,7 +556,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function setDailySticky(commentId: string, d = realDay(), postIdOverride?: string): Promise<void> {
     const pk = postIdOverride || postKey()
     await db.set(`sticky:${pk}:${d}`, commentId)
-    await db.expire(`sticky:${pk}:${d}`, 604_800)
+    await db.expire(`sticky:${pk}:${d}`, 7_776_000)
   }
   async function hasDailySticky(d = realDay(), postIdOverride?: string): Promise<boolean> {
     const pk = postIdOverride || postKey()

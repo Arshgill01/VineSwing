@@ -142,7 +142,7 @@ async function ensureDailyPost(d = utcDay()): Promise<{postId: string; created: 
   const {title} = dailyTitle(d)
   const post = await reddit.submitCustomPost({title, textFallback: FALLBACK})
   await redis.set(`post:day:${d}`, post.id)
-  await redis.expire(`post:day:${d}`, 604_800)
+  await redis.expire(`post:day:${d}`, 7_776_000)
   await api.bindPostDay(post.id, d)
   await redis.set('post:created', post.id)
   try { await createDailyStickyFor(post.id, d) } catch (e) { console.error(`daily sticky failed; ${e}`) }

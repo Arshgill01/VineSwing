@@ -36,13 +36,15 @@
     const cv = $('#cv', el), ctx = cv.getContext('2d');
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
-    // ghosts: calm by default. In an explicit rival/call-out duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
+    // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
     let GH = [];
-    const duelMode = !!(opts.rival || co);
+    const goldOnly = !!opts.goldOnly;
+    const duelMode = !!(opts.rival || co || goldOnly);
     if (live) {
       try {
         const all = B.ghosts(c, opts.rival, co);
-        if (duelMode) GH = all.filter(g => g.kind === 'target').slice(0, 1);
+        if (goldOnly) GH = all.filter(g => g.kind === 'builder').slice(0, 1);
+        else if (duelMode) GH = all.filter(g => g.kind === 'target').slice(0, 1);
         else GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3);
       } catch (e) { console.error(e); }
     }

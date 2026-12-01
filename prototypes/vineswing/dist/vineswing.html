@@ -1814,7 +1814,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // Repeated sounds get a little random pitch so they never machine-gun; perfect releases climb a pentatonic ladder.
   const SFX = (() => {
     const A0 = root.VS_AUDIO || {}, buf = {};
-    let ac = null, sfxG = null, musG = null, musF = null, windG = null, windF = null, music = null, musicKind = null, muted = false, musicOff = false, loading = null;
+    let ac = null, sfxG = null, musG = null, musF = null, music = null, musicKind = null, muted = false, musicOff = false, loading = null;
     try { muted = localStorage.getItem('vs-muted') === '1'; musicOff = localStorage.getItem('vs-music') === '0'; } catch (e) { }
     const LADDER = [0, 2, 4, 7, 9]; // a major-pentatonic climb, never more than a sixth up (higher turns the pluck plasticky)
     const last = {};
@@ -1870,20 +1870,6 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         musF = ac.createBiquadFilter(); musF.type = 'lowpass'; musF.frequency.value = 10500;
         musG.connect(musF); musF.connect(comp);
       } catch (e) { musG.connect(comp); }
-      // Procedural canopy wind-rush: subtle pink-filtered breeze that swells with speed & Flow
-      try {
-        const len = Math.min(44100, Math.round(ac.sampleRate * 1.2)), wb = ac.createBuffer(1, len, ac.sampleRate), ch = wb.getChannelData(0);
-        let b0 = 0, b1 = 0, b2 = 0;
-        for (let i = 0; i < len; i++) {
-          const w = Math.random() * 2 - 1;
-          b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032; b2 = 0.95 * b2 + w * 0.048;
-          ch[i] = (b0 + b1 + b2 + w * 0.02) * 0.6;
-        }
-        const ws = ac.createBufferSource(); ws.buffer = wb; ws.loop = true;
-        windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 420; windF.Q.value = 1.1;
-        windG = ac.createGain(); windG.gain.value = 0;
-        ws.connect(windF); windF.connect(windG); windG.connect(sfxG); ws.start(0);
-      } catch (e) { }
       loading = load().then(() => { if (musicKind) startMusic(musicKind, true); });
     }
     // the OS suspends audio when the app goes to the background; pick it back up on return
@@ -1944,14 +1930,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const api = { unlock, loaded: () => Object.keys(buf), get state() { return ac ? ac.state : 'none'; }, get playing() { return music ? music.k : null; },
       ambient(kind) { try { if (kind) startMusic('run'); else startMusic('menu', true); } catch (e) { } },
       music(kind) { try { if (kind) startMusic(kind); else stopMusic(); } catch (e) { } },
-      setWind(amt) {
-        try {
-          if (!ok() || !windG || !windF) return;
-          const t = ac.currentTime, v = muted || !(amt > 0.08) ? 0 : Math.min(0.095, Math.pow(Math.min(1, amt), 1.8) * 0.095);
-          windG.gain.setTargetAtTime(v, t, 0.09);
-          windF.frequency.setTargetAtTime(320 + Math.min(1, amt || 0) * 920, t, 0.09);
-        } catch (e) { }
-      },
+      setWind() { },
       setFlow(f) {
         try {
           if (!ok() || !musF) return;
@@ -2084,12 +2063,38 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       ${isMe ? '' : `<span class="go">Race</span>`}
     </button>`;
   }
-  // Order thread entries so direct replies visually pair with the comment they called out,
-  // and include an honest Official Gold benchmark row when < 2 real redditors are in today's thread.
+  // Order thread entries as a true Reddit comment tree: roots sorted by best chain time,
+  // with direct replies rendered directly underneath the parent they called out.
+  function orderThreadTree(entries) {
+    const byId = new Map(entries.map(e => [e.id, e]));
+    const rankOf = new Map(entries.map((e, i) => [e.id, i + 1]));
+    const kids = new Map();
+    const roots = [];
+    for (const e of entries) {
+      if (e.parentId && byId.has(e.parentId)) {
+        const k = kids.get(e.parentId) || []; k.push(e); kids.set(e.parentId, k);
+      } else roots.push(e);
+    }
+    const chainBest = (e, seen) => {
+      seen = seen || new Set(); if (seen.has(e.id)) return e.t; seen.add(e.id);
+      let m = e.t; for (const k of kids.get(e.id) || []) m = Math.min(m, chainBest(k, seen)); return m;
+    };
+    roots.sort((a, b) => chainBest(a) - chainBest(b) || a.at - b.at);
+    const ordered = [], visited = new Set();
+    const walk = (node, depth) => {
+      if (visited.has(node.id)) return; visited.add(node.id);
+      ordered.push({ e: node, rank: rankOf.get(node.id) || 0, isChild: depth > 0 });
+      const ch = (kids.get(node.id) || []).slice().sort((a, b) => a.t - b.t || a.at - b.at);
+      for (const k of ch) walk(k, depth + 1);
+    };
+    for (const r of roots) walk(r, 0);
+    for (const e of entries) if (!visited.has(e.id)) ordered.push({ e, rank: rankOf.get(e.id) || 0, isChild: false });
+    return ordered;
+  }
   function renderThreadCard(c, th, limit) {
     const list = th.entries.slice(0, limit);
-    const byId = new Map(list.map(e => [e.id, e]));
-    const rows = list.map((e, i) => calloutRow(e, th.pickId, i + 1, !!(e.parentId && byId.has(e.parentId))));
+    const ordered = orderThreadTree(list);
+    const rows = ordered.map(x => calloutRow(x.e, th.pickId, x.rank, x.isChild));
     const bench = list.length < 2 && c && c.builderT
       ? `<button class="co-row gold-bench" data-gold-bench="${esc(c.id)}">
           <canvas class="av" data-av="sprig"></canvas>
@@ -2111,8 +2116,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     el.querySelectorAll('[data-gold-bench]').forEach(b => b.onclick = () => {
       const c = B.byId(b.dataset.goldBench) || courseFallback; if (!c) return;
       SFX.tap();
-      GHOSTS.set(true);
-      startRun(c);
+      startRun(c, { goldOnly: true });
     });
   }
 
@@ -2324,11 +2328,18 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   // first launch: a super-clean 10-second course teaching ONLY Hold -> wait for gold -> Let go.
   const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 1760, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 580, y: 230 }, { t: 'peg', x: 880, y: 220 }, { t: 'peg', x: 1180, y: 230 }, { t: 'peg', x: 1470, y: 210 }] };
+  function openShareTarget() {
+    const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c);
+    if (!x) return false;
+    const coMatch = sd.co ? B.thread(x).entries.find(e => e.id === sd.co) : null;
+    if (coMatch && coMatch.by !== B.S.me.name) { startRun(x, { callout: coMatch }); return true; }
+    openCourse(x); return true;
+  }
   function tutorial() {
     if (B.H && B.H.journey) B.H.journey.start('tutorial');
     root.VP.open(TUT, {
       mode: 'tutorial',
-      onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); setTimeout(() => startRun(B.daily()), 160); },
+      onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); setTimeout(() => { if (!openShareTarget()) startRun(B.daily()); }, 160); },
       onClose: () => { B.S.tut = true; B.save(); },
     });
   }
@@ -2376,13 +2387,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const go = () => { if (!root.VP) return setTimeout(go, 16); tutorial(); requestAnimationFrame(() => requestAnimationFrame(() => cover.remove())); };
     go();
   }
-  else setTimeout(() => {
-    const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c);
-    if (!x || stack.length) return;
-    const coMatch = sd.co ? B.thread(x).entries.find(e => e.id === sd.co) : null;
-    if (coMatch && coMatch.by !== B.S.me.name) startRun(x, { callout: coMatch });
-    else openCourse(x);
-  }, 350);
+  else setTimeout(() => { if (!stack.length) openShareTarget(); }, 350);
 })(this);
 
 </script>
@@ -2425,13 +2430,15 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const cv = $('#cv', el), ctx = cv.getContext('2d');
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
-    // ghosts: calm by default. In an explicit rival/call-out duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
+    // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
     let GH = [];
-    const duelMode = !!(opts.rival || co);
+    const goldOnly = !!opts.goldOnly;
+    const duelMode = !!(opts.rival || co || goldOnly);
     if (live) {
       try {
         const all = B.ghosts(c, opts.rival, co);
-        if (duelMode) GH = all.filter(g => g.kind === 'target').slice(0, 1);
+        if (goldOnly) GH = all.filter(g => g.kind === 'builder').slice(0, 1);
+        else if (duelMode) GH = all.filter(g => g.kind === 'target').slice(0, 1);
         else GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3);
       } catch (e) { console.error(e); }
     }

@@ -31,12 +31,13 @@ function planToLog(C, plan) {
 }
 
 function makeRedis() {
-  const kv = new Map(), hashes = new Map(), zsets = new Map()
+  const kv = new Map(), hashes = new Map(), zsets = new Map(), ttls = new Map()
   return {
+    ttls,
     async get(k) { return kv.has(k) ? kv.get(k) : undefined },
     async set(k, v) { kv.set(k, String(v)) },
     async del(k) { kv.delete(k); hashes.delete(k); zsets.delete(k) },
-    async expire() {},
+    async expire(k, s) { ttls.set(k, s) },
     async incrBy(k, n) { const v = Number(kv.get(k) || 0) + n; kv.set(k, String(v)); return v },
     async hGet(k, f) { const h = hashes.get(k); return h ? h.get(f) : undefined },
     async hMGet(k, fields) { const h = hashes.get(k); return fields.map(f => (h && h.has(f)) ? h.get(f) : null) },
@@ -253,6 +254,9 @@ console.log('PASS 4: Verified falls, title markdown sanitization, mod removeCour
   const splArch = await apiArchive.splash()
   assert.strictEqual(splArch.dailyId, 'c1')
   assert.strictEqual(splArch.isArchive, true)
+  // Thread & sticky TTLs must be >= 30 days so Dec 9's post stays populated through Dec 16+!
+  const coTtl = db2.ttls.get(`co:t3_fresh:${dec9}`)
+  assert(coTtl >= 30 * 86_400, 'Thread TTL must be >= 30 days! Got: ' + coTtl)
 }
-console.log('PASS 5: Devvit Listing.replies.children, on-demand sticky, quota refund, Pick visibility, & dated post archive isolation verified!')
-console.log('ALL v0.8.1 SERVER LOGIC TESTS PASSED!')
+console.log('PASS 5: Devvit Listing.replies.children, on-demand sticky, quota refund, Pick visibility, 90-day TTL, & dated post archive isolation verified!')
+console.log('ALL v0.9.1 SERVER LOGIC TESTS PASSED!')
