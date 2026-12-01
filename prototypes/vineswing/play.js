@@ -19,11 +19,11 @@
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
         <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${opts.challenge ? `<div class="rule" id="rule">⚔ ${esc(B.ruleText(opts.challenge.rule))} · beat ${opts.challenge.t.toFixed(2)}</div>` : ''}<div class="split" id="split"></div></div>
-        <button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>
+        <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
     </div>`);
-    A.push(el, () => { alive = false; SFX.music('menu'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
+    A.push(el, () => { alive = false; SFX.music('menu'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', up); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
     const cv = $('#cv', el), ctx = cv.getContext('2d');
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
@@ -36,6 +36,9 @@
     if (live && c.relay) { const fa = B.fallsAll(c), tot = fa.reduce((q, f) => q + f.n, 0) || 1, sg = c.relay.segs; relayKill = sg.map((g, i) => Math.round(100 * fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((q, f) => q + f.n, 0) / tot)); }
     const falls = live ? B.falls(c) : [], signs = live && B.signs ? B.signs(c).slice(0, 4) : (opts.signs || []);
     const ghostAt = (g, t) => R.pathAt(g.path, t);
+    // ghost runners can be switched off (and are off while you're still learning); the ticks on the top line stay
+    const learning0 = live && A.GHOSTS.pref == null && A.GHOSTS.learning;
+    let ghostsOn = !live || A.GHOSTS.on;
     // split reference: your best if you have one, otherwise whoever you're chasing, otherwise the builder
     const ref = GH.find(g => g.kind === 'pb' && g.done) || GH.find(g => g.kind === 'target' && g.done) || GH.find(g => g.kind === 'builder' && g.done) || null;
     const splitX = SPLITS.map(f => V.START.x + (C.len - V.START.x) * f);
@@ -57,19 +60,22 @@
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
     let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     const myRun = live && B.S.runs[c.id];
-    function reset() { s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = `⚔ ${B.ruleText(opts.challenge.rule)} · beat ${opts.challenge.t.toFixed(2)}`; } }
+    function reset() { if (live) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = `⚔ ${B.ruleText(opts.challenge.rule)} · beat ${opts.challenge.t.toFixed(2)}`; } }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
     // input: press and hold anywhere
-    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
+    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); try { el.setPointerCapture(e.pointerId); } catch (er) { } if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
     const up = () => { hold = false; };
+    const desk = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
     const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
     const ku = e => { if (e.code === 'Space') hold = false; };
-    el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku);
+    el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', up);
     function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); SFX.tap(); restart(); };
     $('#x', el).onclick = e => { e.stopPropagation(); SFX.tap(); A.pop(); };
+    const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
+    if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
     const clk = $('#clk', el), flowEl = $('#flow', el), splitEl = $('#split', el), hintEl = $('#hint', el);
     let lastFlow = -1;
@@ -81,8 +87,8 @@
       if (ruleEl && s.started) { const L = B.ruleLive(opts.challenge.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns }), txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${opts.challenge.t.toFixed(2)}`; if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; } }
       if (s.flow !== lastFlow) { lastFlow = s.flow; flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
       if (!s.started && !finished && deadT === 0) {
-        if (tut) hint('<b>Hold</b> anywhere to grab the vine');
-        else hint(attempts === 1 && !(myRun && myRun.best) ? '<b>Hold</b> to swing · let go to fly' : '');
+        if (tut) hint(desk ? '<b>Hold</b> the mouse or Space to grab the vine' : '<b>Hold</b> anywhere to grab the vine');
+        else hint(attempts === 1 && !(myRun && myRun.best) ? (desk ? '<b>Hold</b> mouse or Space to swing · let go to fly' : '<b>Hold</b> to swing · let go to fly') : '');
       } else if (tut && !finished) {
         // hints come from where you are in the lesson course, not a script
         const kn = C.knots[0], mu = C.mush[0], tgt = s.hook < 0 ? V.target(C, s) : -1;
@@ -100,7 +106,7 @@
       if (check && (!check.done || Math.abs(check.t - s.t) > 1e-6)) console.warn('replay mismatch', check.t, s.t);
       const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, tries: attemptsSinceSubmit, perfects: s.perfects, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns } };
       if (!opts.practice) startSwarm(log.slice());
-      setTimeout(() => { slow = 1; (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); }, 700);
+      setTimeout(() => { slow = 1; (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); if (learning0 && !opts.practice && A.GHOSTS.pref == null) setTimeout(() => alive && A.toast(`${I('ghost')} First finish! Ghost runners are on now: race other players' runs. Switch them off any time with the ghost button.`, '', 4200), 1200); }, 700);
     }
 
     // ---------- the swarm: every attempt you made, replayed at once (Super Meat Boy style) ----------
@@ -326,7 +332,7 @@
       // ghosts, in sync with your clock
       const gt = s.started ? s.t - (1 - al) * V.DT : 0;
       const tagged = [];
-      for (const g of GH) {
+      if (ghostsOn) for (const g of GH) {
         const q = ghostAt(g, gt); if (q.end) continue;
         const near = Math.abs(q.x - s.x) < 420, al = s.started ? 0.42 : 0.3;
         if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], gt); R.vine(ctx, v, px, py, q.x, q.y, al * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }

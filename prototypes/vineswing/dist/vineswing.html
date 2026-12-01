@@ -141,6 +141,11 @@
   .run-top { position:absolute; left:0; right:0; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:flex-start; justify-content:space-between; padding:0 12px; z-index:5; pointer-events:none; } /* above the finish card's shade, so back/restart keep working */
   .rb { pointer-events:auto; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; background:#ffffffb8; color:var(--ink); }
   .run.dark .rb { background:#ffffff2e; color:#f3efe0; }
+  .rcol { display:flex; flex-direction:column; gap:8px; }
+  .rb.gh { width:36px; height:36px; align-self:center; } .rb.gh .i { width:18px; height:18px; }
+  .rb.gh.off { opacity:.55; } .rb.gh.off::after { content:''; position:absolute; width:22px; height:2px; background:currentColor; transform:rotate(-45deg); border-radius:2px; }
+  .rb.gh { position:relative; }
+  .set .sw span small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; }
   .clock { text-align:center; padding:4px 14px 6px; border-radius:18px; background:#ffffffa6; }
   .run.dark .clock { background:#0000002e; }
   .clock .t { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.5px; color:var(--ink); text-shadow:0 1px 0 #ffffff80; }
@@ -283,7 +288,7 @@
   .layer.inline .pad { padding:0 14px 12px; }
   .layer.inline .hint { text-align:center; margin-top:7px; }
   /* toasts sit over the header strip, not over content; in a run they drop below the timer */
-  #app:has(.run) #toasts { top:calc(74px + env(safe-area-inset-top)); }
+  #app:has(.run) #toasts { top:calc(104px + env(safe-area-inset-top)); }
   #toasts { position:absolute; left:0; right:0; top:calc(8px + env(safe-area-inset-top)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
   .toast { background:#1f2b22f2; color:#fff; border-radius:14px; padding:11px 15px; min-height:44px; font-size:14px; font-weight:600; box-shadow:0 6px 20px #0003; display:flex; gap:8px; align-items:center; width:100%; max-width:480px; animation:tin .28s cubic-bezier(.2,.9,.25,1.1); pointer-events:auto; }
   .toast b { font-weight:800; }
@@ -1568,7 +1573,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     next: '<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>', remix: '<path d="M4 7h4.5c3 0 4 2 5.5 5s2.5 5 5.5 5H20M4 17h4.5c1.3 0 2.2-.4 3-1.1M13 8.1c.8-.7 1.7-1.1 3-1.1H20M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>', skull: '<path d="M12 3.5c-4.4 0-7.5 3-7.5 7 0 2.4 1.1 4 2.5 5v3h10v-3c1.4-1 2.5-2.6 2.5-5 0-4-3.1-7-7.5-7z"/><circle cx="9" cy="11" r="1.6" fill="currentColor"/><circle cx="15" cy="11" r="1.6" fill="currentColor"/>',
     leaf: '<path d="M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19l7-7"/>', edit: '<path d="M4.5 19.5l1-4.5L15 5.5l3.5 3.5L9 18.5zM13 7.5l3.5 3.5"/>', sparkle: '<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2-5.2-1.8 5.2-1.8z"/>',
-    flag: '<path d="M6 21V4M6 4.5h11l-2.5 4 2.5 4H6"/>', star: '<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>',
+    flag: '<path d="M6 21V4M6 4.5h11l-2.5 4 2.5 4H6"/>',
+    ghost: '<path d="M5 20.5V11a7 7 0 0114 0v9.5c-1.2 0-1.2-1.4-2.33-1.4s-1.2 1.4-2.34 1.4-1.2-1.4-2.33-1.4-1.2 1.4-2.33 1.4-1.2-1.4-2.34-1.4S6.2 20.5 5 20.5z"/><circle cx="9.5" cy="11" r="1.3" fill="currentColor" stroke="none"/><circle cx="14.5" cy="11" r="1.3" fill="currentColor" stroke="none"/>',
   };
   const I = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
   const medal = (m, big) => `<span class="medal m${m} ${big ? 'big pop' : ''}">${m ? I(m === 3 ? 'crown' : 'leaf') : ''}</span>`;
@@ -1708,6 +1714,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function popAll() { while (stack.length) { const L = stack.pop(); L.onClose && L.onClose(); L.el.remove(); } refresh(); }
   const h = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
 
+  // ghost runners: off while you're still learning (until your first finish), then on; a switch overrides either way
+  const GHOSTS = {
+    get pref() { try { return localStorage.getItem('vs-ghosts'); } catch (e) { return null; } },
+    get learning() { return !Object.values(B.S.runs || {}).some(r => r && r.best); },
+    get on() { const p = this.pref; return p === '1' ? true : p === '0' ? false : !this.learning; },
+    set(on) { try { localStorage.setItem('vs-ghosts', on ? '1' : '0'); } catch (e) { } },
+  };
   function toast(html, cls, ms) {
     const box = $('#toasts') || app.appendChild(h('<div id="toasts"></div>'));
     const t = h(`<div class="toast ${cls || ''}">${html}</div>`); box.appendChild(t);
@@ -1904,12 +1917,15 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
         <div class="sec">Sound</div>
         <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button><button class="sw" id="b-snd"><span>Sound check</span>${I('next')}</button></div>
+        <div class="sec">Racing</div>
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-gh"><span>Ghost runners<small>${GHOSTS.pref == null && GHOSTS.learning ? 'Off until your first finish' : 'Other runs drawn on the course'}</small></span><i class="tg ${GHOSTS.on ? 'on' : ''}"></i></button></div>
         <div class="proto"><p>${B.H ? '<b>Playtest.</b> Your times and ghosts are real and verified, and you race other redditors (green dot). Players without a dot are simulated for now. Courses and relay parts you post go live for every player here. Skip ahead to see how a new day plays.' : '<b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.'}</p>
           <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
       $('#b-mus', el).onclick = () => { SFX.toggleMusic(); render(); };
+      $('#b-gh', el).onclick = () => { SFX.tap(); GHOSTS.set(!GHOSTS.on); render(); };
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
       $('#b-day', el).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
@@ -2006,7 +2022,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 2550, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 570, y: 240 }, { t: 'peg', x: 850, y: 230 }, { t: 'knot', x: 870, y: 400 }, { t: 'peg', x: 1260, y: 240 }, { t: 'mush', x: 1650 }, { t: 'mush', x: 1480 }, { t: 'peg', x: 1980, y: 80 }, { t: 'peg', x: 2260, y: 200 }, { t: 'acorn', x: 1650, y: 420 }] };
   function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
 
-  root.VA = { get depth() { return stack.length; }, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
+  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
   // the real redditors on today's course, for the feed card
   function inlineBoard(c, r) {
     if (!B.H) return '';
@@ -2062,11 +2078,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
         <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${opts.challenge ? `<div class="rule" id="rule">⚔ ${esc(B.ruleText(opts.challenge.rule))} · beat ${opts.challenge.t.toFixed(2)}</div>` : ''}<div class="split" id="split"></div></div>
-        <button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>
+        <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
     </div>`);
-    A.push(el, () => { alive = false; SFX.music('menu'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
+    A.push(el, () => { alive = false; SFX.music('menu'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', up); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
     const cv = $('#cv', el), ctx = cv.getContext('2d');
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
@@ -2079,6 +2095,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (live && c.relay) { const fa = B.fallsAll(c), tot = fa.reduce((q, f) => q + f.n, 0) || 1, sg = c.relay.segs; relayKill = sg.map((g, i) => Math.round(100 * fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((q, f) => q + f.n, 0) / tot)); }
     const falls = live ? B.falls(c) : [], signs = live && B.signs ? B.signs(c).slice(0, 4) : (opts.signs || []);
     const ghostAt = (g, t) => R.pathAt(g.path, t);
+    // ghost runners can be switched off (and are off while you're still learning); the ticks on the top line stay
+    const learning0 = live && A.GHOSTS.pref == null && A.GHOSTS.learning;
+    let ghostsOn = !live || A.GHOSTS.on;
     // split reference: your best if you have one, otherwise whoever you're chasing, otherwise the builder
     const ref = GH.find(g => g.kind === 'pb' && g.done) || GH.find(g => g.kind === 'target' && g.done) || GH.find(g => g.kind === 'builder' && g.done) || null;
     const splitX = SPLITS.map(f => V.START.x + (C.len - V.START.x) * f);
@@ -2100,19 +2119,22 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
     let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     const myRun = live && B.S.runs[c.id];
-    function reset() { s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = `⚔ ${B.ruleText(opts.challenge.rule)} · beat ${opts.challenge.t.toFixed(2)}`; } }
+    function reset() { if (live) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = `⚔ ${B.ruleText(opts.challenge.rule)} · beat ${opts.challenge.t.toFixed(2)}`; } }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
     // input: press and hold anywhere
-    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
+    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); try { el.setPointerCapture(e.pointerId); } catch (er) { } if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
     const up = () => { hold = false; };
+    const desk = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
     const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
     const ku = e => { if (e.code === 'Space') hold = false; };
-    el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku);
+    el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', up);
     function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); SFX.tap(); restart(); };
     $('#x', el).onclick = e => { e.stopPropagation(); SFX.tap(); A.pop(); };
+    const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
+    if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
     const clk = $('#clk', el), flowEl = $('#flow', el), splitEl = $('#split', el), hintEl = $('#hint', el);
     let lastFlow = -1;
@@ -2124,8 +2146,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (ruleEl && s.started) { const L = B.ruleLive(opts.challenge.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns }), txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${opts.challenge.t.toFixed(2)}`; if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; } }
       if (s.flow !== lastFlow) { lastFlow = s.flow; flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
       if (!s.started && !finished && deadT === 0) {
-        if (tut) hint('<b>Hold</b> anywhere to grab the vine');
-        else hint(attempts === 1 && !(myRun && myRun.best) ? '<b>Hold</b> to swing · let go to fly' : '');
+        if (tut) hint(desk ? '<b>Hold</b> the mouse or Space to grab the vine' : '<b>Hold</b> anywhere to grab the vine');
+        else hint(attempts === 1 && !(myRun && myRun.best) ? (desk ? '<b>Hold</b> mouse or Space to swing · let go to fly' : '<b>Hold</b> to swing · let go to fly') : '');
       } else if (tut && !finished) {
         // hints come from where you are in the lesson course, not a script
         const kn = C.knots[0], mu = C.mush[0], tgt = s.hook < 0 ? V.target(C, s) : -1;
@@ -2143,7 +2165,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (check && (!check.done || Math.abs(check.t - s.t) > 1e-6)) console.warn('replay mismatch', check.t, s.t);
       const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, tries: attemptsSinceSubmit, perfects: s.perfects, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns } };
       if (!opts.practice) startSwarm(log.slice());
-      setTimeout(() => { slow = 1; (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); }, 700);
+      setTimeout(() => { slow = 1; (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); if (learning0 && !opts.practice && A.GHOSTS.pref == null) setTimeout(() => alive && A.toast(`${I('ghost')} First finish! Ghost runners are on now: race other players' runs. Switch them off any time with the ghost button.`, '', 4200), 1200); }, 700);
     }
 
     // ---------- the swarm: every attempt you made, replayed at once (Super Meat Boy style) ----------
@@ -2369,7 +2391,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       // ghosts, in sync with your clock
       const gt = s.started ? s.t - (1 - al) * V.DT : 0;
       const tagged = [];
-      for (const g of GH) {
+      if (ghostsOn) for (const g of GH) {
         const q = ghostAt(g, gt); if (q.end) continue;
         const near = Math.abs(q.x - s.x) < 420, al = s.started ? 0.42 : 0.3;
         if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], gt); R.vine(ctx, v, px, py, q.x, q.y, al * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
