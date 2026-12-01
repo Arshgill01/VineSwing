@@ -34,6 +34,15 @@
   input { font:inherit; color:inherit; }
   svg.i { width:1em; height:1em; vertical-align:-0.14em; flex:none; }
   #app { position:relative; height:100%; width:100%; margin:0 auto; background:var(--bg); overflow:hidden; }
+  /* on desktop, frame the calm 560px menu column in a soft atmospheric woodland canopy backdrop */
+  @media (min-width: 640px) {
+    #app { background:radial-gradient(ellipse 90% 60% at 50% 0%, #f5e6cc 0%, #ebe6d7 46%, #dde4d2 100%); }
+    .layer:not(.run):not(.ed) { border-left:1px solid var(--line); border-right:1px solid var(--line); box-shadow:0 0 64px #1f2b2218; }
+  }
+  @media (min-width: 640px) and (prefers-color-scheme: dark) {
+    #app { background:radial-gradient(ellipse 90% 60% at 50% 0%, #1d2d22 0%, #111914 52%, #0b110d 100%); }
+    .layer:not(.run):not(.ed) { border-left:1px solid #2c3d30; border-right:1px solid #2c3d30; box-shadow:0 0 80px #00000080; }
+  }
   .layer { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; background:var(--bg); padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   /* menus stay calm and readable on wide desktop screens; runs and editor expand full-width for panoramic sightlines */
   .layer:not(.run):not(.ed) { left:50%; right:auto; width:min(100%, 560px); transform:translateX(-50%); box-shadow:0 0 50px #0001; }
@@ -354,6 +363,10 @@
   .co-row .go { flex:none; padding:6px 11px; border-radius:10px; background:var(--soft); color:var(--ink); font-size:12.5px; font-weight:800; }
   .co-row.pick { background:#d99a1e12; }
   .co-row.me .nm { color:var(--leaf-t); }
+  .co-row.reply { padding-left:24px; position:relative; }
+  .co-row.reply::before { content:''; position:absolute; left:13px; top:8px; bottom:8px; width:2px; border-radius:2px; background:var(--gold); opacity:.55; }
+  .co-row.gold-bench { background:#327c3b0a; }
+  .co-row.gold-bench .co-badge { background:#327c3b1f; color:var(--leaf-t); }
   .co-badge { font-size:10.5px; font-weight:800; padding:2px 6px; border-radius:6px; background:#d99a1e24; color:var(--gold); flex:none; }
   .co-badge.rule { background:#2f7fa622; color:var(--blue); }
   .co-empty { padding:16px 14px; text-align:center; font-size:13.5px; font-weight:600; color:var(--ink2); line-height:1.45; }
@@ -1082,6 +1095,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (h.tw != null) twigArt(ctx, x, y, k, o.hook === i ? o.shakeHook || 0 : 0);
       else pegArt(ctx, x, y, k, h.a ? '#6d4a8a' : th.pod, h.a ? '#9673b3' : th.podHi);
       if (o.target === i) { ctx.strokeStyle = th.night ? '#ffe98a' : '#ffffff'; ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, (20 + Math.sin(t / 140) * 2) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+      if (o.hook === i && o.sweet) {
+        const pulse = 0.5 + 0.5 * Math.sin(t / 70);
+        ctx.fillStyle = `rgba(255,212,94,${0.22 + pulse * 0.14})`; ctx.beginPath(); ctx.arc(x, y, (24 + pulse * 5) * Math.max(0.7, k), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffd45e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (18 + pulse * 4) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke();
+      }
       if (o.hook === i && o.hookFlash) { ctx.strokeStyle = `rgba(255,255,255,${o.hookFlash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (16 + (1 - o.hookFlash) * 22) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke(); }
     });
     cc.acorns.forEach((A, i) => { if (!(o.acornsGot & (1 << i))) acorn(ctx, v, A, t); });
@@ -1712,16 +1730,21 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   const crowdCache = new Map();
   function crowd(c, n) {
-    const key = c.id + ':' + real(c).length + ':' + (HOSTED ? 'h' : 'l');
+    const thLen = HOSTED && H && H.thread ? H.thread.length : 0;
+    const key = c.id + ':' + real(c).length + ':' + thLen + ':' + (HOSTED ? 'h' : 'l');
     if (crowdCache.has(key)) return crowdCache.get(key);
     const C = cc(c), realPs = real(c).filter(p => p.log && p.t).sort((a, b) => a.t - b.t), out = [];
+    const seen = new Set();
     const take = (p, tryIdx, lead) => {
+      if (p.n && seen.has(p.n)) return;
       const r = p.log ? V.runLog(C, p.log, { path: true }) : V.simAttempt(C, (c.com.plans[p.pi] || c.builderPlan), { seed: p.sd, skill: p.sk }, tryIdx);
-      if (r && r.path) out.push({ path: r.path, done: r.done, hat: p.h || 'none', n: p.n, lead });
+      if (r && r.path) { if (p.n) seen.add(p.n); out.push({ path: r.path, done: r.done, hat: p.h || 'none', n: p.n || '', lead }); }
     };
-    // On Reddit: animate real redditors first; if fewer than 3 real runs exist yet, draw a single clean demo runner (no fake crowd numbers)
+    // On Reddit: animate today's top Call-out thread ghosts racing each other, then real leaderboard runs, then verified Gold ghost
     if (HOSTED) {
-      realPs.slice(0, n).forEach((p, i) => take(p, 0, i === 0));
+      const thEntries = (H && H.thread || []).filter(e => e.cid === c.id && e.log);
+      thEntries.slice(0, Math.min(n, 4)).forEach((e, i) => take({ log: e.log, h: e.h || 'none', n: e.by }, 0, i === 0));
+      realPs.slice(0, Math.max(0, n - out.length)).forEach((p, i) => take(p, 0, out.length === 0 && i === 0));
       if (!out.length && (c.builderLog || c.builderPlan)) {
         const r = c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : V.runPlan(C, c.builderPlan, { path: true });
         if (r && r.path) out.push({ path: r.path, done: r.done, hat: 'sprig', n: '', lead: true });
@@ -1798,7 +1821,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // Repeated sounds get a little random pitch so they never machine-gun; perfect releases climb a pentatonic ladder.
   const SFX = (() => {
     const A0 = root.VS_AUDIO || {}, buf = {};
-    let ac = null, sfxG = null, musG = null, music = null, musicKind = null, muted = false, musicOff = false, loading = null;
+    let ac = null, sfxG = null, musG = null, musF = null, windG = null, windF = null, music = null, musicKind = null, muted = false, musicOff = false, loading = null;
     try { muted = localStorage.getItem('vs-muted') === '1'; musicOff = localStorage.getItem('vs-music') === '0'; } catch (e) { }
     const LADDER = [0, 2, 4, 7, 9]; // a major-pentatonic climb, never more than a sixth up (higher turns the pluck plasticky)
     const last = {};
@@ -1849,7 +1872,25 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       ac.onstatechange = () => { if (ac.state === 'running' && musicKind && !music) startMusic(musicKind, true); };
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 2.5; comp.connect(ac.destination);
       sfxG = ac.createGain(); sfxG.gain.value = muted ? 0 : 0.9; sfxG.connect(comp);
-      musG = ac.createGain(); musG.gain.value = musicOff ? 0 : 1; musG.connect(comp);
+      musG = ac.createGain(); musG.gain.value = musicOff ? 0 : 1;
+      try {
+        musF = ac.createBiquadFilter(); musF.type = 'lowpass'; musF.frequency.value = 10500;
+        musG.connect(musF); musF.connect(comp);
+      } catch (e) { musG.connect(comp); }
+      // Procedural canopy wind-rush: subtle pink-filtered breeze that swells with speed & Flow
+      try {
+        const len = Math.min(44100, Math.round(ac.sampleRate * 1.2)), wb = ac.createBuffer(1, len, ac.sampleRate), ch = wb.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032; b2 = 0.95 * b2 + w * 0.048;
+          ch[i] = (b0 + b1 + b2 + w * 0.02) * 0.6;
+        }
+        const ws = ac.createBufferSource(); ws.buffer = wb; ws.loop = true;
+        windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 420; windF.Q.value = 1.1;
+        windG = ac.createGain(); windG.gain.value = 0;
+        ws.connect(windF); windF.connect(windG); windG.connect(sfxG); ws.start(0);
+      } catch (e) { }
       loading = load().then(() => { if (musicKind) startMusic(musicKind, true); });
     }
     // the OS suspends audio when the app goes to the background; pick it back up on return
@@ -1899,6 +1940,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       snap: () => clip('snap', { vary: 0.08 }),
       splat: () => clip('fall', { vary: 0.05 }),
       pass: () => clip('acorn', { rate: 1.5, vol: 0.35 }),
+      overtake: () => { clip('acorn', { rate: 1.25, vol: 0.5 }); clip('acorn', { rate: 1.58, vol: 0.55, delay: 0.065 }); },
+      sweet: () => clip('tap', { rate: 1.65, vol: 0.16, gap: 0.18 }),
       finish: () => { duck(); clip('finish'); },
       gold: () => { duck(); clip(buf.gold ? 'gold' : 'finish'); },
       ping: () => clip('ping'),
@@ -1908,7 +1951,20 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const api = { unlock, loaded: () => Object.keys(buf), get state() { return ac ? ac.state : 'none'; }, get playing() { return music ? music.k : null; },
       ambient(kind) { try { if (kind) startMusic('run'); else startMusic('menu', true); } catch (e) { } },
       music(kind) { try { if (kind) startMusic(kind); else stopMusic(); } catch (e) { } },
-      setWind() { },
+      setWind(amt) {
+        try {
+          if (!ok() || !windG || !windF) return;
+          const t = ac.currentTime, v = muted || !(amt > 0.08) ? 0 : Math.min(0.095, Math.pow(Math.min(1, amt), 1.8) * 0.095);
+          windG.gain.setTargetAtTime(v, t, 0.09);
+          windF.frequency.setTargetAtTime(320 + Math.min(1, amt || 0) * 920, t, 0.09);
+        } catch (e) { }
+      },
+      setFlow(f) {
+        try {
+          if (!ok() || !musF) return;
+          musF.frequency.setTargetAtTime(7800 + Math.max(0, Math.min(5, f || 0)) * 1400, ac.currentTime, 0.18);
+        } catch (e) { }
+      },
       get muted() { return muted; }, get musicOff() { return musicOff; }, get levels() { return { sfx: sfxG ? sfxG.gain.value : null, music: musG ? musG.gain.value : null }; },
       toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; return muted; },
       toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) { const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.value = musicOff ? 0 : 1; } if (!musicOff && musicKind && !music) startMusic(musicKind, true); return musicOff; } };
@@ -2017,7 +2073,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
 
   // Render a Call-out thread row (every comment IS a verified ghost you can race & call out)
-  function calloutRow(e, pickId, rank) {
+  function calloutRow(e, pickId, rank, isChild) {
     const isPick = pickId && e.id === pickId, isMe = e.by === B.S.me.name;
     const badges = [
       isPick ? `<span class="co-badge">🔥 Pick</span>` : rank === 1 ? `<span class="co-badge">#1</span>` : '',
@@ -2028,12 +2084,28 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       e.replies ? `${e.replies} ${e.replies === 1 ? 'call-out' : 'call-outs'}` : '',
       e.score > 1 ? `▲ ${e.score}` : '',
     ].filter(Boolean).join(' · ') || 'Posted in today\'s thread';
-    return `<button class="co-row${isPick ? ' pick' : ''}${isMe ? ' me' : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
+    return `<button class="co-row${isPick ? ' pick' : ''}${isMe ? ' me' : ''}${isChild ? ' reply' : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
       <canvas class="av" data-av="${esc(e.h || 'none')}"></canvas>
       <div class="tx"><div class="t1"><span class="nm">${isMe ? 'You' : 'u/' + esc(e.by)}</span>${badges}</div><div class="t2">${subBits}</div></div>
       <span class="tm">${fmt(e.t)}</span>
       ${isMe ? '' : `<span class="go">Race</span>`}
     </button>`;
+  }
+  // Order thread entries so direct replies visually pair with the comment they called out,
+  // and include an honest Official Gold benchmark row when < 2 real redditors are in today's thread.
+  function renderThreadCard(c, th, limit) {
+    const list = th.entries.slice(0, limit);
+    const byId = new Map(list.map(e => [e.id, e]));
+    const rows = list.map((e, i) => calloutRow(e, th.pickId, i + 1, !!(e.parentId && byId.has(e.parentId))));
+    const bench = list.length < 2 && c && c.builderT
+      ? `<button class="co-row gold-bench" data-gold-bench="${esc(c.id)}">
+          <canvas class="av" data-av="sprig"></canvas>
+          <div class="tx"><div class="t1"><span class="nm">Official Gold</span><span class="co-badge">Vineswing</span></div><div class="t2">${list.length ? 'Verified target ghost · beat to set Gold' : 'First to finish drops the opening ghost in today\'s thread'}</div></div>
+          <span class="tm">${fmt(c.builderT)}</span>
+          <span class="go">Race</span>
+        </button>` : '';
+    if (!rows.length && !bench) return `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    return `<div class="card thread-list">${rows.join('')}${bench}</div>`;
   }
   function wireCallouts(el, courseFallback) {
     el.querySelectorAll('[data-co]').forEach(b => b.onclick = () => {
@@ -2041,8 +2113,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const e = B.thread(c).entries.find(x => x.id === b.dataset.co); if (!e) return;
       SFX.tap();
       if (e.by === B.S.me.name) { startRun(c); return; }
-      toast(`${I('target')} Beat ${fmt(e.t)} to call out u/${esc(e.by)}`, '', 2200);
       startRun(c, { callout: e });
+    });
+    el.querySelectorAll('[data-gold-bench]').forEach(b => b.onclick = () => {
+      const c = B.byId(b.dataset.goldBench) || courseFallback; if (!c) return;
+      SFX.tap();
+      GHOSTS.set(true);
+      startRun(c);
     });
   }
 
@@ -2068,14 +2145,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   function viewToday() {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
-    const th = B.thread(c), topTh = th.entries.slice(0, 3);
+    const th = B.thread(c);
     const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
     const meta = B.HOSTED
       ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${th.entries.length ? `<span><b>${th.entries.length}</b> ${th.entries.length === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
       : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
-    const threadHtml = topTh.length
-      ? `<div class="card thread-list">${topTh.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div>`
-      : `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    const threadHtml = renderThreadCard(c, th, 4);
     const archiveBanner = B.HOSTED && B.H && B.H.isArchive
       ? `<div class="blurb" style="margin-top:8px"><b>${di.dateStr} archive.</b>${B.H.todayTitle ? ` Today's course (${esc(B.H.todayTitle)}) is in the newest post on ${VB.SUB}.` : ` Check ${VB.SUB} for today's newest daily post.`}</div>` : '';
     const offlineBanner = B.HOSTED && B.H && B.H.offline
@@ -2208,9 +2283,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const rows = bd.rows.slice(0, 12).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
       if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 12).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 13); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
       const boardHtml = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">No redditor has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>`;
-      const threadHtml = th.entries.length
-        ? `<div class="card thread-list">${th.entries.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div><div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`
-        : `<div class="card thread-list"><div class="co-empty">No call-outs on this course yet. Finish a run and post your ghost to start the thread.</div></div>`;
+      const threadHtml = `${renderThreadCard(c, th, 20)}<div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`;
       const body = isDaily && postTab === 'thread' ? threadHtml : boardHtml;
       const meta = B.HOSTED
         ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : ''}<span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`
@@ -2310,7 +2383,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const go = () => { if (!root.VP) return setTimeout(go, 16); tutorial(); requestAnimationFrame(() => requestAnimationFrame(() => cover.remove())); };
     go();
   }
-  else setTimeout(() => { const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c); if (x && !stack.length) openCourse(x); }, 350);
+  else setTimeout(() => {
+    const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c);
+    if (!x || stack.length) return;
+    const coMatch = sd.co ? B.thread(x).entries.find(e => e.id === sd.co) : null;
+    if (coMatch && coMatch.by !== B.S.me.name) startRun(x, { callout: coMatch });
+    else openCourse(x);
+  }, 350);
 })(this);
 
 </script>
@@ -2343,7 +2422,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       <div class="run-hint" id="hint"></div>
     </div>`);
     A.push(el, () => {
-      alive = false; SFX.music('menu');
+      alive = false; SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', up);
       if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit });
@@ -2392,16 +2471,17 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
     let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    let sweetFired = false, ghostWasBehind = false, ghostPassedAt = -1, postedCoId = null;
     const myRun = live && B.S.runs[c.id];
-    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
+    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
-    // input: press and hold anywhere
-    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); try { el.setPointerCapture(e.pointerId); } catch (er) { } if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
+    // input: press and hold anywhere (snappy 60ms retry after thorns)
+    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); try { el.setPointerCapture(e.pointerId); } catch (er) { } if (s.dead && deadT > 0.06) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
     const up = () => { hold = false; };
     const desk = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
-    const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); startPad(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
+    const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); startPad(); if (s.dead && deadT > 0.06) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
     const ku = e => { if (e.code === 'Space') hold = false; };
     el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', up);
     function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
@@ -2422,7 +2502,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         const txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${co.t.toFixed(2)}s`;
         if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; }
       }
-      if (s.flow !== lastFlow) { lastFlow = s.flow; flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
+      if (s.flow !== lastFlow) { lastFlow = s.flow; SFX.setFlow && SFX.setFlow(s.flow); flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
       if (!s.started && !finished && deadT === 0) {
         if (tut) hint(desk ? '<b>Hold</b> mouse or Space to grab the vine' : '<b>Hold</b> anywhere to grab the vine');
         else hint(attempts === 1 && !(myRun && myRun.best) ? (desk ? '<b>Hold</b> mouse or Space to swing · let go to fly' : '<b>Hold</b> to swing · let go to fly') : '');
@@ -2540,7 +2620,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if ($('#b-co', d)) $('#b-co', d).onclick = () => { SFX.tap(); calloutSheet(c, C, res, callTarget, $('#b-co', d)); };
       $('#cp', d).onclick = () => {
         const txt = shareText(c, C, r);
-        if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
+        const sharePayload = postedCoId ? { c: c.id, co: postedCoId } : { c: c.id };
+        if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify(sharePayload) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied!`)).catch(() => A.toast('Copy failed'));
       };
     }
@@ -2587,6 +2668,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           md.remove();
           if (r2 && r2.ok) {
             SFX.place();
+            if (r2.entry && r2.entry.id) postedCoId = r2.entry.id;
             if (B.H && B.H.journey) B.H.journey.interact('callout');
             if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.style.opacity = 0.55; triggerBtn.innerHTML = `${I('check')} ${target ? `Called out u/${esc(target.by)}` : 'Posted in thread'}`; }
             A.toast(target ? `⚔ Called out u/${esc(target.by)} in the thread!` : `${I('check')} Your ghost is live in Today's Thread`, 'lv', 3000);
@@ -2667,10 +2749,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         pvx = s.x; pvy = s.y; const hk0 = s.hook, ev = V.step(C, s, hold); n++;
         if (n % 4 === 0) routeArr.push(Math.round(s.x), Math.round(s.y));
         if (auto) auto.after(ev);
-        if (ev === 'hook') { SFX.hook(); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; buzz(6); }
+        if (ev === 'hook') { SFX.hook(); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; sweetFired = false; buzz(6); }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
-        else if (ev === 'whip') { SFX.whip(s.flow); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; }
-        else if (ev === 'superbounce') { SFX.superbounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
+        else if (ev === 'whip') { SFX.whip(s.flow); hitstop = Math.max(hitstop, 0.022); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; }
+        else if (ev === 'superbounce') { SFX.superbounce(); hitstop = Math.max(hitstop, 0.026); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
         else if (ev === 'release') {
           const sp = Math.min(1, Math.hypot(s.vx, s.vy) / 1400);
           if (s.grade === 2) {
@@ -2717,7 +2799,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           splitI++;
         }
       }
-      if (deadT > 0) { deadT += rdt; if (deadT > 0.5) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); } }
+      if (deadT > 0) { deadT += rdt; if (deadT > 0.42) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); } }
       if (!s.started && n === 0) routeArr = [];
 
       mark.phys = performance.now() - pf0;
@@ -2750,14 +2832,27 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save(); if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
+      const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
+      if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
       const gt = s.started ? s.t - (1 - al) * V.DT : 0;
       const tagged = [];
       if (ghostsOn && GH.length) for (const g of GH.slice(0, 1)) {
         const q = ghostAt(g, gt); if (q.end) continue;
+        // Mid-flight overtake celebration when you sling past your active rival or Gold ghost!
+        if (s.started && !s.dead && !finished && s.x > 520) {
+          if (q.x > s.x + 20) ghostWasBehind = true;
+          else if (ghostWasBehind && s.x > q.x + 28 && (ghostPassedAt < 0 || s.t - ghostPassedAt > 2.2)) {
+            ghostWasBehind = false; ghostPassedAt = s.t;
+            const gName = g.label.split(' · ')[0];
+            SFX.overtake && SFX.overtake(); buzz(16);
+            rings.push({ x: s.x, y: s.y, t: 0, d: 0.55, col: '#ffd45e', r0: 16, r1: 86 });
+            pops.push({ x: s.x, y: s.y - 54, text: gName === 'Gold ghost' ? '⚡ Ahead of Gold!' : `⚡ Passed ${gName}!`, col: '#b07b00', t: 0, small: true });
+          }
+        }
         const near = Math.abs(q.x - s.x) < 420, al = s.started ? 0.42 : 0.3;
         if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], gt); R.vine(ctx, v, px, py, q.x, q.y, al * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
         R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.9, al, { hat: g.hat, tint: th.night ? '#cbb7a0' : null });

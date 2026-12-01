@@ -43,7 +43,7 @@
   // Repeated sounds get a little random pitch so they never machine-gun; perfect releases climb a pentatonic ladder.
   const SFX = (() => {
     const A0 = root.VS_AUDIO || {}, buf = {};
-    let ac = null, sfxG = null, musG = null, music = null, musicKind = null, muted = false, musicOff = false, loading = null;
+    let ac = null, sfxG = null, musG = null, musF = null, windG = null, windF = null, music = null, musicKind = null, muted = false, musicOff = false, loading = null;
     try { muted = localStorage.getItem('vs-muted') === '1'; musicOff = localStorage.getItem('vs-music') === '0'; } catch (e) { }
     const LADDER = [0, 2, 4, 7, 9]; // a major-pentatonic climb, never more than a sixth up (higher turns the pluck plasticky)
     const last = {};
@@ -94,7 +94,25 @@
       ac.onstatechange = () => { if (ac.state === 'running' && musicKind && !music) startMusic(musicKind, true); };
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 2.5; comp.connect(ac.destination);
       sfxG = ac.createGain(); sfxG.gain.value = muted ? 0 : 0.9; sfxG.connect(comp);
-      musG = ac.createGain(); musG.gain.value = musicOff ? 0 : 1; musG.connect(comp);
+      musG = ac.createGain(); musG.gain.value = musicOff ? 0 : 1;
+      try {
+        musF = ac.createBiquadFilter(); musF.type = 'lowpass'; musF.frequency.value = 10500;
+        musG.connect(musF); musF.connect(comp);
+      } catch (e) { musG.connect(comp); }
+      // Procedural canopy wind-rush: subtle pink-filtered breeze that swells with speed & Flow
+      try {
+        const len = Math.min(44100, Math.round(ac.sampleRate * 1.2)), wb = ac.createBuffer(1, len, ac.sampleRate), ch = wb.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032; b2 = 0.95 * b2 + w * 0.048;
+          ch[i] = (b0 + b1 + b2 + w * 0.02) * 0.6;
+        }
+        const ws = ac.createBufferSource(); ws.buffer = wb; ws.loop = true;
+        windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 420; windF.Q.value = 1.1;
+        windG = ac.createGain(); windG.gain.value = 0;
+        ws.connect(windF); windF.connect(windG); windG.connect(sfxG); ws.start(0);
+      } catch (e) { }
       loading = load().then(() => { if (musicKind) startMusic(musicKind, true); });
     }
     // the OS suspends audio when the app goes to the background; pick it back up on return
@@ -144,6 +162,8 @@
       snap: () => clip('snap', { vary: 0.08 }),
       splat: () => clip('fall', { vary: 0.05 }),
       pass: () => clip('acorn', { rate: 1.5, vol: 0.35 }),
+      overtake: () => { clip('acorn', { rate: 1.25, vol: 0.5 }); clip('acorn', { rate: 1.58, vol: 0.55, delay: 0.065 }); },
+      sweet: () => clip('tap', { rate: 1.65, vol: 0.16, gap: 0.18 }),
       finish: () => { duck(); clip('finish'); },
       gold: () => { duck(); clip(buf.gold ? 'gold' : 'finish'); },
       ping: () => clip('ping'),
@@ -153,7 +173,20 @@
     const api = { unlock, loaded: () => Object.keys(buf), get state() { return ac ? ac.state : 'none'; }, get playing() { return music ? music.k : null; },
       ambient(kind) { try { if (kind) startMusic('run'); else startMusic('menu', true); } catch (e) { } },
       music(kind) { try { if (kind) startMusic(kind); else stopMusic(); } catch (e) { } },
-      setWind() { },
+      setWind(amt) {
+        try {
+          if (!ok() || !windG || !windF) return;
+          const t = ac.currentTime, v = muted || !(amt > 0.08) ? 0 : Math.min(0.095, Math.pow(Math.min(1, amt), 1.8) * 0.095);
+          windG.gain.setTargetAtTime(v, t, 0.09);
+          windF.frequency.setTargetAtTime(320 + Math.min(1, amt || 0) * 920, t, 0.09);
+        } catch (e) { }
+      },
+      setFlow(f) {
+        try {
+          if (!ok() || !musF) return;
+          musF.frequency.setTargetAtTime(7800 + Math.max(0, Math.min(5, f || 0)) * 1400, ac.currentTime, 0.18);
+        } catch (e) { }
+      },
       get muted() { return muted; }, get musicOff() { return musicOff; }, get levels() { return { sfx: sfxG ? sfxG.gain.value : null, music: musG ? musG.gain.value : null }; },
       toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; return muted; },
       toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) { const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.value = musicOff ? 0 : 1; } if (!musicOff && musicKind && !music) startMusic(musicKind, true); return musicOff; } };
@@ -262,7 +295,7 @@
   function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
 
   // Render a Call-out thread row (every comment IS a verified ghost you can race & call out)
-  function calloutRow(e, pickId, rank) {
+  function calloutRow(e, pickId, rank, isChild) {
     const isPick = pickId && e.id === pickId, isMe = e.by === B.S.me.name;
     const badges = [
       isPick ? `<span class="co-badge">🔥 Pick</span>` : rank === 1 ? `<span class="co-badge">#1</span>` : '',
@@ -273,12 +306,28 @@
       e.replies ? `${e.replies} ${e.replies === 1 ? 'call-out' : 'call-outs'}` : '',
       e.score > 1 ? `▲ ${e.score}` : '',
     ].filter(Boolean).join(' · ') || 'Posted in today\'s thread';
-    return `<button class="co-row${isPick ? ' pick' : ''}${isMe ? ' me' : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
+    return `<button class="co-row${isPick ? ' pick' : ''}${isMe ? ' me' : ''}${isChild ? ' reply' : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
       <canvas class="av" data-av="${esc(e.h || 'none')}"></canvas>
       <div class="tx"><div class="t1"><span class="nm">${isMe ? 'You' : 'u/' + esc(e.by)}</span>${badges}</div><div class="t2">${subBits}</div></div>
       <span class="tm">${fmt(e.t)}</span>
       ${isMe ? '' : `<span class="go">Race</span>`}
     </button>`;
+  }
+  // Order thread entries so direct replies visually pair with the comment they called out,
+  // and include an honest Official Gold benchmark row when < 2 real redditors are in today's thread.
+  function renderThreadCard(c, th, limit) {
+    const list = th.entries.slice(0, limit);
+    const byId = new Map(list.map(e => [e.id, e]));
+    const rows = list.map((e, i) => calloutRow(e, th.pickId, i + 1, !!(e.parentId && byId.has(e.parentId))));
+    const bench = list.length < 2 && c && c.builderT
+      ? `<button class="co-row gold-bench" data-gold-bench="${esc(c.id)}">
+          <canvas class="av" data-av="sprig"></canvas>
+          <div class="tx"><div class="t1"><span class="nm">Official Gold</span><span class="co-badge">Vineswing</span></div><div class="t2">${list.length ? 'Verified target ghost · beat to set Gold' : 'First to finish drops the opening ghost in today\'s thread'}</div></div>
+          <span class="tm">${fmt(c.builderT)}</span>
+          <span class="go">Race</span>
+        </button>` : '';
+    if (!rows.length && !bench) return `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    return `<div class="card thread-list">${rows.join('')}${bench}</div>`;
   }
   function wireCallouts(el, courseFallback) {
     el.querySelectorAll('[data-co]').forEach(b => b.onclick = () => {
@@ -286,8 +335,13 @@
       const e = B.thread(c).entries.find(x => x.id === b.dataset.co); if (!e) return;
       SFX.tap();
       if (e.by === B.S.me.name) { startRun(c); return; }
-      toast(`${I('target')} Beat ${fmt(e.t)} to call out u/${esc(e.by)}`, '', 2200);
       startRun(c, { callout: e });
+    });
+    el.querySelectorAll('[data-gold-bench]').forEach(b => b.onclick = () => {
+      const c = B.byId(b.dataset.goldBench) || courseFallback; if (!c) return;
+      SFX.tap();
+      GHOSTS.set(true);
+      startRun(c);
     });
   }
 
@@ -313,14 +367,12 @@
   }
   function viewToday() {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
-    const th = B.thread(c), topTh = th.entries.slice(0, 3);
+    const th = B.thread(c);
     const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
     const meta = B.HOSTED
       ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${th.entries.length ? `<span><b>${th.entries.length}</b> ${th.entries.length === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
       : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
-    const threadHtml = topTh.length
-      ? `<div class="card thread-list">${topTh.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div>`
-      : `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    const threadHtml = renderThreadCard(c, th, 4);
     const archiveBanner = B.HOSTED && B.H && B.H.isArchive
       ? `<div class="blurb" style="margin-top:8px"><b>${di.dateStr} archive.</b>${B.H.todayTitle ? ` Today's course (${esc(B.H.todayTitle)}) is in the newest post on ${VB.SUB}.` : ` Check ${VB.SUB} for today's newest daily post.`}</div>` : '';
     const offlineBanner = B.HOSTED && B.H && B.H.offline
@@ -453,9 +505,7 @@
       const rows = bd.rows.slice(0, 12).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
       if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 12).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 13); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
       const boardHtml = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">No redditor has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>`;
-      const threadHtml = th.entries.length
-        ? `<div class="card thread-list">${th.entries.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div><div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`
-        : `<div class="card thread-list"><div class="co-empty">No call-outs on this course yet. Finish a run and post your ghost to start the thread.</div></div>`;
+      const threadHtml = `${renderThreadCard(c, th, 20)}<div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`;
       const body = isDaily && postTab === 'thread' ? threadHtml : boardHtml;
       const meta = B.HOSTED
         ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : ''}<span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`
@@ -555,5 +605,11 @@
     const go = () => { if (!root.VP) return setTimeout(go, 16); tutorial(); requestAnimationFrame(() => requestAnimationFrame(() => cover.remove())); };
     go();
   }
-  else setTimeout(() => { const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c); if (x && !stack.length) openCourse(x); }, 350);
+  else setTimeout(() => {
+    const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c);
+    if (!x || stack.length) return;
+    const coMatch = sd.co ? B.thread(x).entries.find(e => e.id === sd.co) : null;
+    if (coMatch && coMatch.by !== B.S.me.name) startRun(x, { callout: coMatch });
+    else openCourse(x);
+  }, 350);
 })(this);

@@ -517,16 +517,21 @@
   }
   const crowdCache = new Map();
   function crowd(c, n) {
-    const key = c.id + ':' + real(c).length + ':' + (HOSTED ? 'h' : 'l');
+    const thLen = HOSTED && H && H.thread ? H.thread.length : 0;
+    const key = c.id + ':' + real(c).length + ':' + thLen + ':' + (HOSTED ? 'h' : 'l');
     if (crowdCache.has(key)) return crowdCache.get(key);
     const C = cc(c), realPs = real(c).filter(p => p.log && p.t).sort((a, b) => a.t - b.t), out = [];
+    const seen = new Set();
     const take = (p, tryIdx, lead) => {
+      if (p.n && seen.has(p.n)) return;
       const r = p.log ? V.runLog(C, p.log, { path: true }) : V.simAttempt(C, (c.com.plans[p.pi] || c.builderPlan), { seed: p.sd, skill: p.sk }, tryIdx);
-      if (r && r.path) out.push({ path: r.path, done: r.done, hat: p.h || 'none', n: p.n, lead });
+      if (r && r.path) { if (p.n) seen.add(p.n); out.push({ path: r.path, done: r.done, hat: p.h || 'none', n: p.n || '', lead }); }
     };
-    // On Reddit: animate real redditors first; if fewer than 3 real runs exist yet, draw a single clean demo runner (no fake crowd numbers)
+    // On Reddit: animate today's top Call-out thread ghosts racing each other, then real leaderboard runs, then verified Gold ghost
     if (HOSTED) {
-      realPs.slice(0, n).forEach((p, i) => take(p, 0, i === 0));
+      const thEntries = (H && H.thread || []).filter(e => e.cid === c.id && e.log);
+      thEntries.slice(0, Math.min(n, 4)).forEach((e, i) => take({ log: e.log, h: e.h || 'none', n: e.by }, 0, i === 0));
+      realPs.slice(0, Math.max(0, n - out.length)).forEach((p, i) => take(p, 0, out.length === 0 && i === 0));
       if (!out.length && (c.builderLog || c.builderPlan)) {
         const r = c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : V.runPlan(C, c.builderPlan, { path: true });
         if (r && r.path) out.push({ path: r.path, done: r.done, hat: 'sprig', n: '', lead: true });

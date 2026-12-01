@@ -34,6 +34,15 @@
   input { font:inherit; color:inherit; }
   svg.i { width:1em; height:1em; vertical-align:-0.14em; flex:none; }
   #app { position:relative; height:100%; width:100%; margin:0 auto; background:var(--bg); overflow:hidden; }
+  /* on desktop, frame the calm 560px menu column in a soft atmospheric woodland canopy backdrop */
+  @media (min-width: 640px) {
+    #app { background:radial-gradient(ellipse 90% 60% at 50% 0%, #f5e6cc 0%, #ebe6d7 46%, #dde4d2 100%); }
+    .layer:not(.run):not(.ed) { border-left:1px solid var(--line); border-right:1px solid var(--line); box-shadow:0 0 64px #1f2b2218; }
+  }
+  @media (min-width: 640px) and (prefers-color-scheme: dark) {
+    #app { background:radial-gradient(ellipse 90% 60% at 50% 0%, #1d2d22 0%, #111914 52%, #0b110d 100%); }
+    .layer:not(.run):not(.ed) { border-left:1px solid #2c3d30; border-right:1px solid #2c3d30; box-shadow:0 0 80px #00000080; }
+  }
   .layer { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; background:var(--bg); padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   /* menus stay calm and readable on wide desktop screens; runs and editor expand full-width for panoramic sightlines */
   .layer:not(.run):not(.ed) { left:50%; right:auto; width:min(100%, 560px); transform:translateX(-50%); box-shadow:0 0 50px #0001; }
@@ -354,6 +363,10 @@
   .co-row .go { flex:none; padding:6px 11px; border-radius:10px; background:var(--soft); color:var(--ink); font-size:12.5px; font-weight:800; }
   .co-row.pick { background:#d99a1e12; }
   .co-row.me .nm { color:var(--leaf-t); }
+  .co-row.reply { padding-left:24px; position:relative; }
+  .co-row.reply::before { content:''; position:absolute; left:13px; top:8px; bottom:8px; width:2px; border-radius:2px; background:var(--gold); opacity:.55; }
+  .co-row.gold-bench { background:#327c3b0a; }
+  .co-row.gold-bench .co-badge { background:#327c3b1f; color:var(--leaf-t); }
   .co-badge { font-size:10.5px; font-weight:800; padding:2px 6px; border-radius:6px; background:#d99a1e24; color:var(--gold); flex:none; }
   .co-badge.rule { background:#2f7fa622; color:var(--blue); }
   .co-empty { padding:16px 14px; text-align:center; font-size:13.5px; font-weight:600; color:var(--ink2); line-height:1.45; }

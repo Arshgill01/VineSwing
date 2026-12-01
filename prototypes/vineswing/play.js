@@ -26,7 +26,7 @@
       <div class="run-hint" id="hint"></div>
     </div>`);
     A.push(el, () => {
-      alive = false; SFX.music('menu');
+      alive = false; SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', up);
       if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit });
@@ -75,16 +75,17 @@
     let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
     let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    let sweetFired = false, ghostWasBehind = false, ghostPassedAt = -1, postedCoId = null;
     const myRun = live && B.S.runs[c.id];
-    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
+    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
-    // input: press and hold anywhere
-    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); try { el.setPointerCapture(e.pointerId); } catch (er) { } if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
+    // input: press and hold anywhere (snappy 60ms retry after thorns)
+    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade')) return; SFX.unlock(); startPad(); try { el.setPointerCapture(e.pointerId); } catch (er) { } if (s.dead && deadT > 0.06) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); if (e.cancelable) e.preventDefault(); };
     const up = () => { hold = false; };
     const desk = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
-    const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); startPad(); if (s.dead && deadT > 0.12) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
+    const kd = e => { if (e.code === 'Space' && !e.repeat && !finished) { SFX.unlock(); startPad(); if (s.dead && deadT > 0.06) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); fade = 0.5; } hold = true; if (!s.started) SFX.start(); e.preventDefault(); } if (e.code === 'KeyR') restart(); };
     const ku = e => { if (e.code === 'Space') hold = false; };
     el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', up);
     function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
@@ -105,7 +106,7 @@
         const txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${co.t.toFixed(2)}s`;
         if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; }
       }
-      if (s.flow !== lastFlow) { lastFlow = s.flow; flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
+      if (s.flow !== lastFlow) { lastFlow = s.flow; SFX.setFlow && SFX.setFlow(s.flow); flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
       if (!s.started && !finished && deadT === 0) {
         if (tut) hint(desk ? '<b>Hold</b> mouse or Space to grab the vine' : '<b>Hold</b> anywhere to grab the vine');
         else hint(attempts === 1 && !(myRun && myRun.best) ? (desk ? '<b>Hold</b> mouse or Space to swing · let go to fly' : '<b>Hold</b> to swing · let go to fly') : '');
@@ -223,7 +224,8 @@
       if ($('#b-co', d)) $('#b-co', d).onclick = () => { SFX.tap(); calloutSheet(c, C, res, callTarget, $('#b-co', d)); };
       $('#cp', d).onclick = () => {
         const txt = shareText(c, C, r);
-        if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
+        const sharePayload = postedCoId ? { c: c.id, co: postedCoId } : { c: c.id };
+        if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify(sharePayload) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied!`)).catch(() => A.toast('Copy failed'));
       };
     }
@@ -270,6 +272,7 @@
           md.remove();
           if (r2 && r2.ok) {
             SFX.place();
+            if (r2.entry && r2.entry.id) postedCoId = r2.entry.id;
             if (B.H && B.H.journey) B.H.journey.interact('callout');
             if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.style.opacity = 0.55; triggerBtn.innerHTML = `${I('check')} ${target ? `Called out u/${esc(target.by)}` : 'Posted in thread'}`; }
             A.toast(target ? `⚔ Called out u/${esc(target.by)} in the thread!` : `${I('check')} Your ghost is live in Today's Thread`, 'lv', 3000);
@@ -350,10 +353,10 @@
         pvx = s.x; pvy = s.y; const hk0 = s.hook, ev = V.step(C, s, hold); n++;
         if (n % 4 === 0) routeArr.push(Math.round(s.x), Math.round(s.y));
         if (auto) auto.after(ev);
-        if (ev === 'hook') { SFX.hook(); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; buzz(6); }
+        if (ev === 'hook') { SFX.hook(); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; sweetFired = false; buzz(6); }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
-        else if (ev === 'whip') { SFX.whip(s.flow); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; }
-        else if (ev === 'superbounce') { SFX.superbounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
+        else if (ev === 'whip') { SFX.whip(s.flow); hitstop = Math.max(hitstop, 0.022); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; }
+        else if (ev === 'superbounce') { SFX.superbounce(); hitstop = Math.max(hitstop, 0.026); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
         else if (ev === 'release') {
           const sp = Math.min(1, Math.hypot(s.vx, s.vy) / 1400);
           if (s.grade === 2) {
@@ -400,7 +403,7 @@
           splitI++;
         }
       }
-      if (deadT > 0) { deadT += rdt; if (deadT > 0.5) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); } }
+      if (deadT > 0) { deadT += rdt; if (deadT > 0.42) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); } }
       if (!s.started && n === 0) routeArr = [];
 
       mark.phys = performance.now() - pf0;
@@ -433,14 +436,27 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save(); if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
+      const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
+      if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
       const gt = s.started ? s.t - (1 - al) * V.DT : 0;
       const tagged = [];
       if (ghostsOn && GH.length) for (const g of GH.slice(0, 1)) {
         const q = ghostAt(g, gt); if (q.end) continue;
+        // Mid-flight overtake celebration when you sling past your active rival or Gold ghost!
+        if (s.started && !s.dead && !finished && s.x > 520) {
+          if (q.x > s.x + 20) ghostWasBehind = true;
+          else if (ghostWasBehind && s.x > q.x + 28 && (ghostPassedAt < 0 || s.t - ghostPassedAt > 2.2)) {
+            ghostWasBehind = false; ghostPassedAt = s.t;
+            const gName = g.label.split(' · ')[0];
+            SFX.overtake && SFX.overtake(); buzz(16);
+            rings.push({ x: s.x, y: s.y, t: 0, d: 0.55, col: '#ffd45e', r0: 16, r1: 86 });
+            pops.push({ x: s.x, y: s.y - 54, text: gName === 'Gold ghost' ? '⚡ Ahead of Gold!' : `⚡ Passed ${gName}!`, col: '#b07b00', t: 0, small: true });
+          }
+        }
         const near = Math.abs(q.x - s.x) < 420, al = s.started ? 0.42 : 0.3;
         if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], gt); R.vine(ctx, v, px, py, q.x, q.y, al * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
         R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.9, al, { hat: g.hat, tint: th.night ? '#cbb7a0' : null });

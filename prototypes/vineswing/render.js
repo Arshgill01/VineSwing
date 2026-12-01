@@ -240,6 +240,11 @@
       if (h.tw != null) twigArt(ctx, x, y, k, o.hook === i ? o.shakeHook || 0 : 0);
       else pegArt(ctx, x, y, k, h.a ? '#6d4a8a' : th.pod, h.a ? '#9673b3' : th.podHi);
       if (o.target === i) { ctx.strokeStyle = th.night ? '#ffe98a' : '#ffffff'; ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, (20 + Math.sin(t / 140) * 2) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+      if (o.hook === i && o.sweet) {
+        const pulse = 0.5 + 0.5 * Math.sin(t / 70);
+        ctx.fillStyle = `rgba(255,212,94,${0.22 + pulse * 0.14})`; ctx.beginPath(); ctx.arc(x, y, (24 + pulse * 5) * Math.max(0.7, k), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffd45e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (18 + pulse * 4) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke();
+      }
       if (o.hook === i && o.hookFlash) { ctx.strokeStyle = `rgba(255,255,255,${o.hookFlash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (16 + (1 - o.hookFlash) * 22) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke(); }
     });
     cc.acorns.forEach((A, i) => { if (!(o.acornsGot & (1 << i))) acorn(ctx, v, A, t); });

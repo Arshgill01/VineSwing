@@ -4,6 +4,10 @@
 
 ![Vineswing gameplay preview](assets/preview.gif)
 
+| Course of the Day & Call-outs | Racing a Comment's Ghost | 1-Tap Verified Call-out |
+| :---: | :---: | :---: |
+| ![Today's Thread](assets/shot-today.png) | ![Mid-swing overtake](assets/shot-run.png) | ![Call-out finish card](assets/shot-callout.png) |
+
 ---
 
 ## How to Play
