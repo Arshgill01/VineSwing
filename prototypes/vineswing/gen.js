@@ -15,10 +15,19 @@ const used = new Set(); const title = () => { let t; do t = pick(TITLES); while 
 // ---------- hand-made showcase courses ----------
 const P = (pts) => pts.map(([x, y]) => ({ t: 'peg', x, y }));
 const HAND = [
-  { title: 'Bramble Run', kind: 'classic', by: 'fern_rake55', sky: 'dawn', len: 3900, items: [
-    ...P([[290, 250], [560, 210], [830, 250], [1110, 170], [1370, 100], [1640, 150], [2140, 190], [2470, 240], [2760, 200], [3040, 250], [3320, 190], [3600, 230]]),
-    { t: 'knot', x: 845, y: 440 }, { t: 'mush', x: 1930 }, { t: 'pillar', x: 1510, y: 560 }, { t: 'pillar', x: 2330, y: 540 }, { t: 'pillar', x: 3170, y: 550 },
-    { t: 'acorn', x: 1930, y: 470 }, { t: 'acorn', x: 1370, y: -60 }, { t: 'acorn', x: 3460, y: 420 }] },
+  { title: 'Bramble Run', kind: 'classic', by: 'fern_rake55', sky: 'dawn', len: 4100,
+    fork: { x: 1850, y: 390, hi: 'High Canopy', lo: 'Low Bounce' },
+    items: [
+      ...P([[290, 250], [560, 220], [830, 220], [1120, 170]]),
+      // High Canopy: fast line over the divider (leaf + twig + acorn)
+      { t: 'peg', x: 1420, y: 100 }, { t: 'leaf', x: 1700, y: 230 }, { t: 'twig', x: 1940, y: 80 }, { t: 'acorn', x: 2140, y: 190 },
+      // Divider between High Canopy and Low Bounce
+      { t: 'ball', x: 1760, y: 400 }, { t: 'ball', x: 2040, y: 400 },
+      // Low Bounce: forgiving mushrooms underneath
+      { t: 'mush', x: 1520 }, { t: 'mush', x: 1850 }, { t: 'acorn', x: 1850, y: 550 }, { t: 'peg', x: 2180, y: 290 },
+      // Finale
+      ...P([[2500, 190], [2820, 210], [3120, 190], [3440, 220], [3760, 200]]),
+      { t: 'knot', x: 3140, y: 360 }, { t: 'pillar', x: 2680, y: 580 }, { t: 'pillar', x: 3300, y: 560 }, { t: 'acorn', x: 3560, y: 340 }] },
   { title: 'Low Ceiling', kind: 'canopy', by: 'hollow_wren31', sky: 'day', len: 3400, items: [
     ...P([[290, 250], [560, 260], [840, 300], [1120, 300], [1400, 310], [1680, 300], [1960, 290], [2240, 300], [2520, 280], [2800, 260], [3080, 250]]),
     { t: 'hang', x: 950, y: 150 }, { t: 'hang', x: 1520, y: 170 }, { t: 'hang', x: 2080, y: 150 }, { t: 'pillar', x: 1250, y: 600 }, { t: 'pillar', x: 2380, y: 590 },
@@ -37,15 +46,32 @@ const HAND = [
     { t: 'knot', x: 580, y: 360 }, { t: 'knot', x: 1270, y: 360 }, { t: 'pillar', x: 1450, y: 520 },
     { t: 'hang', x: 2120, y: 60 }, { t: 'knot', x: 1970, y: 370 }, { t: 'pillar', x: 2830, y: 540 }, { t: 'knot', x: 2670, y: 360 },
     { t: 'acorn', x: 1100, y: 470 }, { t: 'acorn', x: 2120, y: 300 }, { t: 'acorn', x: 3000, y: 0 }] },
-  { title: 'The Canopy', kind: 'classic', by: 'rowan_heron58', sky: 'dawn', len: 4000, items: [
-    ...P([[290, 250], [550, 170], [800, 80], [1050, -10], [1300, -100], [1560, -170], [1850, -120], [2250, 120], [2600, 260], [2900, 200], [3200, 120], [3500, 200]]),
-    { t: 'hang', x: 1420, y: -330 }, { t: 'pillar', x: 960, y: 420 }, { t: 'pillar', x: 1450, y: 380 }, { t: 'ball', x: 2050, y: 200 }, { t: 'mush', x: 2420 }, { t: 'knot', x: 2920, y: 360 },
-    { t: 'acorn', x: 1300, y: -260 }, { t: 'acorn', x: 2050, y: -60 }, { t: 'acorn', x: 3350, y: 420 }] },
+  { title: 'The Canopy', kind: 'classic', by: 'rowan_heron58', sky: 'dawn', len: 4100,
+    fork: { x: 1950, y: 350, hi: 'Tree Tops', lo: 'Forest Floor' },
+    items: [
+      ...P([[290, 250], [550, 180], [820, 120], [1100, 90]]),
+      { t: 'peg', x: 1400, y: 50 }, { t: 'leaf', x: 1700, y: 170 }, { t: 'twig', x: 1980, y: 30 }, { t: 'acorn', x: 2200, y: 150 },
+      { t: 'ball', x: 1840, y: 360 }, { t: 'ball', x: 2140, y: 360 },
+      { t: 'mush', x: 1560 }, { t: 'mush', x: 1900 }, { t: 'peg', x: 2220, y: 280 },
+      ...P([[2540, 170], [2860, 200], [3180, 150], [3500, 200], [3800, 200]]),
+      { t: 'pillar', x: 960, y: 490 }, { t: 'pillar', x: 2420, y: 560 }, { t: 'knot', x: 2880, y: 355 },
+      { t: 'acorn', x: 1120, y: 260 }, { t: 'acorn', x: 3340, y: 340 }] },
   { title: 'Twig Panic', kind: 'twig', by: 'sedge_moth31', sky: 'dusk', len: 3500, items: [
     ...P([[290, 250], [560, 220]]), { t: 'twig', x: 830, y: 240 }, { t: 'twig', x: 1100, y: 210 }, ...P([[1380, 240]]), { t: 'twig', x: 1650, y: 200 }, { t: 'twig', x: 1920, y: 230 },
     { t: 'twig', x: 2190, y: 190 }, ...P([[2470, 230], [2750, 200]]), { t: 'twig', x: 3020, y: 230 }, ...P([[3280, 220]]),
     { t: 'pillar', x: 1240, y: 560 }, { t: 'pillar', x: 2330, y: 560 }, { t: 'hang', x: 1790, y: 70 },
     { t: 'acorn', x: 1100, y: 420 }, { t: 'acorn', x: 2060, y: 420 }, { t: 'acorn', x: 3150, y: 60 }] },
+  // Secret Night Bonus course unlocked for everyone once Today's Subreddit Harvest basket fills!
+  { title: 'Moonlit Hollow', kind: 'whip', by: 'willow_wren40', sky: 'night', len: 4200, bonus: true, fixedId: 'bonus_night',
+    fork: { x: 2050, y: 390, hi: 'Starlight Whip', lo: 'Shroom Hollow' },
+    items: [
+      ...P([[290, 250], [580, 210], [920, 180], [1260, 170]]),
+      { t: 'knot', x: 600, y: 360 }, { t: 'pillar', x: 1080, y: 560 },
+      { t: 'peg', x: 1560, y: 100 }, { t: 'knot', x: 1580, y: 260 }, { t: 'leaf', x: 1920, y: 210 }, { t: 'twig', x: 2180, y: 90 }, { t: 'acorn', x: 2380, y: 200 },
+      { t: 'ball', x: 1960, y: 400 }, { t: 'ball', x: 2240, y: 400 },
+      { t: 'mush', x: 1640 }, { t: 'mush', x: 2000 }, { t: 'mush', x: 2320 }, { t: 'peg', x: 2560, y: 250 },
+      ...P([[2860, 190], [3200, 170], [3540, 200], [3860, 190]]),
+      { t: 'knot', x: 2880, y: 350 }, { t: 'pillar', x: 3380, y: 550 }, { t: 'acorn', x: 1120, y: 360 }, { t: 'acorn', x: 3660, y: 340 }] },
 ];
 for (const h of HAND) used.add(h.title);
 
@@ -90,14 +116,17 @@ const STYLES = [{ speedW: 1 }, { minR: 16, speedW: 0.7 }, { minR: 24, minG: 4, s
 function community(c, nPlayers, seed) {
   const cc = V.compile(c), plans = STYLES.map(o => V.plan(cc, o)).filter(Boolean);
   if (!plans.length) return null;
-  const r = V.rng(seed), players = [], falls = {};
+  const r = V.rng(seed), players = [], falls = {}, fork = { hi: 0, lo: 0 };
   for (let k = 0; k < nPlayers; k++) {
     const skill = Math.pow(r(), 1.25), pi = Math.max(0, Math.min(plans.length - 1, Math.round((1 - skill) * (plans.length - 1) + V.gauss(r) * 0.7)));
     const sp = V.simPlayer(cc, plans[pi].plan, seed * 1000 + k, skill);
     for (const x of sp.falls) { const b = Math.round(x / 50) * 50; falls[b] = (falls[b] || 0) + 1; }
-    players.push({ n: V.name(r), h: r() < 0.55 ? V.HATS[1 + ((r() * (V.HATS.length - 1)) | 0)] : 'none', pi, sk: +skill.toFixed(3), sd: sp.seed, tr: sp.tries, bt: sp.bestTry, t: sp.t ? +sp.t.toFixed(3) : null, ac: V.bits(sp.acorns) });
+    if (sp.t && sp.fork === 1) fork.hi++; else if (sp.t && sp.fork === 2) fork.lo++;
+    players.push({ n: V.name(r), h: r() < 0.55 ? V.HATS[1 + ((r() * (V.HATS.length - 1)) | 0)] : 'none', pi, sk: +skill.toFixed(3), sd: sp.seed, tr: sp.tries, bt: sp.bestTry, t: sp.t ? +sp.t.toFixed(3) : null, ac: V.bits(sp.acorns), fk: sp.fork || 0 });
   }
-  return { plans: plans.map(p => p.plan), planT: plans.map(p => +p.t.toFixed(3)), players, falls: Object.entries(falls).map(([x, n]) => [+x, n]) };
+  const out = { plans: plans.map(p => p.plan), planT: plans.map(p => +p.t.toFixed(3)), players, falls: Object.entries(falls).map(([x, n]) => [+x, n]) };
+  if (c.fork) out.fork = fork;
+  return out;
 }
 
 const courses = []; let id = 1;
@@ -121,7 +150,7 @@ function add(c, day, by, fixedId) {
   courses.push(c); return true;
 }
 let t0 = Date.now();
-HAND.forEach((h, i) => { h.hand = true; if (!add(h, [34, 33, 33, 32, 34, 33, 32][i], h.by)) console.log('HAND FAILED', h.title); });
+HAND.forEach((h, i) => { h.hand = true; const fid = h.fixedId; delete h.fixedId; if (!add(h, [34, 33, 33, 32, 34, 33, 32, 34][i], h.by, fid)) console.log('HAND FAILED', h.title); });
 // Each day's posts span the course types; at least one of them plays at the tier the next Course of the Day wants
 // (the week runs Gentle Monday → Brutal Sunday, see backend.js dayTier).
 const TYPES = ['bounce', 'whip', 'twig', 'canopy', 'rhythm', 'leap', 'marathon'];
@@ -152,7 +181,7 @@ for (const day of DAYS) {
 // remix chain example: a remix of Bramble Run
 {
   const base = courses.find(c => c.title === 'Bramble Run');
-  const rm = { title: 'Bramble Run (hard mode)', remixOf: base.id, len: base.len, sky: 'night', items: base.items.map(i => ({ ...i })).filter(i => !(i.t === 'peg' && (i.x === 1640 || i.x === 3320))).concat([{ t: 'ball', x: 2060, y: 420 }, { t: 'hang', x: 2850, y: 120 }]) };
+  const rm = { title: 'Bramble Run (hard mode)', remixOf: base.id, len: base.len, sky: 'night', fork: base.fork, items: base.items.map(i => ({ ...i })).concat([{ t: 'hang', x: 2850, y: 120 }, { t: 'ball', x: 3440, y: 460 }]) };
   rm.kind = 'classic'; if (!add(rm, 34, 'thistle_stoat44', 'c44')) console.log('remix failed');
 }
 // ---------- Pass the Vine: a relay where each redditor extends the last part by one segment ----------

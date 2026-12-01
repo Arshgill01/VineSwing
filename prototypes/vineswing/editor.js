@@ -29,7 +29,7 @@
     const unlocked = B.unlockedPieces();
     let lastRoute = null, piece = 'peg', zoom = 0.8, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, myFalls = [], flash = null, coachOn = !B.S.seenCoach;
     const undo = [];
-    const el = h(`<div>
+    const el = h(`<div class="ed">
       <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}" enterkeyhint="done" autocomplete="off"><button class="btn sm" id="test">${I('play')} Test</button></div>
       <div class="ed-status" id="st"></div>
       <div class="field" id="fld" style="margin-bottom:8px"><canvas id="cv"></canvas><div class="bubble" id="bub" hidden></div><div class="ed-tools"><button class="tb" id="un" aria-label="Undo">${I('undo')}</button><button class="tb" id="zm" aria-label="Zoom">${I('zout')}</button><button class="tb" id="here" aria-label="Test from here">${I('target')}</button></div>

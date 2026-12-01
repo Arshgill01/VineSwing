@@ -35,7 +35,7 @@ export interface Db {
 }
 
 const BUILT = COURSES as Record<string, Json>
-const TOP = 20, FEED = 80, POSTS_PER_DAY = 12, SIGNS_PER_DAY = 30
+const TOP = 20, FEED = 80, POSTS_PER_DAY = 12, SIGNS_PER_DAY = 30, FALLS_PER_DAY = 200, HARVEST_GOAL = 25
 const TYPES = new Set(['peg', 'bob', 'twig', 'knot', 'mush', 'pillar', 'hang', 'ball', 'leaf', 'acorn'])
 const SKIES = new Set(['dawn', 'day', 'dusk', 'night'])
 // the sign phrase kit (same list as the game): signs are never free text
@@ -105,6 +105,50 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     }).filter(s => SIGN_TEXT.has(s.text)).sort((a, b) => b.votes - a.votes).slice(0, 12)
   }
 
+  async function forkStats(cid: string): Promise<{hi: number; lo: number}> {
+    const all = await db.hGetAll(`fk:${cid}`)
+    let hi = 0, lo = 0
+    for (const v of Object.values(all)) { if (v === '1') hi++; else if (v === '2') lo++ }
+    return {hi, lo}
+  }
+  async function fallStats(cid: string): Promise<Json[]> {
+    const cnts = await db.hGetAll(`flc:${cid}`), lasts = await db.hGetAll(`fll:${cid}`)
+    return Object.entries(cnts).map(([bx, raw]) => {
+      let l: Json = {}
+      try { l = JSON.parse(lasts[bx] || '{}') } catch { }
+      return {x: +bx, n: +raw || 0, last: l.by || null, at: l.at || 0, real: true}
+    }).filter(f => f.n > 0).sort((a, b) => b.n - a.n).slice(0, 14)
+  }
+  async function segVotes(cid: string, nSegs: number, u: User | null): Promise<Json[]> {
+    const out: Json[] = []
+    for (let i = 0; i < nSegs; i++) {
+      const all = await db.hGetAll(`svt:${cid}:${i}`)
+      let evil = 0, clean = 0
+      for (const v of Object.values(all)) { if (v === 'evil') evil++; else if (v === 'clean') clean++ }
+      out.push({evil, clean, mine: u ? (all[u.name] || null) : null})
+    }
+    return out
+  }
+  async function harvestInfo(u: User | null): Promise<Json> {
+    const d = day(), all = await db.hGetAll(`hv:${d}`)
+    const rows = Object.entries(all).map(([n, v]) => ({n, c: +v || 0})).filter(x => x.c > 0).sort((a, b) => b.c - a.c)
+    const total = rows.reduce((a, x) => a + x.c, 0)
+    return {day: d, total, goal: HARVEST_GOAL, unlocked: total >= HARVEST_GOAL, top: rows.slice(0, 5), mine: u ? (+(all[u.name] || 0)) : 0}
+  }
+  async function addHarvest(u: User, cid: string, ac: number): Promise<number> {
+    if (ac <= 0) return 0
+    const d = day(), ck = `hvc:${d}:${u.id}`
+    const prev = +((await db.hGet(ck, cid)) || 0)
+    if (ac <= prev) return 0
+    const add = ac - prev
+    await db.hSet(ck, {[cid]: String(ac)})
+    await db.expire(ck, 172_800)
+    const cur = +((await db.hGet(`hv:${d}`, u.name)) || 0)
+    await db.hSet(`hv:${d}`, {[u.name]: String(cur + add)})
+    await db.expire(`hv:${d}`, 172_800)
+    return add
+  }
+
   async function init(): Promise<Json> {
     const u = await whoami()
     // player-built courses, newest first
@@ -128,11 +172,27 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const cl = await Promise.all(cids.map(chList))
     const chal: Record<string, Json[]> = {}
     cids.forEach((id, i) => { if (cl[i]?.length) chal[id] = cl[i] as Json[] })
+    // real High/Low fork splits, real death hotspots, relay segment reactions, and daily harvest basket
+    const fkids = Object.keys(await db.hGetAll('fkids')).filter(id => known.has(id))
+    const fkl = await Promise.all(fkids.map(forkStats))
+    const forks: Record<string, {hi: number; lo: number}> = {}
+    fkids.forEach((id, i) => { if (fkl[i] && (fkl[i]!.hi || fkl[i]!.lo)) forks[id] = fkl[i]! })
+    const flids = Object.keys(await db.hGetAll('flids')).filter(id => known.has(id))
+    const fll = await Promise.all(flids.map(fallStats))
+    const falls: Record<string, Json[]> = {}
+    flids.forEach((id, i) => { if (fll[i]?.length) falls[id] = fll[i]! })
+    const svids = Object.keys(await db.hGetAll('svtids')).filter(id => known.has(id))
+    const segV: Record<string, Json[]> = {}
+    for (const id of svids) {
+      const c0 = await course(id)
+      if (c0 && c0.relay && c0.relay.segs) segV[id] = await segVotes(id, c0.relay.segs.length, u)
+    }
+    const harvest = await harvestInfo(u)
     let save = null
     if (u) { const raw = await db.get(`save:${u.id}`); if (raw) { try { save = JSON.parse(raw) } catch { } } }
     const courses: Record<string, 1> = {}
     for (const id of known) courses[id] = 1
-    return {username: u ? u.name : null, sub: sub(), save, real, realN, courses, ucourses, signs: sg, chal, canComment: !!acts}
+    return {username: u ? u.name : null, sub: sub(), save, real, realN, courses, ucourses, signs: sg, chal, forks, falls, segVotes: segV, harvest, canComment: !!acts}
   }
 
   async function saveGame(b: Json): Promise<Json> {
@@ -154,19 +214,28 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const r = VS.runLog(C, log)
     if (!r.done) return {error: 'run does not finish', status: 422}
     const t = Math.round(r.t * 1000) / 1000
+    const ac = VS.bits(r.acorns || 0)
     const prev = await db.zScore(`lb:${id}`, u.name)
     let best = prev ?? t
     if (prev == null || t < prev) {
       best = t
       const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
       await db.zAdd(`lb:${id}`, {member: u.name, score: t})
-      await db.hSet(`log:${id}`, {[u.name]: JSON.stringify({log, h: hat, ac: VS.bits(r.acorns || 0)})})
+      await db.hSet(`log:${id}`, {[u.name]: JSON.stringify({log, h: hat, ac, fk: r.fork || 0})})
       await db.hSet('lbids', {[id]: '1'})
     }
+    let fkStats: {hi: number; lo: number} | null = null
+    if (r.fork === 1 || r.fork === 2) {
+      await db.hSet(`fk:${id}`, {[u.name]: String(r.fork)})
+      await db.hSet('fkids', {[id]: '1'})
+      fkStats = await forkStats(id)
+    }
+    const harvestAdded = await addHarvest(u, id, ac)
+    const harvest = await harvestInfo(u)
     await updateFlair(u, id, t)
     const rank = await db.zRank(`lb:${id}`, u.name)
     const total = await db.zCard(`lb:${id}`)
-    return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: await board(id)}
+    return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: await board(id), fork: r.fork || 0, forkStats: fkStats, harvestAdded, harvest}
   }
 
   // a course a player built: checked piece by piece, and the builder's own clear is re-simulated
@@ -333,8 +402,15 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     try { o = JSON.parse(raw) } catch { }
     const rank = ((await db.zRank(`lb:${cid}`, u.name)) ?? 0) + 1, total = await db.zCard(`lb:${cid}`)
     const medal = !c.builderT ? '🌿' : r2(best) <= r2(c.builderT) ? '🥇' : best <= c.builderT * 1.25 ? '🥈' : '🌿', nAc = (C as Json).acorns.length
+    let fkLine = ''
+    if (c.fork && (o.fk === 1 || o.fk === 2)) {
+      const fs = await forkStats(cid), tot = fs.hi + fs.lo
+      const label = o.fk === 1 ? (c.fork.hi || 'High Road') : (c.fork.lo || 'Low Road')
+      const share = tot >= 2 ? ` (${Math.round(100 * (o.fk === 1 ? fs.hi : fs.lo) / tot)}%)` : ''
+      fkLine = ` · ${label}${share}`
+    }
     const lines = [
-      `${medal} **${best.toFixed(2)}s** on **${c.title}**${nAc && o.ac ? ` · 🌰 ${o.ac}/${nAc}` : ''}`,
+      `${medal} **${best.toFixed(2)}s** on **${c.title}**${fkLine}${nAc && o.ac ? ` · 🌰 ${o.ac}/${nAc}` : ''}`,
       o.log ? strip(C, o.log) : '',
       total === 1 ? 'First redditor to finish.' : `#${rank} of ${total} redditors.`,
     ].filter(Boolean)
@@ -360,5 +436,38 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     try { await acts.flair(u.name, text); await db.set(`fl:${u.id}`, text) } catch (e) { console.error(`flair failed; ${e}`) }
   }
 
-  return {init, saveGame, submitRun, postCourse, addSign, voteSign, postChallenge, answerChallenge, postResult}
+  // ---------- real death hotspots + relay segment reactions ----------
+  async function recordFall(b: Json): Promise<Json> {
+    const u = await whoami()
+    if (!u) return {error: 'not logged in', status: 401}
+    const cid = String(b && b.id), x = Number(b && b.x)
+    const c = await course(cid)
+    if (!c || !Number.isFinite(x) || x < 0 || x > c.len + 100) return {error: 'bad fall', status: 400}
+    const n = await db.incrBy(`fln:${u.id}:${day()}`, 1)
+    await db.expire(`fln:${u.id}:${day()}`, 172_800)
+    if (n > FALLS_PER_DAY) return {error: 'daily fall limit reached', status: 429}
+    const bx = String(Math.round(x / 50) * 50)
+    const cur = +((await db.hGet(`flc:${cid}`, bx)) || 0)
+    await db.hSet(`flc:${cid}`, {[bx]: String(cur + 1)})
+    await db.hSet(`fll:${cid}`, {[bx]: JSON.stringify({by: u.name, at: Date.now()})})
+    await db.hSet('flids', {[cid]: '1'})
+    return {ok: true, falls: await fallStats(cid)}
+  }
+
+  async function voteSeg(b: Json): Promise<Json> {
+    const u = await whoami()
+    if (!u) return {error: 'not logged in', status: 401}
+    const cid = String(b && b.id), seg = Number(b && b.seg), kind = String(b && b.kind)
+    const c = await course(cid)
+    if (!c || !c.relay || !c.relay.segs || !Number.isInteger(seg) || seg < 0 || seg >= c.relay.segs.length || (kind !== 'evil' && kind !== 'clean')) {
+      return {error: 'bad segment vote', status: 400}
+    }
+    const k = `svt:${cid}:${seg}`, prev = await db.hGet(k, u.name)
+    if (prev === kind) await db.hDel(k, [u.name])
+    else await db.hSet(k, {[u.name]: kind})
+    await db.hSet('svtids', {[cid]: '1'})
+    return {ok: true, segVotes: await segVotes(cid, c.relay.segs.length, u)}
+  }
+
+  return {init, saveGame, submitRun, postCourse, addSign, voteSign, postChallenge, answerChallenge, postResult, recordFall, voteSeg}
 }

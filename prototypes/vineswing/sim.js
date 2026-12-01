@@ -33,9 +33,9 @@
   const sq = v => v * v;
 
   // ---------- course compile ----------
-  // course = { id, title, by, len, items:[{t,x,y,a?}] }
+  // course = { id, title, by, len, items:[{t,x,y,a?}], fork?:{x,y,hi?,lo?} }
   function compile(c) {
-    const cc = { len: c.len, twigs: 0, knots: [], wraps: [], hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [] };
+    const cc = { len: c.len, twigs: 0, knots: [], wraps: [], hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [], fork: c.fork ? { x: c.fork.x, y: c.fork.y, hi: c.fork.hi || 'High Road', lo: c.fork.lo || 'Low Road' } : null };
     for (const it of c.items) {
       if (it.t === 'peg') cc.hooks.push({ x: it.x, y: it.y, a: 0 });
       else if (it.t === 'bob') cc.hooks.push({ x: it.x, y: it.y, a: it.a || 70 });
@@ -52,12 +52,20 @@
     for (const k of cc.knots) cc.wraps.push([k.x, k.y]); // only knots: a friendly pivot you can read at a glance
     return cc;
   }
+  // which relay segment (0-based) contains world position x
+  function segOf(c, x) {
+    if (!c || !c.relay || !c.relay.segs || !c.relay.segs.length) return -1;
+    const sg = c.relay.segs;
+    let idx = 0;
+    for (let i = 1; i < sg.length; i++) if (x >= sg[i].x0) idx = i;
+    return idx;
+  }
   // bob pegs: smooth up-down on a 2.4 s cycle (smoothstep of a triangle wave: no trig, so it's deterministic)
   const BOBP = 2.4;
   function bobOff(t, a) { if (!a) return 0; let ph = t / BOBP; ph -= Math.floor(ph); const u = ph < 0.5 ? ph * 2 : 2 - ph * 2, sm = u * u * (3 - 2 * u); return (sm * 2 - 1) * a; }
   function hookPos(h, t) { return h.a ? [h.x, h.y + bobOff(t, h.a)] : [h.x, h.y]; }
 
-  function newState() { return { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null }; }
+  function newState() { return { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null }; }
   function clone(s) { return { ...s }; }
   // nearest hook in range, preferring hooks ahead of the player
   function target(cc, s) {
@@ -161,6 +169,7 @@
     for (const b of cc.balls) if (sq(s.x - b.x) + sq(s.y - b.y) < sq(BALL + R - 5)) { s.dead = true; s.deathBy = 'ball'; return 'thorns'; }
     if (s.y + R > FLOOR) { s.dead = true; s.deathBy = 'floor'; return 'thorns'; }
     if (s.y < CEIL) s.vy = Math.max(s.vy, 0);
+    if (cc.fork && !s.fork && s.x >= cc.fork.x) s.fork = s.y < cc.fork.y ? 1 : 2;
     if (s.x > cc.len) { s.done = true; return 'finish'; }
     s.t += DT; s.tick++;
     return ev;
@@ -190,7 +199,7 @@
       else if (phase === 'air' && since >= g) { hold = true; phase = 'press'; }
     }
     if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
-    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, deathBy: s.deathBy, path, hooks, evs, perfects: s.perfects, bounces: s.nBounce, whips: s.nWhip };
+    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, hooks, evs, perfects: s.perfects, bounces: s.nBounce, whips: s.nWhip };
   }
   // replay a raw human input log (ticks where hold flipped). This is the canonical record of a human run:
   // the server re-simulates it to verify the time, and the same log draws the ghost.
@@ -202,7 +211,7 @@
       if (path && n % 4 === 0) path.push(Math.round(s.x), Math.round(s.y), s.hook);
     }
     if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
-    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip };
+    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip };
   }
   // convert a recorded human input log (ticks where hold flipped) into a plan
   function planFromLog(cc, log) {
@@ -302,7 +311,7 @@
       if (res.done) { if (!best || res.t < best.t) { best = res; bestTry = tries; } if (r() < 0.55 + skill * 0.2) { tries++; break; } }
       else falls.push(Math.round(res.x));
     }
-    return { seed, skill, tries, t: best ? best.t : null, acorns: best ? best.acorns : 0, bestTry, falls };
+    return { seed, skill, tries, t: best ? best.t : null, acorns: best ? best.acorns : 0, fork: best ? best.fork : 0, bestTry, falls };
   }
   // replay the exact attempt a sim player made (for drawing their ghost)
   function simAttempt(cc, basePlan, sp, tryIdx) {
@@ -313,6 +322,6 @@
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
-    rng, compile, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
+    rng, compile, segOf, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);

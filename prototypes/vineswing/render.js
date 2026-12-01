@@ -183,13 +183,46 @@
     const lx = sx + w > v.W - 8 ? sx - w : sx; ctx.fillStyle = mine ? '#2f7fa6' : '#7a5230'; rr(ctx, lx, y1 - 11, w, 22, 6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, lx + 8, y1 + 4); void k;
   }
+  // Fork signpost: subtle wooden trail sign before a High Road / Low Road split
+  function forkSign(ctx, v, fk, th) {
+    const sx = v.X(fk.x - 360); if (sx < -180 || sx > v.W + 180) return;
+    const k = Math.max(0.55, v.k), y0 = v.Y(V.FLOOR) + 4, postH = 84 * k;
+    ctx.fillStyle = '#7a5230'; ctx.fillRect(sx - 3 * k, y0 - postH, 6 * k, postH);
+    ctx.font = `800 10.5px ${FONT}`;
+    const hiTxt = '↑ ' + (fk.hi || 'High Road'), loTxt = '↓ ' + (fk.lo || 'Low Road');
+    const w = Math.max(ctx.measureText(hiTxt).width, ctx.measureText(loTxt).width) + 20;
+    const yy = y0 - postH - 36;
+    ctx.fillStyle = th.night ? '#2c3d59ee' : '#fffdf7ee'; rr(ctx, sx - w / 2, yy, w, 38, 8); ctx.fill();
+    ctx.strokeStyle = '#d99a1e'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = th.night ? '#ffd45e' : '#9a6c10'; ctx.fillText(hiTxt, sx, yy + 15);
+    ctx.fillStyle = th.night ? '#cfe0c8' : '#2c6b35'; ctx.fillText(loTxt, sx, yy + 30);
+  }
+  // High-speed wind ribbons during Flow 3-5 / boost breakout
+  function windRibbons(ctx, v, t, intensity, th) {
+    if (!(intensity > 0.05)) return;
+    const { W, H } = v, n = Math.round(4 + intensity * 8);
+    ctx.save(); ctx.strokeStyle = th.night ? `rgba(255,233,138,${0.12 + intensity * 0.22})` : `rgba(255,255,255,${0.18 + intensity * 0.3})`;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const sp = 900 + hsh(i + 13) * 700;
+      const len = (50 + hsh(i + 29) * 90) * (0.6 + intensity * 0.7);
+      const x = W - (((t * 0.001 * sp + hsh(i + 7) * 2000) % (W + len + 120)) - 60);
+      const y = H * (0.1 + 0.75 * hsh(i + 41));
+      ctx.lineWidth = 1.2 + hsh(i + 53) * 1.4;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+    }
+    ctx.restore();
+  }
   // full course; o = {t (ms), simT (s), target, hook, hookFlash, squash, acornsGot, leavesUsed, snapped, falls, signs, shakeHook}
   function world(ctx, v, c, cc, o) {
     o = o || {}; const t = o.t || 0, simT = o.simT || 0, k = v.k, th = o.theme || themeOf(c);
     if (!(k > 0.02) || !(v.W > 0)) return; // not laid out yet (a zero scale would never finish the tiling loops)
     backdrop(ctx, v, th, t); canopy(ctx, v, th); stump(ctx, v);
+    if (o.wind) windRibbons(ctx, v, t, o.wind, th);
     cc.pillars.forEach(p => pillar(ctx, v, p, th)); cc.hangs.forEach(p => hang(ctx, v, p, th));
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
+    if (cc.fork) forkSign(ctx, v, cc.fork, th);
     if (o.signs) for (const s of o.signs) sign(ctx, v, s.x, s.text, s.votes, th, s.alpha);
     if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) relayMark(ctx, v, sg.x0, `part ${i + 1} · u/${sg.by}${o.relayKill && o.relayKill[i] != null ? ` · ☠ ${o.relayKill[i]}%` : ''}`, th, sg.by === (o.me || '')); });
     if (o.lock) { ctx.fillStyle = th.night ? '#00000055' : '#ffffff55'; ctx.fillRect(0, 0, Math.max(0, v.X(o.lock)), v.H); }

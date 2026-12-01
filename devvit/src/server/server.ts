@@ -52,6 +52,8 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
     case '/api/challenge': return api.postChallenge(await body(req))
     case '/api/answer': return api.answerChallenge(await body(req))
     case '/api/result': return api.postResult(await body(req))
+    case '/api/fall': return api.recordFall(await body(req))
+    case '/api/segvote': return api.voteSeg(await body(req))
     case '/internal/on/app/install': return onInstall()
     case '/internal/menu/new-post': return menuNewPost()
     default: return {error: 'not found', status: 404}

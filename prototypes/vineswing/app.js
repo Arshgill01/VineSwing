@@ -274,29 +274,50 @@
     view.scrollTop = keep;
   }
   function viewToday() {
-    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, bd = B.board(c);
-    const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 4);
-    return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
+    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, fk = B.forkStats(c);
+    const more = B.list('hot').filter(x => x.id !== c.id && !x.bonus).slice(0, 4);
+    const rev = (B.S.revenge && B.S.revenge[0]) || null;
+    const revHtml = rev ? `<div class="rev-card"><div class="tx">${I('target')} <b>u/${esc(rev.by)}</b> beat you on ${esc(rev.title)}<small>${rev.diff.toFixed(2)}s faster · take your spot back</small></div><button class="go" data-rev="${esc(rev.id)}" data-revby="${esc(rev.by)}">Race back</button></div>` : '';
+    return `${revHtml}<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
         <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${B.dayInfo().wd} · ${B.dayInfo().tier ? B.dayInfo().tier.name : 'Day ' + B.S.day}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
-        <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div></div></div>
-      <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
+        <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div>
+        ${fk && fk.total ? `<div class="fork-pill">↑ <b>${fk.hiPct}%</b> ${esc(fk.hiLabel)} · ↓ <b>${fk.loPct}%</b> ${esc(fk.loLabel)}</div>` : ''}</div></div>
+      <div class="play-row"><div class="meta">${B.HOSTED ? `<span><b>${(B.H && B.H.realN && B.H.realN[c.id]) || 0}</b> redditors</span>` : `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span>`}<span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
       ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · ${B.rankText(c)}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
+      ${relayCard()}
+      ${harvestCard()}
       ${yesterday()}
       <div class="sec">From the community <button id="b-all">See all</button></div>
       <div class="list">${more.map(x => listItem(x)).join('')}</div>
-      ${relayCard()}
       <div class="sec">Make your own</div>
       <button class="card tile" id="b-mk" style="margin:0 14px;width:calc(100% - 28px)"><div class="ic">${I('build')}</div><div class="tx"><b>Build a course</b><span>Every course here was posted by someone in ${VB.SUB}. The best become Course of the Day.</span></div></button>
       <div style="height:28px"></div>`;
   }
-  // Pass the Vine on Today: the newest part of the subreddit's relay
+  // Co-star on Today: The Subreddit Vine (Survival Gauntlet for the 90%, fame/infamy for the 5% who extend it)
   function relayTip() { const R0 = B.all().filter(c => c.relay); if (!R0.length) return null; return R0.sort((a, b) => (b.relay.part - a.relay.part) || (b.day - a.day))[0]; }
   function relayCard() {
     const c = relayTip(); if (!c) return '';
-    const who = c.relay.segs.map(s0 => s0.by), r = B.S.runs[c.id];
-    return `<div class="sec">Pass the Vine <small>${who.length} redditors so far</small></div>
-      <button class="card tile" data-open="${c.id}" style="margin:0 14px;width:calc(100% - 28px)"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx"><b>Part ${c.relay.part} <em class="by">${esc(B.author(c))}</em></b><span>${r && r.best ? 'You cleared it. Add part ' + (c.relay.part + 1) + '?' : 'Clear the whole vine, then add the next part.'}</span></div>${I('next')}</button>`;
+    const who = c.relay.segs.map(s0 => s0.by), r = B.S.runs[c.id], rb = B.S.relayBest && B.S.relayBest[c.id];
+    const menace = B.relayMenace(c);
+    const sub = r && r.best ? `Cleared all ${who.length} parts · tap to add Part ${c.relay.part + 1}` : rb ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%) · Survive all ${who.length} builders` : `Built by ${who.length} redditors in a row. How far can you survive?`;
+    return `<div class="sec">The Subreddit Vine <small>${who.length} builders · survival</small></div>
+      <button class="vine-card" data-open="${c.id}"><div class="vine-top"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx" style="flex:1;min-width:0"><b style="display:block;font-size:15.5px;font-weight:800">Pass the Vine <em class="by" style="font-style:normal;color:var(--ink3);font-size:.86em">Part ${c.relay.part}</em></b><span style="display:block;font-size:13px;color:var(--ink2);margin-top:2px;line-height:1.35">${esc(sub)}</span></div>${I('next')}</div>
+      ${menace ? `<div class="vine-menace"><span>😈 Today's Menace: Part ${menace.part} by u/${esc(menace.by)}</span><span>☠ ${menace.pct}%</span></div>` : ''}</button>`;
+  }
+  // Subreddit Harvest: every verified acorn fills one shared basket to unlock tonight's bonus Night Course
+  function harvestCard() {
+    const hv = B.harvest(), bonus = B.bonusCourse(); if (!bonus) return '';
+    const pct0 = Math.min(100, Math.round(100 * hv.total / Math.max(1, hv.goal)));
+    if (hv.unlocked) {
+      const br = B.S.runs[bonus.id];
+      return `<div class="harvest open"><div class="ht"><span>🌕 ${esc(bonus.title)} · Unlocked!</span><span>🌰 ${hv.total}/${hv.goal}</span></div>
+        <div class="hs">${VB.SUB} filled today's acorn basket and unlocked tonight's secret night course.${br && br.best ? ` Your best: <b>${fmt(br.best)}</b>.` : ''}</div>
+        <button class="btn" id="b-bonus">${I('play')} ${br && br.best ? 'Race again' : 'Play Moonlit Hollow'}</button></div>`;
+    }
+    return `<div class="harvest"><div class="ht"><span>🌰 Today's Canopy Harvest</span><span>${hv.total} / ${hv.goal} acorns</span></div>
+      <div class="hb"><i style="width:${pct0}%"></i></div>
+      <div class="hs">Grab acorns on any run today. Hit ${hv.goal} together to unlock tonight's secret night course (<b>${esc(bonus.title)}</b>) for everyone.</div></div>`;
   }
   // yesterday's course: how it ended
   function yesterday() {
@@ -330,6 +351,8 @@
       const hc = $('#hero-cv', v); if (hc) preview(hc, B.daily());
       $('#hero', v).onclick = () => { SFX.tap(); openCourse(B.daily()); };
       $('#b-daily', v).onclick = () => { SFX.tap(); startRun(B.daily()); };
+      const bb = $('#b-bonus', v); if (bb) bb.onclick = () => { SFX.tap(); const bc = B.bonusCourse(); if (bc) startRun(bc); };
+      v.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => { SFX.tap(); const cc = B.byId(b.dataset.rev); if (cc) root.VP.open(cc, { mode: 'play', rival: b.dataset.revby }); });
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
       $('#b-mk', v).onclick = () => { tab = 'build'; refresh(); };
     },
@@ -409,6 +432,7 @@
         <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
           <div class="over"><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || !c.mine ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${st.plays >= 5 ? `<span class="tier ${B.tierOf(c).k}">${B.tierOf(c).name}</span>` : ''}</div>` : ''}</div></div>
           <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
+          ${(() => { const fk = B.forkStats(c); return fk && fk.total ? `<div class="fork-split" style="margin:6px 14px 4px"><div class="fh"><span class="hi">↑ ${esc(fk.hiLabel)} ${fk.hiPct}%</span><span class="lo">↓ ${esc(fk.loLabel)} ${fk.loPct}%</span></div><div class="fork-bar"><i style="width:${fk.hiPct}%"></i></div></div>` : ''; })()}
           ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}
@@ -422,6 +446,7 @@
       $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
       el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
       el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSign(b.dataset.vote, 1, c); });
+      el.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSeg(c, +b.dataset.si, b.dataset.sv); });
       el.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { SFX.tap(); const ch = B.challenges(c).find(x => x.id === b.dataset.ch); if (ch) root.VP.open(c, { mode: 'play', challenge: ch }); });
       el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing ${esc(b.dataset.rival)}'s ghost`, '', 1800); root.VP.open(c, { mode: 'play', rival: b.dataset.rival }); });
       const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first. Only finishers can pass the vine on`); return; } root.VE.open(B.extendRelay(c)); };
@@ -432,9 +457,17 @@
   }
 
   function relayBlock(c, r) {
-    const chain = B.relayChain(c), kids = B.relayKids(c);
-    return `<div class="card" style="margin:14px 14px 0;padding:14px 16px"><div style="font-weight:800;font-size:14px">Pass the Vine · part ${c.relay.part}</div>
-      <div class="tiny" style="margin-top:2px">Each part is the whole vine so far plus one redditor's segment. Clear it to add the next.</div>
+    const chain = B.relayChain(c), kids = B.relayKids(c), sv = B.segVotes(c), menace = B.relayMenace(c), rb = B.S.relayBest && B.S.relayBest[c.id];
+    const fa = B.fallsAll(c), tot = fa.reduce((a, f) => a + f.n, 0) || 1;
+    const segRows = c.relay.segs.map((sg, i) => {
+      const kills = fa.filter(f => f.x >= sg.x0 && (i === c.relay.segs.length - 1 || f.x < c.relay.segs[i + 1].x0)).reduce((a, f) => a + f.n, 0);
+      const kp = Math.round(100 * kills / tot), v0 = sv[i] || { evil: 0, clean: 0, mine: null }, isM = menace && menace.seg === i;
+      return `<div class="seg-row${isM ? ' menace' : ''}"><div class="who">Part ${i + 1} · u/${esc(sg.by)}<small>☠ ${kp}% of falls${isM ? ' · 😈 Menace' : ''}</small></div>
+        <div class="seg-react"><button data-sv="evil" data-si="${i}" class="${v0.mine === 'evil' ? 'on' : ''}">😈 ${v0.evil}</button><button data-sv="clean" data-si="${i}" class="${v0.mine === 'clean' ? 'on' : ''}">👍 ${v0.clean}</button></div></div>`;
+    }).join('');
+    return `<div class="card" style="margin:14px 14px 0;padding:14px 16px"><div style="font-weight:800;font-size:14px">The Subreddit Vine · part ${c.relay.part}</div>
+      <div class="tiny" style="margin-top:2px">${rb && !(r && r.best) ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%). ` : ''}Survive each redditor's segment. Clear the tip to bolt on Part ${c.relay.part + 1}.</div>
+      <div class="seg-list">${segRows}</div>
       <div class="chain">${chain.map(x => `<button class="${x.id === c.id ? 'on' : ''}" data-open="${x.id === c.id ? '' : x.id}">${x.relay.part} · u/${esc(x.by)}</button>`).join('<span>›</span>')}${kids.map(x => `<span>›</span><button data-open="${x.id}">${x.relay.part} · u/${esc(x.by)}</button>`).join('')}</div>
       <button class="btn ${r && r.best ? '' : 'alt'} sm mt" id="extend" style="width:100%">${I('plus')} Add part ${c.relay.part + 1}${kids.length ? ` (${kids.length} already did)` : ''}</button></div>`;
   }
@@ -474,9 +507,9 @@
     let d = 0; for (const [n, why] of out.xp || []) { setTimeout(() => { SFX.xp(); toast(`<b>+${n} XP</b> ${esc(why)}`, '', 2000); }, d); d += 380; }
     if (out.levelUp) setTimeout(() => { SFX.level(); const u = out.levelUp; toast(`${I('star')} Level ${u.l}${u.hats.length ? ' · new hat unlocked' : ''}`, 'lv', 3800); }, d + 200);
   }
-  // first launch: a 20-second course that teaches hold, let go, perfect release, the knot whip and the curl.
-  // The mushroom at 1480 catches an early drop and bounces you on to the big one (weakest sim players: 52% → ~80% clear)
-  const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 2550, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 570, y: 240 }, { t: 'peg', x: 850, y: 230 }, { t: 'knot', x: 870, y: 400 }, { t: 'peg', x: 1260, y: 240 }, { t: 'mush', x: 1650 }, { t: 'mush', x: 1480 }, { t: 'peg', x: 1980, y: 80 }, { t: 'peg', x: 2260, y: 200 }, { t: 'acorn', x: 1650, y: 420 }] };
+  // first launch: a super-clean 10-second course that teaches ONLY Hold -> swing up -> Let go on gold.
+  // Knots, mushroom curls, twigs and forks are taught with 1-line contextual hints the first time you actually meet them.
+  const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 1760, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 580, y: 230 }, { t: 'peg', x: 880, y: 220 }, { t: 'peg', x: 1180, y: 230 }, { t: 'peg', x: 1470, y: 210 }] };
   function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
 
   root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
@@ -490,9 +523,12 @@
   }
   // Reddit feed card (Devvit inline view): tap-only, so it's just the living preview and a Play button that opens the game
   if (root.VS_INLINE) {
-    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id];
+    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], fk = B.forkStats(c);
+    const realCount = (B.H && B.H.realN && B.H.realN[c.id]) || 0;
+    const subLine = B.HOSTED ? `by ${esc(B.author(c))}${realCount ? ` · ${realCount} ${realCount === 1 ? 'redditor' : 'redditors'}` : ''} · ${pct(st.rate)} finish` : `by ${esc(B.author(c))} · ${num(st.plays)} ${st.plays === 1 ? 'runner' : 'runners'} · ${pct(st.rate)} finish`;
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">Course of the Day</span>
-        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))} · ${num(st.plays)} ${st.plays === 1 ? 'runner' : 'runners'} · ${pct(st.rate)} finish</div></div></div>
+        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">${subLine}</div>
+        ${fk && fk.total ? `<div class="fork-pill">↑ <b>${fk.hiPct}%</b> ${esc(fk.hiLabel)} · ↓ <b>${fk.loPct}%</b> ${esc(fk.loLabel)}</div>` : ''}</div></div>
       ${inlineBoard(c, r)}
       <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to grab a vine. Let go to fly.</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);

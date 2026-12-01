@@ -10,7 +10,7 @@
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
 
   function fresh() {
-    return { v: 3, tut: false, signs: {}, signVotes: {}, chal: {}, day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
+    return { v: 3, tut: false, signs: {}, signVotes: {}, chal: {}, segVotes: {}, relayBest: {}, fallsLocal: {}, harvest: {}, harvestC: {}, seenTips: {}, revenge: [], day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
       runs: {}, mine: [], extra: [], drafts: [], notes: [], extraSims: {}, rivals: {}, seen: {}, nid: 1, did: 1, uid: 1 };
   }
   let S = fresh();
@@ -61,8 +61,9 @@
     hostCache.set(u.id, c); if (H) H.courses[u.id] = 1; return c;
   }
   function hosted() { if (!H || !H.ucourses) return []; const mine = new Set(S.mine.map(c => c.id)); return H.ucourses.filter(u => !mine.has(u.id)).map(fromHost); }
-  function all() { return COMMUNITY.filter(c => c.day <= S.day).concat(S.mine, S.extra || [], hosted()); }
+  function all() { return COMMUNITY.filter(c => c.day <= S.day && (!c.bonus || harvest().unlocked)).concat(S.mine, S.extra || [], hosted()); }
   function byId(id) { return COMMUNITY.find(c => c.id === id) || S.mine.find(c => c.id === id) || (S.extra || []).find(c => c.id === id) || hosted().find(c => c.id === id) || null; }
+  function bonusCourse() { return COMMUNITY.find(c => c.bonus) || null; }
   // a course's players: generated ones + any extra simulated arrivals (e.g. yours)
   function players(c) { return real(c).concat(c.com ? c.com.players : [], S.extraSims[c.id] || []); }
   function pop() { return 1; } // every runner shown is a (simulated) person; no multipliers
@@ -127,15 +128,131 @@
       out.levelUp = { l, pieces, hats };
     }
   }
-  // record a finished/failed run. returns what changed (xp, medal, rank) for the finish card
+  // ---------- runner-first Reddit social state: forks, harvest, death hotspots, relay menace ----------
+  const HARVEST_GOAL = 25;
+  function forkStats(c) {
+    if (!c || !c.fork) return null;
+    const hf = H && H.forks && H.forks[c.id];
+    const hasReal = !!(hf && (hf.hi + hf.lo) > 0);
+    const base = hasReal ? { hi: hf.hi, lo: hf.lo } : (c.com && c.com.fork ? { hi: c.com.fork.hi || 0, lo: c.com.fork.lo || 0 } : { hi: 0, lo: 0 });
+    const me = S.runs[c.id];
+    let hi = base.hi, lo = base.lo;
+    if (!hasReal && me && me.fork) { if (me.fork === 1) hi++; else if (me.fork === 2) lo++; }
+    const total = hi + lo;
+    const hiPct = total ? Math.round(100 * hi / total) : 50;
+    return { hi, lo, total, hiPct, loPct: 100 - hiPct, hiLabel: c.fork.hi || 'High Road', loLabel: c.fork.lo || 'Low Road', real: hasReal };
+  }
+  function harvest() {
+    if (HOSTED && H && H.harvest) return H.harvest;
+    // offline prototype: starts close to the goal (22/25) so grabbing 3 acorns unlocks Moonlit Hollow live!
+    const d = S.day, base = 22 + ((d - 34) % 3);
+    const mine = (S.harvest && S.harvest[d]) || 0;
+    const total = base + mine;
+    return { day: d, total, goal: HARVEST_GOAL, unlocked: total >= HARVEST_GOAL, mine, top: [{ n: 'fern_rake55', c: 6 }, { n: 'moss_vole12', c: 5 }, ...(mine ? [{ n: S.me.name, c: mine, me: true }] : [])] };
+  }
+  function addLocalHarvest(cid, ac) {
+    if (HOSTED || ac <= 0) return { added: 0, justUnlocked: false };
+    const d = S.day, before = harvest().unlocked;
+    const map = (S.harvestC || (S.harvestC = {}))[d] || (S.harvestC[d] = {});
+    const prev = map[cid] || 0;
+    if (ac <= prev) return { added: 0, justUnlocked: false };
+    const added = ac - prev; map[cid] = ac;
+    (S.harvest || (S.harvest = {}))[d] = ((S.harvest && S.harvest[d]) || 0) + added;
+    return { added, justUnlocked: !before && harvest().unlocked };
+  }
+  let lastFallSent = 0;
+  function recordFall(c, x) {
+    if (!c || !Number.isFinite(x)) return;
+    const bx = Math.round(x / 50) * 50;
+    // track relay survival progress for every runner (90% never build, still get survival stats!)
+    if (c.relay && c.relay.segs) {
+      const seg = V.segOf(c, x), pct = Math.max(0, Math.min(99, Math.round(100 * (x - V.START.x) / Math.max(1, c.len - V.START.x))));
+      const prev = (S.relayBest || (S.relayBest = {}))[c.id];
+      if (!prev || x > prev.x) S.relayBest[c.id] = { x: Math.round(x), seg, pct, by: c.relay.segs[seg] ? c.relay.segs[seg].by : c.by };
+    }
+    const fl = (S.fallsLocal || (S.fallsLocal = {}))[c.id] || (S.fallsLocal[c.id] = {});
+    const cur = fl[bx] || { n: 0 };
+    fl[bx] = { n: cur.n + 1, last: S.me.name, at: Date.now() };
+    save();
+    if (H && H.username && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1200) {
+      lastFallSent = Date.now();
+      H.post('/api/fall', { id: c.id, x: Math.round(x) }).then(r => { if (r && r.ok && r.falls) { (H.falls || (H.falls = {}))[c.id] = r.falls; } }).catch(() => { });
+    }
+  }
+  function segVotes(c) {
+    if (!c || !c.relay || !c.relay.segs) return [];
+    const n = c.relay.segs.length;
+    if (HOSTED && H && H.segVotes && H.segVotes[c.id] && H.segVotes[c.id].length === n) return H.segVotes[c.id];
+    const loc = (S.segVotes && S.segVotes[c.id]) || {};
+    const fa = fallsAll(c), tot = fa.reduce((a, f) => a + f.n, 0) || 1;
+    return c.relay.segs.map((sg, i) => {
+      const kills = fa.filter(f => f.x >= sg.x0 && (i === n - 1 || f.x < c.relay.segs[i + 1].x0)).reduce((a, f) => a + f.n, 0);
+      const rate = kills / tot;
+      const baseEvil = HOSTED ? 0 : Math.round(rate * 42);
+      const baseClean = HOSTED ? 0 : Math.max(2, Math.round((1 - rate) * 18));
+      const mine = loc[i] || null;
+      return { evil: baseEvil + (mine === 'evil' ? 1 : 0), clean: baseClean + (mine === 'clean' ? 1 : 0), mine };
+    });
+  }
+  function voteSeg(c, seg, kind) {
+    if (!c || !c.relay || !c.relay.segs || seg < 0 || seg >= c.relay.segs.length) return;
+    if (HOSTED && H && H.username && H.courses && H.courses[c.id]) {
+      const list = (H.segVotes || (H.segVotes = {}))[c.id] || (H.segVotes[c.id] = segVotes(c).map(x => ({ ...x })));
+      const row = list[seg];
+      if (row) {
+        if (row.mine === kind) { row[kind] = Math.max(0, row[kind] - 1); row.mine = null; }
+        else { if (row.mine) row[row.mine] = Math.max(0, row[row.mine] - 1); row[kind]++; row.mine = kind; }
+        emit({ kind: 'me' });
+      }
+      H.post('/api/segvote', { id: c.id, seg, kind }).then(r => { if (r && r.ok && r.segVotes) { H.segVotes[c.id] = r.segVotes; emit({ kind: 'me' }); } }).catch(() => { });
+      return;
+    }
+    const loc = (S.segVotes || (S.segVotes = {}))[c.id] || (S.segVotes[c.id] = {});
+    loc[seg] = loc[seg] === kind ? null : kind;
+    save(); emit({ kind: 'me' });
+  }
+  function relayMenace(c) {
+    if (!c || !c.relay || !c.relay.segs || !c.relay.segs.length) return null;
+    const sg = c.relay.segs, fa = fallsAll(c), tot = fa.reduce((a, f) => a + f.n, 0) || 1, sv = segVotes(c);
+    let best = null, bs = -1;
+    sg.forEach((g, i) => {
+      const kills = fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((a, f) => a + f.n, 0);
+      const pct = Math.round(100 * kills / tot);
+      const sc = pct + (sv[i] ? sv[i].evil * 1.5 : 0);
+      if (sc > bs) { bs = sc; best = { seg: i, part: i + 1, by: g.by, pct, evil: sv[i] ? sv[i].evil : 0, clean: sv[i] ? sv[i].clean : 0 }; }
+    });
+    return best;
+  }
+  function rivalFor(c, bestT) {
+    const r = S.runs[c.id], t = bestT != null ? bestT : (r && r.best);
+    const realFin = real(c).filter(p => p.t).sort((a, b) => a.t - b.t);
+    const allFin = players(c).filter(p => p.t).sort((a, b) => a.t - b.t);
+    const pool = HOSTED && realFin.length ? realFin : allFin;
+    if (!pool.length) return null;
+    if (t == null) return pool[Math.floor(pool.length * 0.55)] || pool[0];
+    return pool.filter(p => p.t < t - 1e-4).pop() || null;
+  }
+  function dismissRevenge(id) { S.revenge = (S.revenge || []).filter(x => x.id !== id); save(); emit({ kind: 'me' }); }
+  function markTip(k) { (S.seenTips || (S.seenTips = {}))[k] = true; save(); }
+
+  // record a finished/failed run. returns what changed (xp, medal, rank, overtake, harvest) for the finish card
   function submitRun(c, res) {
-    const out = { xp: [], newBest: false, prev: null, medal: 0, prevMedal: 0, levelUp: null, daily: false, firstClear: false, beatBuilder: false, acornsNew: 0 };
+    const out = { xp: [], newBest: false, prev: null, medal: 0, prevMedal: 0, levelUp: null, daily: false, firstClear: false, beatBuilder: false, acornsNew: 0, overtook: null, harvestAdded: 0, harvestUnlocked: false };
     const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, rated: null, day: S.day });
     r.tries += res.tries || 1;
     if (!res.done) { save(); return out; }
+    const prevRival = rivalFor(c, r.best);
     out.prev = r.best; out.prevMedal = r.medal;
     if (!r.best) { out.firstClear = true; gainXP(30, 'First clear', out); }
-    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; }
+    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; if (res.fork) r.fork = res.fork; }
+    else if (res.fork && !r.fork) r.fork = res.fork;
+    if (prevRival && res.t < prevRival.t - 1e-4 && (!out.prev || out.prev >= prevRival.t - 1e-4)) {
+      out.overtook = { n: prevRival.n, real: !!prevRival.real, by: prevRival.t - res.t };
+      S.revenge = (S.revenge || []).filter(x => x.id !== c.id);
+    }
+    const acRun = V.bits(res.acornMask || 0);
+    const hv = addLocalHarvest(c.id, acRun);
+    out.harvestAdded = hv.added; out.harvestUnlocked = hv.justUnlocked;
     const newMask = r.mask | res.acornMask, gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
     if (gained > 0) { out.acornsNew = gained; gainXP(10 * gained, gained + (gained > 1 ? ' acorns' : ' acorn'), out); }
     const m = medalFor(c, r.best); out.medal = m;
@@ -146,7 +263,15 @@
     }
     save(); emit({ kind: 'me' });
     // the server re-simulates the input log before the time counts
-    if (H && H.username && res.log && H.courses[c.id]) pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r => { if (r && r.ok) { r.board && (H.real[c.id] = r.board); r.total && ((H.realN || (H.realN = {}))[c.id] = r.total); emit({ kind: 'sim', id: c.id }); } }).catch(() => { });
+    if (H && H.username && res.log && H.courses[c.id]) pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r2 => {
+      if (r2 && r2.ok) {
+        r2.board && (H.real[c.id] = r2.board);
+        r2.total && ((H.realN || (H.realN = {}))[c.id] = r2.total);
+        r2.forkStats && ((H.forks || (H.forks = {}))[c.id] = r2.forkStats);
+        r2.harvest && (H.harvest = r2.harvest);
+        emit({ kind: 'sim', id: c.id });
+      }
+    }).catch(() => { });
     return out;
   }
   let pendingRun = null;
@@ -248,7 +373,7 @@
     const r = V.rng(S.day * 977);
     for (const id in S.runs) {
       const run = S.runs[id], c = byId(id); if (!c || !run.best || run.builder || c.mine) continue;
-      if (r() < 0.45) { const nm = V.name(r), t = +(run.best - 0.05 - r() * 0.4).toFixed(3); if (t < 2) continue; (S.extraSims[id] || (S.extraSims[id] = [])).push({ n: nm, h: V.HATS[(r() * V.HATS.length) | 0], t, tr: 3 + ((r() * 20) | 0), ac: 1, f: [], rival: true }); note(`u/${nm} beat your time on “${c.title}” by ${(run.best - t).toFixed(2)}s`, 'rival', id); }
+      if (r() < 0.45) { const nm = V.name(r), t = +(run.best - 0.05 - r() * 0.4).toFixed(3); if (t < 2) continue; (S.extraSims[id] || (S.extraSims[id] = [])).push({ n: nm, h: V.HATS[(r() * V.HATS.length) | 0], t, tr: 3 + ((r() * 20) | 0), ac: 1, f: [], rival: true }); note(`u/${nm} beat your time on “${c.title}” by ${(run.best - t).toFixed(2)}s`, 'rival', id); (S.revenge = (S.revenge || []).filter(x => x.id !== id)).unshift({ id, title: c.title, by: nm, diff: +(run.best - t).toFixed(2), t }); S.revenge = S.revenge.slice(0, 4); }
     }
     if (S.me.lastDaily !== S.day - 1 && S.me.streak) { S.me.streak = 0; }
     save(); emit({ kind: 'day' });
@@ -284,12 +409,34 @@
     for (let i = 0; i < Math.min(fell.length, n - out.length); i++) { const p = fell[Math.floor(i * fell.length / Math.max(1, n - out.length))]; take(p, Math.max(0, p.tr - 1), false); }
     crowdCache.set(key, out); return out;
   }
-  // where people fell, bucketed
-  function fallsAll(c) { const b = new Map((c.com.falls || []).map(([x, n]) => [x, n])); for (const p of S.extraSims[c.id] || []) for (const x of p.f || []) { const k = Math.round(x / 50) * 50; b.set(k, (b.get(k) || 0) + 1); } return [...b.entries()].map(([x, n]) => ({ x, n })); }
+  // where people fell, bucketed (merges real Redis hotspots with last victim name + simulated crowd scars)
+  function fallsAll(c) {
+    const b = new Map();
+    const put = (x, n, last, real0) => {
+      const k = Math.round(x / 50) * 50, cur = b.get(k) || { x: k, n: 0, last: null, real: false };
+      cur.n += n;
+      if (last && (!cur.last || real0)) cur.last = last;
+      if (real0) cur.real = true;
+      b.set(k, cur);
+    };
+    const hf = H && H.falls && H.falls[c.id];
+    if (hf) for (const f of hf) put(f.x, f.n, f.last, true);
+    const lf = S.fallsLocal && S.fallsLocal[c.id];
+    if (lf && !HOSTED) for (const [bx, o] of Object.entries(lf)) put(+bx, o.n, o.last, false);
+    for (const [x, n] of (c.com && c.com.falls) || []) put(x, n, null, false);
+    for (const p of S.extraSims[c.id] || []) for (const x of p.f || []) put(x, 1, p.n, false);
+    return [...b.values()];
+  }
   function falls(c) {
-    const b = new Map((c.com.falls || []).map(([x, n]) => [x, n]));
-    for (const p of S.extraSims[c.id] || []) for (const x of p.f || []) { const k = Math.round(x / 50) * 50; b.set(k, (b.get(k) || 0) + 1); }
-    return [...b.entries()].map(([x, n]) => ({ x, n })).sort((a, b) => b.n - a.n).slice(0, 14);
+    const allF = fallsAll(c);
+    // give simulated hotspots a plausible last-victim name from the simulated players only in offline mode
+    if (!HOSTED && c.com && c.com.players && c.com.players.length) {
+      for (const f of allF) if (!f.last && f.n > 2) {
+        const p = c.com.players[Math.abs(f.x * 7 + f.n) % c.com.players.length];
+        if (p) f.last = p.n;
+      }
+    }
+    return allF.sort((a, b) => (b.real - a.real) || (b.n - a.n)).slice(0, 14);
   }
   // simulated top comments, the way a real post's comments would read
   function comments(c) {
@@ -432,7 +579,7 @@
       for (const p of H.real[id]) {
         if (p.n === S.me.name || old.has(p.n) || n >= 4) continue;
         if (c.mine) { note(`u/${p.n} raced your course “${c.title}” in ${p.t.toFixed(2)}s`, 'play', id); n++; }
-        else if (seen[id] && me && me.best && p.t < me.best) { note(`u/${p.n} beat your time on “${c.title}” by ${(me.best - p.t).toFixed(2)}s`, 'rival', id); n++; }
+        else if (seen[id] && me && me.best && p.t < me.best) { note(`u/${p.n} beat your time on “${c.title}” by ${(me.best - p.t).toFixed(2)}s`, 'rival', id); (S.revenge = (S.revenge || []).filter(x => x.id !== id)).unshift({ id, title: c.title, by: p.n, diff: +(me.best - p.t).toFixed(2), t: p.t, real: true }); S.revenge = S.revenge.slice(0, 4); n++; }
       }
       seen[id] = H.real[id].map(p => p.n);
     }
@@ -440,6 +587,7 @@
   }
   if (H && H.username && !root.VS_INLINE) setTimeout(realNews, 1500);
 
-  root.VB = { who, author, rankText, HOSTED, dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+  root.VB = { who, author, rankText, HOSTED, dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, bonusCourse, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
+    forkStats, harvest, recordFall, segVotes, voteSeg, relayMenace, rivalFor, dismissRevenge, markTip,
     note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, chTarget, postResult, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
