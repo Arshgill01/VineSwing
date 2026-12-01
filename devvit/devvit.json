@@ -25,7 +25,8 @@
         "SUBMIT_COMMENT"
       ]
     },
-    "redis": true
+    "redis": true,
+    "journeys": true
   },
   "menu": {
     "items": [
@@ -35,11 +36,20 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/new-post"
+      },
+      {
+        "label": "Start today's thread",
+        "description": "Create today's stickied comment for daily run call-outs.",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/daily-thread"
       }
     ]
   },
   "triggers": {
-    "onAppInstall": "/internal/on/app/install"
+    "onAppInstall": "/internal/on/app/install",
+    "onPostDelete": "/internal/on/post/delete",
+    "onCommentDelete": "/internal/on/comment/delete"
   },
   "scripts": {
     "build": "node build.mjs"

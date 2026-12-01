@@ -241,32 +241,64 @@
   requestAnimationFrame(drawPreviews);
 
   // ---------- shared bits ----------
-  function untilMidnight() { const d = new Date(), m = new Date(d); m.setHours(24, 0, 0, 0); const s = (m - d) / 1000; return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`; }
+  // Exact countdown to 00:00 UTC (matches the server's daily course rotation)
+  function untilMidnight() { const d = new Date(), next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1), s = Math.max(0, (next - d.getTime()) / 1000); return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`; }
   function listItem(c, extra) {
-    const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId();
-    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : (B.S.day === c.day && !r ? '<span class="dot new"></span>' : '');
+    const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), ti = B.tierOf(c);
+    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : '';
+    const sub = extra ? extra : B.HOSTED
+      ? [B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b>` : '', ti ? ti.name : '', st.plays ? `${st.plays} ${st.plays === 1 ? 'redditor' : 'redditors'}` : esc(B.author(c))].filter(Boolean).join(' · ')
+      : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}${esc(B.author(c))} · ${pct(st.rate)} finish`;
     return `<button class="li" data-open="${c.id}"><canvas class="th" data-strip="${c.id}"></canvas><div class="tx"><div class="t1"><span class="nm">${esc(c.title)}</span>${tag}</div>
-      <div class="t2">${extra ? extra : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}${esc(B.author(c))} · ${pct(st.rate)} finish`}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
+      <div class="t2">${sub}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
   }
   const feedCard = listItem;
   function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
 
-  // ---------- home: three tabs + your avatar ----------
+  // Render a Call-out thread row (every comment IS a verified ghost you can race & call out)
+  function calloutRow(e, pickId, rank) {
+    const isPick = pickId && e.id === pickId, isMe = e.by === B.S.me.name;
+    const badges = [
+      isPick ? `<span class="co-badge">🔥 Pick</span>` : rank === 1 ? `<span class="co-badge">#1</span>` : '',
+      e.rule ? `<span class="co-badge rule">${esc(B.ruleText(e.rule))}</span>` : '',
+    ].filter(Boolean).join('');
+    const subBits = [
+      e.beatUser ? `↳ beat u/${esc(e.beatUser)} by ${Number(e.beatBy || 0.01).toFixed(2)}s` : '',
+      e.replies ? `${e.replies} ${e.replies === 1 ? 'call-out' : 'call-outs'}` : '',
+      e.score > 1 ? `▲ ${e.score}` : '',
+    ].filter(Boolean).join(' · ') || 'Posted in today\'s thread';
+    return `<button class="co-row${isPick ? ' pick' : ''}${isMe ? ' me' : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
+      <canvas class="av" data-av="${esc(e.h || 'none')}"></canvas>
+      <div class="tx"><div class="t1"><span class="nm">${isMe ? 'You' : 'u/' + esc(e.by)}</span>${badges}</div><div class="t2">${subBits}</div></div>
+      <span class="tm">${fmt(e.t)}</span>
+      ${isMe ? '' : `<span class="go">Race</span>`}
+    </button>`;
+  }
+  function wireCallouts(el, courseFallback) {
+    el.querySelectorAll('[data-co]').forEach(b => b.onclick = () => {
+      const c = B.byId(b.dataset.coc) || courseFallback; if (!c) return;
+      const e = B.thread(c).entries.find(x => x.id === b.dataset.co); if (!e) return;
+      SFX.tap();
+      if (e.by === B.S.me.name) { startRun(c); return; }
+      toast(`${I('target')} Beat ${fmt(e.t)} to call out u/${esc(e.by)}`, '', 2200);
+      startRun(c, { callout: e });
+    });
+  }
+
+  // ---------- home: three calm tabs + your avatar ----------
   let tab = 'today';
   const root0 = h(`<div class="layer" id="home"><div class="top"><div class="brand"><canvas id="logo"></canvas>Vineswing<small>${VB.SUB}</small></div><div class="sp"></div>
-    <button class="ib" id="b-bell" aria-label="Notifications">${I('bell')}<span class="badge" id="bell-n" hidden></span></button><button class="ib av" id="b-you" aria-label="You"><canvas id="me-av"></canvas></button></div>
+    <button class="ib av" id="b-you" aria-label="You"><canvas id="me-av"></canvas></button></div>
     <div class="scroll" id="view"></div>
     <nav id="tabs">${[['today', 'Today'], ['courses', 'Courses'], ['build', 'Build']].map(([k, n]) => `<button data-tab="${k}">${I(k)}${n}</button>`).join('')}</nav></div>`);
   app.appendChild(root0); app.appendChild(h('<div id="toasts"></div>'));
   avatar($('#logo'), 'sprig', 26);
-  $('#b-bell').onclick = () => { SFX.tap(); openNotes(); };
   $('#b-you').onclick = () => { SFX.tap(); openYou(); };
   root0.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { SFX.tap(); tab = b.dataset.tab; $('#view').scrollTop = 0; refresh(); });
-  let feedKind = 'hot', postTab = 'board', kindFilter = 'all';
+  let feedKind = 'hot', postTab = 'thread', kindFilter = 'all';
 
   function refresh() {
     root0.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    const n = B.unread(), bn = $('#bell-n'); bn.hidden = !n;
     avatar($('#me-av'), B.S.me.hat, 34);
     const view = $('#view'), keep = view.scrollTop;
     view.innerHTML = ({ today: viewToday, courses: viewCourses, build: viewBuild })[tab]();
@@ -274,75 +306,52 @@
     view.scrollTop = keep;
   }
   function viewToday() {
-    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, fk = B.forkStats(c);
-    const more = B.list('hot').filter(x => x.id !== c.id && !x.bonus).slice(0, 4);
-    const rev = (B.S.revenge && B.S.revenge[0]) || null;
-    const revHtml = rev ? `<div class="rev-card"><div class="tx">${I('target')} <b>u/${esc(rev.by)}</b> beat you on ${esc(rev.title)}<small>${rev.diff.toFixed(2)}s faster · take your spot back</small></div><button class="go" data-rev="${esc(rev.id)}" data-revby="${esc(rev.by)}">Race back</button></div>` : '';
-    return `${revHtml}<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
-        <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${B.dayInfo().wd} · ${B.dayInfo().tier ? B.dayInfo().tier.name : 'Day ' + B.S.day}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
-        <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div>
-        ${fk && fk.total ? `<div class="fork-pill">↑ <b>${fk.hiPct}%</b> ${esc(fk.hiLabel)} · ↓ <b>${fk.loPct}%</b> ${esc(fk.loLabel)}</div>` : ''}</div></div>
-      <div class="play-row"><div class="meta">${B.HOSTED ? `<span><b>${(B.H && B.H.realN && B.H.realN[c.id]) || 0}</b> redditors</span>` : `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span>`}<span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
-      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · ${B.rankText(c)}</span></div>` : ''}
+    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
+    const th = B.thread(c), topTh = th.entries.slice(0, 3);
+    const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
+    const meta = B.HOSTED
+      ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${th.entries.length ? `<span><b>${th.entries.length}</b> ${th.entries.length === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
+      : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
+    const threadHtml = topTh.length
+      ? `<div class="card thread-list">${topTh.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div>`
+      : `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
+        <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${di.wd}${di.tier ? ' · ' + di.tier.name : ''}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
+        <div class="over"><div class="kick">Course of the Day · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div></div></div>
+      <div class="play-row"><div class="meta">${meta}</div></div>
+      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b>${B.rankText(c) ? ' · ' + B.rankText(c) : ''}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
-      ${relayCard()}
-      ${harvestCard()}
+      <div class="sec">Today's Thread <small>every comment is a ghost</small></div>
+      ${threadHtml}
       ${yesterday()}
-      <div class="sec">From the community <button id="b-all">See all</button></div>
+      <div class="sec">More courses <button id="b-all">See all</button></div>
       <div class="list">${more.map(x => listItem(x)).join('')}</div>
-      <div class="sec">Make your own</div>
-      <button class="card tile" id="b-mk" style="margin:0 14px;width:calc(100% - 28px)"><div class="ic">${I('build')}</div><div class="tx"><b>Build a course</b><span>Every course here was posted by someone in ${VB.SUB}. The best become Course of the Day.</span></div></button>
       <div style="height:28px"></div>`;
   }
-  // Co-star on Today: The Subreddit Vine (Survival Gauntlet for the 90%, fame/infamy for the 5% who extend it)
-  function relayTip() { const R0 = B.all().filter(c => c.relay); if (!R0.length) return null; return R0.sort((a, b) => (b.relay.part - a.relay.part) || (b.day - a.day))[0]; }
-  function relayCard() {
-    const c = relayTip(); if (!c) return '';
-    const who = c.relay.segs.map(s0 => s0.by), r = B.S.runs[c.id], rb = B.S.relayBest && B.S.relayBest[c.id];
-    const menace = B.relayMenace(c);
-    const sub = r && r.best ? `Cleared all ${who.length} parts · tap to add Part ${c.relay.part + 1}` : rb ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%) · Survive all ${who.length} builders` : `Built by ${who.length} redditors in a row. How far can you survive?`;
-    return `<div class="sec">The Subreddit Vine <small>${who.length} builders · survival</small></div>
-      <button class="vine-card" data-open="${c.id}"><div class="vine-top"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx" style="flex:1;min-width:0"><b style="display:block;font-size:15.5px;font-weight:800">Pass the Vine <em class="by" style="font-style:normal;color:var(--ink3);font-size:.86em">Part ${c.relay.part}</em></b><span style="display:block;font-size:13px;color:var(--ink2);margin-top:2px;line-height:1.35">${esc(sub)}</span></div>${I('next')}</div>
-      ${menace ? `<div class="vine-menace"><span>😈 Today's Menace: Part ${menace.part} by u/${esc(menace.by)}</span><span>☠ ${menace.pct}%</span></div>` : ''}</button>`;
-  }
-  // Subreddit Harvest: every verified acorn fills one shared basket to unlock tonight's bonus Night Course
-  function harvestCard() {
-    const hv = B.harvest(), bonus = B.bonusCourse(); if (!bonus) return '';
-    const pct0 = Math.min(100, Math.round(100 * hv.total / Math.max(1, hv.goal)));
-    if (hv.unlocked) {
-      const br = B.S.runs[bonus.id];
-      return `<div class="harvest open"><div class="ht"><span>🌕 ${esc(bonus.title)} · Unlocked!</span><span>🌰 ${hv.total}/${hv.goal}</span></div>
-        <div class="hs">${VB.SUB} filled today's acorn basket and unlocked tonight's secret night course.${br && br.best ? ` Your best: <b>${fmt(br.best)}</b>.` : ''}</div>
-        <button class="btn" id="b-bonus">${I('play')} ${br && br.best ? 'Race again' : 'Play Moonlit Hollow'}</button></div>`;
-    }
-    return `<div class="harvest"><div class="ht"><span>🌰 Today's Canopy Harvest</span><span>${hv.total} / ${hv.goal} acorns</span></div>
-      <div class="hb"><i style="width:${pct0}%"></i></div>
-      <div class="hs">Grab acorns on any run today. Hit ${hv.goal} together to unlock tonight's secret night course (<b>${esc(bonus.title)}</b>) for everyone.</div></div>`;
-  }
-  // yesterday's course: how it ended
   function yesterday() {
-    const id = B.dailyId(B.S.day - 1); const y = id && B.byId(id); if (!y || B.S.day <= 34) return '';
-    const bd = B.board(y), w = bd.rows[0], r = B.S.runs[y.id];
-    return `<div class="sec">Yesterday</div><div class="list">${listItem(y, `won by ${esc(w ? B.who(w) : '?')} ${fmt(w && w.t)}${r && r.best ? ` · you #${bd.mine.rank}` : ''}`)}</div>`;
+    const y = B.yesterdayInfo(); if (!y || !y.course) return '';
+    const r = B.S.runs[y.course.id];
+    const line = y.winner ? `won by u/${esc(y.winner.n)} · ${fmt(y.winner.t)}${r && r.best ? ` · you ${fmt(r.best)}` : ''}` : `Yesterday's daily course${r && r.best ? ` · your best ${fmt(r.best)}` : ''}`;
+    return `<div class="sec">Yesterday</div><div class="list">${listItem(y.course, line)}</div>`;
   }
   function viewCourses() {
-    // hosted: a tab of courses real redditors built (yours included once they're live)
-    const segs = B.H ? [['real', 'Redditors'], ['hot', 'Hot'], ['new', 'New'], ['top', 'Top']] : [['hot', 'Hot'], ['new', 'New'], ['top', 'Top'], ['hard', 'Hardest']];
+    const segs = B.HOSTED ? [['hot', 'Featured'], ['real', 'Redditors'], ['relay', 'Relay'], ['new', 'New']] : [['hot', 'Featured'], ['relay', 'Relay'], ['new', 'New'], ['top', 'Top']];
     if (!segs.some(x => x[0] === feedKind)) feedKind = segs[0][0];
-    const L = B.list(feedKind).filter(c => kindFilter === 'all' || c.kind === kindFilter);
+    const L = B.list(feedKind).filter(c => feedKind === 'relay' || kindFilter === 'all' || c.kind === kindFilter);
     const kinds = root.VK ? Object.entries(root.VK.KINDS) : [];
-    const empty = feedKind === 'real' && !L.length ? `<div class="empty" style="margin:28px 24px">No redditor has posted a course yet.<br>Build one: it goes live for every player here.</div><div class="pad"><button class="btn alt" id="b-mk2">${I('build')} Build a course</button></div>` : '';
-    const kchips = kinds.length ? `<div class="kchips">${[['all', { name: 'All types' }], ...kinds].map(([k, o]) => `<button data-kf="${k}" class="${kindFilter === k ? 'on' : ''}">${o.name}</button>`).join('')}</div>` : '';
+    const empty = feedKind === 'real' && !L.length ? `<div class="empty" style="margin:28px 24px">No redditor has posted a course yet.<br>Build one and clear it — it goes live for everyone here.</div><div class="pad"><button class="btn alt" id="b-mk2">${I('build')} Build a course</button></div>` : '';
+    const kchips = feedKind !== 'relay' && kinds.length ? `<div class="kchips">${[['all', { name: 'All types' }], ...kinds].map(([k, o]) => `<button data-kf="${k}" class="${kindFilter === k ? 'on' : ''}">${o.name}</button>`).join('')}</div>` : '';
+    const relayNote = feedKind === 'relay' ? `<div class="blurb" style="margin-top:4px"><b>Pass the Vine.</b> Clear the newest part to bolt on your own segment at the end.</div>` : '';
     return `<div class="seg">${segs.map(([k, n]) => `<button data-k="${k}" class="${feedKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${kchips}<div class="list">${L.map(c => listItem(c)).join('')}</div>${empty}${!L.length && !empty ? '<div class="empty" style="margin:28px 24px">Nothing of this type here yet.</div>' : ''}<div style="height:24px"></div>`;
+      ${relayNote}${kchips}<div class="list">${L.map(c => listItem(c)).join('')}</div>${empty}${!L.length && !empty ? '<div class="empty" style="margin:28px 24px">Nothing of this type here yet.</div>' : ''}<div style="height:24px"></div>`;
   }
   function viewBuild() {
     const D0 = B.S.drafts, mine = B.S.mine;
     return `<div class="card" style="margin:8px 14px 0"><div class="steps">
-        <div><i>1</i>Place pods, knots, mushrooms and brambles</div><div><i>2</i>Clear it yourself. Your time is the one to beat</div><div><i>3</i>Post it. Redditors race your ghost</div></div>
+        <div><i>1</i>Place pods, knots, mushrooms and brambles</div><div><i>2</i>Clear it yourself — your time sets Gold</div><div><i>3</i>Post it so redditors in ${VB.SUB} can race your ghost</div></div>
         <div style="padding:0 16px 16px"><button class="btn" id="b-new">${I('plus')} New course</button></div></div>
       ${D0.length ? `<div class="sec">Drafts</div><div class="card" style="margin:0 14px">${D0.map(d => `<button class="tile" data-ed="${d.id}"><div class="ic">${I('edit')}</div><div class="tx"><b>${esc(d.title || 'Untitled draft')}</b><span>${d.items.length} pieces · ${d.cleared ? 'cleared in ' + fmt(d.cleared.t) + ', ready to post' : 'not cleared yet'}${d.remixOf ? ' · remix' : ''}</span></div>${I('next')}</button>`).join('')}</div>` : ''}
-      <div class="sec">Your posts</div>
+      <div class="sec">Your courses</div>
       ${mine.length ? `<div class="list">${mine.map(c => listItem(c)).join('')}</div>` : '<div class="empty">Nothing posted yet. Your first course is one clear away.</div>'}
       <div style="height:24px"></div>`;
   }
@@ -351,10 +360,8 @@
       const hc = $('#hero-cv', v); if (hc) preview(hc, B.daily());
       $('#hero', v).onclick = () => { SFX.tap(); openCourse(B.daily()); };
       $('#b-daily', v).onclick = () => { SFX.tap(); startRun(B.daily()); };
-      const bb = $('#b-bonus', v); if (bb) bb.onclick = () => { SFX.tap(); const bc = B.bonusCourse(); if (bc) startRun(bc); };
-      v.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => { SFX.tap(); const cc = B.byId(b.dataset.rev); if (cc) root.VP.open(cc, { mode: 'play', rival: b.dataset.revby }); });
+      wireCallouts(v, B.daily());
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
-      $('#b-mk', v).onclick = () => { tab = 'build'; refresh(); };
     },
     courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); v.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { SFX.tap(); kindFilter = b.dataset.kf; refresh(); }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
     build(v) {
@@ -387,56 +394,65 @@
     function render() {
       const me = B.S.me, li = B.levelInfo(), runs = Object.values(B.S.runs).filter(r => !r.builder);
       const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
-      const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Get featured' : 'Lv ' + B.HAT_AT[hh];
+      const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Featured' : 'Lv ' + B.HAT_AT[hh];
       const hatName = { none: 'None', sprig: 'Sprig', acorn: 'Acorn cap', daisy: 'Daisy', beanie: 'Beanie', bow: 'Bow', shroom: 'Toadstool', crown: 'Crown' };
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>Level ${li.l} · ${me.xp} XP</small></div><div class="sp"></div></div>
+      // Offline prototype debug controls are NEVER shown on Reddit
+      const offlineBox = B.HOSTED
+        ? `<div class="pad" style="margin:22px 0 28px"><button class="btn alt sm" id="b-tut" style="width:100%">Replay tutorial</button></div>`
+        : `<div class="proto"><p><b>Local preview.</b> Offline mode uses simulated runners and local Call-outs so you can test every screen. On Reddit, all times, ghosts, and Call-out comments are 100% real redditors.</p>
+            <button class="btn sm" id="b-day" style="width:100%">${I('next')} Preview next UTC day</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div>`;
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>${me.streak ? `🔥 ${me.streak}d streak · ` : ''}${golds} gold</small></div><div class="sp"></div></div>
         <div class="scroll"><div style="display:flex;justify-content:center;margin-top:6px"><canvas data-av="${me.hat}" data-s="96" style="width:96px;height:96px"></canvas></div>
-        <div class="pad"><div class="xpbar thin"><i style="width:${Math.round(li.frac * 100)}%"></i></div><div class="tiny" style="text-align:center;margin-top:6px">${li.hi - me.xp} XP to level ${li.l + 1}</div></div>
         <div class="grid mt"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>best streak</span></div></div>
-        <div class="sec">Hats <small>others see it on your ghost</small></div>
+        <div class="sec">Hats <small>shown on your ghost</small></div>
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
         <div class="sec">Sound</div>
-        <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button><button class="sw" id="b-snd"><span>Sound check</span>${I('next')}</button></div>
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button></div>
         <div class="sec">Racing</div>
-        <div class="card set" style="margin:0 14px"><button class="sw" id="b-gh"><span>Ghost runners<small>${GHOSTS.pref == null && GHOSTS.learning ? 'Off until your first finish' : 'Other runs drawn on the course'}</small></span><i class="tg ${GHOSTS.on ? 'on' : ''}"></i></button></div>
-        <div class="proto"><p>${B.H ? '<b>Playtest.</b> Your times and ghosts are real and verified, and you race other redditors (green dot). Players without a dot are simulated for now. Courses and relay parts you post go live for every player here. Skip ahead to see how a new day plays.' : '<b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.'}</p>
-          <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-gh"><span>Rival ghost<small>${GHOSTS.pref == null && GHOSTS.learning ? 'Off until your first finish' : 'Draw one rival ghost while running'}</small></span><i class="tg ${GHOSTS.on ? 'on' : ''}"></i></button></div>
+        ${offlineBox}</div>`;
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
       $('#b-mus', el).onclick = () => { SFX.toggleMusic(); render(); };
       $('#b-gh', el).onclick = () => { SFX.tap(); GHOSTS.set(!GHOSTS.on); render(); };
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
-      $('#b-day', el).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
-      $('#b-snd', el).onclick = () => { SFX.unlock(); const seq = [['hook'], ['release', 0.5], ['hook'], ['perfect', 1], ['hook'], ['perfect', 2], ['hook'], ['perfect', 3], ['whip', 4], ['bounce'], ['superbounce'], ['acorn'], ['snap'], ['splat'], ['finish'], ['gold']]; seq.forEach(([k, a0], i) => setTimeout(() => SFX[k](a0), 250 + i * 520)); };
-      $('#b-reset', el).onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to wipe everything'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Reset'; } }, 3000); return; } B.reset(); popAll(); tab = 'today'; refresh(); };
+      const bDay = $('#b-day', el);
+      if (bDay) bDay.onclick = () => { B.nextDay(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} ${B.dayInfo().dateStr}: “${esc(B.daily().title)}”`, '', 2600); };
+      const bReset = $('#b-reset', el);
+      if (bReset) bReset.onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to wipe everything'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Reset'; } }, 3000); return; } B.reset(); popAll(); tab = 'today'; refresh(); };
+      void li;
     }
     push(el); render();
   }
 
-  // ---------- course page (= the post) ----------
+  // ---------- course page ----------
   function openCourse(c, o) {
     if (!c) return; o = o || {}; if (o.focus) postTab = o.focus;
+    B.ensureCourse(c);
     const el = h('<div></div>');
     function render() {
       const st = B.stats(c), bd = B.board(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), C = B.cc(c), base = c.remixOf ? B.byId(c.remixOf) : null;
-      const rows = bd.rows.slice(0, 10).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${esc(B.who(x.sim || x))}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
-      if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 10).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 11); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
-      const signs = B.signs(c), cms = B.comments(c), chs = postTab === 'comments' ? B.challenges(c) : [];
-      const ghostBoard = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div>`, rb = realBoard(c, r);
-      const body = postTab === 'board' ? (rb ? `${rb}<div class="sec">Pace ghosts</div>${ghostBoard}<div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost. Pace ghosts are simulated players who really run the course, so there's always someone to chase.</div>` : `${ghostBoard}<div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.</div>`)
-        : postTab === 'signs' ? `<div class="card" style="margin:0 14px">${signs.length ? signs.map(sg => `<div class="sg"><span class="pl">${esc(sg.text)}</span><span class="w">${Math.round(sg.x / 100)}m · u/${esc(sg.by)}${sg.real ? ' <span class="realdot"></span>' : ''}</span><button class="vote ${(sg.real ? sg.voted : B.S.signVotes[sg.id] === 1) ? 'on' : ''}" data-vote="${sg.id}">▲ ${sg.votes}</button></div>`).join('') : '<div class="empty">No signs yet. Finish a run to plant one.</div>'}</div><div class="tiny" style="margin:8px 18px">The top signs stand in the course for everyone.${B.H ? ' Signs with a green dot were planted by real redditors.' : ' On Reddit, each sign is a comment.'}</div>`
-        : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)}${x.real ? ' <span class="realdot"></span>' : ''} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up">${x.real ? `<span>${x.crown ? `${I('crown')} ${x.crown.by === B.S.me.name ? 'You hold it' : `u/${esc(x.crown.by)} holds it`} · ${x.crown.t.toFixed(2)}s` : 'Crown unclaimed'}</span>` : `<span>▲ ${x.up}</span>`}${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span></div></div>`).join('')}</div>${!chs.length && !cms.length ? `<div class="empty">No challenges yet. Finish a run and throw one down.</div>` : ''}<div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.${B.H && B.H.username ? ' Comments on the Reddit post are below the game.' : ''}</div>`;
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${VB.SUB}<small>${esc(B.author(c))} · ${B.ageText(c)}${base ? ' · remix' : ''}${B.H && c.mine ? (c.live ? ' · live for everyone' : ' · only in your game') : ''}</small></div><div class="sp"></div></div>
+      const th = B.thread(c), ti = B.tierOf(c);
+      const rows = bd.rows.slice(0, 12).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+      if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 12).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 13); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
+      const boardHtml = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">No redditor has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>`;
+      const threadHtml = th.entries.length
+        ? `<div class="card thread-list">${th.entries.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div><div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`
+        : `<div class="card thread-list"><div class="co-empty">No call-outs on this course yet. Finish a run and post your ghost to start the thread.</div></div>`;
+      const body = postTab === 'thread' ? threadHtml : boardHtml;
+      const meta = B.HOSTED
+        ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : ''}<span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`
+        : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`;
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${esc(c.title)}<small>${esc(B.author(c))} · ${B.ageText(c)}${base ? ' · remix' : ''}</small></div><div class="sp"></div></div>
         <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
-          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || !c.mine ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${st.plays >= 5 ? `<span class="tier ${B.tierOf(c).k}">${B.tierOf(c).name}</span>` : ''}</div>` : ''}</div></div>
-          <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
-          ${(() => { const fk = B.forkStats(c); return fk && fk.total ? `<div class="fork-split" style="margin:6px 14px 4px"><div class="fh"><span class="hi">↑ ${esc(fk.hiLabel)} ${fk.hiPct}%</span><span class="lo">↓ ${esc(fk.loLabel)} ${fk.loPct}%</span></div><div class="fork-bar"><i style="width:${fk.hiPct}%"></i></div></div>` : ''; })()}
-          ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
+          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || ti ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${ti ? `<span class="tier ${ti.k}">${ti.name}</span>` : ''}</div>` : ''}</div></div>
+          <div class="play-row"><div class="meta">${meta}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
+          ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${B.rankText(c) ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}
-          <div class="seg mt">${[['board', 'Leaderboard'], ['signs', `Signs · ${signs.length}`], ['comments', B.H && B.H.username ? `Challenges · ${B.challenges(c).length}` : `Comments · ${st.comments}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+          <div class="seg mt">${[['thread', `Thread · ${th.entries.length}`], ['board', `Board · ${st.finishes}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
           <div style="margin-top:10px">${body}</div>
           <div style="padding:22px 18px 28px;text-align:center"><button class="link" id="rmx2">${I('remix')} Remix this course</button></div></div>`;
       hydrate(el);
@@ -445,11 +461,9 @@
       $('#go', el).onclick = () => { SFX.tap(); startRun(c); };
       $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
       el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
-      el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSign(b.dataset.vote, 1, c); });
-      el.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSeg(c, +b.dataset.si, b.dataset.sv); });
-      el.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { SFX.tap(); const ch = B.challenges(c).find(x => x.id === b.dataset.ch); if (ch) root.VP.open(c, { mode: 'play', challenge: ch }); });
-      el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing ${esc(b.dataset.rival)}'s ghost`, '', 1800); root.VP.open(c, { mode: 'play', rival: b.dataset.rival }); });
-      const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first. Only finishers can pass the vine on`); return; } root.VE.open(B.extendRelay(c)); };
+      wireCallouts(el, c);
+      el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); startRun(c, { rival: b.dataset.rival }); });
+      const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first to add the next segment`); return; } const dr = B.extendRelay(c); if (dr) root.VE.open(dr); else toast('This relay has reached its max length'); };
     }
     function keepRender() { const sc = $('.scroll', el), k = sc ? sc.scrollTop : 0; render(); const sc2 = $('.scroll', el); if (sc2) sc2.scrollTop = k; }
     push(el); render(); el._render = render;
@@ -457,93 +471,61 @@
   }
 
   function relayBlock(c, r) {
-    const chain = B.relayChain(c), kids = B.relayKids(c), sv = B.segVotes(c), menace = B.relayMenace(c), rb = B.S.relayBest && B.S.relayBest[c.id];
-    const fa = B.fallsAll(c), tot = fa.reduce((a, f) => a + f.n, 0) || 1;
-    const segRows = c.relay.segs.map((sg, i) => {
-      const kills = fa.filter(f => f.x >= sg.x0 && (i === c.relay.segs.length - 1 || f.x < c.relay.segs[i + 1].x0)).reduce((a, f) => a + f.n, 0);
-      const kp = Math.round(100 * kills / tot), v0 = sv[i] || { evil: 0, clean: 0, mine: null }, isM = menace && menace.seg === i;
-      return `<div class="seg-row${isM ? ' menace' : ''}"><div class="who">Part ${i + 1} · u/${esc(sg.by)}<small>☠ ${kp}% of falls${isM ? ' · 😈 Menace' : ''}</small></div>
-        <div class="seg-react"><button data-sv="evil" data-si="${i}" class="${v0.mine === 'evil' ? 'on' : ''}">😈 ${v0.evil}</button><button data-sv="clean" data-si="${i}" class="${v0.mine === 'clean' ? 'on' : ''}">👍 ${v0.clean}</button></div></div>`;
-    }).join('');
-    return `<div class="card" style="margin:14px 14px 0;padding:14px 16px"><div style="font-weight:800;font-size:14px">The Subreddit Vine · part ${c.relay.part}</div>
-      <div class="tiny" style="margin-top:2px">${rb && !(r && r.best) ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%). ` : ''}Survive each redditor's segment. Clear the tip to bolt on Part ${c.relay.part + 1}.</div>
-      <div class="seg-list">${segRows}</div>
-      <div class="chain">${chain.map(x => `<button class="${x.id === c.id ? 'on' : ''}" data-open="${x.id === c.id ? '' : x.id}">${x.relay.part} · u/${esc(x.by)}</button>`).join('<span>›</span>')}${kids.map(x => `<span>›</span><button data-open="${x.id}">${x.relay.part} · u/${esc(x.by)}</button>`).join('')}</div>
+    const chain = B.relayChain(c), kids = B.relayKids(c), rb = B.S.relayBest && B.S.relayBest[c.id];
+    const segLabel = x => x.relay.part + ' · ' + B.author(x);
+    return `<div class="card" style="margin:14px 14px 0;padding:14px 16px"><div style="font-weight:800;font-size:14px">Pass the Vine · part ${c.relay.part}</div>
+      <div class="tiny" style="margin-top:2px">${rb && !(r && r.best) ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%). ` : ''}Each part adds a segment to the chain. Clear it to extend it.</div>
+      <div class="chain">${chain.map(x => `<button class="${x.id === c.id ? 'on' : ''}" data-open="${x.id === c.id ? '' : x.id}">${esc(segLabel(x))}</button>`).join('<span>›</span>')}${kids.map(x => `<span>›</span><button data-open="${x.id}">${esc(segLabel(x))}</button>`).join('')}</div>
       <button class="btn ${r && r.best ? '' : 'alt'} sm mt" id="extend" style="width:100%">${I('plus')} Add part ${c.relay.part + 1}${kids.length ? ` (${kids.length} already did)` : ''}</button></div>`;
   }
 
-  // ---------- signs: plant a tip in the course ----------
-  function signSheet(c, x) {
-    let pick = null;
-    const md = h(`<div class="modal"><div class="sheet"><h2>Leave a sign</h2><div class="muted mt2">It stands at ${Math.round(x / 100)}m, where you last fell. Upvoted signs show up in everyone's run.</div>
-      <div class="chips">${B.SIGN_TEXT.map((t, i) => `<button data-i="${i}">${esc(t)}</button>`).join('')}</div>
-      <div class="row mt"><button class="btn alt" id="cn">Cancel</button><button class="btn" id="ok" disabled>Plant it</button></div></div></div>`);
-    (document.querySelector('.layer:last-of-type') || app).appendChild(md);
-    md.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SFX.pick(); md.querySelectorAll('[data-i]').forEach(q => q.classList.remove('on')); b.classList.add('on'); pick = B.SIGN_TEXT[+b.dataset.i]; $('#ok', md).disabled = false; });
-    $('#cn', md).onclick = () => md.remove();
-    md.onclick = e => { if (e.target === md) md.remove(); };
-    $('#ok', md).onclick = () => { B.addSign(c, x, pick); SFX.place(); md.remove(); toast(`${I('flag')} Sign planted. If people upvote it, it stays in the course.`); };
-  }
-
-  // ---------- notifications ----------
-  function openNotes() {
-    const el = h('<div></div>');
-    const ic = { play: 'people', finish: 'flag', rival: 'target', quit: 'skull', milestone: 'star', featured: 'crown', daily: 'sparkle', relay: 'remix' };
-    const ago = ts => { const s = (Date.now() - ts) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago'; };
-    el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">Notifications</div></div><div class="scroll"><div class="card" style="margin:4px 14px 20px">${B.S.notes.length ? B.S.notes.map(n => `<button class="note ${n.read ? '' : 'unread'}" data-open="${n.courseId || ''}"><span class="ic ${n.kind}">${I(ic[n.kind] || 'bell')}</span><span class="tx">${esc(n.text)}<small>${ago(n.ts)}</small></span></button>`).join('') : '<div class="empty">Nothing yet. Post a course and redditors will start showing up here.</div>'}</div></div>`;
-    push(el, () => B.readAll()); wireOpen(el); $('#x', el).onclick = () => pop();
-  }
-
-  // live events → toasts (the subreddit reacting to you)
-  B.on(ev => {
-    if (ev.kind === 'note') { SFX.ping(); const t = toast(`${I(ev.nkind === 'rival' ? 'target' : ev.nkind === 'featured' ? 'crown' : 'bell')} ${esc(ev.text)}`, ev.nkind === 'featured' ? 'lv' : '', 3600); if (ev.courseId) { t.style.cursor = 'pointer'; t.onclick = () => openCourse(B.byId(ev.courseId)); } }
-    if (!stack.length || ev.kind === 'note') { const n = B.unread(), bn = $('#bell-n'); if (bn) bn.hidden = !n; }
-  });
-  B.on(ev => { if ((ev.kind === 'sim' || ev.kind === 'me') && !stack.length && tab !== 'today') refresh(); });
+  B.on(ev => { if ((ev.kind === 'sim' || ev.kind === 'me') && !stack.length) refresh(); });
 
   // ---------- run flow ----------
-  function startRun(c) { root.VP.open(c, { mode: 'play' }); }
-  function xpToasts(out) {
-    let d = 0; for (const [n, why] of out.xp || []) { setTimeout(() => { SFX.xp(); toast(`<b>+${n} XP</b> ${esc(why)}`, '', 2000); }, d); d += 380; }
-    if (out.levelUp) setTimeout(() => { SFX.level(); const u = out.levelUp; toast(`${I('star')} Level ${u.l}${u.hats.length ? ' · new hat unlocked' : ''}`, 'lv', 3800); }, d + 200);
+  function startRun(c, opts) {
+    if (B.H && B.H.journey) B.H.journey.start(c ? c.id : 'play');
+    root.VP.open(c, Object.assign({ mode: 'play' }, opts || {}));
   }
-  // first launch: a super-clean 10-second course that teaches ONLY Hold -> swing up -> Let go on gold.
-  // Knots, mushroom curls, twigs and forks are taught with 1-line contextual hints the first time you actually meet them.
+  // first launch: a super-clean 10-second course teaching ONLY Hold -> wait for gold -> Let go.
   const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 1760, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 580, y: 230 }, { t: 'peg', x: 880, y: 220 }, { t: 'peg', x: 1180, y: 230 }, { t: 'peg', x: 1470, y: 210 }] };
-  function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
-
-  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
-  // the real redditors on today's course, for the feed card
-  function inlineBoard(c, r) {
-    if (!B.H) return '';
-    const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
-    L.sort((a, b) => a.t - b.t); const mi = L.findIndex(x => x.me), top = L.slice(0, 3); if (mi > 2) top.push(L[mi]);
-    if (!L.length) return `<div class="flb empty"><span class="realdot"></span> No redditor on the board yet. Be the first.</div>`;
-    return `<div class="flb"><div class="fh"><span><span class="realdot"></span> Redditors on today's board</span><b>${num(L.length)}</b></div>${top.map(x => `<div class="fr${x.me ? ' me' : ''}"><span class="k">${L.indexOf(x) + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('')}</div>`;
+  function tutorial() {
+    if (B.H && B.H.journey) B.H.journey.start('tutorial');
+    root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } });
   }
-  // Reddit feed card (Devvit inline view): tap-only, so it's just the living preview and a Play button that opens the game
+
+  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
+
+  // Inline feed card: shows today's Call-out holder + top real redditors (zero fake counts, zero scrolling)
+  function inlineHolder(c, r) {
+    const th = B.thread(c), lead = th.entries[0];
+    if (lead) {
+      const n = th.entries.length, isMe = lead.by === B.S.me.name;
+      return `<div class="flb"><div class="holder"><b>${isMe ? 'You hold' : 'u/' + esc(lead.by) + ' holds'}</b> today at <b>${fmt(lead.t)}</b><small>${n} ${n === 1 ? 'ghost' : 'ghosts'} in today's thread · beat a ghost to call them out</small></div></div>`;
+    }
+    const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
+    L.sort((a, b) => a.t - b.t);
+    if (!L.length) return `<div class="flb empty">Be first to set today's ghost in the thread.</div>`;
+    return `<div class="flb"><div class="holder"><b>${L[0].me ? 'You hold' : 'u/' + esc(L[0].n) + ' holds'}</b> today at <b>${fmt(L[0].t)}</b><small>${L.length} ${L.length === 1 ? 'redditor' : 'redditors'} on today's board</small></div></div>`;
+  }
   if (root.VS_INLINE) {
-    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], fk = B.forkStats(c);
-    const realCount = (B.H && B.H.realN && B.H.realN[c.id]) || 0;
-    const subLine = B.HOSTED ? `by ${esc(B.author(c))}${realCount ? ` · ${realCount} ${realCount === 1 ? 'redditor' : 'redditors'}` : ''} · ${pct(st.rate)} finish` : `by ${esc(B.author(c))} · ${num(st.plays)} ${st.plays === 1 ? 'runner' : 'runners'} · ${pct(st.rate)} finish`;
-    const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">Course of the Day</span>
-        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">${subLine}</div>
-        ${fk && fk.total ? `<div class="fork-pill">↑ <b>${fk.hiPct}%</b> ${esc(fk.hiLabel)} · ↓ <b>${fk.loPct}%</b> ${esc(fk.loLabel)}</div>` : ''}</div></div>
-      ${inlineBoard(c, r)}
-      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to grab a vine. Let go to fly.</div></div></div>`);
+    const c = B.daily(), r = B.S.runs[c.id], di = B.dayInfo();
+    const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
+        <div class="over"><div class="kick">Vineswing · Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">Gold under ${fmt(c.builderT)} · every comment is a ghost</div></div></div>
+      ${inlineHolder(c, r)}
+      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go on gold to fly</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
+    if (B.H && B.H.journey) B.H.journey.ready();
     const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };
     $('#b-play', el).onclick = go; $('#hero', el).onclick = go;
     return;
   }
-  B.startSim();
+  if (B.H && B.H.journey) B.H.journey.ready();
   refresh();
-  // first launch: straight into the tutorial. A plain cover hides the home screen until the run is up (play.js loads after this file)
+  // first launch: straight into the 10-second First Swing tutorial
   if (!B.S.tut && !/notut/.test(location.search) && !root.VS_INLINE) {
     const cover = h('<div class="boot-cover"></div>'); document.body.appendChild(cover);
     const go = () => { if (!root.VP) return setTimeout(go, 16); tutorial(); requestAnimationFrame(() => requestAnimationFrame(() => cover.remove())); };
     go();
   }
-  // opened from a shared link: go straight to that course
   else setTimeout(() => { const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c); if (x && !stack.length) openCourse(x); }, 350);
 })(this);

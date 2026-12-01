@@ -224,7 +224,7 @@
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
     if (cc.fork) forkSign(ctx, v, cc.fork, th);
     if (o.signs) for (const s of o.signs) sign(ctx, v, s.x, s.text, s.votes, th, s.alpha);
-    if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) relayMark(ctx, v, sg.x0, `part ${i + 1} · u/${sg.by}${o.relayKill && o.relayKill[i] != null ? ` · ☠ ${o.relayKill[i]}%` : ''}`, th, sg.by === (o.me || '')); });
+    if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) { const who = o.segAuthor ? o.segAuthor(sg) : 'u/' + sg.by; relayMark(ctx, v, sg.x0, `part ${i + 1} · ${who}${o.relayKill && o.relayKill[i] != null ? ` · ☠ ${o.relayKill[i]}%` : ''}`, th, sg.by === (o.me || '')); } });
     if (o.lock) { ctx.fillStyle = th.night ? '#00000055' : '#ffffff55'; ctx.fillRect(0, 0, Math.max(0, v.X(o.lock)), v.H); }
     // fall marks: where everyone else fell (the crowd's scars)
     if (o.falls) for (const f of o.falls) { const x = v.X(f.x); if (x < -30 || x > v.W + 30) continue; const n = f.n, r = Math.min(9, 2.5 + Math.sqrt(n)) * Math.max(0.6, k); ctx.globalAlpha = 0.45; ctx.strokeStyle = th.night ? '#e9b8b0' : '#5b2a1e'; ctx.lineWidth = 2 * Math.max(0.6, k); const yy = v.Y(V.FLOOR) - 30 * k; ctx.beginPath(); ctx.moveTo(x - r, yy - r); ctx.lineTo(x + r, yy + r); ctx.moveTo(x + r, yy - r); ctx.lineTo(x - r, yy + r); ctx.stroke(); ctx.globalAlpha = 1; }

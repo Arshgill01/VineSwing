@@ -7,8 +7,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f6f2e8; --card:#fffdf7; --ink:#1f2b22; --ink2:#5b6a5c; --ink3:#97a093; --line:#e9e3d4; --soft:#efe9da; --leaf:#3d8a46; --leaf-d:#2c6b35; --gold:#d99a1e; --red:#c8452f; --blue:#2f7fa6; --rad:18px;
+  :root { --bg:#f6f2e8; --card:#fffdf7; --ink:#1f2b22; --ink2:#5b6a5c; --ink3:#8d9689; --line:#e9e3d4; --soft:#efe9da; --leaf:#3d8a46; --leaf-d:#2c6b35; --gold:#d99a1e; --red:#c8452f; --blue:#2f7fa6; --rad:18px;
     --font: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#131a15; --card:#1c261f; --ink:#f0ece1; --ink2:#b3beb3; --ink3:#7e8d80; --line:#2a372d; --soft:#222e25; --leaf:#4ca456; --leaf-d:#387f40; --gold:#e6ab2e; --red:#e05a44; --blue:#4ea0c8; }
+    .card { box-shadow:0 1px 2px #00000040, 0 0 0 1px #ffffff0d; }
+    .btn.red { background:#44231e; color:#f4a99d; }
+    .tg { background:#354438; }
+    .coach { background:#1c261ff2; color:var(--ink2); box-shadow:0 3px 14px #0006; }
+    .ed-tools .tb { background:#1c261fe6; color:var(--ink); }
+    .busy { background:#131a15ee; }
+    .tag { color:#8be093; background:#4ca45624; }
+    .tag.mine { color:#7fc5e8; background:#4ea0c824; }
+    .toast { background:#27352b; color:#f0ece1; box-shadow:0 6px 24px #0008; }
+    .modal { background:#00000088; }
+    .shade { background:linear-gradient(to top, #00000070, #00000000 60%); }
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   [hidden] { display:none !important; }
   html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font-family:var(--font); font-weight:500; font-size:15px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-font-smoothing:antialiased; }
@@ -81,7 +95,7 @@
   .btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:52px; border-radius:16px; padding:0 18px; font-size:16.5px; font-weight:800; background:var(--leaf); color:#fff; box-shadow:0 2px 0 var(--leaf-d); transition:transform .08s, box-shadow .08s; }
   .btn:active { transform:translateY(1px); box-shadow:0 1px 0 var(--leaf-d); }
   .btn.alt { background:var(--soft); color:var(--ink); box-shadow:none; }
-  .btn.gold { background:var(--gold); box-shadow:0 2px 0 #a8740f; }
+  .btn.gold { background:var(--gold); color:#231804; box-shadow:0 2px 0 #a8740f; }
   .btn.red { background:#f3e0d8; color:#9b3324; box-shadow:none; }
   .btn.sm { height:40px; font-size:14.5px; border-radius:13px; padding:0 14px; width:auto; }
   .btn[disabled] { opacity:.45; pointer-events:none; }
@@ -284,7 +298,7 @@
   .kchips { display:flex; gap:6px; overflow-x:auto; padding:2px 14px 10px; scrollbar-width:none; }
   .kchips::-webkit-scrollbar { display:none; }
   .kchips button { flex:none; font-size:13px; font-weight:700; padding:6px 11px; border-radius:999px; background:var(--soft); color:var(--ink2); }
-  .kchips button.on { background:var(--ink); color:#fff; }
+  .kchips button.on { background:var(--ink); color:var(--bg); }
   .layer.inline { justify-content:center; gap:10px; padding:0; }
   .layer.inline .hero { margin:0; border-radius:0; flex:1; min-height:0; }
   .layer.inline .hero .cv { height:100%; }
@@ -321,44 +335,33 @@
   .chain button { background:var(--soft); border-radius:8px; padding:5px 8px; font-weight:700; font-size:12.5px; color:var(--ink2); }
   .chain button.on { background:#e9d2a4; color:#4a3420; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-  .chips button { background:#e9d2a4; color:#4a3420; border-radius:8px; padding:8px 11px; font-weight:800; font-size:14px; }
-  .chips button.on { background:var(--ink); color:#fff; }
-  /* Runner-first Reddit social cards: Fork split, Harvest basket, Revenge, Subreddit Vine menace & segment votes */
-  .fork-split { margin-top:10px; padding:10px 12px; border-radius:14px; background:var(--soft); }
-  .fork-split .fh { display:flex; justify-content:space-between; font-size:12.5px; font-weight:800; color:var(--ink); gap:8px; }
-  .fork-split .fh .hi { color:#9a6c10; } .fork-split .fh .lo { color:var(--leaf-d); }
-  .fork-bar { height:7px; border-radius:999px; background:#3d8a4638; overflow:hidden; margin-top:6px; display:flex; }
-  .fork-bar i { display:block; height:100%; background:#d99a1e; border-radius:999px 0 0 999px; }
-  .fork-pill { display:inline-flex; align-items:center; gap:6px; margin-top:7px; padding:3px 9px; border-radius:999px; background:#0e1a1280; font-size:11.5px; font-weight:800; color:#fff; }
-  .fork-pill b { color:#ffe28a; }
-  .harvest { margin:12px 14px 0; padding:14px 16px; border-radius:18px; background:var(--card); box-shadow:0 1px 2px #3b301a0d, 0 0 0 1px #3b301a08; }
-  .harvest.open { background:linear-gradient(135deg, #1b2a44, #283a5c); color:#f3efe0; box-shadow:0 4px 16px #121d3330; }
-  .harvest .ht { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:800; font-size:14px; }
-  .harvest .hb { height:8px; border-radius:999px; background:var(--soft); overflow:hidden; margin:8px 0 6px; }
-  .harvest .hb i { display:block; height:100%; background:linear-gradient(90deg, #d99a1e, #f3c25a); border-radius:999px; transition:width .4s; }
-  .harvest .hs { font-size:12.5px; font-weight:600; color:var(--ink2); line-height:1.35; }
-  .harvest.open .hs { color:#d5dfef; }
-  .harvest.open .btn { margin-top:10px; background:#e0a425; color:#2b1e04; box-shadow:0 2px 0 #a8740f; height:42px; font-size:14.5px; }
-  .rev-card { margin:6px 14px 8px; padding:12px 14px; border-radius:16px; background:#2f7fa614; box-shadow:inset 0 0 0 1px #2f7fa633; display:flex; align-items:center; gap:10px; }
-  .rev-card .tx { flex:1; min-width:0; font-size:13.5px; font-weight:700; color:var(--ink); line-height:1.35; }
-  .rev-card .tx small { display:block; font-size:12px; font-weight:600; color:var(--ink2); }
-  .rev-card .go { flex:none; background:var(--blue); color:#fff; border-radius:11px; padding:8px 12px; font-size:13px; font-weight:800; }
-  .vine-card { margin:12px 14px 0; padding:14px 16px; border-radius:18px; background:var(--card); box-shadow:0 1px 2px #3b301a0d, 0 0 0 1px #3b301a08; width:calc(100% - 28px); text-align:left; display:block; }
-  .vine-top { display:flex; gap:12px; align-items:center; }
-  .vine-menace { margin-top:10px; padding:7px 10px; border-radius:10px; background:#c8452f12; color:#8f2e1f; font-size:12.5px; font-weight:800; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .vine-menace span:last-child { color:var(--ink2); font-weight:700; }
-  .seg-list { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
-  .seg-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:var(--soft); font-size:13px; font-weight:700; }
-  .seg-row.menace { background:#c8452f14; box-shadow:inset 0 0 0 1px #c8452f2a; }
-  .seg-row .who { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .seg-row .who small { display:block; font-size:11.5px; font-weight:600; color:var(--ink3); }
-  .seg-react { display:flex; gap:5px; flex:none; }
-  .seg-react button { padding:5px 8px; border-radius:9px; background:var(--card); font-size:12px; font-weight:800; color:var(--ink2); box-shadow:inset 0 0 0 1px var(--line); }
-  .seg-react button.on { background:var(--ink); color:#fff; box-shadow:none; }
-  .fin-rival { margin-top:10px; padding:10px 12px; border-radius:14px; background:#2f7fa614; display:flex; align-items:center; gap:10px; }
-  .fin-rival.won { background:#3d8a4618; }
-  .fin-rival .tx { flex:1; font-size:13.5px; font-weight:700; color:var(--ink); min-width:0; }
-  .fin-rival .rb2 { flex:none; background:var(--blue); color:#fff; border-radius:10px; padding:7px 12px; font-size:13px; font-weight:800; }
+  .chips button { background:var(--soft); color:var(--ink); border-radius:10px; padding:8px 12px; font-weight:800; font-size:13.5px; box-shadow:inset 0 0 0 1px var(--line); }
+  .chips button.on { background:var(--ink); color:var(--bg); box-shadow:none; }
+  /* Call-outs centerpiece: Today's Thread (every comment is a ghost) */
+  .thread-list { margin:0 14px; }
+  .co-row { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:11px 14px; border-top:1px solid var(--line); }
+  .co-row:first-child { border-top:0; }
+  .co-row:active { background:#88888814; }
+  .co-row .tx { flex:1; min-width:0; }
+  .co-row .t1 { display:flex; align-items:center; gap:6px; font-size:14.5px; font-weight:800; color:var(--ink); }
+  .co-row .t1 .nm { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .co-row .t2 { font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .co-row .tm { font-variant-numeric:tabular-nums; font-weight:900; font-size:15px; color:var(--ink); margin-right:2px; }
+  .co-row .go { flex:none; padding:6px 11px; border-radius:10px; background:var(--soft); color:var(--ink); font-size:12.5px; font-weight:800; }
+  .co-row.pick { background:#d99a1e12; }
+  .co-row.me .nm { color:var(--leaf); }
+  .co-badge { font-size:10.5px; font-weight:800; padding:2px 6px; border-radius:6px; background:#d99a1e24; color:var(--gold); flex:none; }
+  .co-badge.rule { background:#2f7fa622; color:var(--blue); }
+  .co-empty { padding:16px 14px; text-align:center; font-size:13.5px; font-weight:600; color:var(--ink2); line-height:1.45; }
+  .fin-callout { margin-top:14px; }
+  .fin-callout .btn { background:var(--gold); color:#231804; box-shadow:0 2px 0 #a8740f; }
+  .fin-callout .btn.post { background:var(--leaf); color:#fff; box-shadow:0 2px 0 var(--leaf-d); }
+  .fin-callout .co-sub { text-align:center; font-size:11.5px; color:var(--ink3); margin-top:6px; line-height:1.35; }
+  .fin-sub-row { margin-top:8px; display:flex; gap:10px; }
+  .fin-sub-row .btn { flex:1; height:44px; font-size:15px; }
+  .flb .holder { font-size:13.5px; font-weight:700; color:var(--ink); text-align:center; padding:4px 2px; line-height:1.35; }
+  .flb .holder b { color:var(--leaf); }
+  .flb .holder small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; }
 </style>
 </head>
 <body>
@@ -1059,7 +1062,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
     if (cc.fork) forkSign(ctx, v, cc.fork, th);
     if (o.signs) for (const s of o.signs) sign(ctx, v, s.x, s.text, s.votes, th, s.alpha);
-    if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) relayMark(ctx, v, sg.x0, `part ${i + 1} · u/${sg.by}${o.relayKill && o.relayKill[i] != null ? ` · ☠ ${o.relayKill[i]}%` : ''}`, th, sg.by === (o.me || '')); });
+    if (c && c.relay) c.relay.segs.forEach((sg, i) => { if (i > 0 || c.relay.segs.length === 1) { const who = o.segAuthor ? o.segAuthor(sg) : 'u/' + sg.by; relayMark(ctx, v, sg.x0, `part ${i + 1} · ${who}${o.relayKill && o.relayKill[i] != null ? ` · ☠ ${o.relayKill[i]}%` : ''}`, th, sg.by === (o.me || '')); } });
     if (o.lock) { ctx.fillStyle = th.night ? '#00000055' : '#ffffff55'; ctx.fillRect(0, 0, Math.max(0, v.X(o.lock)), v.H); }
     // fall marks: where everyone else fell (the crowd's scars)
     if (o.falls) for (const f of o.falls) { const x = v.X(f.x); if (x < -30 || x > v.W + 30) continue; const n = f.n, r = Math.min(9, 2.5 + Math.sqrt(n)) * Math.max(0.6, k); ctx.globalAlpha = 0.45; ctx.strokeStyle = th.night ? '#e9b8b0' : '#5b2a1e'; ctx.lineWidth = 2 * Math.max(0.6, k); const yy = v.Y(V.FLOOR) - 30 * k; ctx.beginPath(); ctx.moveTo(x - r, yy - r); ctx.lineTo(x + r, yy + r); ctx.moveTo(x + r, yy - r); ctx.lineTo(x - r, yy + r); ctx.stroke(); ctx.globalAlpha = 1; }
@@ -1186,297 +1189,445 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
 
 </script>
 <script>
-// Vineswing "server": everything a Devvit backend would hold (posts, runs, leaderboards, notifications),
-// simulated locally. The community is generated (data.js); your own posts get simulated redditors who
-// actually play them with jittered copies of YOUR clearing run, so their finish rate reflects your course.
+// Vineswing client data layer: syncs with the Devvit server when hosted on Reddit,
+// and runs a clean local simulation when opened offline as a standalone prototype.
+// On Reddit (HOSTED), zero simulated players, counts, or u/ names are ever shown.
 (function (root) {
   'use strict';
-  const V = root.VS, D = root.VS_DATA, HU = root.VS_HOST && root.VS_HOST.username, KEY = 'vs-save-v3' + (HU ? ':' + HU : ''); // one save per Reddit account on a shared device
+  const V = root.VS, D = root.VS_DATA, H = root.VS_HOST || null;
+  const HOSTED = !!(H && H.username);
+  const KEY = 'vs-save-v4' + (HOSTED ? ':' + H.username : '');
   const LEVELS = [0, 50, 120, 220, 350, 520, 740, 1000, 1300, 1650, 2100, 2600];
-  const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 }; // crown: featured creators only
+  const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 };
   const ccCache = new Map();
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
 
+  // Real UTC calendar day & 21-day daily schedule (mirrors devvit/src/server/logic.ts exactly)
+  const utcDay = (ms) => Math.floor((ms == null ? Date.now() : ms) / 86_400_000);
+  const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 1) / 86_400_000); // 2026-12-01
+  const COMMUNITY = D.courses;
+  const HAND_ORDER = ['c1', 'c3', 'c6', 'c5', 'c2', 'c7', 'bonus_night', 'c4'];
+  const GEN_ORDER = COMMUNITY.map(c => c.id).filter(id => /^g\d+$/.test(id)).sort((a, b) => +a.slice(1) - +b.slice(1));
+  const DAILY_POOL = [];
+  {
+    const seen = new Set(), has = id => COMMUNITY.some(c => c.id === id);
+    const push = id => { if (has(id) && !seen.has(id)) { seen.add(id); DAILY_POOL.push(id); } };
+    let gi = 0;
+    for (let i = 0; i < HAND_ORDER.length; i++) {
+      push(HAND_ORDER[i]);
+      if (GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
+      if (i % 2 === 1 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
+    }
+    while (DAILY_POOL.length < 21 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
+  }
+  function scheduleId(d) {
+    if (!DAILY_POOL.length) return 'c1';
+    const idx = ((d - EPOCH_DAY) % DAILY_POOL.length + DAILY_POOL.length) % DAILY_POOL.length;
+    return DAILY_POOL[idx];
+  }
+
   function fresh() {
-    return { v: 3, tut: false, signs: {}, signVotes: {}, chal: {}, segVotes: {}, relayBest: {}, fallsLocal: {}, harvest: {}, harvestC: {}, seenTips: {}, revenge: [], day: D.today, me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
-      runs: {}, mine: [], extra: [], drafts: [], notes: [], extraSims: {}, rivals: {}, seen: {}, nid: 1, did: 1, uid: 1 };
+    return {
+      v: 4, tut: false, dayOff: 0, seenTips: {}, callouts: {}, fallsLocal: {}, relayBest: {},
+      me: { name: 'you', xp: 0, hat: 'none', hats: ['none'], streak: 0, bestStreak: 0, lastDaily: null, featured: 0 },
+      runs: {}, mine: [], extra: [], drafts: [], notes: [], extraSims: {}, nid: 1, did: 1, uid: 1,
+    };
   }
   let S = fresh();
-  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 3) S = Object.assign(fresh(), o); } } catch (e) { }
-  // hosted on Reddit (Devvit): the page boots with your username, your save and the real leaderboards (window.VS_HOST)
-  const H = root.VS_HOST || null;
-  // on Reddit, u/ always means a real redditor: simulated runners are "pace ghosts" shown without it,
-  // and generated courses are credited to Vineswing, not to a made-up user
-  const HOSTED = !!(H && H.username);
-  const who = p => (!HOSTED || (p && p.real) ? 'u/' : '') + (p ? p.n : '?');
-  const author = c => HOSTED && !c.hosted && !c.mine ? 'Vineswing' : 'u/' + c.by;
+  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 4) S = Object.assign(fresh(), o); } } catch (e) { }
   if (H) {
-    if (H.save && H.save.v === 3 && (H.save.savedAt || 0) >= (S.savedAt || 0)) S = Object.assign(fresh(), H.save);
+    if (H.save && H.save.v === 4 && (H.save.savedAt || 0) >= (S.savedAt || 0)) S = Object.assign(fresh(), H.save);
     if (H.username) S.me.name = H.username;
+    if (HOSTED) {
+      if (typeof H.streak === 'number') S.me.streak = H.streak;
+      if (typeof H.bestStreak === 'number') S.me.bestStreak = Math.max(S.me.bestStreak || 0, H.bestStreak);
+    }
   }
   let pushT = null;
   function save() {
     S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
-    if (H && H.username) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
+    if (HOSTED) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
   }
-  // real redditors on a course (from the server), minus yourself
-  // where you stand among real redditors on this course (null when you have no verified finish there)
-  function realRank(c) {
-    const me = S.runs[c.id]; if (!HOSTED || !me || !me.best) return null;
-    const L = (H.real && H.real[c.id]) || [], others = L.filter(p => p.n !== S.me.name), mine = Math.round(me.best * 1000) / 1000; // the server keeps times to the ms
-    const rank = 1 + others.filter(p => p.t < mine - 1e-6).length;
-    return { rank, total: Math.max(others.length + 1, (H.realN && H.realN[c.id]) || 0) };
-  }
-  // "#3 of 12 redditors" on Reddit; "#11 of 69" (everyone, simulated players included) in the offline prototype
-  function rankText(c) {
-    const rr = realRank(c); if (rr) return rr.total === 1 ? 'First redditor to finish' : `#${rr.rank} of ${rr.total} redditors`;
-    const bd = board(c); return bd.mine ? `#${bd.mine.rank} of ${stats(c).finishes}` : '';
-  }
-  function real(c) { const L = H && H.real && H.real[c.id]; return L ? L.filter(p => p.n !== S.me.name) : []; }
 
-  const listeners = new Set(); const emit = (ev) => listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } });
+  const curDay = () => HOSTED && typeof H.utcDay === 'number' ? H.utcDay : utcDay() + (S.dayOff || 0);
+  const who = p => (!p ? '?' : (HOSTED || p.real || !p.sim ? 'u/' : 'u/') + p.n);
+  const author = c => HOSTED && !c.hosted && !c.mine ? 'Vineswing' : 'u/' + c.by;
+  const relaySegAuthor = sg => HOSTED && !sg.real ? 'Vineswing' : 'u/' + sg.by;
+
+  const listeners = new Set();
+  const emit = ev => listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } });
 
   // ---------- courses ----------
-  const COMMUNITY = D.courses;
-  // hosted: courses other players built (from the server), shaped like community courses
   const hostCache = new Map();
   function fromHost(u) {
     let c = hostCache.get(u.id); if (c) return c;
     const C0 = V.compile(u); let plan = null; try { plan = V.planFromLog(C0, u.builderLog); } catch (e) { }
     const hrs = Math.max(0, (Date.now() - u.posted) / 3600000);
-    c = { id: u.id, title: u.title, by: u.by, day: S.day - Math.floor(hrs / 24), age: 24 - (hrs % 24), len: u.len, sky: u.sky, items: u.items, relay: u.relay, remixOf: u.remixOf,
-      builderLog: u.builderLog, builderPlan: plan, builderT: u.builderT, likeP: 0.72, pop: 1, com: { plans: plan ? [plan] : [], planT: [u.builderT], players: [], falls: [] }, posted: u.posted, hosted: true };
+    c = {
+      id: u.id, title: u.title, by: u.by, day: D.today - Math.floor(hrs / 24), age: 24 - (hrs % 24),
+      len: u.len, sky: u.sky, items: u.items, relay: u.relay, remixOf: u.remixOf,
+      builderLog: u.builderLog, builderPlan: plan, builderT: u.builderT, likeP: 0.72, pop: 1,
+      com: { plans: plan ? [plan] : [], planT: [u.builderT], players: [], falls: [] }, posted: u.posted, hosted: true,
+    };
     hostCache.set(u.id, c); if (H) H.courses[u.id] = 1; return c;
   }
   function hosted() { if (!H || !H.ucourses) return []; const mine = new Set(S.mine.map(c => c.id)); return H.ucourses.filter(u => !mine.has(u.id)).map(fromHost); }
-  function all() { return COMMUNITY.filter(c => c.day <= S.day && (!c.bonus || harvest().unlocked)).concat(S.mine, S.extra || [], hosted()); }
+  function all() { return COMMUNITY.concat(S.mine, S.extra || [], hosted()); }
   function byId(id) { return COMMUNITY.find(c => c.id === id) || S.mine.find(c => c.id === id) || (S.extra || []).find(c => c.id === id) || hosted().find(c => c.id === id) || null; }
-  function bonusCourse() { return COMMUNITY.find(c => c.bonus) || null; }
-  // a course's players: generated ones + any extra simulated arrivals (e.g. yours)
-  function players(c) { return real(c).concat(c.com ? c.com.players : [], S.extraSims[c.id] || []); }
-  function pop() { return 1; } // every runner shown is a (simulated) person; no multipliers
+
+  // On Reddit: real players ONLY. Offline: simulated community + you.
+  function real(c) { const L = H && H.real && H.real[c.id]; return L ? L.filter(p => p.n !== S.me.name) : []; }
+  function players(c) { return HOSTED ? real(c) : real(c).concat(c.com ? c.com.players : [], S.extraSims[c.id] || []); }
+
+  // Lazy-load board & real falls for non-daily courses on Reddit (keeps init() fast)
+  const fetchedBoards = new Set();
+  function ensureCourse(c) {
+    if (!HOSTED || !c || fetchedBoards.has(c.id)) return;
+    if (c.id === dailyId() || c.id === yesterdayId()) { fetchedBoards.add(c.id); return; }
+    fetchedBoards.add(c.id);
+    H.post('/api/board', { id: c.id }).then(r => {
+      if (!r || !r.ok) return;
+      if (r.board) (H.real || (H.real = {}))[c.id] = r.board;
+      if (r.total) (H.realN || (H.realN = {}))[c.id] = r.total;
+      if (r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls;
+      if (r.forkStats && (r.forkStats.hi || r.forkStats.lo)) (H.forks || (H.forks = {}))[c.id] = r.forkStats;
+      emit({ kind: 'sim', id: c.id });
+    }).catch(() => { });
+  }
+
+  function realRank(c) {
+    const me = S.runs[c.id]; if (!HOSTED || !me || !me.best) return null;
+    const L = (H.real && H.real[c.id]) || [], others = L.filter(p => p.n !== S.me.name), mine = Math.round(me.best * 1000) / 1000;
+    const rank = 1 + others.filter(p => p.t < mine - 1e-6).length;
+    return { rank, total: Math.max(others.length + 1, (H.realN && H.realN[c.id]) || 0) };
+  }
+  function rankText(c) {
+    if (HOSTED) {
+      const rr = realRank(c);
+      return rr ? (rr.total === 1 ? 'First redditor to finish' : `#${rr.rank} of ${rr.total} redditors`) : '';
+    }
+    const bd = board(c); return bd.mine ? `#${bd.mine.rank} of ${stats(c).finishes}` : '';
+  }
+
   function stats(c) {
+    if (HOSTED) {
+      const ps = real(c), me = S.runs[c.id];
+      const realTotal = Math.max(ps.length + (me && me.best ? 1 : 0), (H && H.realN && H.realN[c.id]) || 0);
+      const best = ps.length ? Math.min(...ps.map(x => x.t), me && me.best ? me.best : 1e9) : (me && me.best ? me.best : null);
+      return { plays: realTotal, finishes: realTotal, rate: null, likes: 0, tries: 0, comments: 0, best };
+    }
     const ps = players(c), fin = ps.filter(x => x.t), me = S.runs[c.id];
     const plays = ps.length + (me ? 1 : 0), finishes = fin.length + (me && me.best ? 1 : 0);
-    const likes = Math.round(plays * c.likeP * 0.62) + (me && me.rated === 1 ? 1 : 0);
+    const likes = Math.round(plays * (c.likeP || 0.7) * 0.62) + (me && me.rated === 1 ? 1 : 0);
     const tries = ps.length ? ps.reduce((a, x) => a + x.tr, 0) / ps.length : 0;
-    const comments = c.hosted ? 0 : Math.round(plays * 0.035 + (c.title.length % 7));
-    return { plays, finishes, rate: plays ? finishes / plays : 0, likes, tries, comments, best: fin.length ? Math.min(...fin.map(x => x.t)) : null };
+    return { plays, finishes, rate: plays ? finishes / plays : 0, likes, tries, comments: 0, best: fin.length ? Math.min(...fin.map(x => x.t)) : null };
   }
-  function ageText(c) { const h = (S.day - c.day) * 24 + (24 - c.age); if (h < 1) return 'just now'; if (h < 24) return Math.round(h) + 'h'; return Math.round(h / 24) + 'd'; }
-  function hotScore(c) { const s = stats(c), h = (S.day - c.day) * 24 + (24 - c.age); return (s.likes + 4) / Math.pow(h + 3, 1.25); }
+  function ageText(c) {
+    if (c.posted) { const h = Math.max(0, (Date.now() - c.posted) / 3600000); return h < 1 ? 'just now' : h < 24 ? Math.round(h) + 'h' : Math.round(h / 24) + 'd'; }
+    return c.hand ? 'Featured' : 'Course';
+  }
   function list(kind) {
-    const L = all().filter(c => !c.daily || true);
-    const ago = c => (S.day - c.day) * 24 + (24 - c.age);
-    if (kind === 'real') return L.filter(c => c.hosted || (c.mine && c.live)).sort((a, b) => ago(a) - ago(b));
-    if (kind === 'new') return L.sort((a, b) => ago(a) - ago(b));
-    if (kind === 'top') return L.sort((a, b) => stats(b).likes - stats(a).likes);
-    if (kind === 'hard') return L.filter(c => stats(c).plays > 3).sort((a, b) => stats(a).rate - stats(b).rate);
-    return L.sort((a, b) => hotScore(b) - hotScore(a));
+    const L = all().filter(c => !c.relay || kind === 'relay');
+    if (kind === 'relay') return all().filter(c => c.relay).sort((a, b) => (b.relay.part - a.relay.part) || ((b.posted || 0) - (a.posted || 0)));
+    if (kind === 'real') return L.filter(c => c.hosted || (c.mine && c.live)).sort((a, b) => (b.posted || 0) - (a.posted || 0));
+    if (kind === 'new') return L.slice().sort((a, b) => (b.posted || 0) - (a.posted || 0) || (b.hand ? 1 : 0) - (a.hand ? 1 : 0));
+    if (kind === 'top') return L.slice().sort((a, b) => ((H && H.realN && H.realN[b.id]) || stats(b).likes) - ((H && H.realN && H.realN[a.id]) || stats(a).likes));
+    // 'hot' / featured: hand-crafted showcases first, then real community courses, then generated variety
+    return L.slice().sort((a, b) => (b.hand ? 2 : b.hosted ? 1 : 0) - (a.hand ? 2 : a.hosted ? 1 : 0) || (b.likeP || 0) - (a.likeP || 0));
   }
-  // course of the day: picked from yesterday's posts; first-time creators get a nudge so new builders get seen
-  const DAILY_FIXED = { 34: 'c1' };
-  // the week has a shape: Gentle Monday building to Brutal Sunday (day 31 is a Monday)
-  const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], WEEK_TIER = ['gentle', 'steady', 'steady', 'tricky', 'tough', 'tricky', 'brutal'];
-  function dayInfo(day) { day = day || S.day; const i = ((day - 31) % 7 + 7) % 7, K = root.VK; return { wd: WEEK[i], tier: K ? K.TIERS.find(t => t.k === WEEK_TIER[i]) : null }; }
-  function kindOf(c) { const K = root.VK; return c && c.kind && K && K.KINDS[c.kind] ? K.KINDS[c.kind] : null; }
-  function tierOf(c) { const K = root.VK; return K ? K.tierOf(stats(c).rate) : null; }
-  function dailyId(day) {
-    day = day || S.day; if (DAILY_FIXED[day]) return DAILY_FIXED[day];
-    if (S.dailyPick && S.dailyPick[day]) return S.dailyPick[day];
-    const cands = all().filter(c => c.day === day - 1 || (c.mine && c.day <= day - 1 && !c.featured));
-    let best = null, bs = -1;
-    // pick for the day's tier, and don't repeat yesterday's kind of course
-    const want = dayInfo(day).tier, aim = want ? (want.min + Math.min(want.max, 0.85)) / 2 : 0.45, pid = DAILY_FIXED[day - 1] || (S.dailyPick && S.dailyPick[day - 1]), prev = pid ? byId(pid) : null;
-    for (const c of cands) { const st = stats(c); let sc = c.likeP * (0.5 + Math.min(1, st.plays / 40)) * (1 - Math.abs(st.rate - aim)); if (want && root.VK.tierOf(st.rate).k === want.k) sc *= 1.5; if (prev && prev.kind && prev.kind === c.kind) sc *= 0.6; if (c.mine && !S.me.featured && st.plays >= 20 && st.rate > 0.2 && st.rate < 0.9) sc *= 1.6; if (sc > bs) { bs = sc; best = c; } }
-    const id = best ? best.id : 'c1'; S.dailyPick = S.dailyPick || {}; S.dailyPick[day] = id; save(); return id;
-  }
-  function daily() { return byId(dailyId()); }
-  function postsOn(day) { return all().filter(c => c.day === day).length; }
 
-  // ---------- leaderboard ----------
+  // ---------- Real UTC daily schedule & weekday tier ----------
+  const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function dayInfo(d) {
+    const dd = d == null ? curDay() : d;
+    const dt = new Date(dd * 86_400_000);
+    const wd = WEEK[dt.getUTCDay()];
+    const c = byId(dailyId(dd)), K = root.VK;
+    const tier = c && c.com && c.com.players && c.com.players.length && K ? K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length) : null;
+    return { wd, tier, dateStr: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+  }
+  function kindOf(c) { const K = root.VK; return c && c.kind && K && K.KINDS[c.kind] ? K.KINDS[c.kind] : null; }
+  function tierOf(c) {
+    const K = root.VK; if (!K) return null;
+    if (c && c.com && c.com.players && c.com.players.length) return K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length);
+    return null;
+  }
+  function dailyId(d) {
+    if (d == null && HOSTED && H.dailyId) return H.dailyId;
+    return scheduleId(d == null ? curDay() : d);
+  }
+  function daily() { return byId(dailyId()) || COMMUNITY[0]; }
+  function yesterdayId() { return HOSTED && H.yesterdayId ? H.yesterdayId : scheduleId(curDay() - 1); }
+  function yesterdayInfo() {
+    const y = byId(yesterdayId()); if (!y) return null;
+    if (HOSTED) return { course: y, winner: H.yesterdayWinner || null };
+    const bd = board(y), w = bd.rows[0] || null;
+    return { course: y, winner: w ? { n: w.n, t: w.t, h: w.h } : null };
+  }
+
+  // ---------- Centerpiece: Call-outs (every run comment IS a verified ghost) ----------
+  const RULES = {
+    nomush: { name: () => 'no mushrooms', ok: st => st.bounces === 0 },
+    hooks: { name: n => `${n} grabs or fewer`, ok: (st, n) => st.hooks <= n },
+    perfect: { name: n => `${n}+ perfects`, ok: (st, n) => st.perfects >= n },
+    whips: { name: n => `${n}+ knot whips`, ok: (st, n) => st.whips >= n },
+    acorns: { name: n => `all ${n} acorns`, ok: (st, n) => V.bits(st.acorns || 0) >= n },
+  };
+  function ruleText(rule) { return rule && RULES[rule.k] ? RULES[rule.k].name(rule.n) : ''; }
+  function ruleOk(rule, st) { return !rule || (RULES[rule.k] && RULES[rule.k].ok(st, rule.n)); }
+  function ruleLive(rule, st) {
+    if (!rule) return { text: '', state: 'going' };
+    const k = rule.k, n = rule.n;
+    if (k === 'nomush') return st.bounces ? { text: 'touched a mushroom', state: 'broken' } : { text: 'no mushrooms', state: 'going' };
+    if (k === 'hooks') return { text: `${st.hooks}/${n} grabs`, state: st.hooks > n ? 'broken' : 'going' };
+    if (k === 'perfect') return { text: `${st.perfects}/${n} perfect`, state: st.perfects >= n ? 'ok' : 'going' };
+    if (k === 'whips') return { text: `${st.whips}/${n} whips`, state: st.whips >= n ? 'ok' : 'going' };
+    if (k === 'acorns') { const a = V.bits(st.acorns || 0); return { text: `${a}/${n} acorns`, state: a >= n ? 'ok' : 'going' }; }
+    return { text: '', state: 'going' };
+  }
+  function rulesFor(c, st) {
+    const C = cc(c), opts = [];
+    if (C.mush.length && st.bounces === 0) opts.push({ k: 'nomush', n: 0 });
+    if (C.knots.length && st.whips >= 1) opts.push({ k: 'whips', n: st.whips });
+    if (C.acorns.length && V.bits(st.acorns || 0) === C.acorns.length) opts.push({ k: 'acorns', n: C.acorns.length });
+    if (st.perfects >= 3) opts.push({ k: 'perfect', n: st.perfects });
+    if (st.hooks > 0 && st.hooks <= 8) opts.push({ k: 'hooks', n: st.hooks });
+    return opts;
+  }
+
+  // Convert a planner route into a raw verified input log (used ONLY in offline prototype seed call-outs)
+  function planToLog(C, plan) {
+    const s = V.newState(), log = [];
+    let i = 0, hold = true, lastHold = false, since = 0, phase = 'press', r = 0, g = 0;
+    for (let n = 0; n < 120 * 40 && !s.dead && !s.done; n++) {
+      if (hold !== lastHold) { log.push(n); lastHold = hold; }
+      const ev = V.step(C, s, hold);
+      if (ev === 'hook') { const d = plan[i] || [60, 0]; r = d[0]; g = d[1]; phase = 'hooked'; since = 0; continue; }
+      since++;
+      if (phase === 'hooked' && since >= r) { hold = false; phase = 'air'; since = 0; i++; if (i >= plan.length) phase = 'out'; }
+      else if (phase === 'air' && since >= g) { hold = true; phase = 'press'; }
+    }
+    return log;
+  }
+  const seedThreadCache = new Map();
+  function offlineThread(c) {
+    if (!c) return { entries: [], pickId: null };
+    const key = curDay() + ':' + c.id;
+    let base = seedThreadCache.get(key);
+    if (!base) {
+      base = [];
+      const C = cc(c), plans = (c.com && c.com.plans) || [];
+      const names = ['clrke', 'maya_swings', 'moss_vole'];
+      const hats = ['sprig', 'acorn', 'beanie'];
+      const picks = [plans[0], plans[Math.min(2, plans.length - 1)], plans[Math.min(4, plans.length - 1)]].filter(Boolean);
+      const seenT = new Set();
+      picks.forEach((pl, idx) => {
+        const log = planToLog(C, pl), r = V.runLog(C, log);
+        if (!r.done) return;
+        const t = Math.round(r.t * 1000) / 1000, tk = t.toFixed(2);
+        if (seenT.has(tk)) return; seenT.add(tk);
+        const rule = idx === 1 && C.mush.length && r.bounces === 0 ? { k: 'nomush', n: 0 } : null;
+        base.push({
+          id: `sim_${c.id}_${idx}`, cid: c.id, by: names[idx % names.length], t, log, h: hats[idx % hats.length],
+          fork: r.fork || 0, rule, day: curDay(), at: Date.now() - (3 - idx) * 3600_000,
+          parentId: idx === 0 && base.length ? base[0].id : null,
+          beatUser: null, beatBy: null, score: idx === 1 ? 7 : idx === 0 ? 5 : 2, replies: idx === 2 ? 1 : 0,
+        });
+      });
+      // Wire the fastest seed as a reply calling out the middle seed so Arsh sees a real call-out chain locally!
+      if (base.length >= 2) {
+        base.sort((a, b) => a.t - b.t);
+        base[0].parentId = base[1].id;
+        base[0].beatUser = base[1].by;
+        base[0].beatBy = +(base[1].t - base[0].t).toFixed(2);
+        base[1].replies = 1;
+      }
+      seedThreadCache.set(key, base);
+    }
+    const mine = (S.callouts && S.callouts[curDay()] && S.callouts[curDay()][c.id]) || [];
+    const allE = base.map(e => ({ ...e })).concat(mine.map(e => ({ ...e })));
+    const rep = {};
+    for (const e of allE) if (e.parentId) rep[e.parentId] = (rep[e.parentId] || 0) + 1;
+    let pickId = null, bestSc = 1;
+    for (const e of allE) { e.replies = rep[e.id] || 0; if ((e.score || 1) > bestSc) { bestSc = e.score; pickId = e.id; } }
+    allE.sort((a, b) => a.t - b.t || a.at - b.at);
+    return { entries: allE, pickId };
+  }
+  function thread(c) {
+    if (HOSTED) {
+      const list0 = (H.thread || []).filter(e => !c || e.cid === c.id);
+      return { entries: list0, pickId: H.pickId || null };
+    }
+    return offlineThread(c || daily());
+  }
+  // Find the best commenter in today's thread that this run just beat (strictly faster & rule-compatible)
+  function beatableCallout(c, res, racedCallout) {
+    const r2 = t => Math.round(t * 100);
+    if (racedCallout && racedCallout.by !== S.me.name) {
+      const okTime = r2(res.t) < r2(racedCallout.t);
+      const okRule = !racedCallout.rule || ruleOk(racedCallout.rule, res.stats);
+      return { target: racedCallout, won: okTime && okRule, okTime, okRule };
+    }
+    const th = thread(c).entries.filter(e => e.by !== S.me.name);
+    // Pick the fastest commenter you just beat (highest prestige call-out!)
+    const beaten = th.find(e => r2(res.t) < r2(e.t) && (!e.rule || ruleOk(e.rule, res.stats)));
+    return beaten ? { target: beaten, won: true, okTime: true, okRule: true } : null;
+  }
+  function postCallout(c, log, target, rule, cb) {
+    if (HOSTED && H && H.canComment) {
+      H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
+        .then(r => {
+          if (r && r.ok) { H.thread = r.thread || H.thread; H.pickId = r.pickId ?? H.pickId; emit({ kind: 'me' }); }
+          cb && cb(r || {});
+        }).catch(() => cb && cb({}));
+      return;
+    }
+    // Offline prototype local call-out
+    const C = cc(c), r = V.runLog(C, log);
+    if (!r.done) { cb && cb({ error: 'run did not finish' }); return; }
+    const t = Math.round(r.t * 1000) / 1000;
+    const entry = {
+      id: 'loc_' + Date.now().toString(36), cid: c.id, by: S.me.name, t, log, h: S.me.hat,
+      fork: r.fork || 0, rule: target && target.rule ? target.rule : (rule || null),
+      day: curDay(), at: Date.now(), parentId: target ? target.id : null,
+      beatUser: target ? target.by : null, beatBy: target ? +(target.t - t).toFixed(2) : null, score: 1, mine: true,
+    };
+    const d = curDay();
+    const byDay = (S.callouts || (S.callouts = {}))[d] || (S.callouts[d] = {});
+    (byDay[c.id] || (byDay[c.id] = [])).push(entry);
+    save(); emit({ kind: 'me' });
+    cb && cb({ ok: true, entry });
+  }
+
+  // ---------- leaderboard, forks & verified death hotspots ----------
   function board(c) {
     const ps = players(c).filter(x => x.t).sort((a, b) => a.t - b.t), me = S.runs[c.id];
     let mine = null, faster = -1;
-    if (me && me.best) { faster = ps.filter(x => x.t < me.best).length; mine = { n: 'you', h: S.me.hat, t: me.best, ac: me.acorns, rank: faster + 1, me: true }; }
+    if (me && me.best) { faster = ps.filter(x => x.t < me.best - 1e-6).length; mine = { n: S.me.name, h: S.me.hat, t: me.best, ac: me.acorns, rank: faster + 1, me: true }; }
     const rows = ps.map((x, i) => ({ n: x.n, h: x.h, t: x.t, ac: x.ac, rank: i + 1 + (mine && i >= faster ? 1 : 0), sim: x }));
     return { rows, mine, total: stats(c).finishes };
   }
   function medalFor(c, t) { if (t == null) return 0; if (c.builderT && Math.round(t * 100) <= Math.round(c.builderT * 100)) return 3; if (c.builderT && t <= c.builderT * 1.25) return 2; return 1; }
-
-  // ---------- me / progression ----------
-  function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
-  function levelInfo() { const l = level(), lo = LEVELS[l - 1], hi = LEVELS[l] || lo + 600; return { l, xp: S.me.xp, lo, hi, frac: (S.me.xp - lo) / (hi - lo) }; }
-  function unlockedPieces() { return V.PIECES.map(p => p.t); } // every piece from day one; levels give cosmetics
-  function gainXP(n, why, out) {
-    const before = level(); S.me.xp += n; const after = level(); out.xp.push([n, why]);
-    for (let l = before + 1; l <= after; l++) {
-      const pieces = [], hats = Object.keys(HAT_AT).filter(h => HAT_AT[h] === l);
-      hats.forEach(h => { if (!S.me.hats.includes(h)) S.me.hats.push(h); });
-      out.levelUp = { l, pieces, hats };
-    }
-  }
-  // ---------- runner-first Reddit social state: forks, harvest, death hotspots, relay menace ----------
-  const HARVEST_GOAL = 25;
   function forkStats(c) {
     if (!c || !c.fork) return null;
-    const hf = H && H.forks && H.forks[c.id];
-    const hasReal = !!(hf && (hf.hi + hf.lo) > 0);
-    const base = hasReal ? { hi: hf.hi, lo: hf.lo } : (c.com && c.com.fork ? { hi: c.com.fork.hi || 0, lo: c.com.fork.lo || 0 } : { hi: 0, lo: 0 });
+    if (HOSTED) {
+      const hf = H && H.forks && H.forks[c.id];
+      if (!hf || !(hf.hi + hf.lo)) return { hi: 0, lo: 0, total: 0, hiPct: 50, loPct: 50, hiLabel: c.fork.hi || 'High Road', loLabel: c.fork.lo || 'Low Road', real: true };
+      const tot = hf.hi + hf.lo, hiPct = Math.round(100 * hf.hi / tot);
+      return { hi: hf.hi, lo: hf.lo, total: tot, hiPct, loPct: 100 - hiPct, hiLabel: c.fork.hi || 'High Road', loLabel: c.fork.lo || 'Low Road', real: true };
+    }
+    const base = c.com && c.com.fork ? { hi: c.com.fork.hi || 0, lo: c.com.fork.lo || 0 } : { hi: 0, lo: 0 };
     const me = S.runs[c.id];
     let hi = base.hi, lo = base.lo;
-    if (!hasReal && me && me.fork) { if (me.fork === 1) hi++; else if (me.fork === 2) lo++; }
-    const total = hi + lo;
-    const hiPct = total ? Math.round(100 * hi / total) : 50;
-    return { hi, lo, total, hiPct, loPct: 100 - hiPct, hiLabel: c.fork.hi || 'High Road', loLabel: c.fork.lo || 'Low Road', real: hasReal };
-  }
-  function harvest() {
-    if (HOSTED && H && H.harvest) return H.harvest;
-    // offline prototype: starts close to the goal (22/25) so grabbing 3 acorns unlocks Moonlit Hollow live!
-    const d = S.day, base = 22 + ((d - 34) % 3);
-    const mine = (S.harvest && S.harvest[d]) || 0;
-    const total = base + mine;
-    return { day: d, total, goal: HARVEST_GOAL, unlocked: total >= HARVEST_GOAL, mine, top: [{ n: 'fern_rake55', c: 6 }, { n: 'moss_vole12', c: 5 }, ...(mine ? [{ n: S.me.name, c: mine, me: true }] : [])] };
-  }
-  function addLocalHarvest(cid, ac) {
-    if (HOSTED || ac <= 0) return { added: 0, justUnlocked: false };
-    const d = S.day, before = harvest().unlocked;
-    const map = (S.harvestC || (S.harvestC = {}))[d] || (S.harvestC[d] = {});
-    const prev = map[cid] || 0;
-    if (ac <= prev) return { added: 0, justUnlocked: false };
-    const added = ac - prev; map[cid] = ac;
-    (S.harvest || (S.harvest = {}))[d] = ((S.harvest && S.harvest[d]) || 0) + added;
-    return { added, justUnlocked: !before && harvest().unlocked };
-  }
-  let lastFallSent = 0;
-  function recordFall(c, x) {
-    if (!c || !Number.isFinite(x)) return;
-    const bx = Math.round(x / 50) * 50;
-    // track relay survival progress for every runner (90% never build, still get survival stats!)
-    if (c.relay && c.relay.segs) {
-      const seg = V.segOf(c, x), pct = Math.max(0, Math.min(99, Math.round(100 * (x - V.START.x) / Math.max(1, c.len - V.START.x))));
-      const prev = (S.relayBest || (S.relayBest = {}))[c.id];
-      if (!prev || x > prev.x) S.relayBest[c.id] = { x: Math.round(x), seg, pct, by: c.relay.segs[seg] ? c.relay.segs[seg].by : c.by };
-    }
-    const fl = (S.fallsLocal || (S.fallsLocal = {}))[c.id] || (S.fallsLocal[c.id] = {});
-    const cur = fl[bx] || { n: 0 };
-    fl[bx] = { n: cur.n + 1, last: S.me.name, at: Date.now() };
-    save();
-    if (H && H.username && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1200) {
-      lastFallSent = Date.now();
-      H.post('/api/fall', { id: c.id, x: Math.round(x) }).then(r => { if (r && r.ok && r.falls) { (H.falls || (H.falls = {}))[c.id] = r.falls; } }).catch(() => { });
-    }
-  }
-  function segVotes(c) {
-    if (!c || !c.relay || !c.relay.segs) return [];
-    const n = c.relay.segs.length;
-    if (HOSTED && H && H.segVotes && H.segVotes[c.id] && H.segVotes[c.id].length === n) return H.segVotes[c.id];
-    const loc = (S.segVotes && S.segVotes[c.id]) || {};
-    const fa = fallsAll(c), tot = fa.reduce((a, f) => a + f.n, 0) || 1;
-    return c.relay.segs.map((sg, i) => {
-      const kills = fa.filter(f => f.x >= sg.x0 && (i === n - 1 || f.x < c.relay.segs[i + 1].x0)).reduce((a, f) => a + f.n, 0);
-      const rate = kills / tot;
-      const baseEvil = HOSTED ? 0 : Math.round(rate * 42);
-      const baseClean = HOSTED ? 0 : Math.max(2, Math.round((1 - rate) * 18));
-      const mine = loc[i] || null;
-      return { evil: baseEvil + (mine === 'evil' ? 1 : 0), clean: baseClean + (mine === 'clean' ? 1 : 0), mine };
-    });
-  }
-  function voteSeg(c, seg, kind) {
-    if (!c || !c.relay || !c.relay.segs || seg < 0 || seg >= c.relay.segs.length) return;
-    if (HOSTED && H && H.username && H.courses && H.courses[c.id]) {
-      const list = (H.segVotes || (H.segVotes = {}))[c.id] || (H.segVotes[c.id] = segVotes(c).map(x => ({ ...x })));
-      const row = list[seg];
-      if (row) {
-        if (row.mine === kind) { row[kind] = Math.max(0, row[kind] - 1); row.mine = null; }
-        else { if (row.mine) row[row.mine] = Math.max(0, row[row.mine] - 1); row[kind]++; row.mine = kind; }
-        emit({ kind: 'me' });
-      }
-      H.post('/api/segvote', { id: c.id, seg, kind }).then(r => { if (r && r.ok && r.segVotes) { H.segVotes[c.id] = r.segVotes; emit({ kind: 'me' }); } }).catch(() => { });
-      return;
-    }
-    const loc = (S.segVotes || (S.segVotes = {}))[c.id] || (S.segVotes[c.id] = {});
-    loc[seg] = loc[seg] === kind ? null : kind;
-    save(); emit({ kind: 'me' });
-  }
-  function relayMenace(c) {
-    if (!c || !c.relay || !c.relay.segs || !c.relay.segs.length) return null;
-    const sg = c.relay.segs, fa = fallsAll(c), tot = fa.reduce((a, f) => a + f.n, 0) || 1, sv = segVotes(c);
-    let best = null, bs = -1;
-    sg.forEach((g, i) => {
-      const kills = fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((a, f) => a + f.n, 0);
-      const pct = Math.round(100 * kills / tot);
-      const sc = pct + (sv[i] ? sv[i].evil * 1.5 : 0);
-      if (sc > bs) { bs = sc; best = { seg: i, part: i + 1, by: g.by, pct, evil: sv[i] ? sv[i].evil : 0, clean: sv[i] ? sv[i].clean : 0 }; }
-    });
-    return best;
+    if (me && me.fork === 1) hi++; else if (me && me.fork === 2) lo++;
+    const tot = hi + lo, hiPct = tot ? Math.round(100 * hi / tot) : 50;
+    return { hi, lo, total: tot, hiPct, loPct: 100 - hiPct, hiLabel: c.fork.hi || 'High Road', loLabel: c.fork.lo || 'Low Road', real: false };
   }
   function rivalFor(c, bestT) {
     const r = S.runs[c.id], t = bestT != null ? bestT : (r && r.best);
-    const realFin = real(c).filter(p => p.t).sort((a, b) => a.t - b.t);
-    const allFin = players(c).filter(p => p.t).sort((a, b) => a.t - b.t);
-    const pool = HOSTED && realFin.length ? realFin : allFin;
+    const pool = players(c).filter(p => p.t).sort((a, b) => a.t - b.t);
     if (!pool.length) return null;
-    if (t == null) return pool[Math.floor(pool.length * 0.55)] || pool[0];
+    if (t == null) return pool[0];
     return pool.filter(p => p.t < t - 1e-4).pop() || null;
   }
-  function dismissRevenge(id) { S.revenge = (S.revenge || []).filter(x => x.id !== id); save(); emit({ kind: 'me' }); }
+
+  let lastFallSent = 0;
+  function recordFall(c, x, log) {
+    if (!c || !Number.isFinite(x)) return;
+    if (c.relay && c.relay.segs) {
+      const seg = V.segOf(c, x), pct = Math.max(0, Math.min(99, Math.round(100 * (x - V.START.x) / Math.max(1, c.len - V.START.x))));
+      const prev = (S.relayBest || (S.relayBest = {}))[c.id];
+      if (!prev || x > prev.x) S.relayBest[c.id] = { x: Math.round(x), seg, pct };
+    }
+    if (HOSTED) {
+      if (log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
+        lastFallSent = Date.now();
+        H.post('/api/fall', { id: c.id, log }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; }).catch(() => { });
+      }
+      return;
+    }
+    const bx = Math.round(x / 50) * 50;
+    const fl = (S.fallsLocal || (S.fallsLocal = {}))[c.id] || (S.fallsLocal[c.id] = {});
+    fl[bx] = { n: ((fl[bx] && fl[bx].n) || 0) + 1, last: S.me.name, at: Date.now() };
+    save();
+  }
+  function fallsAll(c) {
+    if (HOSTED) return (H && H.falls && H.falls[c.id]) ? H.falls[c.id].slice() : [];
+    const b = new Map();
+    const put = (x, n, last) => {
+      const k = Math.round(x / 50) * 50, cur = b.get(k) || { x: k, n: 0, last: null };
+      cur.n += n; if (last) cur.last = last; b.set(k, cur);
+    };
+    const lf = S.fallsLocal && S.fallsLocal[c.id];
+    if (lf) for (const [bx, o] of Object.entries(lf)) put(+bx, o.n, o.last);
+    for (const [x, n] of (c.com && c.com.falls) || []) put(x, n, null);
+    return [...b.values()];
+  }
+  function falls(c) { return fallsAll(c).sort((a, b) => b.n - a.n).slice(0, 12); }
+
+  // ---------- progression (quiet hats only — no XP clutter on finish card) ----------
+  function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
+  function levelInfo() { const l = level(), lo = LEVELS[l - 1], hi = LEVELS[l] || lo + 600; return { l, xp: S.me.xp, lo, hi, frac: (S.me.xp - lo) / (hi - lo) }; }
+  function unlockedPieces() { return V.PIECES.map(p => p.t); }
+  function gainXP(n, out) {
+    const before = level(); S.me.xp += n; const after = level();
+    for (let l = before + 1; l <= after; l++) {
+      const hats = Object.keys(HAT_AT).filter(h => HAT_AT[h] === l);
+      hats.forEach(h => { if (!S.me.hats.includes(h)) S.me.hats.push(h); });
+      if (hats.length) out.newHat = hats[0];
+    }
+  }
   function markTip(k) { (S.seenTips || (S.seenTips = {}))[k] = true; save(); }
 
-  // record a finished/failed run. returns what changed (xp, medal, rank, overtake, harvest) for the finish card
+  let pendingRun = null;
   function submitRun(c, res) {
-    const out = { xp: [], newBest: false, prev: null, medal: 0, prevMedal: 0, levelUp: null, daily: false, firstClear: false, beatBuilder: false, acornsNew: 0, overtook: null, harvestAdded: 0, harvestUnlocked: false };
-    const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, rated: null, day: S.day });
+    const out = { newBest: false, prev: null, medal: 0, prevMedal: 0, newHat: null, daily: false, firstClear: false, beatBuilder: false, overtook: null };
+    const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: curDay() });
     r.tries += res.tries || 1;
     if (!res.done) { save(); return out; }
     const prevRival = rivalFor(c, r.best);
     out.prev = r.best; out.prevMedal = r.medal;
-    if (!r.best) { out.firstClear = true; gainXP(30, 'First clear', out); }
+    if (!r.best) { out.firstClear = true; gainXP(35, out); }
     if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; if (res.fork) r.fork = res.fork; }
     else if (res.fork && !r.fork) r.fork = res.fork;
     if (prevRival && res.t < prevRival.t - 1e-4 && (!out.prev || out.prev >= prevRival.t - 1e-4)) {
-      out.overtook = { n: prevRival.n, real: !!prevRival.real, by: prevRival.t - res.t };
-      S.revenge = (S.revenge || []).filter(x => x.id !== c.id);
+      out.overtook = { n: prevRival.n, by: prevRival.t - res.t };
     }
-    const acRun = V.bits(res.acornMask || 0);
-    const hv = addLocalHarvest(c.id, acRun);
-    out.harvestAdded = hv.added; out.harvestUnlocked = hv.justUnlocked;
-    const newMask = r.mask | res.acornMask, gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
-    if (gained > 0) { out.acornsNew = gained; gainXP(10 * gained, gained + (gained > 1 ? ' acorns' : ' acorn'), out); }
+    const newMask = r.mask | (res.acornMask || 0), gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
+    if (gained > 0) gainXP(10 * gained, out);
     const m = medalFor(c, r.best); out.medal = m;
-    if (m > r.medal) { if (m >= 2 && r.medal < 2) gainXP(15, 'Silver', out); if (m >= 3 && r.medal < 3) { gainXP(25, 'Beat the builder', out); out.beatBuilder = true; } r.medal = m; }
-    if (c.id === dailyId() && S.me.lastDaily !== S.day) {
-      out.daily = true; S.me.streak = S.me.lastDaily === S.day - 1 ? S.me.streak + 1 : 1; S.me.lastDaily = S.day; S.me.bestStreak = Math.max(S.me.bestStreak, S.me.streak);
-      gainXP(40 + Math.min(5, S.me.streak) * 5, `Course of the Day · streak ${S.me.streak}`, out);
+    if (m > r.medal) { if (m >= 2 && r.medal < 2) gainXP(15, out); if (m >= 3 && r.medal < 3) { gainXP(25, out); out.beatBuilder = true; } r.medal = m; }
+    const d = curDay();
+    if (c.id === dailyId() && S.me.lastDaily !== d) {
+      out.daily = true;
+      if (!HOSTED) {
+        S.me.streak = S.me.lastDaily === d - 1 ? S.me.streak + 1 : 1;
+        S.me.bestStreak = Math.max(S.me.bestStreak, S.me.streak);
+      }
+      S.me.lastDaily = d;
+      gainXP(40, out);
     }
     save(); emit({ kind: 'me' });
-    // the server re-simulates the input log before the time counts
-    if (H && H.username && res.log && H.courses[c.id]) pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r2 => {
-      if (r2 && r2.ok) {
-        r2.board && (H.real[c.id] = r2.board);
-        r2.total && ((H.realN || (H.realN = {}))[c.id] = r2.total);
-        r2.forkStats && ((H.forks || (H.forks = {}))[c.id] = r2.forkStats);
-        r2.harvest && (H.harvest = r2.harvest);
-        emit({ kind: 'sim', id: c.id });
-      }
-    }).catch(() => { });
+    if (HOSTED && res.log && H.courses && H.courses[c.id]) {
+      pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r2 => {
+        if (r2 && r2.ok) {
+          r2.board && ((H.real || (H.real = {}))[c.id] = r2.board);
+          r2.total && ((H.realN || (H.realN = {}))[c.id] = r2.total);
+          r2.forkStats && ((H.forks || (H.forks = {}))[c.id] = r2.forkStats);
+          if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
+          emit({ kind: 'sim', id: c.id });
+        }
+      }).catch(() => { });
+    }
     return out;
   }
-  let pendingRun = null;
-  function rate(c, v) { const r = S.runs[c.id]; if (!r || r.rated != null) return; r.rated = v; save(); }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
-
-  // ---------- notifications ----------
-  function note(text, kind, courseId) { S.notes.unshift({ id: S.nid++, text, kind, courseId, ts: Date.now(), read: false }); S.notes = S.notes.slice(0, 60); save(); emit({ kind: 'note', text, nkind: kind, courseId }); }
-  function unread() { return S.notes.filter(n => !n.read).length; }
-  function readAll() { S.notes.forEach(n => n.read = true); save(); emit({ kind: 'notes' }); }
 
   // ---------- drafts & posting ----------
   function newDraft(from, tpl) {
     const d = { id: 'd' + (S.did++), title: from ? (from.title.length > 18 ? 'Remix' : from.title + ' remix') : '', len: from ? from.len : tpl ? tpl.len : 2600, sky: from ? from.sky : tpl ? tpl.sky : undefined, items: from ? from.items.map(i => ({ ...i })) : tpl ? tpl.items.map(i => ({ ...i })) : [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 560, y: 230 }], remixOf: from ? from.id : null, cleared: null, edited: Date.now() };
     S.drafts.unshift(d); save(); return d;
   }
-  // Pass the Vine: extend a relay part with your own segment (the vine so far is locked)
   function extendRelay(c) {
     const lock = c.len - 120; if (lock + 500 > V.RELAY_MAXLEN) return null;
     const d = { id: 'd' + (S.did++), title: c.title, len: lock + 760, sky: c.sky, items: c.items.filter(i => i.t !== 'acorn').map(i => ({ ...i })), relayOf: c.id, lock, cleared: null, edited: Date.now() };
@@ -1487,297 +1638,80 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function saveDraft(d) { d.edited = Date.now(); save(); }
   function deleteDraft(d) { S.drafts = S.drafts.filter(x => x !== d); save(); }
   function publish(d, title) {
-    // bots learn your course from your clearing run; if your run used mid-air tricks a plan can't express, they get a planner route instead
     let bp = d.cleared.plan; const C0 = V.compile(d); if (!bp || !V.runPlan(C0, bp).done) { const p = V.plan(C0, { minR: 24, minG: 4, speedW: 0.5 }) || V.plan(C0, {}); bp = p ? p.plan : bp; }
     const par = d.relayOf ? byId(d.relayOf) : null;
-    const c = { id: H && H.username ? 'p' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36).padStart(3, '0') : 'u' + (S.uid++), title: par ? par.title : title || 'Untitled', by: S.me.name, mine: true, day: S.day, age: 23.9, len: d.len, sky: d.sky, items: d.items.map(i => ({ ...i })), remixOf: d.remixOf,
-      relay: par ? { parent: par.id, part: par.relay.part + 1, segs: par.relay.segs.concat([{ by: S.me.name, x0: d.lock }]) } : undefined,
-      builderPlan: bp, builderLog: d.cleared.log || null, builderT: d.cleared.t, likeP: 0.6, pop: 1, com: { plans: [bp], planT: [d.cleared.t], players: [] }, posted: Date.now(), simQueue: 0 };
-    const variety = new Set(c.items.map(i => i.t)).size; c.likeP = Math.min(0.95, 0.62 + variety * 0.035);
+    const c = {
+      id: HOSTED ? 'p' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36).padStart(3, '0') : 'u' + (S.uid++),
+      title: par ? par.title : title || 'Untitled', by: S.me.name, mine: true, day: D.today, age: 23.9, len: d.len, sky: d.sky, items: d.items.map(i => ({ ...i })), remixOf: d.remixOf,
+      relay: par ? { parent: par.id, part: par.relay.part + 1, segs: par.relay.segs.concat([{ by: S.me.name, x0: d.lock, real: true }]) } : undefined,
+      builderPlan: bp, builderLog: d.cleared.log || null, builderT: d.cleared.t, likeP: 0.72, pop: 1, com: { plans: [bp], planT: [d.cleared.t], players: [] }, posted: Date.now(),
+    };
     S.mine.unshift(c); S.drafts = S.drafts.filter(x => x !== d);
-    S.runs[c.id] = { best: d.cleared.t, plan: d.cleared.plan, log: d.cleared.log || null, acorns: V.bits(d.cleared.mask || 0), mask: d.cleared.mask || 0, tries: d.cleared.tries || 1, medal: 3, rated: null, day: S.day, builder: true };
-    const out = { xp: [] }; gainXP(50, 'Posted a course', out);
+    S.runs[c.id] = { best: d.cleared.t, plan: d.cleared.plan, log: d.cleared.log || null, acorns: V.bits(d.cleared.mask || 0), mask: d.cleared.mask || 0, tries: d.cleared.tries || 1, medal: 3, day: curDay(), builder: true };
+    const out = { newHat: null }; gainXP(50, out);
     save(); emit({ kind: 'posted', id: c.id });
-    if (H && H.username && d.cleared.log) H.post('/api/course', { course: { id: c.id, title: c.title, len: c.len, sky: c.sky, items: c.items, builderLog: d.cleared.log, remixOf: c.remixOf, relayOf: d.relayOf || null }, h: S.me.hat })
-      .then(r => { if (r && r.ok) { H.courses[c.id] = 1; c.live = true; save(); emit({ kind: 'live', id: c.id }); } else note(`“${c.title}” couldn't go live for other players${r && r.error ? ': ' + r.error : ''}.`, 'quit', c.id); })
-      .catch(() => note(`“${c.title}” couldn't reach the server. It's saved in your game.`, 'quit', c.id));
+    if (HOSTED && d.cleared.log) {
+      H.post('/api/course', { course: { id: c.id, title: c.title, len: c.len, sky: c.sky, items: c.items, builderLog: d.cleared.log, remixOf: c.remixOf, relayOf: d.relayOf || null }, h: S.me.hat })
+        .then(r => { if (r && r.ok) { H.courses[c.id] = 1; c.live = true; save(); emit({ kind: 'live', id: c.id }); } }).catch(() => { });
+    }
     return { c, out };
   }
 
-  // ---------- live simulation of redditors playing YOUR courses ----------
-  function simArrival(c, quiet) {
-    const ex = S.extraSims[c.id] || (S.extraSims[c.id] = []), n = ex.length, seed = (c.posted % 100000) + n * 131 + 7;
-    const r = V.rng(seed), skill = Math.pow(r(), 0.8);
-    const sp = V.simPlayer(cc(c), c.builderPlan, seed, skill);
-    const p = { n: V.name(r), h: r() < 0.55 ? V.HATS[1 + ((r() * (V.HATS.length - 1)) | 0)] : 'none', pi: 0, sk: +skill.toFixed(3), sd: sp.seed, tr: sp.tries, bt: sp.bestTry, t: sp.t ? +sp.t.toFixed(3) : null, ac: V.bits(sp.acorns), f: sp.falls };
-    ex.push(p);
-    // likes follow how the course actually plays
-    const fin = ex.filter(x => x.t).length / ex.length, avgTries = ex.reduce((a, x) => a + x.tr, 0) / ex.length;
-    c.likeP = Math.max(0.3, Math.min(0.97, 0.6 + 0.3 * (1 - Math.abs(fin - 0.5) * 2) + new Set(c.items.map(i => i.t)).size * 0.025 - (avgTries > 15 ? 0.12 : 0)));
-    if (!quiet) {
-      const N = ex.length, mm = S.runs[c.id];
-      if (N === 1) note(`${who(p)} just played your course “${c.title}”`, 'play', c.id);
-      else if (p.t && ex.filter(x => x.t).length === 1) note(`First finish on “${c.title}”: ${who(p)} in ${p.t.toFixed(2)}s after ${p.tr} ${p.tr === 1 ? 'try' : 'tries'}`, 'finish', c.id);
-      else if (p.t && c.builderT && p.t < c.builderT && !ex.slice(0, -1).some(x => x.t && x.t < c.builderT)) note(`${who(p)} beat your builder time on “${c.title}” (${p.t.toFixed(2)}s)`, 'rival', c.id);
-      else if (!p.t && p.tr >= 12) note(`${who(p)} rage-quit “${c.title}” after ${p.tr} tries`, 'quit', c.id);
-      else if ([5, 10, 20, 30].includes(N)) note(`“${c.title}” has ${N} plays · ${Math.round(fin * 100)}% finish`, 'milestone', c.id);
-    }
-    save(); emit({ kind: 'sim', id: c.id });
-  }
-  let simTimer = null;
-  function tick() {
-    if (HOSTED) return; // on Reddit your courses are raced by real players only
-    // a newly posted course gets a trickle of players: fast at first (it's in New), then slower
-    for (const c of S.mine) {
-      const n = (S.extraSims[c.id] || []).length, cap = 44 + (S.day - c.day) * 60; if (n >= cap) continue;
-      const since = (Date.now() - c.posted) / 1000, want = Math.min(cap, since < 90 ? Math.floor((since - 2) / 3) : 29 + Math.floor((since - 90) / 15));
-      if (n < want) { simArrival(c, false); break; }
-    }
-  }
-  function startSim() { if (!simTimer) simTimer = setInterval(tick, 1600); }
-
-  // ---------- prototype control: advance the day ----------
-  function nextDay() {
-    const oldDaily = daily();
-    // fill your courses with a day's worth of players
-    for (const c of S.mine) { const ex = S.extraSims[c.id] || (S.extraSims[c.id] = []); while (ex.length < 44 + (S.day - c.day) * 60) simArrival(c, true); }
-    // somebody picks up your relay parts overnight and adds the next segment
-    for (const c of S.mine.slice()) if (c.relay && !relayKids(c).length) {
-      const r2 = V.rng(c.posted % 100000 + S.day), x0 = c.len - 120, items = c.items.filter(i => i.t !== 'acorn').map(i => ({ ...i }));
-      if (x0 + 1100 > V.RELAY_MAXLEN) continue;
-      let x = x0, y = 220; for (let i = 0; i < 3; i++) { x += 250 + ((r2() * 40) | 0); y = Math.max(-60, Math.min(300, y + ((r2() * 140) | 0) - 70)); items.push({ t: 'peg', x, y }); if (i === 1 && r2() < 0.6) items.push({ t: 'knot', x: x + 110, y: y + 115 }); }
-      const nc = { id: 'x' + (S.uid++), title: c.title, by: V.name(r2), day: S.day + 1, age: 20, len: x + 260, sky: c.sky, items, posted: Date.now(), likeP: 0.8, pop: 1, relay: { parent: c.id, part: c.relay.part + 1, segs: c.relay.segs.concat([{ by: '', x0 }]) } };
-      nc.relay.segs[nc.relay.segs.length - 1].by = nc.by;
-      const p = V.plan(V.compile(nc), { minR: 24, minG: 4, speedW: 0.5 }) || V.plan(V.compile(nc), {}); if (!p) continue;
-      nc.builderPlan = p.plan; nc.builderT = +p.t.toFixed(3); nc.com = { plans: [p.plan], planT: [nc.builderT], players: [] };
-      (S.extra || (S.extra = [])).push(nc); for (let i = 0; i < 30; i++) simArrival(nc, true);
-      note(`${who({ n: nc.by })} picked up your part of “${c.title}” and added part ${nc.relay.part}`, 'relay', nc.id);
-    }
-    S.day++;
-    const d = daily();
-    if (d.mine && !d.featured) { d.featured = S.day; S.me.featured++; if (!S.me.hats.includes('crown')) S.me.hats.push('crown'); note(`Your course “${d.title}” is today's Course of the Day! You earned the crown hat.`, 'featured', d.id); const out = { xp: [] }; gainXP(300, 'Course of the Day', out); }
-    else note(`New Course of the Day: “${d.title}” by ${author(d)}`, 'daily', d.id);
-    // rivals: people beat your times overnight (on courses you've finished)
-    const r = V.rng(S.day * 977);
-    for (const id in S.runs) {
-      const run = S.runs[id], c = byId(id); if (!c || !run.best || run.builder || c.mine) continue;
-      if (r() < 0.45) { const nm = V.name(r), t = +(run.best - 0.05 - r() * 0.4).toFixed(3); if (t < 2) continue; (S.extraSims[id] || (S.extraSims[id] = [])).push({ n: nm, h: V.HATS[(r() * V.HATS.length) | 0], t, tr: 3 + ((r() * 20) | 0), ac: 1, f: [], rival: true }); note(`u/${nm} beat your time on “${c.title}” by ${(run.best - t).toFixed(2)}s`, 'rival', id); (S.revenge = (S.revenge || []).filter(x => x.id !== id)).unshift({ id, title: c.title, by: nm, diff: +(run.best - t).toFixed(2), t }); S.revenge = S.revenge.slice(0, 4); }
-    }
-    if (S.me.lastDaily !== S.day - 1 && S.me.streak) { S.me.streak = 0; }
-    save(); emit({ kind: 'day' });
-  }
-  function reset() { S = fresh(); ccCache.clear(); save(); emit({ kind: 'reset' }); }
-
-  // ---------- ghosts for a run ----------
-  // pick up to 5 runners worth racing: the builder, the person just ahead of you, the leader, your best, one who fell
-  function ghosts(c, rivalName, ch) {
-    const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t && !p.rival).sort((a, b) => a.t - b.t);
+  // ---------- ghosts & preview crowd ----------
+  function ghosts(c, rivalName, callout) {
+    const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t);
     const replay = (p, tryIdx) => p.log ? V.runLog(C, p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
     const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
-    if (!c.mine) { const b = c.builder; const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null; add(author(c) + ' · builder', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder'); }
-    // a real challenge carries the challenger's verified run: race that exact run
-    if (ch && ch.log) add('u/' + ch.by + ' · challenge', { h: ch.hat || 'none' }, V.runLog(C, ch.log, { path: true }), '#2c8fb8', 'target');
+    // Racing a Call-out comment: race that exact verified comment's ghost!
+    if (callout && callout.log) add('u/' + callout.by, { h: callout.h || 'none' }, V.runLog(C, callout.log, { path: true }), '#2c8fb8', 'target');
+    const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best - 1e-4).pop() : fin[0]);
+    if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
     if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
-    const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best).pop() : fin[Math.floor(fin.length * 0.6)]);
-    if (target) add(who(target), target, replay(target, target.bt), '#2c8fb8', 'target');
-    if (fin[0] && fin[0] !== target) add(who(fin[0]) + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
-    const faller = ps.find(p => !p.t && p.sd != null && p.tr > 1);
-    if (faller && out.length < 5) add(who(faller), faller, replay(faller, faller.tr - 1), '#7d5bd6', 'faller');
+    if (!c.mine && !HOSTED) {
+      const b = c.builder, res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null;
+      add(author(c) + ' · gold', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder');
+    } else if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
     return out;
   }
-  // the crowd for a post's preview: the #1 run leads, a spread of other finishers and some who fell swarm behind
   const crowdCache = new Map();
   function crowd(c, n) {
-    const key = c.id + ':' + players(c).length + ':' + real(c).length; if (crowdCache.has(key)) return crowdCache.get(key);
-    const C = cc(c), ps = players(c).filter(p => p.sd != null || p.log), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t), fell = ps.filter(p => !p.t);
-    const plan = p => c.com.plans[p.pi] || c.builderPlan, out = [];
-    const take = (p, tryIdx, lead) => { const r = p.log ? V.runLog(C, p.log, { path: true }) : V.simAttempt(C, plan(p), { seed: p.sd, skill: p.sk }, tryIdx); if (r && r.path) out.push({ path: r.path, done: r.done, hat: p.h, n: p.n, lead }); };
+    const key = c.id + ':' + real(c).length + ':' + (HOSTED ? 'h' : 'l');
+    if (crowdCache.has(key)) return crowdCache.get(key);
+    const C = cc(c), realPs = real(c).filter(p => p.log && p.t).sort((a, b) => a.t - b.t), out = [];
+    const take = (p, tryIdx, lead) => {
+      const r = p.log ? V.runLog(C, p.log, { path: true }) : V.simAttempt(C, (c.com.plans[p.pi] || c.builderPlan), { seed: p.sd, skill: p.sk }, tryIdx);
+      if (r && r.path) out.push({ path: r.path, done: r.done, hat: p.h || 'none', n: p.n, lead });
+    };
+    // On Reddit: animate real redditors first; if fewer than 3 real runs exist yet, draw a single clean demo runner (no fake crowd numbers)
+    if (HOSTED) {
+      realPs.slice(0, n).forEach((p, i) => take(p, 0, i === 0));
+      if (!out.length && (c.builderLog || c.builderPlan)) {
+        const r = c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : V.runPlan(C, c.builderPlan, { path: true });
+        if (r && r.path) out.push({ path: r.path, done: r.done, hat: 'sprig', n: '', lead: true });
+      }
+      crowdCache.set(key, out); return out;
+    }
+    const ps = players(c).filter(p => p.sd != null || p.log), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t), fell = ps.filter(p => !p.t);
     if (fin[0]) take(fin[0], fin[0].bt, true);
     const nf = Math.min(fin.length - 1, Math.round(n * 0.7)); for (let i = 1; i <= nf; i++) { const p = fin[Math.round(i * (fin.length - 1) / Math.max(1, nf))]; take(p, p.bt, false); }
     for (let i = 0; i < Math.min(fell.length, n - out.length); i++) { const p = fell[Math.floor(i * fell.length / Math.max(1, n - out.length))]; take(p, Math.max(0, p.tr - 1), false); }
     crowdCache.set(key, out); return out;
   }
-  // where people fell, bucketed (merges real Redis hotspots with last victim name + simulated crowd scars)
-  function fallsAll(c) {
-    const b = new Map();
-    const put = (x, n, last, real0) => {
-      const k = Math.round(x / 50) * 50, cur = b.get(k) || { x: k, n: 0, last: null, real: false };
-      cur.n += n;
-      if (last && (!cur.last || real0)) cur.last = last;
-      if (real0) cur.real = true;
-      b.set(k, cur);
-    };
-    const hf = H && H.falls && H.falls[c.id];
-    if (hf) for (const f of hf) put(f.x, f.n, f.last, true);
-    const lf = S.fallsLocal && S.fallsLocal[c.id];
-    if (lf && !HOSTED) for (const [bx, o] of Object.entries(lf)) put(+bx, o.n, o.last, false);
-    for (const [x, n] of (c.com && c.com.falls) || []) put(x, n, null, false);
-    for (const p of S.extraSims[c.id] || []) for (const x of p.f || []) put(x, 1, p.n, false);
-    return [...b.values()];
-  }
-  function falls(c) {
-    const allF = fallsAll(c);
-    // give simulated hotspots a plausible last-victim name from the simulated players only in offline mode
-    if (!HOSTED && c.com && c.com.players && c.com.players.length) {
-      for (const f of allF) if (!f.last && f.n > 2) {
-        const p = c.com.players[Math.abs(f.x * 7 + f.n) % c.com.players.length];
-        if (p) f.last = p.n;
-      }
-    }
-    return allF.sort((a, b) => (b.real - a.real) || (b.n - a.n)).slice(0, 14);
-  }
-  // simulated top comments, the way a real post's comments would read
-  function comments(c) {
-    if (c.hosted || HOSTED) return []; // no made-up comments on Reddit: the real ones are under the post
-    const st = stats(c), r = V.rng((c.title + c.id).split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), nm = () => 'u/' + V.name(r);
-    const pool = [];
-    if (st.rate < 0.3) pool.push('builder is a menace and i respect it', `${Math.round(st.tries + 8)} tries. i am not ok`, 'the part after the second bramble is just mean');
-    else if (st.rate > 0.7) pool.push('nice warmup course, good for the streak', 'chill one, gold on second try', 'this is the one i send to friends who never played');
-    else pool.push('finally got it. that release timing on the last swing is everything', 'beat the builder by 0.04 lets gooo', 'the acorn up top is a trap. ask me how i know');
-    if (c.items.some(i => i.t === 'mush')) pool.push('trust the mushroom. always trust the mushroom');
-    if (c.items.some(i => i.t === 'bob')) pool.push('the moving peg has no business being that fast');
-    if (c.items.some(i => i.t === 'leaf')) pool.push('gust leaf into the gap is SO satisfying');
-    if (c.remixOf) pool.push('remix is harder than the original, as it should be');
-    const out = []; while (out.length < 2 && pool.length) { const i = (r() * pool.length) | 0; out.push({ by: nm(), text: pool.splice(i, 1)[0], up: 3 + ((r() * 60) | 0) }); }
-    return out;
-  }
 
-  // ---------- signs: tips planted in the course (on Reddit each one is a comment on the post) ----------
-  const SIGN_TEXT = ['Let go early', 'Let go late', 'Hold longer', 'Trust the mushroom', 'Curl here', 'Wind up here', 'Wrap the knot', 'Go low', 'Go high', "Don't panic", "Don't hang around",
-    'Perfect release here', 'Almost there', 'I believe in you', 'Why is this here', 'gg', 'The acorn is a trap', 'Breathe', 'Not like this'];
-  function signs(c) {
-    const r = V.rng((c.id + c.title).split('').reduce((a, ch) => a * 33 + ch.charCodeAt(0), 5)), fl = falls(c), out = [];
-    // what people would actually write at that spot, given what's there
-    const near = (x, t) => c.items.some(it => it.t === t && Math.abs(it.x - x) < 220);
-    const say = x => { const o = [];
-      if (near(x, 'mush')) o.push('Trust the mushroom', 'Curl here');
-      if (near(x, 'knot')) o.push('Wrap the knot', 'Hold longer');
-      if (near(x, 'pillar')) o.push('Go high', 'Let go late');
-      if (near(x, 'hang')) o.push('Go low', 'Let go early');
-      if (near(x, 'twig')) o.push("Don't hang around", 'Let go early');
-      if (x > c.len * 0.72) o.push('Almost there', "Don't panic");
-      o.push('Perfect release here', 'Breathe', 'Why is this here', 'Wind up here');
-      return o[(r() * Math.min(o.length, 4)) | 0]; };
-    const used = new Set(); fl.slice(0, 4).forEach((f, i) => { if (f.n < 3 || out.length >= 3) return; if (out.some(o => Math.abs(o.x - (f.x - 40)) < 220)) return; let t = say(f.x), g = 0; while (used.has(t) && g++ < 8) t = say(f.x); if (used.has(t)) return; used.add(t); out.push({ id: c.id + ':s' + i, x: f.x - 40, text: t, by: V.name(r), votes: Math.round(f.n * (0.6 + r())) }); });
-    for (const m of S.signs[c.id] || []) out.push(m);
-    for (const o of out) o.votes = (o.baseVotes == null ? (o.baseVotes = o.votes) : o.baseVotes) + (S.signVotes[o.id] || 0);
-    if (H && H.signs && H.signs[c.id]) for (const g of H.signs[c.id]) out.push({ id: g.id, x: g.x, text: g.text, by: g.by, votes: g.votes, voted: g.voted, real: true, mine: g.by === S.me.name });
-    return out.sort((a, b) => b.votes - a.votes);
-  }
-  function addSign(c, x, text) {
-    if (H && H.username && H.courses[c.id]) {
-      const o = { id: 'tmp' + Date.now(), x: Math.round(x), text, by: S.me.name, votes: 1, voted: true, real: true, mine: true };
-      (H.signs[c.id] || (H.signs[c.id] = [])).push(o); emit({ kind: 'me' });
-      H.post('/api/sign', { id: c.id, x: o.x, text }).then(r => { if (r && r.ok) { H.signs[c.id] = r.signs; emit({ kind: 'me' }); } }).catch(() => { });
-      return o;
-    }
-    const L = S.signs[c.id] || (S.signs[c.id] = []); const o = { id: c.id + ':m' + Date.now(), x: Math.round(x), text, by: S.me.name, votes: 1, mine: true }; L.push(o); save(); emit({ kind: 'me' }); return o; }
-  function voteSign(id, v, c) {
-    const g = H && c && H.signs && H.signs[c.id] && H.signs[c.id].find(x => x.id === id);
-    if (g) { g.voted = !g.voted; g.votes += g.voted ? 1 : -1; emit({ kind: 'me' }); H.post('/api/vote', { id: c.id, sid: id }).then(r => { if (r && r.ok) { H.signs[c.id] = r.signs; emit({ kind: 'me' }); } }).catch(() => { }); return; } S.signVotes[id] = (S.signVotes[id] || 0) === v ? 0 : v; save(); emit({ kind: 'me' }); }
+  // Offline-only prototype controls (never exposed on Reddit)
+  function nextDay() { if (HOSTED) return; S.dayOff = (S.dayOff || 0) + 1; save(); emit({ kind: 'day' }); }
+  function reset() { if (HOSTED) return; S = fresh(); ccCache.clear(); save(); emit({ kind: 'reset' }); }
 
-  // ---------- "Hold my acorn": challenge comments. A verified run plus a rule; beat both to take the crown ----------
-  const RULES = {
-    nomush: { name: n => 'no mushrooms', ok: (st, n) => st.bounces === 0 },
-    hooks: { name: n => `${n} grabs or fewer`, ok: (st, n) => st.hooks <= n },
-    perfect: { name: n => `${n}+ perfect releases`, ok: (st, n) => st.perfects >= n },
-    whips: { name: n => `${n}+ knot whips`, ok: (st, n) => st.whips >= n },
-    acorns: { name: n => `all ${n} acorns`, ok: (st, n) => V.bits(st.acorns || 0) >= n },
+  root.VB = {
+    who, author, relaySegAuthor, rankText, HOSTED, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
+    real, realRank, ensureCourse, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT,
+    cc, all, byId, players, stats, ageText, list, daily, dailyId, yesterdayId, yesterdayInfo,
+    board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, markTip,
+    forkStats, rivalFor, recordFall, fallsAll, falls,
+    thread, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
+    extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, nextDay, reset, ghosts, crowd, save,
+    on: f => listeners.add(f),
   };
-  function ruleText(rule) { return RULES[rule.k].name(rule.n); }
-  function ruleOk(rule, st) { return RULES[rule.k].ok(st, rule.n); }
-  // live status during a run: { text, state: 'ok' | 'going' | 'broken' }
-  function ruleLive(rule, st) {
-    const k = rule.k, n = rule.n;
-    if (k === 'nomush') return st.bounces ? { text: 'touched a mushroom', state: 'broken' } : { text: 'no mushrooms', state: 'going' };
-    if (k === 'hooks') return { text: `${st.hooks}/${n} grabs`, state: st.hooks > n ? 'broken' : 'going' };
-    if (k === 'perfect') return { text: `${st.perfects}/${n} perfect`, state: st.perfects >= n ? 'ok' : 'going' };
-    if (k === 'whips') return { text: `${st.whips}/${n} whips`, state: st.whips >= n ? 'ok' : 'going' };
-    if (k === 'acorns') { const a = V.bits(st.acorns || 0); return { text: `${a}/${n} acorns`, state: a >= n ? 'ok' : 'going' }; }
-    return { text: '', state: 'going' };
-  }
-  // pick the most brag-worthy rule a run satisfies
-  function rulesFor(c, st) {
-    const C = cc(c), opts = [];
-    if (C.mush.length && st.bounces === 0) opts.push({ k: 'nomush', n: 0 });
-    if (C.knots.length && st.whips >= 1) opts.push({ k: 'whips', n: st.whips });
-    if (C.acorns.length && V.bits(st.acorns || 0) === C.acorns.length) opts.push({ k: 'acorns', n: C.acorns.length });
-    if (st.perfects >= 2) opts.push({ k: 'perfect', n: st.perfects });
-    opts.push({ k: 'hooks', n: st.hooks });
-    return opts;
-  }
-  function ruleFor(c, st, r) {
-    const C = cc(c), opts = [];
-    if (C.mush.length && st.bounces === 0) opts.push({ k: 'nomush', n: 0 });
-    if (C.knots.length && st.whips >= 1) opts.push({ k: 'whips', n: st.whips });
-    if (C.acorns.length && V.bits(st.acorns || 0) === C.acorns.length) opts.push({ k: 'acorns', n: C.acorns.length });
-    if (st.perfects >= 3) opts.push({ k: 'perfect', n: st.perfects });
-    opts.push({ k: 'hooks', n: st.hooks });
-    return opts[Math.floor((r ? r() : 0) * Math.min(2, opts.length))];
-  }
-  function challenges(c) {
-    // on Reddit: only real challenges, stored on the server and raced by everyone
-    if (H && H.username) return ((H.chal && H.chal[c.id]) || []).map(x => ({ id: x.id, by: x.by, t: x.t, rule: x.rule, hat: x.h, log: x.log, real: true, own: x.by === S.me.name,
-      crown: x.crown, replies: (x.replies || []).map(rp => ({ by: rp.by, t: rp.t, text: `${rp.t.toFixed(2)}s, ${ruleText(x.rule)}.` })) }));
-    const C = cc(c), seeded = [], r = V.rng((c.id + 'ch').split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 3));
-    const fin = players(c).filter(p => p.t && p.sd != null && !p.real).sort((a, b) => a.t - b.t);
-    for (const p of [fin[1], fin[Math.floor(fin.length * 0.3)]].filter(Boolean)) {
-      const res = V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, p.bt); if (!res.done) continue;
-      const st = { hooks: res.hooks, bounces: res.bounces, perfects: res.perfects, whips: res.whips, acorns: res.acorns }, rule = ruleFor(c, st, r);
-      const id = c.id + ':ch:' + p.n; if (seeded.some(x => x.rule.k === rule.k)) continue;
-      seeded.push({ id, by: p.n, t: +res.t.toFixed(2), rule, hat: p.h, ghost: p.n, up: 8 + ((r() * 70) | 0), replies: [] });
-    }
-    const mine = S.chal[c.id] || [];
-    for (const x of seeded) { const m = mine.find(y => y.id === x.id); if (m) x.replies = m.replies; }
-    return seeded.filter(x => !mine.some(y => y.id === x.id && y.own)).concat(mine.filter(y => y.own));
-  }
-  // the time a challenge answer has to beat: the crown holder's, else the challenger's
-  const chTarget = ch => ch.crown ? ch.crown.t : ch.t;
-  // answer a challenge. On Reddit the server re-simulates the run and decides; cb gets { won } when it has
-  function answerChallenge(c, ch, t, log, cb) {
-    if (ch.real && H && H.username) {
-      H.post('/api/answer', { id: c.id, ch: ch.id, log }).then(r => { if (r && r.ok) { (H.chal || (H.chal = {}))[c.id] = r.chal; emit({ kind: 'me' }); } cb && cb(r || {}); }).catch(() => cb && cb({}));
-      return;
-    }
-    const L = S.chal[c.id] || (S.chal[c.id] = []); let e = L.find(y => y.id === ch.id); if (!e) { e = { id: ch.id, replies: [] }; L.push(e); }
-    e.replies.push({ by: S.me.name, t: +t.toFixed(2), text: `${t.toFixed(2)}s, ${ruleText(ch.rule)}. Crown's mine.` }); save(); emit({ kind: 'me' });
-  }
-  // post a challenge. On Reddit it goes to the server (and, if asked, a comment from your account); cb gets the reply
-  function postChallenge(c, st, t, rule, log, comment, cb) {
-    rule = rule || ruleFor(c, st, Math.random);
-    if (H && H.username && H.courses && H.courses[c.id] && log) {
-      H.post('/api/challenge', { id: c.id, log, rule, h: S.me.hat, comment: !!comment }).then(r => { if (r && r.ok) { (H.chal || (H.chal = {}))[c.id] = r.chal; emit({ kind: 'me' }); } cb && cb(r || {}); }).catch(() => cb && cb({}));
-      return { t: +t.toFixed(2), rule };
-    }
-    const L = S.chal[c.id] || (S.chal[c.id] = []);
-    const o = { id: c.id + ':ch:me' + Date.now(), own: true, by: S.me.name, t: +t.toFixed(2), rule, hat: S.me.hat, up: 1, replies: [] }; L.push(o); save(); emit({ kind: 'me' }); cb && cb({ ok: true }); return o;
-  }
-  // post your verified best on this course as a comment from your own account (Reddit only)
-  function postResult(c, cb) {
-    if (!(H && H.username && H.canComment)) { cb && cb({ error: 'not on Reddit' }); return; }
-    // wait for the run you just finished to reach the board first
-    Promise.resolve(pendingRun).catch(() => { }).then(() => H.post('/api/result', { id: c.id })).then(r => cb && cb(r || {})).catch(() => cb && cb({}));
-  }
-
-  // hosted: what real redditors did since you were last here (raced your course, beat your time)
-  function realNews() {
-    const seen = S.seenReal || (S.seenReal = {}); let n = 0;
-    for (const id in H.real) {
-      const c = byId(id); if (!c) continue; const me = S.runs[id], old = new Set(seen[id] || []);
-      for (const p of H.real[id]) {
-        if (p.n === S.me.name || old.has(p.n) || n >= 4) continue;
-        if (c.mine) { note(`u/${p.n} raced your course “${c.title}” in ${p.t.toFixed(2)}s`, 'play', id); n++; }
-        else if (seen[id] && me && me.best && p.t < me.best) { note(`u/${p.n} beat your time on “${c.title}” by ${(me.best - p.t).toFixed(2)}s`, 'rival', id); (S.revenge = (S.revenge || []).filter(x => x.id !== id)).unshift({ id, title: c.title, by: p.n, diff: +(me.best - p.t).toFixed(2), t: p.t, real: true }); S.revenge = S.revenge.slice(0, 4); n++; }
-      }
-      seen[id] = H.real[id].map(p => p.n);
-    }
-    save();
-  }
-  if (H && H.username && !root.VS_INLINE) setTimeout(realNews, 1500);
-
-  root.VB = { who, author, rankText, HOSTED, dayInfo, kindOf, tierOf, get S() { return S; }, H, real, realRank, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT, cc, all, byId, bonusCourse, players, stats, ageText, list, daily, dailyId, board, medalFor, level, levelInfo, unlockedPieces, submitRun, rate, setHat,
-    forkStats, harvest, recordFall, segVotes, voteSeg, relayMenace, rivalFor, dismissRevenge, markTip,
-    note, unread, readAll, postsOn, extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, startSim, nextDay, reset, ghosts, crowd, fallsAll, challenges, chTarget, postResult, answerChallenge, postChallenge, ruleText, ruleOk, ruleLive, rulesFor, falls, comments, signs, addSign, voteSign, SIGN_TEXT, save, on: f => listeners.add(f) };
 })(this);
 
 </script>
@@ -2025,32 +1959,64 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   requestAnimationFrame(drawPreviews);
 
   // ---------- shared bits ----------
-  function untilMidnight() { const d = new Date(), m = new Date(d); m.setHours(24, 0, 0, 0); const s = (m - d) / 1000; return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`; }
+  // Exact countdown to 00:00 UTC (matches the server's daily course rotation)
+  function untilMidnight() { const d = new Date(), next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1), s = Math.max(0, (next - d.getTime()) / 1000); return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`; }
   function listItem(c, extra) {
-    const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId();
-    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : (B.S.day === c.day && !r ? '<span class="dot new"></span>' : '');
+    const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), ti = B.tierOf(c);
+    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : '';
+    const sub = extra ? extra : B.HOSTED
+      ? [B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b>` : '', ti ? ti.name : '', st.plays ? `${st.plays} ${st.plays === 1 ? 'redditor' : 'redditors'}` : esc(B.author(c))].filter(Boolean).join(' · ')
+      : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}${esc(B.author(c))} · ${pct(st.rate)} finish`;
     return `<button class="li" data-open="${c.id}"><canvas class="th" data-strip="${c.id}"></canvas><div class="tx"><div class="t1"><span class="nm">${esc(c.title)}</span>${tag}</div>
-      <div class="t2">${extra ? extra : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}${esc(B.author(c))} · ${pct(st.rate)} finish`}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
+      <div class="t2">${sub}</div></div><div class="end">${r && r.best ? medal(r.medal) : ''}</div></button>`;
   }
   const feedCard = listItem;
   function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
 
-  // ---------- home: three tabs + your avatar ----------
+  // Render a Call-out thread row (every comment IS a verified ghost you can race & call out)
+  function calloutRow(e, pickId, rank) {
+    const isPick = pickId && e.id === pickId, isMe = e.by === B.S.me.name;
+    const badges = [
+      isPick ? `<span class="co-badge">🔥 Pick</span>` : rank === 1 ? `<span class="co-badge">#1</span>` : '',
+      e.rule ? `<span class="co-badge rule">${esc(B.ruleText(e.rule))}</span>` : '',
+    ].filter(Boolean).join('');
+    const subBits = [
+      e.beatUser ? `↳ beat u/${esc(e.beatUser)} by ${Number(e.beatBy || 0.01).toFixed(2)}s` : '',
+      e.replies ? `${e.replies} ${e.replies === 1 ? 'call-out' : 'call-outs'}` : '',
+      e.score > 1 ? `▲ ${e.score}` : '',
+    ].filter(Boolean).join(' · ') || 'Posted in today\'s thread';
+    return `<button class="co-row${isPick ? ' pick' : ''}${isMe ? ' me' : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
+      <canvas class="av" data-av="${esc(e.h || 'none')}"></canvas>
+      <div class="tx"><div class="t1"><span class="nm">${isMe ? 'You' : 'u/' + esc(e.by)}</span>${badges}</div><div class="t2">${subBits}</div></div>
+      <span class="tm">${fmt(e.t)}</span>
+      ${isMe ? '' : `<span class="go">Race</span>`}
+    </button>`;
+  }
+  function wireCallouts(el, courseFallback) {
+    el.querySelectorAll('[data-co]').forEach(b => b.onclick = () => {
+      const c = B.byId(b.dataset.coc) || courseFallback; if (!c) return;
+      const e = B.thread(c).entries.find(x => x.id === b.dataset.co); if (!e) return;
+      SFX.tap();
+      if (e.by === B.S.me.name) { startRun(c); return; }
+      toast(`${I('target')} Beat ${fmt(e.t)} to call out u/${esc(e.by)}`, '', 2200);
+      startRun(c, { callout: e });
+    });
+  }
+
+  // ---------- home: three calm tabs + your avatar ----------
   let tab = 'today';
   const root0 = h(`<div class="layer" id="home"><div class="top"><div class="brand"><canvas id="logo"></canvas>Vineswing<small>${VB.SUB}</small></div><div class="sp"></div>
-    <button class="ib" id="b-bell" aria-label="Notifications">${I('bell')}<span class="badge" id="bell-n" hidden></span></button><button class="ib av" id="b-you" aria-label="You"><canvas id="me-av"></canvas></button></div>
+    <button class="ib av" id="b-you" aria-label="You"><canvas id="me-av"></canvas></button></div>
     <div class="scroll" id="view"></div>
     <nav id="tabs">${[['today', 'Today'], ['courses', 'Courses'], ['build', 'Build']].map(([k, n]) => `<button data-tab="${k}">${I(k)}${n}</button>`).join('')}</nav></div>`);
   app.appendChild(root0); app.appendChild(h('<div id="toasts"></div>'));
   avatar($('#logo'), 'sprig', 26);
-  $('#b-bell').onclick = () => { SFX.tap(); openNotes(); };
   $('#b-you').onclick = () => { SFX.tap(); openYou(); };
   root0.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { SFX.tap(); tab = b.dataset.tab; $('#view').scrollTop = 0; refresh(); });
-  let feedKind = 'hot', postTab = 'board', kindFilter = 'all';
+  let feedKind = 'hot', postTab = 'thread', kindFilter = 'all';
 
   function refresh() {
     root0.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    const n = B.unread(), bn = $('#bell-n'); bn.hidden = !n;
     avatar($('#me-av'), B.S.me.hat, 34);
     const view = $('#view'), keep = view.scrollTop;
     view.innerHTML = ({ today: viewToday, courses: viewCourses, build: viewBuild })[tab]();
@@ -2058,75 +2024,52 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     view.scrollTop = keep;
   }
   function viewToday() {
-    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, fk = B.forkStats(c);
-    const more = B.list('hot').filter(x => x.id !== c.id && !x.bonus).slice(0, 4);
-    const rev = (B.S.revenge && B.S.revenge[0]) || null;
-    const revHtml = rev ? `<div class="rev-card"><div class="tx">${I('target')} <b>u/${esc(rev.by)}</b> beat you on ${esc(rev.title)}<small>${rev.diff.toFixed(2)}s faster · take your spot back</small></div><button class="go" data-rev="${esc(rev.id)}" data-revby="${esc(rev.by)}">Race back</button></div>` : '';
-    return `${revHtml}<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
-        <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${B.dayInfo().wd} · ${B.dayInfo().tier ? B.dayInfo().tier.name : 'Day ' + B.S.day}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
-        <div class="over"><div class="kick">Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div>
-        ${fk && fk.total ? `<div class="fork-pill">↑ <b>${fk.hiPct}%</b> ${esc(fk.hiLabel)} · ↓ <b>${fk.loPct}%</b> ${esc(fk.loLabel)}</div>` : ''}</div></div>
-      <div class="play-row"><div class="meta">${B.HOSTED ? `<span><b>${(B.H && B.H.realN && B.H.realN[c.id]) || 0}</b> redditors</span>` : `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span>`}<span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span></div></div>
-      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b> · ${B.rankText(c)}</span></div>` : ''}
+    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
+    const th = B.thread(c), topTh = th.entries.slice(0, 3);
+    const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
+    const meta = B.HOSTED
+      ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${th.entries.length ? `<span><b>${th.entries.length}</b> ${th.entries.length === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
+      : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
+    const threadHtml = topTh.length
+      ? `<div class="card thread-list">${topTh.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div>`
+      : `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
+        <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${di.wd}${di.tier ? ' · ' + di.tier.name : ''}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
+        <div class="over"><div class="kick">Course of the Day · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div></div></div>
+      <div class="play-row"><div class="meta">${meta}</div></div>
+      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b>${B.rankText(c) ? ' · ' + B.rankText(c) : ''}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
-      ${relayCard()}
-      ${harvestCard()}
+      <div class="sec">Today's Thread <small>every comment is a ghost</small></div>
+      ${threadHtml}
       ${yesterday()}
-      <div class="sec">From the community <button id="b-all">See all</button></div>
+      <div class="sec">More courses <button id="b-all">See all</button></div>
       <div class="list">${more.map(x => listItem(x)).join('')}</div>
-      <div class="sec">Make your own</div>
-      <button class="card tile" id="b-mk" style="margin:0 14px;width:calc(100% - 28px)"><div class="ic">${I('build')}</div><div class="tx"><b>Build a course</b><span>Every course here was posted by someone in ${VB.SUB}. The best become Course of the Day.</span></div></button>
       <div style="height:28px"></div>`;
   }
-  // Co-star on Today: The Subreddit Vine (Survival Gauntlet for the 90%, fame/infamy for the 5% who extend it)
-  function relayTip() { const R0 = B.all().filter(c => c.relay); if (!R0.length) return null; return R0.sort((a, b) => (b.relay.part - a.relay.part) || (b.day - a.day))[0]; }
-  function relayCard() {
-    const c = relayTip(); if (!c) return '';
-    const who = c.relay.segs.map(s0 => s0.by), r = B.S.runs[c.id], rb = B.S.relayBest && B.S.relayBest[c.id];
-    const menace = B.relayMenace(c);
-    const sub = r && r.best ? `Cleared all ${who.length} parts · tap to add Part ${c.relay.part + 1}` : rb ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%) · Survive all ${who.length} builders` : `Built by ${who.length} redditors in a row. How far can you survive?`;
-    return `<div class="sec">The Subreddit Vine <small>${who.length} builders · survival</small></div>
-      <button class="vine-card" data-open="${c.id}"><div class="vine-top"><canvas class="th" data-strip="${c.id}" style="width:92px;height:52px;border-radius:12px;flex:none"></canvas><div class="tx" style="flex:1;min-width:0"><b style="display:block;font-size:15.5px;font-weight:800">Pass the Vine <em class="by" style="font-style:normal;color:var(--ink3);font-size:.86em">Part ${c.relay.part}</em></b><span style="display:block;font-size:13px;color:var(--ink2);margin-top:2px;line-height:1.35">${esc(sub)}</span></div>${I('next')}</div>
-      ${menace ? `<div class="vine-menace"><span>😈 Today's Menace: Part ${menace.part} by u/${esc(menace.by)}</span><span>☠ ${menace.pct}%</span></div>` : ''}</button>`;
-  }
-  // Subreddit Harvest: every verified acorn fills one shared basket to unlock tonight's bonus Night Course
-  function harvestCard() {
-    const hv = B.harvest(), bonus = B.bonusCourse(); if (!bonus) return '';
-    const pct0 = Math.min(100, Math.round(100 * hv.total / Math.max(1, hv.goal)));
-    if (hv.unlocked) {
-      const br = B.S.runs[bonus.id];
-      return `<div class="harvest open"><div class="ht"><span>🌕 ${esc(bonus.title)} · Unlocked!</span><span>🌰 ${hv.total}/${hv.goal}</span></div>
-        <div class="hs">${VB.SUB} filled today's acorn basket and unlocked tonight's secret night course.${br && br.best ? ` Your best: <b>${fmt(br.best)}</b>.` : ''}</div>
-        <button class="btn" id="b-bonus">${I('play')} ${br && br.best ? 'Race again' : 'Play Moonlit Hollow'}</button></div>`;
-    }
-    return `<div class="harvest"><div class="ht"><span>🌰 Today's Canopy Harvest</span><span>${hv.total} / ${hv.goal} acorns</span></div>
-      <div class="hb"><i style="width:${pct0}%"></i></div>
-      <div class="hs">Grab acorns on any run today. Hit ${hv.goal} together to unlock tonight's secret night course (<b>${esc(bonus.title)}</b>) for everyone.</div></div>`;
-  }
-  // yesterday's course: how it ended
   function yesterday() {
-    const id = B.dailyId(B.S.day - 1); const y = id && B.byId(id); if (!y || B.S.day <= 34) return '';
-    const bd = B.board(y), w = bd.rows[0], r = B.S.runs[y.id];
-    return `<div class="sec">Yesterday</div><div class="list">${listItem(y, `won by ${esc(w ? B.who(w) : '?')} ${fmt(w && w.t)}${r && r.best ? ` · you #${bd.mine.rank}` : ''}`)}</div>`;
+    const y = B.yesterdayInfo(); if (!y || !y.course) return '';
+    const r = B.S.runs[y.course.id];
+    const line = y.winner ? `won by u/${esc(y.winner.n)} · ${fmt(y.winner.t)}${r && r.best ? ` · you ${fmt(r.best)}` : ''}` : `Yesterday's daily course${r && r.best ? ` · your best ${fmt(r.best)}` : ''}`;
+    return `<div class="sec">Yesterday</div><div class="list">${listItem(y.course, line)}</div>`;
   }
   function viewCourses() {
-    // hosted: a tab of courses real redditors built (yours included once they're live)
-    const segs = B.H ? [['real', 'Redditors'], ['hot', 'Hot'], ['new', 'New'], ['top', 'Top']] : [['hot', 'Hot'], ['new', 'New'], ['top', 'Top'], ['hard', 'Hardest']];
+    const segs = B.HOSTED ? [['hot', 'Featured'], ['real', 'Redditors'], ['relay', 'Relay'], ['new', 'New']] : [['hot', 'Featured'], ['relay', 'Relay'], ['new', 'New'], ['top', 'Top']];
     if (!segs.some(x => x[0] === feedKind)) feedKind = segs[0][0];
-    const L = B.list(feedKind).filter(c => kindFilter === 'all' || c.kind === kindFilter);
+    const L = B.list(feedKind).filter(c => feedKind === 'relay' || kindFilter === 'all' || c.kind === kindFilter);
     const kinds = root.VK ? Object.entries(root.VK.KINDS) : [];
-    const empty = feedKind === 'real' && !L.length ? `<div class="empty" style="margin:28px 24px">No redditor has posted a course yet.<br>Build one: it goes live for every player here.</div><div class="pad"><button class="btn alt" id="b-mk2">${I('build')} Build a course</button></div>` : '';
-    const kchips = kinds.length ? `<div class="kchips">${[['all', { name: 'All types' }], ...kinds].map(([k, o]) => `<button data-kf="${k}" class="${kindFilter === k ? 'on' : ''}">${o.name}</button>`).join('')}</div>` : '';
+    const empty = feedKind === 'real' && !L.length ? `<div class="empty" style="margin:28px 24px">No redditor has posted a course yet.<br>Build one and clear it — it goes live for everyone here.</div><div class="pad"><button class="btn alt" id="b-mk2">${I('build')} Build a course</button></div>` : '';
+    const kchips = feedKind !== 'relay' && kinds.length ? `<div class="kchips">${[['all', { name: 'All types' }], ...kinds].map(([k, o]) => `<button data-kf="${k}" class="${kindFilter === k ? 'on' : ''}">${o.name}</button>`).join('')}</div>` : '';
+    const relayNote = feedKind === 'relay' ? `<div class="blurb" style="margin-top:4px"><b>Pass the Vine.</b> Clear the newest part to bolt on your own segment at the end.</div>` : '';
     return `<div class="seg">${segs.map(([k, n]) => `<button data-k="${k}" class="${feedKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${kchips}<div class="list">${L.map(c => listItem(c)).join('')}</div>${empty}${!L.length && !empty ? '<div class="empty" style="margin:28px 24px">Nothing of this type here yet.</div>' : ''}<div style="height:24px"></div>`;
+      ${relayNote}${kchips}<div class="list">${L.map(c => listItem(c)).join('')}</div>${empty}${!L.length && !empty ? '<div class="empty" style="margin:28px 24px">Nothing of this type here yet.</div>' : ''}<div style="height:24px"></div>`;
   }
   function viewBuild() {
     const D0 = B.S.drafts, mine = B.S.mine;
     return `<div class="card" style="margin:8px 14px 0"><div class="steps">
-        <div><i>1</i>Place pods, knots, mushrooms and brambles</div><div><i>2</i>Clear it yourself. Your time is the one to beat</div><div><i>3</i>Post it. Redditors race your ghost</div></div>
+        <div><i>1</i>Place pods, knots, mushrooms and brambles</div><div><i>2</i>Clear it yourself — your time sets Gold</div><div><i>3</i>Post it so redditors in ${VB.SUB} can race your ghost</div></div>
         <div style="padding:0 16px 16px"><button class="btn" id="b-new">${I('plus')} New course</button></div></div>
       ${D0.length ? `<div class="sec">Drafts</div><div class="card" style="margin:0 14px">${D0.map(d => `<button class="tile" data-ed="${d.id}"><div class="ic">${I('edit')}</div><div class="tx"><b>${esc(d.title || 'Untitled draft')}</b><span>${d.items.length} pieces · ${d.cleared ? 'cleared in ' + fmt(d.cleared.t) + ', ready to post' : 'not cleared yet'}${d.remixOf ? ' · remix' : ''}</span></div>${I('next')}</button>`).join('')}</div>` : ''}
-      <div class="sec">Your posts</div>
+      <div class="sec">Your courses</div>
       ${mine.length ? `<div class="list">${mine.map(c => listItem(c)).join('')}</div>` : '<div class="empty">Nothing posted yet. Your first course is one clear away.</div>'}
       <div style="height:24px"></div>`;
   }
@@ -2135,10 +2078,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const hc = $('#hero-cv', v); if (hc) preview(hc, B.daily());
       $('#hero', v).onclick = () => { SFX.tap(); openCourse(B.daily()); };
       $('#b-daily', v).onclick = () => { SFX.tap(); startRun(B.daily()); };
-      const bb = $('#b-bonus', v); if (bb) bb.onclick = () => { SFX.tap(); const bc = B.bonusCourse(); if (bc) startRun(bc); };
-      v.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => { SFX.tap(); const cc = B.byId(b.dataset.rev); if (cc) root.VP.open(cc, { mode: 'play', rival: b.dataset.revby }); });
+      wireCallouts(v, B.daily());
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
-      $('#b-mk', v).onclick = () => { tab = 'build'; refresh(); };
     },
     courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); v.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { SFX.tap(); kindFilter = b.dataset.kf; refresh(); }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
     build(v) {
@@ -2171,56 +2112,65 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function render() {
       const me = B.S.me, li = B.levelInfo(), runs = Object.values(B.S.runs).filter(r => !r.builder);
       const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
-      const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Get featured' : 'Lv ' + B.HAT_AT[hh];
+      const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Featured' : 'Lv ' + B.HAT_AT[hh];
       const hatName = { none: 'None', sprig: 'Sprig', acorn: 'Acorn cap', daisy: 'Daisy', beanie: 'Beanie', bow: 'Bow', shroom: 'Toadstool', crown: 'Crown' };
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>Level ${li.l} · ${me.xp} XP</small></div><div class="sp"></div></div>
+      // Offline prototype debug controls are NEVER shown on Reddit
+      const offlineBox = B.HOSTED
+        ? `<div class="pad" style="margin:22px 0 28px"><button class="btn alt sm" id="b-tut" style="width:100%">Replay tutorial</button></div>`
+        : `<div class="proto"><p><b>Local preview.</b> Offline mode uses simulated runners and local Call-outs so you can test every screen. On Reddit, all times, ghosts, and Call-out comments are 100% real redditors.</p>
+            <button class="btn sm" id="b-day" style="width:100%">${I('next')} Preview next UTC day</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div>`;
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>${me.streak ? `🔥 ${me.streak}d streak · ` : ''}${golds} gold</small></div><div class="sp"></div></div>
         <div class="scroll"><div style="display:flex;justify-content:center;margin-top:6px"><canvas data-av="${me.hat}" data-s="96" style="width:96px;height:96px"></canvas></div>
-        <div class="pad"><div class="xpbar thin"><i style="width:${Math.round(li.frac * 100)}%"></i></div><div class="tiny" style="text-align:center;margin-top:6px">${li.hi - me.xp} XP to level ${li.l + 1}</div></div>
         <div class="grid mt"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>best streak</span></div></div>
-        <div class="sec">Hats <small>others see it on your ghost</small></div>
+        <div class="sec">Hats <small>shown on your ghost</small></div>
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
         <div class="sec">Sound</div>
-        <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button><button class="sw" id="b-snd"><span>Sound check</span>${I('next')}</button></div>
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button></div>
         <div class="sec">Racing</div>
-        <div class="card set" style="margin:0 14px"><button class="sw" id="b-gh"><span>Ghost runners<small>${GHOSTS.pref == null && GHOSTS.learning ? 'Off until your first finish' : 'Other runs drawn on the course'}</small></span><i class="tg ${GHOSTS.on ? 'on' : ''}"></i></button></div>
-        <div class="proto"><p>${B.H ? '<b>Playtest.</b> Your times and ghosts are real and verified, and you race other redditors (green dot). Players without a dot are simulated for now. Courses and relay parts you post go live for every player here. Skip ahead to see how a new day plays.' : '<b>Prototype.</b> Everyone else here is simulated on this device: generated courses, and bots that really play them, including your posts. Nothing is sent anywhere.'}</p>
-          <button class="btn sm" id="b-day" style="width:100%">${I('next')} Skip to tomorrow</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div></div>`;
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-gh"><span>Rival ghost<small>${GHOSTS.pref == null && GHOSTS.learning ? 'Off until your first finish' : 'Draw one rival ghost while running'}</small></span><i class="tg ${GHOSTS.on ? 'on' : ''}"></i></button></div>
+        ${offlineBox}</div>`;
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
       $('#b-mus', el).onclick = () => { SFX.toggleMusic(); render(); };
       $('#b-gh', el).onclick = () => { SFX.tap(); GHOSTS.set(!GHOSTS.on); render(); };
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
-      $('#b-day', el).onclick = () => { const done = busy('The subreddit plays overnight…'); setTimeout(() => { B.nextDay(); done(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} Day ${B.S.day}: “${esc(B.daily().title)}” is the new Course of the Day`, '', 3200); }, 60); };
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
-      $('#b-snd', el).onclick = () => { SFX.unlock(); const seq = [['hook'], ['release', 0.5], ['hook'], ['perfect', 1], ['hook'], ['perfect', 2], ['hook'], ['perfect', 3], ['whip', 4], ['bounce'], ['superbounce'], ['acorn'], ['snap'], ['splat'], ['finish'], ['gold']]; seq.forEach(([k, a0], i) => setTimeout(() => SFX[k](a0), 250 + i * 520)); };
-      $('#b-reset', el).onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to wipe everything'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Reset'; } }, 3000); return; } B.reset(); popAll(); tab = 'today'; refresh(); };
+      const bDay = $('#b-day', el);
+      if (bDay) bDay.onclick = () => { B.nextDay(); popAll(); tab = 'today'; refresh(); toast(`${I('sparkle')} ${B.dayInfo().dateStr}: “${esc(B.daily().title)}”`, '', 2600); };
+      const bReset = $('#b-reset', el);
+      if (bReset) bReset.onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to wipe everything'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Reset'; } }, 3000); return; } B.reset(); popAll(); tab = 'today'; refresh(); };
+      void li;
     }
     push(el); render();
   }
 
-  // ---------- course page (= the post) ----------
+  // ---------- course page ----------
   function openCourse(c, o) {
     if (!c) return; o = o || {}; if (o.focus) postTab = o.focus;
+    B.ensureCourse(c);
     const el = h('<div></div>');
     function render() {
       const st = B.stats(c), bd = B.board(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), C = B.cc(c), base = c.remixOf ? B.byId(c.remixOf) : null;
-      const rows = bd.rows.slice(0, 10).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${esc(B.who(x.sim || x))}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
-      if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 10).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 11); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
-      const signs = B.signs(c), cms = B.comments(c), chs = postTab === 'comments' ? B.challenges(c) : [];
-      const ghostBoard = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">Nobody has finished yet. Be first.</div>'}</div>`, rb = realBoard(c, r);
-      const body = postTab === 'board' ? (rb ? `${rb}<div class="sec">Pace ghosts</div>${ghostBoard}<div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost. Pace ghosts are simulated players who really run the course, so there's always someone to chase.</div>` : `${ghostBoard}<div class="tiny" style="margin:8px 18px">Tap anyone to race their ghost.</div>`)
-        : postTab === 'signs' ? `<div class="card" style="margin:0 14px">${signs.length ? signs.map(sg => `<div class="sg"><span class="pl">${esc(sg.text)}</span><span class="w">${Math.round(sg.x / 100)}m · u/${esc(sg.by)}${sg.real ? ' <span class="realdot"></span>' : ''}</span><button class="vote ${(sg.real ? sg.voted : B.S.signVotes[sg.id] === 1) ? 'on' : ''}" data-vote="${sg.id}">▲ ${sg.votes}</button></div>`).join('') : '<div class="empty">No signs yet. Finish a run to plant one.</div>'}</div><div class="tiny" style="margin:8px 18px">The top signs stand in the course for everyone.${B.H ? ' Signs with a green dot were planted by real redditors.' : ' On Reddit, each sign is a comment.'}</div>`
-        : `<div class="card" style="margin:0 14px">${chs.map(x => `<div class="cm ch"><div class="u">⚔ u/${esc(x.by)}${x.real ? ' <span class="realdot"></span>' : ''} · challenge</div><div class="x">${x.t.toFixed(2)}s with ${esc(B.ruleText(x.rule))}. Beat it.</div><div class="up">${x.real ? `<span>${x.crown ? `${I('crown')} ${x.crown.by === B.S.me.name ? 'You hold it' : `u/${esc(x.crown.by)} holds it`} · ${x.crown.t.toFixed(2)}s` : 'Crown unclaimed'}</span>` : `<span>▲ ${x.up}</span>`}${x.own ? '<span>your challenge</span>' : `<button class="race" data-ch="${esc(x.id)}">Take it</button>`}</div>${x.replies.map(rp => `<div class="rp"><div class="u">u/${esc(rp.by)} · ${I('crown')} took the crown</div><div class="x">${esc(rp.text)}</div></div>`).join('')}</div>`).join('')}${cms.map(x => `<div class="cm"><div class="u">${esc(x.by)}</div><div class="x">${esc(x.text)}</div><div class="up"><span>▲ ${x.up}</span></div></div>`).join('')}</div>${!chs.length && !cms.length ? `<div class="empty">No challenges yet. Finish a run and throw one down.</div>` : ''}<div class="tiny" style="margin:8px 18px">Challenges are verified runs with a rule. Beat the time and keep the rule to take the crown.${B.H && B.H.username ? ' Comments on the Reddit post are below the game.' : ''}</div>`;
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${VB.SUB}<small>${esc(B.author(c))} · ${B.ageText(c)}${base ? ' · remix' : ''}${B.H && c.mine ? (c.live ? ' · live for everyone' : ' · only in your game') : ''}</small></div><div class="sp"></div></div>
+      const th = B.thread(c), ti = B.tierOf(c);
+      const rows = bd.rows.slice(0, 12).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+      if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 12).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 13); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
+      const boardHtml = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">No redditor has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>`;
+      const threadHtml = th.entries.length
+        ? `<div class="card thread-list">${th.entries.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div><div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`
+        : `<div class="card thread-list"><div class="co-empty">No call-outs on this course yet. Finish a run and post your ghost to start the thread.</div></div>`;
+      const body = postTab === 'thread' ? threadHtml : boardHtml;
+      const meta = B.HOSTED
+        ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : ''}<span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`
+        : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`;
+      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${esc(c.title)}<small>${esc(B.author(c))} · ${B.ageText(c)}${base ? ' · remix' : ''}</small></div><div class="sp"></div></div>
         <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
-          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || !c.mine ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${st.plays >= 5 ? `<span class="tier ${B.tierOf(c).k}">${B.tierOf(c).name}</span>` : ''}</div>` : ''}</div></div>
-          <div class="play-row"><div class="meta"><span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'runner' : 'runners'}</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
-          ${(() => { const fk = B.forkStats(c); return fk && fk.total ? `<div class="fork-split" style="margin:6px 14px 4px"><div class="fh"><span class="hi">↑ ${esc(fk.hiLabel)} ${fk.hiPct}%</span><span class="lo">↓ ${esc(fk.loLabel)} ${fk.loPct}%</span></div><div class="fork-bar"><i style="width:${fk.hiPct}%"></i></div></div>` : ''; })()}
-          ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${bd.mine ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
+          <div class="over"><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || ti ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${ti ? `<span class="tier ${ti.k}">${ti.name}</span>` : ''}</div>` : ''}</div></div>
+          <div class="play-row"><div class="meta">${meta}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
+          ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${B.rankText(c) ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}
-          <div class="seg mt">${[['board', 'Leaderboard'], ['signs', `Signs · ${signs.length}`], ['comments', B.H && B.H.username ? `Challenges · ${B.challenges(c).length}` : `Comments · ${st.comments}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+          <div class="seg mt">${[['thread', `Thread · ${th.entries.length}`], ['board', `Board · ${st.finishes}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
           <div style="margin-top:10px">${body}</div>
           <div style="padding:22px 18px 28px;text-align:center"><button class="link" id="rmx2">${I('remix')} Remix this course</button></div></div>`;
       hydrate(el);
@@ -2229,11 +2179,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       $('#go', el).onclick = () => { SFX.tap(); startRun(c); };
       $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
       el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
-      el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSign(b.dataset.vote, 1, c); });
-      el.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSeg(c, +b.dataset.si, b.dataset.sv); });
-      el.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { SFX.tap(); const ch = B.challenges(c).find(x => x.id === b.dataset.ch); if (ch) root.VP.open(c, { mode: 'play', challenge: ch }); });
-      el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing ${esc(b.dataset.rival)}'s ghost`, '', 1800); root.VP.open(c, { mode: 'play', rival: b.dataset.rival }); });
-      const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first. Only finishers can pass the vine on`); return; } root.VE.open(B.extendRelay(c)); };
+      wireCallouts(el, c);
+      el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); startRun(c, { rival: b.dataset.rival }); });
+      const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first to add the next segment`); return; } const dr = B.extendRelay(c); if (dr) root.VE.open(dr); else toast('This relay has reached its max length'); };
     }
     function keepRender() { const sc = $('.scroll', el), k = sc ? sc.scrollTop : 0; render(); const sc2 = $('.scroll', el); if (sc2) sc2.scrollTop = k; }
     push(el); render(); el._render = render;
@@ -2241,94 +2189,62 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
 
   function relayBlock(c, r) {
-    const chain = B.relayChain(c), kids = B.relayKids(c), sv = B.segVotes(c), menace = B.relayMenace(c), rb = B.S.relayBest && B.S.relayBest[c.id];
-    const fa = B.fallsAll(c), tot = fa.reduce((a, f) => a + f.n, 0) || 1;
-    const segRows = c.relay.segs.map((sg, i) => {
-      const kills = fa.filter(f => f.x >= sg.x0 && (i === c.relay.segs.length - 1 || f.x < c.relay.segs[i + 1].x0)).reduce((a, f) => a + f.n, 0);
-      const kp = Math.round(100 * kills / tot), v0 = sv[i] || { evil: 0, clean: 0, mine: null }, isM = menace && menace.seg === i;
-      return `<div class="seg-row${isM ? ' menace' : ''}"><div class="who">Part ${i + 1} · u/${esc(sg.by)}<small>☠ ${kp}% of falls${isM ? ' · 😈 Menace' : ''}</small></div>
-        <div class="seg-react"><button data-sv="evil" data-si="${i}" class="${v0.mine === 'evil' ? 'on' : ''}">😈 ${v0.evil}</button><button data-sv="clean" data-si="${i}" class="${v0.mine === 'clean' ? 'on' : ''}">👍 ${v0.clean}</button></div></div>`;
-    }).join('');
-    return `<div class="card" style="margin:14px 14px 0;padding:14px 16px"><div style="font-weight:800;font-size:14px">The Subreddit Vine · part ${c.relay.part}</div>
-      <div class="tiny" style="margin-top:2px">${rb && !(r && r.best) ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%). ` : ''}Survive each redditor's segment. Clear the tip to bolt on Part ${c.relay.part + 1}.</div>
-      <div class="seg-list">${segRows}</div>
-      <div class="chain">${chain.map(x => `<button class="${x.id === c.id ? 'on' : ''}" data-open="${x.id === c.id ? '' : x.id}">${x.relay.part} · u/${esc(x.by)}</button>`).join('<span>›</span>')}${kids.map(x => `<span>›</span><button data-open="${x.id}">${x.relay.part} · u/${esc(x.by)}</button>`).join('')}</div>
+    const chain = B.relayChain(c), kids = B.relayKids(c), rb = B.S.relayBest && B.S.relayBest[c.id];
+    const segLabel = x => x.relay.part + ' · ' + B.author(x);
+    return `<div class="card" style="margin:14px 14px 0;padding:14px 16px"><div style="font-weight:800;font-size:14px">Pass the Vine · part ${c.relay.part}</div>
+      <div class="tiny" style="margin-top:2px">${rb && !(r && r.best) ? `Your farthest: Part ${rb.seg + 1} (${rb.pct}%). ` : ''}Each part adds a segment to the chain. Clear it to extend it.</div>
+      <div class="chain">${chain.map(x => `<button class="${x.id === c.id ? 'on' : ''}" data-open="${x.id === c.id ? '' : x.id}">${esc(segLabel(x))}</button>`).join('<span>›</span>')}${kids.map(x => `<span>›</span><button data-open="${x.id}">${esc(segLabel(x))}</button>`).join('')}</div>
       <button class="btn ${r && r.best ? '' : 'alt'} sm mt" id="extend" style="width:100%">${I('plus')} Add part ${c.relay.part + 1}${kids.length ? ` (${kids.length} already did)` : ''}</button></div>`;
   }
 
-  // ---------- signs: plant a tip in the course ----------
-  function signSheet(c, x) {
-    let pick = null;
-    const md = h(`<div class="modal"><div class="sheet"><h2>Leave a sign</h2><div class="muted mt2">It stands at ${Math.round(x / 100)}m, where you last fell. Upvoted signs show up in everyone's run.</div>
-      <div class="chips">${B.SIGN_TEXT.map((t, i) => `<button data-i="${i}">${esc(t)}</button>`).join('')}</div>
-      <div class="row mt"><button class="btn alt" id="cn">Cancel</button><button class="btn" id="ok" disabled>Plant it</button></div></div></div>`);
-    (document.querySelector('.layer:last-of-type') || app).appendChild(md);
-    md.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SFX.pick(); md.querySelectorAll('[data-i]').forEach(q => q.classList.remove('on')); b.classList.add('on'); pick = B.SIGN_TEXT[+b.dataset.i]; $('#ok', md).disabled = false; });
-    $('#cn', md).onclick = () => md.remove();
-    md.onclick = e => { if (e.target === md) md.remove(); };
-    $('#ok', md).onclick = () => { B.addSign(c, x, pick); SFX.place(); md.remove(); toast(`${I('flag')} Sign planted. If people upvote it, it stays in the course.`); };
-  }
-
-  // ---------- notifications ----------
-  function openNotes() {
-    const el = h('<div></div>');
-    const ic = { play: 'people', finish: 'flag', rival: 'target', quit: 'skull', milestone: 'star', featured: 'crown', daily: 'sparkle', relay: 'remix' };
-    const ago = ts => { const s = (Date.now() - ts) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago'; };
-    el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">Notifications</div></div><div class="scroll"><div class="card" style="margin:4px 14px 20px">${B.S.notes.length ? B.S.notes.map(n => `<button class="note ${n.read ? '' : 'unread'}" data-open="${n.courseId || ''}"><span class="ic ${n.kind}">${I(ic[n.kind] || 'bell')}</span><span class="tx">${esc(n.text)}<small>${ago(n.ts)}</small></span></button>`).join('') : '<div class="empty">Nothing yet. Post a course and redditors will start showing up here.</div>'}</div></div>`;
-    push(el, () => B.readAll()); wireOpen(el); $('#x', el).onclick = () => pop();
-  }
-
-  // live events → toasts (the subreddit reacting to you)
-  B.on(ev => {
-    if (ev.kind === 'note') { SFX.ping(); const t = toast(`${I(ev.nkind === 'rival' ? 'target' : ev.nkind === 'featured' ? 'crown' : 'bell')} ${esc(ev.text)}`, ev.nkind === 'featured' ? 'lv' : '', 3600); if (ev.courseId) { t.style.cursor = 'pointer'; t.onclick = () => openCourse(B.byId(ev.courseId)); } }
-    if (!stack.length || ev.kind === 'note') { const n = B.unread(), bn = $('#bell-n'); if (bn) bn.hidden = !n; }
-  });
-  B.on(ev => { if ((ev.kind === 'sim' || ev.kind === 'me') && !stack.length && tab !== 'today') refresh(); });
+  B.on(ev => { if ((ev.kind === 'sim' || ev.kind === 'me') && !stack.length) refresh(); });
 
   // ---------- run flow ----------
-  function startRun(c) { root.VP.open(c, { mode: 'play' }); }
-  function xpToasts(out) {
-    let d = 0; for (const [n, why] of out.xp || []) { setTimeout(() => { SFX.xp(); toast(`<b>+${n} XP</b> ${esc(why)}`, '', 2000); }, d); d += 380; }
-    if (out.levelUp) setTimeout(() => { SFX.level(); const u = out.levelUp; toast(`${I('star')} Level ${u.l}${u.hats.length ? ' · new hat unlocked' : ''}`, 'lv', 3800); }, d + 200);
+  function startRun(c, opts) {
+    if (B.H && B.H.journey) B.H.journey.start(c ? c.id : 'play');
+    root.VP.open(c, Object.assign({ mode: 'play' }, opts || {}));
   }
-  // first launch: a super-clean 10-second course that teaches ONLY Hold -> swing up -> Let go on gold.
-  // Knots, mushroom curls, twigs and forks are taught with 1-line contextual hints the first time you actually meet them.
+  // first launch: a super-clean 10-second course teaching ONLY Hold -> wait for gold -> Let go.
   const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 1760, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 580, y: 230 }, { t: 'peg', x: 880, y: 220 }, { t: 'peg', x: 1180, y: 230 }, { t: 'peg', x: 1470, y: 210 }] };
-  function tutorial() { root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } }); }
-
-  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, xpToasts, feedCard, listItem, wireOpen, preview, signSheet, tutorial, openYou, templateSheet, TEMPLATES };
-  // the real redditors on today's course, for the feed card
-  function inlineBoard(c, r) {
-    if (!B.H) return '';
-    const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
-    L.sort((a, b) => a.t - b.t); const mi = L.findIndex(x => x.me), top = L.slice(0, 3); if (mi > 2) top.push(L[mi]);
-    if (!L.length) return `<div class="flb empty"><span class="realdot"></span> No redditor on the board yet. Be the first.</div>`;
-    return `<div class="flb"><div class="fh"><span><span class="realdot"></span> Redditors on today's board</span><b>${num(L.length)}</b></div>${top.map(x => `<div class="fr${x.me ? ' me' : ''}"><span class="k">${L.indexOf(x) + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('')}</div>`;
+  function tutorial() {
+    if (B.H && B.H.journey) B.H.journey.start('tutorial');
+    root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } });
   }
-  // Reddit feed card (Devvit inline view): tap-only, so it's just the living preview and a Play button that opens the game
+
+  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
+
+  // Inline feed card: shows today's Call-out holder + top real redditors (zero fake counts, zero scrolling)
+  function inlineHolder(c, r) {
+    const th = B.thread(c), lead = th.entries[0];
+    if (lead) {
+      const n = th.entries.length, isMe = lead.by === B.S.me.name;
+      return `<div class="flb"><div class="holder"><b>${isMe ? 'You hold' : 'u/' + esc(lead.by) + ' holds'}</b> today at <b>${fmt(lead.t)}</b><small>${n} ${n === 1 ? 'ghost' : 'ghosts'} in today's thread · beat a ghost to call them out</small></div></div>`;
+    }
+    const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
+    L.sort((a, b) => a.t - b.t);
+    if (!L.length) return `<div class="flb empty">Be first to set today's ghost in the thread.</div>`;
+    return `<div class="flb"><div class="holder"><b>${L[0].me ? 'You hold' : 'u/' + esc(L[0].n) + ' holds'}</b> today at <b>${fmt(L[0].t)}</b><small>${L.length} ${L.length === 1 ? 'redditor' : 'redditors'} on today's board</small></div></div>`;
+  }
   if (root.VS_INLINE) {
-    const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], fk = B.forkStats(c);
-    const realCount = (B.H && B.H.realN && B.H.realN[c.id]) || 0;
-    const subLine = B.HOSTED ? `by ${esc(B.author(c))}${realCount ? ` · ${realCount} ${realCount === 1 ? 'redditor' : 'redditors'}` : ''} · ${pct(st.rate)} finish` : `by ${esc(B.author(c))} · ${num(st.plays)} ${st.plays === 1 ? 'runner' : 'runners'} · ${pct(st.rate)} finish`;
-    const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">Course of the Day</span>
-        <div class="over"><div class="kick">Vineswing</div><h1>${esc(c.title)}</h1><div class="by">${subLine}</div>
-        ${fk && fk.total ? `<div class="fork-pill">↑ <b>${fk.hiPct}%</b> ${esc(fk.hiLabel)} · ↓ <b>${fk.loPct}%</b> ${esc(fk.loLabel)}</div>` : ''}</div></div>
-      ${inlineBoard(c, r)}
-      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to grab a vine. Let go to fly.</div></div></div>`);
+    const c = B.daily(), r = B.S.runs[c.id], di = B.dayInfo();
+    const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
+        <div class="over"><div class="kick">Vineswing · Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">Gold under ${fmt(c.builderT)} · every comment is a ghost</div></div></div>
+      ${inlineHolder(c, r)}
+      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go on gold to fly</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
+    if (B.H && B.H.journey) B.H.journey.ready();
     const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };
     $('#b-play', el).onclick = go; $('#hero', el).onclick = go;
     return;
   }
-  B.startSim();
+  if (B.H && B.H.journey) B.H.journey.ready();
   refresh();
-  // first launch: straight into the tutorial. A plain cover hides the home screen until the run is up (play.js loads after this file)
+  // first launch: straight into the 10-second First Swing tutorial
   if (!B.S.tut && !/notut/.test(location.search) && !root.VS_INLINE) {
     const cover = h('<div class="boot-cover"></div>'); document.body.appendChild(cover);
     const go = () => { if (!root.VP) return setTimeout(go, 16); tutorial(); requestAnimationFrame(() => requestAnimationFrame(() => cover.remove())); };
     go();
   }
-  // opened from a shared link: go straight to that course
   else setTimeout(() => { const sd = root.VS_HOST && root.VS_HOST.shareData, x = sd && sd.c && B.byId(sd.c); if (x && !stack.length) openCourse(x); }, 350);
 })(this);
 
@@ -2349,26 +2265,35 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function open(c, opts) {
     opts = opts || {};
     const test = opts.mode === 'test', tut = opts.mode === 'tutorial', live = !test && !tut;
+    const co = opts.callout || null;
+    const coBanner = co ? `⚔ Beat u/${co.by} · ${co.t.toFixed(2)}s${co.rule ? ` · ${B.ruleText(co.rule)}` : ''}` : '';
     const C = live ? B.cc(c) : V.compile(c), th = R.themeOf(c);
     const el = h(`<div class="run${th.night ? ' dark' : ''}">
       <canvas id="cv"></canvas>
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
-        <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${opts.challenge ? `<div class="rule" id="rule">⚔ ${esc(B.ruleText(opts.challenge.rule))} · beat ${opts.challenge.t.toFixed(2)}</div>` : ''}<div class="split" id="split"></div></div>
+        <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${co ? `<div class="rule" id="rule">${esc(coBanner)}</div>` : ''}<div class="split" id="split"></div></div>
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
     </div>`);
-    A.push(el, () => { alive = false; SFX.music('menu'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', up); if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit }); opts.onClose && opts.onClose(); });
+    A.push(el, () => {
+      alive = false; SFX.music('menu');
+      removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', up);
+      if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit });
+      if (!finished && s.started && B.H && B.H.journey) B.H.journey.end(false);
+      opts.onClose && opts.onClose();
+    });
     const cv = $('#cv', el), ctx = cv.getContext('2d');
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
-    // ghosts: calm by default. In an explicit rival/challenge duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
+    // ghosts: calm by default. In an explicit rival/call-out duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
     let GH = [];
-    const duelMode = !!(opts.rival || opts.challenge);
+    const duelMode = !!(opts.rival || co);
     if (live) {
       try {
-        const all = B.ghosts(c, opts.rival || (opts.challenge && opts.challenge.ghost), opts.challenge);
+        const all = B.ghosts(c, opts.rival, co);
         if (duelMode) GH = all.filter(g => g.kind === 'target').slice(0, 1);
         else GH = GHOST_ORDER.map(k => all.find(g => g.kind === k)).filter(Boolean).slice(0, 3);
       } catch (e) { console.error(e); }
@@ -2377,7 +2302,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     // relay: which part kills the most people (shown on each part's marker)
     let relayKill = null;
     if (live && c.relay) { const fa = B.fallsAll(c), tot = fa.reduce((q, f) => q + f.n, 0) || 1, sg = c.relay.segs; relayKill = sg.map((g, i) => Math.round(100 * fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((q, f) => q + f.n, 0) / tot)); }
-    const falls = live ? B.falls(c) : [], signs = live && B.signs ? B.signs(c).slice(0, 4) : (opts.signs || []);
+    const falls = live ? B.falls(c) : [];
     const ghostAt = (g, t) => R.pathAt(g.path, t);
     // ghost runners can be switched off (and are off while you're still learning); explicit duels force the 1 rival ghost on
     const learning0 = live && !duelMode && A.GHOSTS.pref == null && A.GHOSTS.learning;
@@ -2403,7 +2328,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
     let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     const myRun = live && B.S.runs[c.id];
-    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = `⚔ ${B.ruleText(opts.challenge.rule)} · beat ${opts.challenge.t.toFixed(2)}`; } }
+    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; setSplit(null); fade = 1; snapCam = true; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
@@ -2416,15 +2341,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', up);
     function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); SFX.tap(); restart(); };
-    let bestRelaySeg = -1, lastKillSeg = -1, shownSurvival = false;
-    $('#x', el).onclick = e => {
-      e.stopPropagation(); SFX.tap();
-      // on Pass the Vine: if you ran and fell without finishing, show a quick 1-tap survival & menace card before leaving
-      if (live && c.relay && !finished && !shownSurvival && lastKillSeg >= 0 && farX > V.START.x + 120) {
-        shownSurvival = true; finished = true; hold = false; relaySurvivalCard(); return;
-      }
-      A.pop();
-    };
+    $('#x', el).onclick = e => { e.stopPropagation(); SFX.tap(); A.pop(); };
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
@@ -2435,7 +2352,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
       clk.textContent = s.t.toFixed(2);
-      if (ruleEl && s.started) { const L = B.ruleLive(opts.challenge.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns }), txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${opts.challenge.t.toFixed(2)}`; if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; } }
+      if (ruleEl && co && co.rule && s.started) {
+        const L = B.ruleLive(co.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns });
+        const txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${co.t.toFixed(2)}s`;
+        if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; }
+      }
       if (s.flow !== lastFlow) { lastFlow = s.flow; flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); }
       if (!s.started && !finished && deadT === 0) {
         if (tut) hint(desk ? '<b>Hold</b> mouse or Space to grab the vine' : '<b>Hold</b> anywhere to grab the vine');
@@ -2492,83 +2413,125 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function again(d) { d.remove(); finished = false; attempts++; attemptsSinceSubmit = 1; reset(); }
     function playCard(res) {
       const out = B.submitRun(c, res); attemptsSinceSubmit = 0;
-      const r = B.S.runs[c.id], bd = B.board(c), st = B.stats(c);
-      const ahead = B.rivalFor(c, r.best);
-      const m = B.medalFor(c, res.t), li = B.levelInfo(), xpSum = out.xp.reduce((a, x) => a + x[0], 0);
-      if (m === 3) SFX.gold(); else SFX.finish();
+      if (B.H && B.H.journey) B.H.journey.end(true, true, Math.round(10000 / Math.max(0.5, res.t)));
+      const r = B.S.runs[c.id], ahead = B.rivalFor(c, r.best);
+      const m = B.medalFor(c, res.t);
+      const beat = B.beatableCallout(c, res, co);
+      if (m === 3 || (beat && beat.won && co)) SFX.gold(); else SFX.finish();
       const delta = out.prev ? res.t - out.prev : null;
       const next = B.list('hot').find(x => x.id !== c.id && !(B.S.runs[x.id] && B.S.runs[x.id].best));
-      const headline = out.overtook ? `You passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
-      let chal = null;
-      if (opts.challenge) {
-        const ch = opts.challenge, target = B.chTarget(ch), holder = ch.crown ? ch.crown.by : ch.by, okRule = B.ruleOk(ch.rule, res.stats), fast = Math.round(res.t * 100) < Math.round(target * 100);
-        chal = { won: okRule && fast, text: okRule && fast ? `Crown taken from u/${esc(holder)}.${ch.real ? ' Everyone racing this challenge sees it.' : ' Your reply is in the thread.'}` : !okRule ? `Rule broken: ${esc(B.ruleText(ch.rule))}. Try again.` : `${(res.t - target).toFixed(2)}s short of u/${esc(holder)}` };
-        if (chal.won) { SFX.gold(); B.answerChallenge(c, ch, res.t, res.log, out2 => { if (ch.real && out2.ok === undefined) A.toast("Couldn't reach the server. The crown didn't change hands", '', 2600); }); }
-      }
-      const rankLine = B.rankText(c);
+      const headline = co && beat && beat.won ? `Beat u/${co.by}!` : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       const fk = B.forkStats(c);
-      const forkHtml = fk && res.fork ? `<div class="fork-split"><div class="fh"><span class="${res.fork === 1 ? 'hi' : 'lo'}">You took ${esc(res.fork === 1 ? fk.hiLabel : fk.loLabel)}</span><span>${res.fork === 1 ? fk.hiPct : fk.loPct}% of ${fk.real ? 'redditors' : 'runners'}</span></div>
-        <div class="fork-bar"><i style="width:${fk.hiPct}%"></i></div>
-        <div class="fh" style="margin-top:4px;font-size:11px;font-weight:700;color:var(--ink3)"><span>↑ ${esc(fk.hiLabel)} ${fk.hiPct}%</span><span>↓ ${esc(fk.loLabel)} ${fk.loPct}%</span></div></div>` : '';
-      const hv = B.harvest(), bonus = B.bonusCourse();
-      const hvHtml = out.harvestUnlocked && bonus ? `<div class="harvest open" style="margin:10px 0 0"><div class="ht"><span>🌕 Subreddit Harvest Complete!</span><span>${hv.total}/${hv.goal}</span></div><div class="hs">You helped unlock tonight's secret night course: <b>${esc(bonus.title)}</b>.</div><button class="btn" id="b-bonus">${I('play')} Play ${esc(bonus.title)}</button></div>`
-        : out.harvestAdded ? `<div class="fin-chase" style="color:#9a6c10">🌰 +${out.harvestAdded} to Today's Canopy Harvest (${hv.total}/${hv.goal})</div>` : '';
-      const rivalHtml = chal ? `<div class="fin-chase" style="color:${chal.won ? '#9a6c10' : 'var(--ink2)'}">${I(chal.won ? 'crown' : 'skull')} ${chal.text}</div>`
-        : out.overtook ? `<div class="fin-rival won"><div class="tx">${I('crown')} Took their spot by <b>${out.overtook.by < 0.01 ? 'a hair' : out.overtook.by.toFixed(2) + 's'}</b>!${ahead ? ` Next up: <b>${esc(B.who(ahead))}</b> (${(r.best - ahead.t) < 0.01 ? 'a hair ahead' : (r.best - ahead.t).toFixed(2) + 's ahead'})` : ''}</div>${ahead ? `<button class="rb2" id="race-rv">Race</button>` : ''}</div>`
-        : ahead ? `<div class="fin-rival"><div class="tx">${I('target')} <b>${(r.best - ahead.t) < 0.01 ? 'A hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind <b>${esc(B.who(ahead))}</b></div><button class="rb2" id="race-rv">Race ${esc(B.who(ahead))}</button></div>`
-        : `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
-      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${headline}</div><div class="fin-sub">${m < 3 ? `Gold under ${fmt(c.builderT)} · ` : ''}${rankLine}</div></div></div>
+      const fkNote = fk && res.fork ? (res.fork === 1 ? fk.hiLabel : fk.loLabel) : '';
+      const subBits = [
+        m < 3 ? `Gold under ${fmt(c.builderT)}` : '',
+        fkNote,
+        B.rankText(c),
+      ].filter(Boolean).join(' · ');
+
+      // Block 2: one calm rival / call-out status line
+      let rivalHtml = '';
+      if (co && beat) {
+        if (beat.won) {
+          const diff = Math.max(0.01, co.t - res.t);
+          rivalHtml = `<div class="fin-rival won"><div class="tx">${I('crown')} Beat <b>u/${esc(co.by)}</b> by <b>${diff.toFixed(2)}s</b> — call them out below!</div></div>`;
+        } else if (!beat.okRule) {
+          rivalHtml = `<div class="fin-chase">${I('skull')} Rule broken: <b>${esc(B.ruleText(co.rule))}</b>. Try again.</div>`;
+        } else {
+          rivalHtml = `<div class="fin-chase">${I('target')} <b>${Math.max(0.01, res.t - co.t).toFixed(2)}s</b> short of <b>u/${esc(co.by)}</b></div>`;
+        }
+      } else if (out.overtook) {
+        rivalHtml = `<div class="fin-rival won"><div class="tx">${I('crown')} Passed <b>${esc(B.who(out.overtook))}</b> by <b>${out.overtook.by < 0.01 ? 'a hair' : out.overtook.by.toFixed(2) + 's'}</b>${ahead ? ` · next: <b>${esc(B.who(ahead))}</b>` : ''}</div>${ahead ? `<button class="rb2" id="race-rv">Race</button>` : ''}</div>`;
+      } else if (ahead) {
+        rivalHtml = `<div class="fin-rival"><div class="tx">${I('target')} <b>${(r.best - ahead.t) < 0.01 ? 'A hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind <b>${esc(B.who(ahead))}</b></div><button class="rb2" id="race-rv">Race</button></div>`;
+      } else {
+        rivalHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
+      }
+
+      // Block 4: ONE unmistakable Call-out CTA (every comment is a ghost)
+      const canCallout = !B.HOSTED || !!(B.H && B.H.canComment && B.H.courses && B.H.courses[c.id]);
+      const callTarget = beat && beat.won ? beat.target : null;
+      const callDiff = callTarget ? Math.max(0.01, callTarget.t - res.t).toFixed(2) : '';
+      const calloutHtml = canCallout ? `<div class="fin-callout">
+        <button class="btn gold" id="b-co">${callTarget ? `⚔ Call out u/${esc(callTarget.by)} (−${callDiff}s)` : `${I('comment')} Post ghost to ${c.id === B.dailyId() ? "today's thread" : 'thread'}`}</button>
+        <div class="co-sub">${callTarget ? `Replies to u/${esc(callTarget.by)}'s comment with your verified ghost` : `Drops your verified run in the thread for redditors to race`}</div>
+      </div>` : '';
+
+      const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${esc(headline)}</div><div class="fin-sub">${esc(subBits)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
-        ${rivalHtml}
-        ${forkHtml}
-        ${hvHtml}
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
+        ${rivalHtml}
         ${stripHtml(res.log)}
-        ${xpSum ? `<div class="xpbar"><i style="width:${Math.round(Math.max(0.04, li.frac) * 100)}%"></i><span>Lv ${li.l}</span><b>+${xpSum} XP</b></div>` : ''}
-        <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${c.relay ? `<button class="btn gold" id="ext-rl">${I('plus')} Add Part ${c.relay.part + 1}</button>` : next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
-        <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="sg">${I('flag')} Sign</button><button id="ch">⚔ Challenge</button><button id="cp">${I('copy')} Share</button></div>`);
-      A.xpToasts({ xp: [], levelUp: out.levelUp });
+        ${calloutHtml}
+        <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${c.relay ? `<button class="btn alt" id="ext-rl">${I('plus')} Add Part ${c.relay.part + 1}</button>` : next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
+        <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="cp">${I('copy')} Share</button></div>`);
+
+      if (out.newHat) setTimeout(() => alive && A.toast(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000), 900);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       if ($('#race-rv', d) && ahead) $('#race-rv', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(c, { mode: 'play', rival: ahead.n }), 180); };
-      if ($('#b-bonus', d) && bonus) $('#b-bonus', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(bonus, { mode: 'play' }), 180); };
       if ($('#ext-rl', d)) $('#ext-rl', d).onclick = () => { SFX.tap(); A.pop(); const dr = B.extendRelay(c); if (dr) setTimeout(() => root.VE.open(dr), 180); else A.toast('This relay has reached its max length'); };
       if (next && $('#nx', d)) $('#nx', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(next, { mode: 'play' }), 200); };
       $('#lb', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => A.openCourse(c, { focus: 'board' }), 200); };
-      $('#sg', d).onclick = () => { SFX.tap(); A.signSheet && A.signSheet(c, lastFallX || bestSignX()); };
-      $('#ch', d).onclick = () => { SFX.tap(); const rs = B.rulesFor(c, res.stats).slice(0, 3), onReddit = !!(B.H && B.H.username && B.H.courses && B.H.courses[c.id]), canCm = onReddit && B.H.canComment;
-        let withComment = canCm;
-        const md = h(`<div class="modal"><div class="sheet"><h2>⚔ Challenge the thread</h2><div class="muted mt2">${onReddit ? `Your verified ${res.t.toFixed(2)}s run goes up as a challenge for everyone playing, with a rule. Beat the time and keep the rule to take the crown.` : `Posts your verified ${res.t.toFixed(2)}s run as a comment, with a rule. Anyone who beats the time and keeps the rule takes the crown.`}</div>
-          <div class="chips">${rs.map((r0, i) => `<button data-r="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div>
-          ${canCm ? `<button class="optrow" id="cmt"><span>Also comment it in this thread<small>Posted from u/${esc(B.S.me.name)}</small></span><i class="tg on"></i></button>` : ''}
-          <div class="row mt"><button class="btn alt" id="cn">Cancel</button></div></div></div>`);
-        el.appendChild(md); $('#cn', md).onclick = () => md.remove();
-        const cm = $('#cmt', md); if (cm) cm.onclick = () => { SFX.tap(); withComment = !withComment; $('.tg', cm).classList.toggle('on', withComment); };
-        md.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
-          const o = B.postChallenge(c, res.stats, res.t, rs[+b.dataset.r], res.log, withComment, r2 => {
-            if (!onReddit) return;
-            if (!r2.ok) A.toast(r2.error ? `Challenge not posted: ${esc(r2.error)}` : "Couldn't reach the server. Try again", '', 3000);
-            else if (withComment && !r2.commented) A.toast("Challenge is up, but the comment didn't post", '', 3000);
-          });
-          md.remove(); SFX.place(); A.toast(`⚔ ${onReddit ? 'Challenge up' : 'Posted'}: beat ${o.t.toFixed(2)}s with ${esc(B.ruleText(o.rule))}`, '', 3200); $('#ch', d).disabled = true; $('#ch', d).style.opacity = 0.4;
-        }); };
+      if ($('#b-co', d)) $('#b-co', d).onclick = () => { SFX.tap(); calloutSheet(c, C, res, callTarget, $('#b-co', d)); };
       $('#cp', d).onclick = () => {
         const txt = shareText(c, C, r);
-        // on Reddit: comment your result in this thread (from your own account), or the native share sheet
-        if (B.H && B.H.username && B.H.canComment && B.H.courses && B.H.courses[c.id]) { shareSheet(c, txt, r); return; }
         if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); return; }
-        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Paste it in the comments.`)).catch(() => A.toast('Copy failed'));
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied!`)).catch(() => A.toast('Copy failed'));
       };
     }
-    function shareSheet(c, txt, r) {
-      const md = h(`<div class="modal"><div class="sheet"><h2>Share your run</h2><div class="share-pv">${esc(txt).replace(/\n/g, '<br>')}</div>
-        <div class="sh-btns"><button class="btn" id="cmr">${I('comment')} Comment it in this thread</button><button class="btn alt" id="ext">${I('copy')} Share a link</button></div>
-        <div class="tiny mt2" style="text-align:center">The comment is posted from u/${esc(B.S.me.name)}, with your verified best.</div>
-        <div class="row mt"><button class="link" id="cn">Cancel</button></div></div></div>`);
-      el.appendChild(md); $('#cn', md).onclick = () => md.remove();
-      $('#ext', md).onclick = () => { SFX.tap(); md.remove(); B.H.share && B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify({ c: c.id }) }).catch(() => { }); };
-      $('#cmr', md).onclick = () => { SFX.tap(); const b = $('#cmr', md); b.disabled = true; b.textContent = 'Posting…';
-        B.postResult(c, o => { md.remove(); if (o.ok) { SFX.place(); A.toast(`${I('check')} Commented in the thread`, '', 2600); } else A.toast(o.error ? `Not posted: ${esc(o.error)}` : "Couldn't reach Reddit. Try again", '', 3000); }); };
+
+    function calloutPreview(c, C, res, target, rule) {
+      const m = B.medalFor(c, res.t), medalE = ['', '🌿', '🥈', '🥇'][m] || '🌿';
+      const fk = B.forkStats(c);
+      const fkTag = fk && res.fork ? ` · ${res.fork === 1 ? fk.hiLabel : fk.loLabel}` : '';
+      const effRule = target && target.rule ? target.rule : rule;
+      const rTag = effRule ? ` · ${B.ruleText(effRule)}` : '';
+      const diff = target ? Math.max(0.01, target.t - res.t).toFixed(2) : '';
+      const head = target
+        ? `⚔️ ${res.t.toFixed(2)}s on ${c.title}${fkTag} — beat u/${target.by} by ${diff}s${rTag}`
+        : `${medalE} ${res.t.toFixed(2)}s on ${c.title}${fkTag}${rTag}`;
+      return [head, strip(res.log), 'Beat my ghost in the game above to reply.'].filter(Boolean).join('\n');
     }
+
+    function calloutSheet(c, C, res, target, triggerBtn) {
+      const earned = (!target || !target.rule) ? B.rulesFor(c, res.stats).slice(0, 2) : [];
+      let picked = target && target.rule ? target.rule : null;
+      const md = h(`<div class="modal"><div class="sheet">
+        <h2>${target ? `⚔ Call out u/${esc(target.by)}` : `Post ghost to thread`}</h2>
+        <div class="share-pv" id="co-pv"></div>
+        ${earned.length ? `<div class="tiny mt2">Optional style tag for anyone racing you:</div>
+          <div class="chips" id="co-chips"><button data-ci="-1" class="on">None</button>${earned.map((r0, i) => `<button data-ci="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div>` : ''}
+        <div class="sh-btns mt"><button class="btn gold" id="co-go">${target ? `⚔ Reply to u/${esc(target.by)}` : `${I('comment')} Post to thread`}</button><button class="btn alt" id="co-cn">Cancel</button></div>
+        <div class="tiny mt2" style="text-align:center">${B.HOSTED ? `Posted from u/${esc(B.S.me.name)} · verified ghost` : 'Offline mode: adds your ghost to Today\'s Thread locally'}</div>
+      </div></div>`);
+      el.appendChild(md);
+      const paintPv = () => { $('#co-pv', md).innerHTML = esc(calloutPreview(c, C, res, target, picked)).replace(/\n/g, '<br>'); };
+      paintPv();
+      md.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => {
+        SFX.pick();
+        const idx = +b.dataset.ci;
+        picked = idx < 0 ? null : earned[idx];
+        md.querySelectorAll('[data-ci]').forEach(x => x.classList.toggle('on', x === b));
+        paintPv();
+      });
+      $('#co-cn', md).onclick = () => md.remove();
+      $('#co-go', md).onclick = () => {
+        SFX.tap();
+        const goBtn = $('#co-go', md); goBtn.disabled = true; goBtn.textContent = 'Posting…';
+        B.postCallout(c, res.log, target, picked, r2 => {
+          md.remove();
+          if (r2 && r2.ok) {
+            SFX.place();
+            if (B.H && B.H.journey) B.H.journey.interact('callout');
+            if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.style.opacity = 0.55; triggerBtn.innerHTML = `${I('check')} ${target ? `Called out u/${esc(target.by)}` : 'Posted in thread'}`; }
+            A.toast(target ? `⚔ Called out u/${esc(target.by)} in the thread!` : `${I('check')} Your ghost is live in Today's Thread`, 'lv', 3000);
+          } else {
+            A.toast(r2 && r2.error ? `Not posted: ${esc(r2.error)}` : "Couldn't reach Reddit. Try again", '', 3000);
+          }
+        });
+      };
+    }
+
     // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
     const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀' };
     function strip(log) { if (!log || !V.runStrip) return ''; const a = V.runStrip(C, log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
@@ -2578,39 +2541,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const head = isDaily ? `Vineswing · Course of the Day · ${di.wd}${di.tier ? ' · ' + di.tier.name : ''}\n${c.title}` : `Vineswing · ${c.title}${kind ? ' · ' + kind.name : ''}${tier ? ' · ' + tier.name : ''}`;
       const medalE = ['', '🌿', '🥈', '🥇'][r.medal] || '', nAc = C.acorns.length;
       const fk = B.forkStats(c);
-      const fkTxt = fk && r.fork ? `${r.fork === 1 ? fk.hiLabel : fk.loLabel} (${r.fork === 1 ? fk.hiPct : fk.loPct}%)` : '';
-      // rank among real redditors only; the simulated players never count here
-      const rr = B.realRank ? B.realRank(c) : null, bd = B.board(c), st = B.stats(c);
-      const rank = B.H ? (rr ? (rr.total === 1 ? 'First redditor to finish' : `#${rr.rank} of ${rr.total} redditors`) : '') : `#${bd.mine.rank} of ${num(st.finishes)}`;
+      const fkTxt = fk && r.fork ? `${r.fork === 1 ? fk.hiLabel : fk.loLabel}` : '';
+      const rank = B.rankText(c);
       const l2 = [`${medalE} ${fmt(r.best)}`, fkTxt, nAc && r.acorns ? `🌰 ${r.acorns}/${nAc}` : '', `${r.tries} ${r.tries === 1 ? 'try' : 'tries'}`].filter(Boolean).join(' · ');
       const l4 = [rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
       return [head, l2, strip(r.log), l4].filter(Boolean).join('\n');
     }
-    function relaySurvivalCard() {
-      const seg = Math.max(0, lastKillSeg), sg = c.relay.segs[seg], bestS = Math.max(0, bestRelaySeg);
-      const pc = Math.max(1, Math.min(99, Math.round(100 * (farX - V.START.x) / Math.max(1, C.len - V.START.x))));
-      const renderCard = (d) => {
-        const sv = B.segVotes(c)[seg] || { evil: 0, clean: 0, mine: null };
-        const killer = sg ? 'u/' + sg.by : 'the vine';
-        d.querySelector('.sheet').innerHTML = `<div class="fin-head">${medal(1, true)}<div><div class="fin-k">Survived ${bestS} ${bestS === 1 ? 'builder' : 'builders'}</div><div class="fin-sub">Reached Part ${bestS + 1} of ${c.relay.segs.length} · ${pc}%</div></div></div>
-          <div class="fin-chase" style="margin-top:12px">${I('skull')} <span>Stopped by <b>${esc(killer)}</b>'s Part ${seg + 1}</span></div>
-          <div class="seg-row menace" style="margin-top:10px"><div class="who">Rate Part ${seg + 1} · ${esc(killer)}<small>${relayKill && relayKill[seg] != null ? `☠ ${relayKill[seg]}% of falls happen here` : 'Community segment'}</small></div>
-            <div class="seg-react"><button data-sv="evil" class="${sv.mine === 'evil' ? 'on' : ''}">😈 ${sv.evil}</button><button data-sv="clean" class="${sv.mine === 'clean' ? 'on' : ''}">👍 ${sv.clean}</button></div></div>
-          <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Try again</button><button class="btn alt" id="lv">Leave</button></div>
-          <div class="fin-links"><button id="cp-s">${I('copy')} Copy survival</button></div>`;
-        $('#ag', d).onclick = () => { SFX.tap(); shownSurvival = false; again(d); };
-        $('#lv', d).onclick = () => { SFX.tap(); A.pop(); };
-        d.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { SFX.pick(); B.voteSeg(c, seg, b.dataset.sv); renderCard(d); });
-        $('#cp-s', d).onclick = () => {
-          const txt = `Vineswing · The Subreddit Vine (Part ${c.relay.part})\nSurvived ${bestS} ${bestS === 1 ? 'builder' : 'builders'} (${pc}%) — ${killer}'s Part ${seg + 1} got me ☠️`;
-          (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied. Roast them in the comments!`)).catch(() => A.toast('Copy failed'));
-        };
-      };
-      const d = shade('');
-      renderCard(d);
-    }
-    let lastFallX = null, farX = 0, tslow = 1; // farX: farthest you've fallen this session, marked on the progress line
-    const bestSignX = () => { const f = falls[0]; return f ? f.x : C.len * 0.5; };
+    let farX = 0, tslow = 1; // farX: farthest you've fallen this session, marked on the progress line
     function testCard(res) {
       SFX.finish();
       const prev = opts.prevT, better = !prev || res.t < prev;
@@ -2634,9 +2571,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     function tutCard(res) {
       SFX.gold();
+      if (B.H && B.H.journey) B.H.journey.end(true, true, 100);
       const d = shade(`<div class="fin-head">${medal(3, true)}<div><div class="fin-k">You've got it</div><div class="fin-sub">${res.perfects} perfect releases</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small></div>
-        <div class="fin-chase">${B.HOSTED ? `A new Course of the Day every day, and courses built by players in ${VB.SUB}. Today's is waiting.` : `Every course here was built by someone in ${VB.SUB}. Today's is waiting.`}</div>
+        <div class="fin-chase">A new Course of the Day every day — beat a ghost in today's thread to call them out.</div>
         <div class="fin-btns"><button class="btn" id="go">Let's go ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       $('#go', d).onclick = () => { SFX.tap(); A.pop(); opts.onDone && opts.onDone(); };
@@ -2688,18 +2626,16 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         else if (ev === 'boost') { SFX.boost(); shake = 4; for (let i = 0; i < 16; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 300 - s.vx * 0.2, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.6, col: '#8fd27e', r: 3 + Math.random() * 3 }); }
         else if (ev === 'acorn') { SFX.acorn(); pops.push({ x: s.x, y: s.y - 40, text: '+flow', col: '#9a6c10', t: 0, small: true }); for (let i = 0; i < 12; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 360, vy: -Math.random() * 360, t: 0, d: 0.6, col: i % 2 ? '#e0a425' : '#f3c25a', r: 3 }); }
         else if (ev === 'thorns') {
-          SFX.splat(); shake = 9; deadT = 0.0001; hitstop = 0.09; buzz(40); lastFallX = s.x; tries.push(V.runLog(C, log.slice(), { path: true })); if (tries.length > 18) tries.shift();
+          SFX.splat(); shake = 9; deadT = 0.0001; hitstop = 0.09; buzz(40); tries.push(V.runLog(C, log.slice(), { path: true })); if (tries.length > 18) tries.shift();
           for (let i = 0; i < 22; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 520, t: 0, d: 0.7, col: i % 2 ? '#6e4528' : '#ecd1a4', r: 2.5 + Math.random() * 3 });
-          if (live) B.recordFall(c, s.x);
+          if (live) B.recordFall(c, s.x, log.slice());
           if (live && c.relay && c.relay.segs) {
-            const seg = V.segOf(c, s.x);
-            lastKillSeg = seg; if (seg > bestRelaySeg) bestRelaySeg = seg;
-            const killer = c.relay.segs[seg];
-            if (killer) pops.push({ x: s.x, y: s.y - 50, text: `Stopped by u/${killer.by}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
+            const seg = V.segOf(c, s.x), killer = c.relay.segs[seg];
+            if (killer) pops.push({ x: s.x, y: s.y - 50, text: `Stopped by ${B.relaySegAuthor(killer)}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
           } else {
             const near = falls.find(f => Math.abs(f.x - s.x) < 60);
             if (near && near.n >= 2) {
-              const victim = near.last && near.last !== B.S.me.name ? ` · last: ${(near.real || !B.HOSTED) ? 'u/' : ''}${near.last}` : '';
+              const victim = near.last && near.last !== B.S.me.name ? ` · last: u/${near.last}` : '';
               pops.push({ x: s.x, y: s.y - 50, text: `☠ ${num(near.n + 1)} fell${victim}`, col: '#a3392b', t: 0, small: true });
             }
           }
@@ -2709,8 +2645,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           opts.onFall && opts.onFall(s.x, routeArr.slice());
         }
         else if (ev === 'finish') { onFinish(); buzz(30); for (let i = 0; i < 60; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 800, vy: -200 - Math.random() * 700, t: 0, d: 1.6, col: ['#e0a425', '#f4b6c2', '#3f8a42', '#ffffff'][i % 4], r: 2.5 + Math.random() * 2.5 }); }
-        // splits (Trackmania-style): a quick +/- against your best, or who you're chasing
-        if (ref && splitI < splitX.length && s.x >= splitX[splitI]) { const rt = refT[splitI]; if (rt != null) { lastSplit = s.t - rt; setSplit(lastSplit); if (lastSplit < 0) SFX.pass(); } splitI++; }
+        // splits (Trackmania-style) + Devvit Journeys progress milestones
+        if (splitI < splitX.length && s.x >= splitX[splitI]) {
+          if (live && B.H && B.H.journey) B.H.journey.progress(SPLITS[splitI]);
+          if (ref) { const rt = refT[splitI]; if (rt != null) { lastSplit = s.t - rt; setSplit(lastSplit); if (lastSplit < 0) SFX.pass(); } }
+          splitI++;
+        }
       }
       if (deadT > 0) { deadT += rdt; if (deadT > 0.5) { attempts++; attemptsSinceSubmit++; routeArr = []; reset(); } }
       if (!s.started && n === 0) routeArr = [];
@@ -2746,7 +2686,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, signs, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
       const gt = s.started ? s.t - (1 - al) * V.DT : 0;
@@ -2973,7 +2913,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="skies">${R.SKIES.map(k => { const t = R.THEMES[k]; return `<button data-sky="${k}" style="background:linear-gradient(${t.sky[0]}, ${t.sky[2]});color:${k === 'dusk' || k === 'night' ? '#fff' : '#1f2b22'};text-shadow:none">${t.name}</button>`; }).join('')}</div>
         <div class="tiny mt">How it shows up in the feed</div><div class="li" style="border:0;padding:8px 0 0"><canvas class="th" id="ps"></canvas><div class="tx"><div class="t1"><span class="nm" id="pn"></span><span class="dot new"></span></div><div class="t2">u/${esc(B.S.me.name)} · just now · ${d.items.length} pieces${d.remixOf ? ' · remix' : ''}</div></div></div>
         <button class="btn gold mt" id="pp">${I('sparkle')} Post it</button><button class="btn alt mt2" id="pc">Not yet</button>
-        <div class="tiny" style="text-align:center;margin-top:10px">${B.H ? `It goes live for every player in ${VB.SUB}, inside the game. Simulated players race it too until real ones arrive.` : "Prototype: this stays on your device. Simulated redditors will play it."}</div></div></div>`);
+        <div class="tiny" style="text-align:center;margin-top:10px">${B.HOSTED ? `It goes live for players in ${VB.SUB}, inside the game.` : 'Offline mode: saved on this device.'}</div></div></div>`);
       el.appendChild(md);
       if (d.relayOf) { $('#pt', md).value = d.title; $('#pt', md).disabled = true; $('#dice', md).remove(); md.querySelector('.skies').remove(); md.querySelector('h2').textContent = 'Pass the vine on'; md.querySelector('.muted').textContent = `Your part becomes part ${B.byId(d.relayOf).relay.part + 1}: a new post with the whole vine so far plus yours. Anyone who clears it can add the next part.`; }
       const pt = $('#pt', md), pn = $('#pn', md), upd = () => { pn.textContent = pt.value.trim() || 'Untitled'; };
@@ -2988,8 +2928,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       $('#pp', md).onclick = () => {
         const title = pt.value.trim() || 'Untitled'; d.title = title;
         const { c, out } = B.publish(d, title); SFX.gold();
+        if (B.H && B.H.journey) B.H.journey.interact('publish_course');
         md.remove(); A.popAll(); A.openCourse(c);
-        A.toast(`${I('sparkle')} Posted · +50 XP. Redditors are on their way…`, 'lv', 3000); if (out.levelUp) setTimeout(() => A.xpToasts({ xp: [], levelUp: out.levelUp }), 3200);
+        A.toast(`${I('sparkle')} Posted! Players can race your ghost now.`, 'lv', 2800);
+        if (out.newHat) setTimeout(() => A.toast(`New hat unlocked — check You`, '', 3200), 3000);
       };
     }
 
@@ -3002,7 +2944,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (drag && drag.moved && drag.it && drag.last) { const ex = drag.last.sx; if (ex < 36) camX = Math.max(-40, camX - 500 * dt); else if (ex > W - 36) camX = Math.min(d.len + 200 - W / v.k, camX + 500 * dt); }
       v = R.view(W, H, camX, zoom);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      R.world(ctx, v, relayInfo ? Object.assign({}, d, { relay: relayInfo }) : d, C, { t: now, simT: now / 1000, lock: d.lock, me: B.S.me.name });
+      R.world(ctx, v, relayInfo ? Object.assign({}, d, { relay: relayInfo }) : d, C, { t: now, simT: now / 1000, lock: d.lock, me: B.S.me.name, segAuthor: B.relaySegAuthor });
       // your test falls
       for (const x of myFalls) { const sx = v.X(x); ctx.strokeStyle = '#a3392baa'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.moveTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.stroke(); }
       // your last test attempt, as a dotted line (green if it cleared)

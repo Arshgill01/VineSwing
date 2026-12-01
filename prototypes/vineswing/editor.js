@@ -156,7 +156,7 @@
         <div class="skies">${R.SKIES.map(k => { const t = R.THEMES[k]; return `<button data-sky="${k}" style="background:linear-gradient(${t.sky[0]}, ${t.sky[2]});color:${k === 'dusk' || k === 'night' ? '#fff' : '#1f2b22'};text-shadow:none">${t.name}</button>`; }).join('')}</div>
         <div class="tiny mt">How it shows up in the feed</div><div class="li" style="border:0;padding:8px 0 0"><canvas class="th" id="ps"></canvas><div class="tx"><div class="t1"><span class="nm" id="pn"></span><span class="dot new"></span></div><div class="t2">u/${esc(B.S.me.name)} · just now · ${d.items.length} pieces${d.remixOf ? ' · remix' : ''}</div></div></div>
         <button class="btn gold mt" id="pp">${I('sparkle')} Post it</button><button class="btn alt mt2" id="pc">Not yet</button>
-        <div class="tiny" style="text-align:center;margin-top:10px">${B.H ? `It goes live for every player in ${VB.SUB}, inside the game. Simulated players race it too until real ones arrive.` : "Prototype: this stays on your device. Simulated redditors will play it."}</div></div></div>`);
+        <div class="tiny" style="text-align:center;margin-top:10px">${B.HOSTED ? `It goes live for players in ${VB.SUB}, inside the game.` : 'Offline mode: saved on this device.'}</div></div></div>`);
       el.appendChild(md);
       if (d.relayOf) { $('#pt', md).value = d.title; $('#pt', md).disabled = true; $('#dice', md).remove(); md.querySelector('.skies').remove(); md.querySelector('h2').textContent = 'Pass the vine on'; md.querySelector('.muted').textContent = `Your part becomes part ${B.byId(d.relayOf).relay.part + 1}: a new post with the whole vine so far plus yours. Anyone who clears it can add the next part.`; }
       const pt = $('#pt', md), pn = $('#pn', md), upd = () => { pn.textContent = pt.value.trim() || 'Untitled'; };
@@ -171,8 +171,10 @@
       $('#pp', md).onclick = () => {
         const title = pt.value.trim() || 'Untitled'; d.title = title;
         const { c, out } = B.publish(d, title); SFX.gold();
+        if (B.H && B.H.journey) B.H.journey.interact('publish_course');
         md.remove(); A.popAll(); A.openCourse(c);
-        A.toast(`${I('sparkle')} Posted · +50 XP. Redditors are on their way…`, 'lv', 3000); if (out.levelUp) setTimeout(() => A.xpToasts({ xp: [], levelUp: out.levelUp }), 3200);
+        A.toast(`${I('sparkle')} Posted! Players can race your ghost now.`, 'lv', 2800);
+        if (out.newHat) setTimeout(() => A.toast(`New hat unlocked — check You`, '', 3200), 3000);
       };
     }
 
@@ -185,7 +187,7 @@
       if (drag && drag.moved && drag.it && drag.last) { const ex = drag.last.sx; if (ex < 36) camX = Math.max(-40, camX - 500 * dt); else if (ex > W - 36) camX = Math.min(d.len + 200 - W / v.k, camX + 500 * dt); }
       v = R.view(W, H, camX, zoom);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      R.world(ctx, v, relayInfo ? Object.assign({}, d, { relay: relayInfo }) : d, C, { t: now, simT: now / 1000, lock: d.lock, me: B.S.me.name });
+      R.world(ctx, v, relayInfo ? Object.assign({}, d, { relay: relayInfo }) : d, C, { t: now, simT: now / 1000, lock: d.lock, me: B.S.me.name, segAuthor: B.relaySegAuthor });
       // your test falls
       for (const x of myFalls) { const sx = v.X(x); ctx.strokeStyle = '#a3392baa'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.moveTo(sx + 6, v.Y(V.FLOOR) - 30 * v.k - 6); ctx.lineTo(sx - 6, v.Y(V.FLOOR) - 30 * v.k + 6); ctx.stroke(); }
       // your last test attempt, as a dotted line (green if it cleared)

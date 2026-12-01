@@ -1,39 +1,37 @@
-# Vineswing on Reddit (Devvit Web)
+# Vineswing
 
-This folder wraps the prototype in `../prototypes/vineswing` as a Devvit Web app. `npm run build` (`build.mjs`) produces:
-- `public/splash.html`: the feed card (inline view). It shows the living preview of the Course of the Day and a Play button that opens the game full screen. Inline views take taps only, so the swing itself lives in expanded mode.
-- `public/game.html`: the full game. The scripts, audio and font are separate files, because the web view allows no outside requests.
-- `dist/server/index.cjs`: the server.
+**Hold to swing. Let go on gold to fly. Every comment in today's thread is a ghost you can race and call out.**
 
-## What's real and what's simulated
+Vineswing is a daily one-button physics swinging game built for Reddit. Everyone plays the same Course of the Day — rotating automatically every day at midnight UTC — and your verified run comment becomes a ghost other redditors can race directly inside the game.
 
-The server code is `src/server/logic.ts`; it doesn't depend on Devvit, and the local tests run it against an in-memory Redis. What it handles:
-- **Identity.** Your Reddit username is your name in the game.
-- **Saves.** Progress is stored in Redis, so it follows you between devices. Each account on a shared device gets its own save.
-- **Leaderboards.** Each course has one. A time counts only after the server replays the input log through `sim.js` and the run finishes.
-- **Player-built courses and Pass the Vine parts.**
-  - Each course is checked piece by piece, and the builder's clear is replayed before it's accepted.
-  - For a relay part, the earlier parts must be unchanged.
-  - Courses show up for every player in the game's Courses → Redditors tab.
-  - The app never posts them to Reddit. That's deliberate: bursts of app-made posts are a ban trigger.
-- **Signs.** These come from the fixed phrase kit (players can't write free text), with upvotes. Limits: 12 courses and 30 signs per player per day.
-- **Sharing.** Share opens Reddit's share sheet. The shared link carries the course, so it opens straight into it.
+## How to play
 
-Real players get a green dot. The other runners, Course of the Day picks, challenges and comments are still simulated, and real players' courses get no simulated comments.
+- **Mobile:** Hold anywhere on the screen to grab a vine. Wait until the vine glows gold on the upswing, then let go to launch forward and build Flow speed.
+- **Desktop:** Hold the mouse button or **Space** to swing, let go to fly, and press **R** for an instant restart.
+- **Advanced moves** (introduced with one-line hints the first time you meet them):
+  - **Knot Whip:** Hold through a mossy knot to wrap your vine and slingshot forward.
+  - **Curl Super-Bounce:** Hold in mid-air while falling onto a red mushroom to bounce higher.
+  - **High Road / Low Road:** Many courses split into a fast upper line and a forgiving lower line.
 
-## Upload
+## Call-outs: every comment is a ghost
 
-The upload follows the account-safety rules in `../AGENTS.md`:
-- Arsh's account only;
-- one subreddit;
-- no bursts.
+1. Finish today's course and tap **Post ghost to today's thread** to share your verified time and Wordle-style run strip under today's thread comment.
+2. Tap any runner in **Today's Thread** to race their exact verified ghost.
+3. Beat their time (and match their style tag, if they added one) to unlock **Call out u/...** — replying directly to their Reddit comment with your winning time and run strip.
+4. Upvote your favorite runs in the comments: the most-upvoted run of the day becomes **Thread's Pick** inside the game.
 
-The app is `vineswingg` ("vineswing" was taken). Its playtest sub is r/vineswingg_dev, live from v0.1.1 (Nov 29). On install, the app makes one post (`onAppInstall`, guarded by the Redis key `post:created`). Moderators can make another from the subreddit menu with "New Vineswing post".
+## Beyond the daily course
 
-```
-npm run build
-devvit upload              # private upload; can be installed only on a sub with <200 members
-devvit install vineswingg_dev   # the one playtest sub (Devvit made it on first upload)
-```
+- **Daily rotation & streaks:** A fresh Course of the Day rotates automatically every day at `00:00 UTC`. Verified finishes build your daily streak and unlock subreddit flair (`🥇` golds and `🔥` streak).
+- **Course Builder:** Tap **Build** to place pods, knots, mushrooms, snap twigs, gust leaves, and brambles. Clear your own course to verify it and share it with the community.
+- **Pass the Vine:** In the **Courses** tab, try the community relay where finishers can bolt on the next segment.
 
-The font is Nunito (SIL Open Font License). The audio is CC0; see `../prototypes/vineswing/audio/CREDITS.md`.
+## Fair play & privacy
+
+- Every leaderboard time, ghost replay, fall hotspot, and Call-out reply is deterministically re-simulated on the server before it counts.
+- Vineswing only posts a comment when you explicitly tap to post or call someone out, posted from your own account with a daily rate limit.
+- Built with Devvit Web, responsive across mobile and desktop in both light and dark mode, with Devvit Journeys lifecycle instrumentation (`App.Ready`, `Journey.Start`, `Journey.Progress`, `Journey.Interaction`, `Journey.End`) and automatic cleanup when posts or comments are deleted.
+
+## Credits
+
+Font: Nunito (SIL Open Font License). Sound effects and music: CC0 licensed recordings.
