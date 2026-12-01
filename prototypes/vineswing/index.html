@@ -7,21 +7,25 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f6f2e8; --card:#fffdf7; --ink:#1f2b22; --ink2:#5b6a5c; --ink3:#8d9689; --line:#e9e3d4; --soft:#efe9da; --leaf:#3d8a46; --leaf-d:#2c6b35; --gold:#d99a1e; --red:#c8452f; --blue:#2f7fa6; --rad:18px;
+  :root { --bg:#f6f2e8; --card:#fffdf7; --ink:#1f2b22; --ink2:#4d5c4e; --ink3:#5d685c; --line:#e9e3d4; --soft:#efe9da; --leaf:#327c3b; --leaf-d:#235c2a; --leaf-t:#24602b; --gold:#d99a1e; --red:#c8452f; --blue:#2a759a; --rad:18px;
     --font: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#131a15; --card:#1c261f; --ink:#f0ece1; --ink2:#b3beb3; --ink3:#7e8d80; --line:#2a372d; --soft:#222e25; --leaf:#4ca456; --leaf-d:#387f40; --gold:#e6ab2e; --red:#e05a44; --blue:#4ea0c8; }
+    :root { --bg:#131a15; --card:#1c261f; --ink:#f0ece1; --ink2:#c0cbc0; --ink3:#9eb09c; --line:#2a372d; --soft:#222e25; --leaf:#2b7836; --leaf-d:#1e5926; --leaf-t:#79d684; --gold:#e6ab2e; --red:#e05a44; --blue:#5eb3dc; }
     .card { box-shadow:0 1px 2px #00000040, 0 0 0 1px #ffffff0d; }
     .btn.red { background:#44231e; color:#f4a99d; }
     .tg { background:#354438; }
     .coach { background:#1c261ff2; color:var(--ink2); box-shadow:0 3px 14px #0006; }
     .ed-tools .tb { background:#1c261fe6; color:var(--ink); }
+    .ed-tools .tb.on { background:var(--ink); color:var(--bg); }
     .busy { background:#131a15ee; }
     .tag { color:#8be093; background:#4ca45624; }
     .tag.mine { color:#7fc5e8; background:#4ea0c824; }
     .toast { background:#27352b; color:#f0ece1; box-shadow:0 6px 24px #0008; }
     .modal { background:#00000088; }
     .shade { background:linear-gradient(to top, #00000070, #00000000 60%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   [hidden] { display:none !important; }
@@ -70,7 +74,7 @@
   /* type & sections */
   .sec { font-size:14px; font-weight:800; color:var(--ink); margin:26px 18px 10px; display:flex; align-items:baseline; justify-content:space-between; }
   .sec small { font-weight:600; color:var(--ink3); font-size:12.5px; }
-  .sec button { font-size:13px; color:var(--leaf-d); font-weight:700; }
+  .sec button { font-size:13px; color:var(--leaf-t); font-weight:700; }
   .muted { color:var(--ink2); font-size:13.5px; }
   .tiny { font-size:12px; color:var(--ink3); font-weight:600; }
   .card { background:var(--card); border-radius:var(--rad); box-shadow:0 1px 2px #3b301a0d, 0 0 0 1px #3b301a08; overflow:hidden; }
@@ -102,7 +106,7 @@
   .row { display:flex; gap:10px; align-items:center; }
   .row > .btn { flex:1; }
   .mt { margin-top:14px; } .mt2 { margin-top:8px; }
-  .link { color:var(--leaf-d); font-weight:700; font-size:14px; }
+  .link { color:var(--leaf-t); font-weight:700; font-size:14px; }
 
   /* lists */
   .list { margin:0 14px; }
@@ -122,7 +126,7 @@
   .seg button { flex:1; padding:8px 0; border-radius:10px; font-weight:700; font-size:13.5px; color:var(--ink2); }
   .seg button.on { background:var(--card); color:var(--ink); box-shadow:0 1px 2px #0000001a; }
   .tile { display:flex; gap:14px; align-items:center; padding:16px; width:100%; text-align:left; }
-  .tile .ic { width:44px; height:44px; border-radius:14px; background:#3d8a4614; color:var(--leaf-d); display:flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
+  .tile .ic { width:44px; height:44px; border-radius:14px; background:#3d8a4614; color:var(--leaf-t); display:flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
   .tile .tx { flex:1; min-width:0; }
   .tile .tx b { display:block; font-size:15.5px; font-weight:800; }
   .tile .tx span { font-size:13px; color:var(--ink2); font-weight:500; line-height:1.35; display:block; margin-top:1px; }
@@ -166,16 +170,16 @@
   .run { background:#cfe3d8; touch-action:none; }
   .run > canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .run-top { position:absolute; left:0; right:0; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:flex-start; justify-content:space-between; padding:0 12px; z-index:5; pointer-events:none; } /* above the finish card's shade, so back/restart keep working */
-  .rb { pointer-events:auto; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; background:#ffffffb8; color:var(--ink); }
-  .run.dark .rb { background:#ffffff2e; color:#f3efe0; }
+  .rb { pointer-events:auto; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; background:#ffffffcc; color:#1f2b22; box-shadow:0 2px 8px #00000018; }
+  .run.dark .rb { background:#132038cc; color:#f3efe0; box-shadow:0 2px 8px #00000040; }
   .rcol { display:flex; flex-direction:column; gap:8px; }
   .rb.gh { width:36px; height:36px; align-self:center; } .rb.gh .i { width:18px; height:18px; }
   .rb.gh.off { opacity:.55; } .rb.gh.off::after { content:''; position:absolute; width:22px; height:2px; background:currentColor; transform:rotate(-45deg); border-radius:2px; }
   .rb.gh { position:relative; }
   .set .sw span small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; }
-  .clock { text-align:center; padding:4px 14px 6px; border-radius:18px; background:#ffffffa6; }
-  .run.dark .clock { background:#0000002e; }
-  .clock .t { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.5px; color:var(--ink); text-shadow:0 1px 0 #ffffff80; }
+  .clock { text-align:center; padding:4px 14px 6px; border-radius:18px; background:#ffffffcc; box-shadow:0 2px 8px #00000014; }
+  .run.dark .clock { background:#132038cc; box-shadow:0 2px 8px #00000040; }
+  .clock .t { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.5px; color:#1f2b22; text-shadow:0 1px 0 #ffffff80; }
   .run.dark .clock .t { color:#f3efe0; text-shadow:none; }
   .flow { display:flex; gap:4px; justify-content:center; margin-top:3px; }
   .flow i { width:6px; height:6px; border-radius:50%; background:#1f2b2224; transition:background .2s, transform .2s; }
@@ -206,7 +210,7 @@
   .fin-time { font-size:56px; font-weight:900; letter-spacing:-2px; line-height:1; margin-top:12px; font-variant-numeric:tabular-nums; display:flex; align-items:baseline; gap:2px; }
   .fin-time small { font-size:24px; letter-spacing:0; color:var(--ink2); }
   .fin-d { margin-left:10px; font-size:14px; letter-spacing:0; font-weight:800; color:var(--ink3); align-self:center; }
-  .fin-d.good { color:var(--leaf); }
+  .fin-d.good { color:var(--leaf-t); }
   .fin-chase { margin-top:10px; font-size:14.5px; font-weight:600; color:var(--ink2); display:flex; gap:8px; align-items:center; }
   .fin-chase b { color:var(--ink); }
   .fin-strip { margin-top:8px; font-size:15px; line-height:1.25; letter-spacing:1px; }
@@ -227,12 +231,12 @@
   .ed-tools { position:absolute; left:8px; top:8px; display:flex; flex-direction:column; gap:6px; z-index:2; }
   .ed-tools .tb { width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:#fffdf7e6; color:var(--ink); box-shadow:0 1px 3px #0002; }
   .ed-tools .tb:active { transform:scale(.94); }
-  .ed-tools .tb.on { background:var(--ink); color:#fff; }
+  .ed-tools .tb.on { background:var(--ink); color:var(--bg); }
   .ed-tools .tb svg { width:20px; height:20px; }
   .ed-top input { flex:1; min-width:0; border:0; background:var(--card); border-radius:12px; padding:10px 12px; font-weight:800; font-size:15px; outline:none; box-shadow:inset 0 0 0 1px var(--line); }
   .ed-top input:focus { box-shadow:inset 0 0 0 2px var(--leaf); }
   .ed-status { display:flex; align-items:center; gap:8px; padding:0 14px 8px; font-size:13px; font-weight:700; color:var(--ink3); min-height:30px; }
-  .ed-status .ok { color:var(--leaf-d); }
+  .ed-status .ok { color:var(--leaf-t); }
   .ed-status .sp { flex:1; }
   .field { flex:1; position:relative; min-height:0; margin:0 10px 10px; border-radius:20px; overflow:hidden; touch-action:none; }
   .field > canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
@@ -316,7 +320,7 @@
   .layer.inline .hint { text-align:center; margin-top:7px; }
   /* toasts sit over the header strip, not over content; in a run they drop below the timer */
   #app:has(.run) #toasts { top:calc(104px + env(safe-area-inset-top)); }
-  #toasts { position:absolute; left:0; right:0; top:calc(8px + env(safe-area-inset-top)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
+  #toasts { position:absolute; left:0; right:0; top:calc(58px + env(safe-area-inset-top)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
   .toast { background:#1f2b22f2; color:#fff; border-radius:14px; padding:11px 15px; min-height:44px; font-size:14px; font-weight:600; box-shadow:0 6px 20px #0003; display:flex; gap:8px; align-items:center; width:100%; max-width:480px; animation:tin .28s cubic-bezier(.2,.9,.25,1.1); pointer-events:auto; }
   .toast b { font-weight:800; }
   .toast.lv { background:var(--gold); color:#3b2a05; }
@@ -349,7 +353,7 @@
   .co-row .tm { font-variant-numeric:tabular-nums; font-weight:900; font-size:15px; color:var(--ink); margin-right:2px; }
   .co-row .go { flex:none; padding:6px 11px; border-radius:10px; background:var(--soft); color:var(--ink); font-size:12.5px; font-weight:800; }
   .co-row.pick { background:#d99a1e12; }
-  .co-row.me .nm { color:var(--leaf); }
+  .co-row.me .nm { color:var(--leaf-t); }
   .co-badge { font-size:10.5px; font-weight:800; padding:2px 6px; border-radius:6px; background:#d99a1e24; color:var(--gold); flex:none; }
   .co-badge.rule { background:#2f7fa622; color:var(--blue); }
   .co-empty { padding:16px 14px; text-align:center; font-size:13.5px; font-weight:600; color:var(--ink2); line-height:1.45; }
@@ -360,7 +364,7 @@
   .fin-sub-row { margin-top:8px; display:flex; gap:10px; }
   .fin-sub-row .btn { flex:1; height:44px; font-size:15px; }
   .flb .holder { font-size:13.5px; font-weight:700; color:var(--ink); text-align:center; padding:4px 2px; line-height:1.35; }
-  .flb .holder b { color:var(--leaf); }
+  .flb .holder b { color:var(--leaf-t); }
   .flb .holder small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; }
 </style>
 </head>
@@ -1195,35 +1199,39 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
 (function (root) {
   'use strict';
   const V = root.VS, D = root.VS_DATA, H = root.VS_HOST || null;
-  const HOSTED = !!(H && H.username);
-  const KEY = 'vs-save-v4' + (HOSTED ? ':' + H.username : '');
+  // Build-time flag (VS_REDDIT) guarantees ZERO simulated players/counts ever leak on Reddit,
+  // even when logged out or on a slow/offline network.
+  const HOSTED = !!(root.VS_REDDIT || (H && H.username));
+  const LOGGED_IN = !!(H && H.username);
+  const KEY = 'vs-save-v4' + (LOGGED_IN ? ':' + H.username : HOSTED ? ':guest' : '');
   const LEVELS = [0, 50, 120, 220, 350, 520, 740, 1000, 1300, 1650, 2100, 2600];
   const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 };
   const ccCache = new Map();
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
 
   // Real UTC calendar day & 21-day daily schedule (mirrors devvit/src/server/logic.ts exactly)
+  // Anchored at Dec 9, 2026 so the 8 hand-crafted showcase courses headline Dec 9–16 judging week!
   const utcDay = (ms) => Math.floor((ms == null ? Date.now() : ms) / 86_400_000);
-  const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 1) / 86_400_000); // 2026-12-01
+  const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000); // 2026-12-09
   const COMMUNITY = D.courses;
-  const HAND_ORDER = ['c1', 'c3', 'c6', 'c5', 'c2', 'c7', 'bonus_night', 'c4'];
+  const HAND_ORDER = ['c1', 'c6', 'bonus_night', 'c5', 'c3', 'c2', 'c7', 'c4'];
   const GEN_ORDER = COMMUNITY.map(c => c.id).filter(id => /^g\d+$/.test(id)).sort((a, b) => +a.slice(1) - +b.slice(1));
   const DAILY_POOL = [];
   {
     const seen = new Set(), has = id => COMMUNITY.some(c => c.id === id);
     const push = id => { if (has(id) && !seen.has(id)) { seen.add(id); DAILY_POOL.push(id); } };
-    let gi = 0;
-    for (let i = 0; i < HAND_ORDER.length; i++) {
-      push(HAND_ORDER[i]);
-      if (GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
-      if (i % 2 === 1 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
-    }
-    while (DAILY_POOL.length < 21 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
+    for (const id of HAND_ORDER) push(id);
+    for (let i = 0; i < GEN_ORDER.length && DAILY_POOL.length < 21; i++) push(GEN_ORDER[i]);
   }
   function scheduleId(d) {
     if (!DAILY_POOL.length) return 'c1';
     const idx = ((d - EPOCH_DAY) % DAILY_POOL.length + DAILY_POOL.length) % DAILY_POOL.length;
     return DAILY_POOL[idx];
+  }
+  function upcomingDailySet() {
+    const d = curDay(), out = new Set();
+    for (let i = 1; i <= 7; i++) out.add(scheduleId(d + i));
+    return out;
   }
 
   function fresh() {
@@ -1246,7 +1254,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   let pushT = null;
   function save() {
     S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
-    if (HOSTED) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
+    if (LOGGED_IN) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
   }
 
   const curDay = () => HOSTED && typeof H.utcDay === 'number' ? H.utcDay : utcDay() + (S.dayOff || 0);
@@ -1327,7 +1335,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     return c.hand ? 'Featured' : 'Course';
   }
   function list(kind) {
-    const L = all().filter(c => !c.relay || kind === 'relay');
+    const hide = HOSTED ? upcomingDailySet() : null;
+    const L = all().filter(c => (!c.relay || kind === 'relay') && (!hide || !hide.has(c.id) || c.id === dailyId() || (S.runs[c.id] && S.runs[c.id].best)));
     if (kind === 'relay') return all().filter(c => c.relay).sort((a, b) => (b.relay.part - a.relay.part) || ((b.posted || 0) - (a.posted || 0)));
     if (kind === 'real') return L.filter(c => c.hosted || (c.mine && c.live)).sort((a, b) => (b.posted || 0) - (a.posted || 0));
     if (kind === 'new') return L.slice().sort((a, b) => (b.posted || 0) - (a.posted || 0) || (b.hand ? 1 : 0) - (a.hand ? 1 : 0));
@@ -1473,8 +1482,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const beaten = th.find(e => r2(res.t) < r2(e.t) && (!e.rule || ruleOk(e.rule, res.stats)));
     return beaten ? { target: beaten, won: true, okTime: true, okRule: true } : null;
   }
+  function canCallout(c) {
+    if (!c || c.id !== dailyId()) return false;
+    return !HOSTED || (LOGGED_IN && !!(H && H.canComment && H.courses && H.courses[c.id]));
+  }
   function postCallout(c, log, target, rule, cb) {
-    if (HOSTED && H && H.canComment) {
+    if (HOSTED) {
+      if (!LOGGED_IN || !H || !H.canComment) { cb && cb({ error: 'Log in on Reddit to post a call-out' }); return; }
       H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
         .then(r => {
           if (r && r.ok) { H.thread = r.thread || H.thread; H.pickId = r.pickId ?? H.pickId; emit({ kind: 'me' }); }
@@ -1540,7 +1554,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (!prev || x > prev.x) S.relayBest[c.id] = { x: Math.round(x), seg, pct };
     }
     if (HOSTED) {
-      if (log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
+      if (LOGGED_IN && log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
         lastFallSent = Date.now();
         H.post('/api/fall', { id: c.id, log }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; }).catch(() => { });
       }
@@ -1608,7 +1622,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       gainXP(40, out);
     }
     save(); emit({ kind: 'me' });
-    if (HOSTED && res.log && H.courses && H.courses[c.id]) {
+    if (LOGGED_IN && res.log && H.courses && H.courses[c.id]) {
       pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r2 => {
         if (r2 && r2.ok) {
           r2.board && ((H.real || (H.real = {}))[c.id] = r2.board);
@@ -1622,6 +1636,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     return out;
   }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
+  function setFlairOptIn(on, cb) {
+    if (!LOGGED_IN || !H) { cb && cb({ error: 'Log in on Reddit first' }); return; }
+    H.post('/api/flair', { enabled: !!on }).then(r => {
+      if (r && r.ok) { H.flairOptIn = !!r.flairOptIn; emit({ kind: 'me' }); }
+      cb && cb(r || {});
+    }).catch(() => cb && cb({}));
+  }
 
   // ---------- drafts & posting ----------
   function newDraft(from, tpl) {
@@ -1650,7 +1671,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     S.runs[c.id] = { best: d.cleared.t, plan: d.cleared.plan, log: d.cleared.log || null, acorns: V.bits(d.cleared.mask || 0), mask: d.cleared.mask || 0, tries: d.cleared.tries || 1, medal: 3, day: curDay(), builder: true };
     const out = { newHat: null }; gainXP(50, out);
     save(); emit({ kind: 'posted', id: c.id });
-    if (HOSTED && d.cleared.log) {
+    if (LOGGED_IN && d.cleared.log) {
       H.post('/api/course', { course: { id: c.id, title: c.title, len: c.len, sky: c.sky, items: c.items, builderLog: d.cleared.log, remixOf: c.remixOf, relayOf: d.relayOf || null }, h: S.me.hat })
         .then(r => { if (r && r.ok) { H.courses[c.id] = 1; c.live = true; save(); emit({ kind: 'live', id: c.id }); } }).catch(() => { });
     }
@@ -1667,10 +1688,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best - 1e-4).pop() : fin[0]);
     if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
     if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
-    if (!c.mine && !HOSTED) {
-      const b = c.builder, res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null;
-      add(author(c) + ' · gold', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder');
-    } else if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
+    // Always provide the verified Gold benchmark ghost (honestly labelled "Gold · Vineswing" on built-in courses)
+    // so solo players & early judges always have a real ghost to race from run #1!
+    if (!c.mine) {
+      const b = !HOSTED && c.builder;
+      const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null;
+      add((HOSTED && !c.hosted ? 'Gold ghost' : author(c) + ' · gold'), { h: b ? b.h : 'sprig' }, res, '#b8467a', 'builder');
+    }
+    if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
     return out;
   }
   const crowdCache = new Map();
@@ -1703,12 +1728,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function reset() { if (HOSTED) return; S = fresh(); ccCache.clear(); save(); emit({ kind: 'reset' }); }
 
   root.VB = {
-    who, author, relaySegAuthor, rankText, HOSTED, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
+    who, author, relaySegAuthor, rankText, HOSTED, LOGGED_IN, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
     real, realRank, ensureCourse, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT,
     cc, all, byId, players, stats, ageText, list, daily, dailyId, yesterdayId, yesterdayInfo,
-    board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, markTip,
+    board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, setFlairOptIn, markTip,
     forkStats, rivalFor, recordFall, fallsAll, falls,
-    thread, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
+    thread, canCallout, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
     extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, nextDay, reset, ghosts, crowd, save,
     on: f => listeners.add(f),
   };
@@ -1885,8 +1910,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // ---------- layers ----------
   const app = $('#app'); const stack = [];
   function push(el, onClose) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose }); return el; }
-  function pop() { const L = stack.pop(); if (!L) return; L.onClose && L.onClose(); L.el.classList.add('out'); setTimeout(() => L.el.remove(), 180); refresh(); }
-  function popAll() { while (stack.length) { const L = stack.pop(); L.onClose && L.onClose(); L.el.remove(); } refresh(); }
+  let queuedToast = null;
+  function flushToast() { if (queuedToast && !document.querySelector('.modal') && !document.querySelector('.shade')) { const q = queuedToast; queuedToast = null; toast(q[0], q[1], q[2]); } }
+  function pop() { const L = stack.pop(); if (!L) return; L.onClose && L.onClose(); L.el.classList.add('out'); setTimeout(() => { L.el.remove(); flushToast(); }, 180); refresh(); }
+  function popAll() { while (stack.length) { const L = stack.pop(); L.onClose && L.onClose(); L.el.remove(); } refresh(); setTimeout(flushToast, 180); }
   const h = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
 
   // ghost runners: off while you're still learning (until your first finish), then on; a switch overrides either way
@@ -1898,10 +1925,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   };
   function toast(html, cls, ms) {
     const box = $('#toasts') || app.appendChild(h('<div id="toasts"></div>'));
+    box.innerHTML = '';
     const t = h(`<div class="toast ${cls || ''}">${html}</div>`); box.appendChild(t);
-    while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, ms || 2600);
+    setTimeout(() => { if (t.isConnected) { t.classList.add('out'); setTimeout(() => t.remove(), 260); } }, ms || 2600);
     return t;
+  }
+  function toastWhenClear(html, cls, ms) {
+    if (document.querySelector('.modal') || document.querySelector('.shade')) { queuedToast = [html, cls, ms]; return; }
+    toast(html, cls, ms);
   }
   function busy(text) { const b = h(`<div class="busy"><div class="spin"></div><div>${esc(text)}</div></div>`); app.appendChild(b); return () => b.remove(); }
 
@@ -2033,9 +2064,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const threadHtml = topTh.length
       ? `<div class="card thread-list">${topTh.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div>`
       : `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    const offlineBanner = B.HOSTED && B.H && B.H.offline
+      ? `<div class="blurb" style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px"><span>Couldn't reach Reddit right now.</span><button class="link" id="b-reconn">Retry</button></div>` : '';
     return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
         <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${di.wd}${di.tier ? ' · ' + di.tier.name : ''}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
         <div class="over"><div class="kick">Course of the Day · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div></div></div>
+      ${offlineBanner}
       <div class="play-row"><div class="meta">${meta}</div></div>
       ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b>${B.rankText(c) ? ' · ' + B.rankText(c) : ''}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
@@ -2078,6 +2112,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const hc = $('#hero-cv', v); if (hc) preview(hc, B.daily());
       $('#hero', v).onclick = () => { SFX.tap(); openCourse(B.daily()); };
       $('#b-daily', v).onclick = () => { SFX.tap(); startRun(B.daily()); };
+      const rc = $('#b-reconn', v); if (rc) rc.onclick = () => location.reload();
       wireCallouts(v, B.daily());
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
     },
@@ -2114,12 +2149,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
       const hatReq = hh => hh === 'none' ? 'Bare' : hh === 'crown' ? 'Featured' : 'Lv ' + B.HAT_AT[hh];
       const hatName = { none: 'None', sprig: 'Sprig', acorn: 'Acorn cap', daisy: 'Daisy', beanie: 'Beanie', bow: 'Bow', shroom: 'Toadstool', crown: 'Crown' };
-      // Offline prototype debug controls are NEVER shown on Reddit
+      const flairRow = B.HOSTED && B.LOGGED_IN
+        ? `<button class="sw" id="b-flair"><span>Subreddit flair<small>Show your Vineswing golds &amp; streak on ${VB.SUB}</small></span><i class="tg ${B.H && B.H.flairOptIn ? 'on' : ''}"></i></button>` : '';
       const offlineBox = B.HOSTED
-        ? `<div class="pad" style="margin:22px 0 28px"><button class="btn alt sm" id="b-tut" style="width:100%">Replay tutorial</button></div>`
+        ? `${!B.LOGGED_IN ? `<div class="blurb" style="margin-top:16px">Log in on Reddit to save runs, build courses, and post Call-outs.</div>` : ''}<div class="pad" style="margin:22px 0 28px"><button class="btn alt sm" id="b-tut" style="width:100%">Replay tutorial</button></div>`
         : `<div class="proto"><p><b>Local preview.</b> Offline mode uses simulated runners and local Call-outs so you can test every screen. On Reddit, all times, ghosts, and Call-out comments are 100% real redditors.</p>
             <button class="btn sm" id="b-day" style="width:100%">${I('next')} Preview next UTC day</button><div class="row mt2"><button class="btn alt sm" id="b-tut">Replay tutorial</button><button class="btn red sm" id="b-reset">Reset</button></div></div>`;
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">u/${esc(me.name)}<small>${me.streak ? `🔥 ${me.streak}d streak · ` : ''}${golds} gold</small></div><div class="sp"></div></div>
+      el.innerHTML = `<div class="top"><button class="ib" id="x" aria-label="Back">${I('back')}</button><div class="ttl">${B.HOSTED && !B.LOGGED_IN ? 'Guest' : 'u/' + esc(me.name)}<small>${me.streak ? `🔥 ${me.streak}d streak · ` : ''}${golds} gold</small></div><div class="sp"></div></div>
         <div class="scroll"><div style="display:flex;justify-content:center;margin-top:6px"><canvas data-av="${me.hat}" data-s="96" style="width:96px;height:96px"></canvas></div>
         <div class="grid mt"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>best streak</span></div></div>
         <div class="sec">Hats <small>shown on your ghost</small></div>
@@ -2127,13 +2163,15 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="sec">Sound</div>
         <div class="card set" style="margin:0 14px"><button class="sw" id="b-mute"><span>Sound effects</span><i class="tg ${SFX.muted ? '' : 'on'}"></i></button><button class="sw" id="b-mus"><span>Music</span><i class="tg ${SFX.musicOff ? '' : 'on'}"></i></button></div>
         <div class="sec">Racing</div>
-        <div class="card set" style="margin:0 14px"><button class="sw" id="b-gh"><span>Rival ghost<small>${GHOSTS.pref == null && GHOSTS.learning ? 'Off until your first finish' : 'Draw one rival ghost while running'}</small></span><i class="tg ${GHOSTS.on ? 'on' : ''}"></i></button></div>
+        <div class="card set" style="margin:0 14px"><button class="sw" id="b-gh"><span>Rival ghost<small>${GHOSTS.pref == null && GHOSTS.learning ? 'Off until your first finish' : 'Draw one rival ghost while running'}</small></span><i class="tg ${GHOSTS.on ? 'on' : ''}"></i></button>${flairRow}</div>
         ${offlineBox}</div>`;
       hydrate(el);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#b-mute', el).onclick = () => { SFX.toggle(); render(); };
       $('#b-mus', el).onclick = () => { SFX.toggleMusic(); render(); };
       $('#b-gh', el).onclick = () => { SFX.tap(); GHOSTS.set(!GHOSTS.on); render(); };
+      const bFlair = $('#b-flair', el);
+      if (bFlair) bFlair.onclick = () => { SFX.tap(); const want = !(B.H && B.H.flairOptIn); B.setFlairOptIn(want, r2 => { if (r2 && r2.ok) { toast(want ? `${I('check')} Flair enabled on ${VB.SUB}` : 'Flair paused', '', 2000); render(); } else toast('Could not update flair', '', 2200); }); };
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
       const bDay = $('#b-day', el);
@@ -2159,18 +2197,18 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const threadHtml = th.entries.length
         ? `<div class="card thread-list">${th.entries.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div><div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`
         : `<div class="card thread-list"><div class="co-empty">No call-outs on this course yet. Finish a run and post your ghost to start the thread.</div></div>`;
-      const body = postTab === 'thread' ? threadHtml : boardHtml;
+      const body = isDaily && postTab === 'thread' ? threadHtml : boardHtml;
       const meta = B.HOSTED
         ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : ''}<span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`
         : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`;
-      el.innerHTML = `<div class="top"><button class="ib" id="x">${I('back')}</button><div class="ttl">${esc(c.title)}<small>${esc(B.author(c))} · ${B.ageText(c)}${base ? ' · remix' : ''}</small></div><div class="sp"></div></div>
+      el.innerHTML = `<div class="top"><button class="ib" id="x" aria-label="Back">${I('back')}</button><div class="ttl">${esc(c.title)}<small>${esc(B.author(c))} · ${B.ageText(c)}${base ? ' · remix' : ''}</small></div><div class="sp"></div></div>
         <div class="scroll"><div class="hero"><canvas class="cv" id="pv"></canvas>${isDaily ? `<span class="chip">${I('sparkle')} Course of the Day</span>` : ''}
           <div class="over"><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}${base ? ` · remix of ${esc(base.title)}` : ''}</div>${B.kindOf(c) || ti ? `<div class="kt">${B.kindOf(c) ? `<span>${B.kindOf(c).name}</span>` : ''}${ti ? `<span class="tier ${ti.k}">${ti.name}</span>` : ''}</div>` : ''}</div></div>
           <div class="play-row"><div class="meta">${meta}</div></div>${B.kindOf(c) ? `<div class="blurb"><b>${B.kindOf(c).name}.</b> ${B.kindOf(c).blurb}</div>` : ''}
           ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${B.rankText(c) ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}
-          <div class="seg mt">${[['thread', `Thread · ${th.entries.length}`], ['board', `Board · ${st.finishes}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+          ${isDaily ? `<div class="seg mt">${[['thread', `Thread · ${th.entries.length}`], ['board', `Board · ${st.finishes}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : `<div class="sec">Leaderboard</div>`}
           <div style="margin-top:10px">${body}</div>
           <div style="padding:22px 18px 28px;text-align:center"><button class="link" id="rmx2">${I('remix')} Remix this course</button></div></div>`;
       hydrate(el);
@@ -2208,27 +2246,40 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   const TUT = { id: 'tut', title: 'First Swing', by: 'vineswing', sky: 'dawn', len: 1760, items: [{ t: 'peg', x: 290, y: 250 }, { t: 'peg', x: 580, y: 230 }, { t: 'peg', x: 880, y: 220 }, { t: 'peg', x: 1180, y: 230 }, { t: 'peg', x: 1470, y: 210 }] };
   function tutorial() {
     if (B.H && B.H.journey) B.H.journey.start('tutorial');
-    root.VP.open(TUT, { mode: 'tutorial', onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); }, onClose: () => { B.S.tut = true; B.save(); } });
+    root.VP.open(TUT, {
+      mode: 'tutorial',
+      onDone: () => { B.S.tut = true; B.save(); popAll(); tab = 'today'; refresh(); setTimeout(() => startRun(B.daily()), 160); },
+      onClose: () => { B.S.tut = true; B.save(); },
+    });
   }
 
-  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
+  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
 
-  // Inline feed card: shows today's Call-out holder + top real redditors (zero fake counts, zero scrolling)
+  // Inline feed card: powered by ultra-fast /api/splash + lightweight data-splash.js (zero fake counts, zero scroll)
   function inlineHolder(c, r) {
+    const H0 = B.H || {};
+    if (B.HOSTED && H0.holder) {
+      const ld = H0.holder, isMe = B.LOGGED_IN && ld.n === B.S.me.name;
+      const n = ld.fromThread ? (H0.threadCount || 1) : (H0.dailyCount || 1);
+      const sub = ld.fromThread
+        ? `Beat ${isMe ? 'your' : 'their'} ghost to call ${isMe ? 'yourself' : 'them'} out in the comments`
+        : `${n} ${n === 1 ? 'redditor' : 'redditors'} on today's board · beat ${fmt(ld.t)}`;
+      return `<div class="flb"><div class="holder"><b>${isMe ? 'You hold' : 'u/' + esc(ld.n) + ' holds'}</b> today at <b>${fmt(ld.t)}</b><small>${sub}</small></div></div>`;
+    }
+    if (B.HOSTED) {
+      return `<div class="flb empty">Gold under ${fmt(c.builderT)} · be first to drop a ghost in today's thread.</div>`;
+    }
     const th = B.thread(c), lead = th.entries[0];
     if (lead) {
-      const n = th.entries.length, isMe = lead.by === B.S.me.name;
-      return `<div class="flb"><div class="holder"><b>${isMe ? 'You hold' : 'u/' + esc(lead.by) + ' holds'}</b> today at <b>${fmt(lead.t)}</b><small>${n} ${n === 1 ? 'ghost' : 'ghosts'} in today's thread · beat a ghost to call them out</small></div></div>`;
+      const isMe = lead.by === B.S.me.name;
+      return `<div class="flb"><div class="holder"><b>${isMe ? 'You hold' : 'u/' + esc(lead.by) + ' holds'}</b> today at <b>${fmt(lead.t)}</b><small>Beat their ghost to call them out in the comments</small></div></div>`;
     }
-    const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
-    L.sort((a, b) => a.t - b.t);
-    if (!L.length) return `<div class="flb empty">Be first to set today's ghost in the thread.</div>`;
-    return `<div class="flb"><div class="holder"><b>${L[0].me ? 'You hold' : 'u/' + esc(L[0].n) + ' holds'}</b> today at <b>${fmt(L[0].t)}</b><small>${L.length} ${L.length === 1 ? 'redditor' : 'redditors'} on today's board</small></div></div>`;
+    return `<div class="flb empty">Be first to set today's ghost in the thread.</div>`;
   }
   if (root.VS_INLINE) {
     const c = B.daily(), r = B.S.runs[c.id], di = B.dayInfo();
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
-        <div class="over"><div class="kick">Vineswing · Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">Gold under ${fmt(c.builderT)} · every comment is a ghost</div></div></div>
+        <div class="over"><div class="kick">Vineswing · Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">Gold under ${fmt(c.builderT)} · race ghosts in the comments</div></div></div>
       ${inlineHolder(c, r)}
       <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go on gold to fly</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
@@ -2420,7 +2471,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (m === 3 || (beat && beat.won && co)) SFX.gold(); else SFX.finish();
       const delta = out.prev ? res.t - out.prev : null;
       const next = B.list('hot').find(x => x.id !== c.id && !(B.S.runs[x.id] && B.S.runs[x.id].best));
-      const headline = co && beat && beat.won ? `Beat u/${co.by}!` : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
+      const wonCallout = !!(co && beat && beat.won);
+      const callTarget = beat && beat.won ? beat.target : null;
+      const callDiff = callTarget ? Math.max(0.01, callTarget.t - res.t).toFixed(2) : '';
+      const headline = wonCallout ? `Beat u/${co.by}! · −${callDiff}s` : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       const fk = B.forkStats(c);
       const fkNote = fk && res.fork ? (res.fork === 1 ? fk.hiLabel : fk.loLabel) : '';
       const subBits = [
@@ -2429,12 +2483,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         B.rankText(c),
       ].filter(Boolean).join(' · ');
 
-      // Block 2: one calm rival / call-out status line
+      // Block 2: one calm rival / call-out status line (never repeats the headline!)
       let rivalHtml = '';
       if (co && beat) {
-        if (beat.won) {
-          const diff = Math.max(0.01, co.t - res.t);
-          rivalHtml = `<div class="fin-rival won"><div class="tx">${I('crown')} Beat <b>u/${esc(co.by)}</b> by <b>${diff.toFixed(2)}s</b> — call them out below!</div></div>`;
+        if (wonCallout) {
+          rivalHtml = '';
         } else if (!beat.okRule) {
           rivalHtml = `<div class="fin-chase">${I('skull')} Rule broken: <b>${esc(B.ruleText(co.rule))}</b>. Try again.</div>`;
         } else {
@@ -2448,14 +2501,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         rivalHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
       }
 
-      // Block 4: ONE unmistakable Call-out CTA (every comment is a ghost)
-      const canCallout = !B.HOSTED || !!(B.H && B.H.canComment && B.H.courses && B.H.courses[c.id]);
-      const callTarget = beat && beat.won ? beat.target : null;
-      const callDiff = callTarget ? Math.max(0.01, callTarget.t - res.t).toFixed(2) : '';
+      // Block 4: ONE unmistakable Call-out CTA (daily Course of the Day only — keeps today's thread focused)
+      const canCallout = B.canCallout(c);
       const calloutHtml = canCallout ? `<div class="fin-callout">
-        <button class="btn gold" id="b-co">${callTarget ? `⚔ Call out u/${esc(callTarget.by)} (−${callDiff}s)` : `${I('comment')} Post ghost to ${c.id === B.dailyId() ? "today's thread" : 'thread'}`}</button>
-        <div class="co-sub">${callTarget ? `Replies to u/${esc(callTarget.by)}'s comment with your verified ghost` : `Drops your verified run in the thread for redditors to race`}</div>
-      </div>` : '';
+        <button class="btn gold" id="b-co">${callTarget ? `⚔ Call out u/${esc(callTarget.by)}${wonCallout ? '' : ` (−${callDiff}s)`}` : `${I('comment')} Post ghost to today's thread`}</button>
+        <div class="co-sub">${callTarget ? `Reply to their comment with your verified ghost` : `Drop your verified run in today's thread for redditors to race`}</div>
+      </div>` : (B.HOSTED && !B.LOGGED_IN && c.id === B.dailyId() ? `<div class="fin-callout"><div class="co-sub">Log in on Reddit to drop your verified ghost in today's thread.</div></div>` : '');
 
       const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${esc(headline)}</div><div class="fin-sub">${esc(subBits)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
@@ -2466,7 +2517,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${c.relay ? `<button class="btn alt" id="ext-rl">${I('plus')} Add Part ${c.relay.part + 1}</button>` : next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
         <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="cp">${I('copy')} Share</button></div>`);
 
-      if (out.newHat) setTimeout(() => alive && A.toast(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000), 900);
+      if (out.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       if ($('#race-rv', d) && ahead) $('#race-rv', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(c, { mode: 'play', rival: ahead.n }), 180); };
       if ($('#ext-rl', d)) $('#ext-rl', d).onclick = () => { SFX.tap(); A.pop(); const dr = B.extendRelay(c); if (dr) setTimeout(() => root.VE.open(dr), 180); else A.toast('This relay has reached its max length'); };
@@ -2575,7 +2626,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const d = shade(`<div class="fin-head">${medal(3, true)}<div><div class="fin-k">You've got it</div><div class="fin-sub">${res.perfects} perfect releases</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small></div>
         <div class="fin-chase">A new Course of the Day every day — beat a ghost in today's thread to call them out.</div>
-        <div class="fin-btns"><button class="btn" id="go">Let's go ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
+        <div class="fin-btns"><button class="btn" id="go">Play today's course ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       $('#go', d).onclick = () => { SFX.tap(); A.pop(); opts.onDone && opts.onDone(); };
     }

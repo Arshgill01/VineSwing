@@ -1,37 +1,40 @@
 # Vineswing
 
-**Hold to swing. Let go on gold to fly. Every comment in today's thread is a ghost you can race and call out.**
+**A daily one-button vine-swinging game for Reddit — where every run comment in today's thread is a ghost you can race and call out.**
 
-Vineswing is a daily one-button physics swinging game built for Reddit. Everyone plays the same Course of the Day — rotating automatically every day at midnight UTC — and your verified run comment becomes a ghost other redditors can race directly inside the game.
+---
 
-## How to play
+## How to Play
 
-- **Mobile:** Hold anywhere on the screen to grab a vine. Wait until the vine glows gold on the upswing, then let go to launch forward and build Flow speed.
-- **Desktop:** Hold the mouse button or **Space** to swing, let go to fly, and press **R** for an instant restart.
-- **Advanced moves** (introduced with one-line hints the first time you meet them):
-  - **Knot Whip:** Hold through a mossy knot to wrap your vine and slingshot forward.
-  - **Curl Super-Bounce:** Hold in mid-air while falling onto a red mushroom to bounce higher.
-  - **High Road / Low Road:** Many courses split into a fast upper line and a forgiving lower line.
+1. **Hold** anywhere on screen (or **hold Space / Mouse** on desktop) to latch onto the nearest canopy pod.
+2. **Release when your vine glows gold** for a Perfect launch — chaining Perfects builds Flow and raises your top speed.
+3. **Wrap knots** to whip forward, **hold mid-air** to curl onto mushrooms for a super bounce, and choose between risky **High Road** shortcuts and safer **Low Road** lines.
 
-## Call-outs: every comment is a ghost
+A quick 10-second tutorial teaches the swing on first open and drops you straight into today's Course of the Day.
 
-1. Finish today's course and tap **Post ghost to today's thread** to share your verified time and Wordle-style run strip under today's thread comment.
-2. Tap any runner in **Today's Thread** to race their exact verified ghost.
-3. Beat their time (and match their style tag, if they added one) to unlock **Call out u/...** — replying directly to their Reddit comment with your winning time and run strip.
-4. Upvote your favorite runs in the comments: the most-upvoted run of the day becomes **Thread's Pick** inside the game.
+---
 
-## Beyond the daily course
+## Call-outs: Every Comment Is a Ghost
 
-- **Daily rotation & streaks:** A fresh Course of the Day rotates automatically every day at `00:00 UTC`. Verified finishes build your daily streak and unlock subreddit flair (`🥇` golds and `🔥` streak).
-- **Course Builder:** Tap **Build** to place pods, knots, mushrooms, snap twigs, gust leaves, and brambles. Clear your own course to verify it and share it with the community.
-- **Pass the Vine:** In the **Courses** tab, try the community relay where finishers can bolt on the next segment.
+Vineswing turns the Reddit comment section into a playable ghost ladder:
 
-## Fair play & privacy
+- **Drop your ghost:** After finishing today's Course of the Day, tap **Post ghost to today's thread** to share your verified time, optional style tag (like *no mushrooms* or *all 3 acorns*), and emoji swing strip in the comments.
+- **Race any commenter:** Tap any run in **Today's Thread** to race that redditor's exact replay ghost head-to-head.
+- **Call them out:** Beat their time (and keep their style rule) to post a verified reply directly to their Reddit comment — Reddit notifies them natively, and the most-upvoted comment becomes today's **Thread's Pick**.
+- **100% verified, 100% real:** Every submitted time, fall hotspot, and call-out is deterministically replayed from the player's raw input log on the server. Zero fake players or simulated scores ever appear on Reddit.
 
-- Every leaderboard time, ghost replay, fall hotspot, and Call-out reply is deterministically re-simulated on the server before it counts.
-- Vineswing only posts a comment when you explicitly tap to post or call someone out, posted from your own account with a daily rate limit.
-- Built with Devvit Web, responsive across mobile and desktop in both light and dark mode, with Devvit Journeys lifecycle instrumentation (`App.Ready`, `Journey.Start`, `Journey.Progress`, `Journey.Interaction`, `Journey.End`) and automatic cleanup when posts or comments are deleted.
+---
 
-## Credits
+## Course of the Day & Builder
 
-Font: Nunito (SIL Open Font License). Sound effects and music: CC0 licensed recordings.
+- **Fresh course every UTC midnight:** A 21-course daily rotation serves a new Course of the Day each day with its own daily leaderboard, real UTC streak tracking, and yesterday's winner.
+- **Build & share:** Sketch your own courses with pods, knots, twigs, mushrooms, and brambles — clear your own course once to set the Gold time and share it with the subreddit, or extend the community **Pass the Vine** relay.
+- **Calm on mobile & desktop:** Full-bleed panoramic canvas on desktop, native light and dark themes, opt-in subreddit flair (toggleable in **You**), and a one-tap ghost toggle while learning.
+
+---
+
+## For Moderators
+
+- **Automatic setup:** Installing Vineswing creates one pinned-ready game post and starts today's stickied daily thread automatically. A daily UTC scheduler starts a fresh stickied thread each midnight with zero manual work.
+- **Manual controls:** Use the subreddit menu (**New Vineswing post**) or post menu (**Start today's thread**) any time to create a new game post or daily thread.
+- **Moderation:** Deleting or removing a comment automatically removes its ghost from the game, and moderators can remove any player-built course via **Remove a player course** in the mod menu.

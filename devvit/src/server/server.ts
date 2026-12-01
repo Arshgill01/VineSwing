@@ -1,4 +1,5 @@
-// Vineswing server on Devvit Web: routes game API, Devvit Journeys telemetry, mod menu actions, and deletion triggers.
+// Vineswing server on Devvit Web: routes game API, lightweight splash, Devvit Journeys,
+// automated UTC daily sticky thread scheduler, mod course removal, and deletion/mod triggers.
 import {once} from 'node:events'
 import type {IncomingMessage, ServerResponse} from 'node:http'
 import {context, reddit, redis} from '@devvit/web/server'
@@ -17,7 +18,16 @@ async function whoami(): Promise<User | null> {
   return name ? {id, name} : null
 }
 
-// Reddit actions: always user-triggered (runAs: USER) for replies; read-only scores for Thread's Pick
+// Collect scores from a comment tree (including nested Call-out replies under today's sticky comment!)
+function collectScores(nodes: Json[], wanted: Set<string>, out: Record<string, number>): void {
+  for (const c of nodes) {
+    if (!c) continue
+    if (wanted.has(c.id)) out[c.id] = c.score ?? 1
+    if (c.replies && Array.isArray(c.replies)) collectScores(c.replies, wanted, out)
+  }
+}
+
+// Reddit actions: always user-triggered (runAs: USER) for replies; cached read-only scores for Thread's Pick
 const acts = {
   postId: () => context.postId || null,
   async reply(parentId: string, text: string): Promise<string | null> {
@@ -27,14 +37,26 @@ const acts = {
   async flair(username: string, text: string): Promise<void> {
     const subredditName = context.subredditName
     if (!subredditName) return
-    await reddit.setUserFlair({subredditName, username, text, backgroundColor: '#3f8a42', textColor: 'light'})
+    await reddit.setUserFlair({subredditName, username, text, backgroundColor: '#2b7836', textColor: 'light'})
   },
-  async scores(commentIds: string[]): Promise<Record<string, number>> {
+  async scores(commentIds: string[], stickyId?: string | null): Promise<Record<string, number>> {
     const postId = context.postId
     if (!postId || !commentIds.length) return {}
     const wanted = new Set(commentIds), out: Record<string, number> = {}
-    const list = await reddit.getComments({postId, limit: 60, sort: 'top'}).all()
-    for (const c of list) if (wanted.has(c.id)) out[c.id] = c.score
+    // Fetch nested replies under today's stickied comment first (where Call-outs live!)
+    if (stickyId) {
+      try {
+        const nested = await reddit.getComments({postId, commentId: stickyId, depth: 3, limit: 60}).all()
+        collectScores(nested, wanted, out)
+      } catch { }
+    }
+    // Fallback / top-level callouts if not all IDs were found under sticky
+    if (Object.keys(out).length < wanted.size) {
+      try {
+        const top = await reddit.getComments({postId, limit: 60, sort: 'top', depth: 2}).all()
+        collectScores(top, wanted, out)
+      } catch { }
+    }
     return out
   },
 }
@@ -54,6 +76,7 @@ export async function onReq(req: IncomingMessage, rsp: ServerResponse): Promise<
 
 async function route(url: string, req: IncomingMessage): Promise<Json> {
   switch (url) {
+    case '/api/splash': return api.splash()
     case '/api/init': return api.init()
     case '/api/board': return api.courseData(await body(req))
     case '/api/save': return api.saveGame(await body(req))
@@ -61,6 +84,7 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
     case '/api/callout': return api.postCallout(await body(req))
     case '/api/fall': return api.recordFall(await body(req))
     case '/api/course': return api.postCourse(await body(req))
+    case '/api/flair': return api.setFlairOptIn(await body(req))
     // Devvit Journeys telemetry endpoints (standard client basePath: /api/telemetry)
     case '/api/telemetry/journey/app-ready': return telemetry.appReady().catch(() => ({ok: false}))
     case '/api/telemetry/journey/start': return telemetry.startJourney().catch(() => ({ok: false}))
@@ -70,46 +94,107 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
       return telemetry.journeyInteraction({journeyId: b.journeyId ?? '', action: String(b.action || 'interact'), actionDetails: b.actionDetails ?? ''}).catch(() => ({ok: false}))
     }
     case '/api/telemetry/journey/end': return telemetry.endJourney(await body(req)).catch(() => ({ok: false}))
-    // Triggers & mod menu actions
+    // Scheduler, triggers & mod menu actions
+    case '/internal/scheduler/daily-thread': return onDailyScheduler()
     case '/internal/on/app/install': return onInstall()
     case '/internal/on/post/delete': return onPostDelete(await body(req))
     case '/internal/on/comment/delete': return onCommentDelete(await body(req))
+    case '/internal/on/mod/action': return onModAction(await body(req))
     case '/internal/menu/new-post': return menuNewPost()
     case '/internal/menu/daily-thread': return menuDailyThread()
+    case '/internal/menu/remove-course': return menuRemoveCourse()
+    case '/internal/form/remove-course': return formRemoveCourse(await body(req))
     default: return {error: 'not found', status: 404}
   }
 }
 
-const TITLE = 'Vineswing — Course of the Day: hold to swing, beat a comment\'s ghost to call them out'
+const TITLE = 'Vineswing — Course of the Day: swing, race ghosts & call out players in the comments'
 const FALLBACK = {text: 'Vineswing is a daily vine-swinging game where every run comment is a ghost you can race and call out. Open this post in the Reddit app or on new Reddit to play.'}
 
-// one playtest post when the app is installed; mods can make another from the subreddit menu
+async function createDailyStickyFor(postId: string, d = utcDay()): Promise<{created: boolean; title: string}> {
+  const c = BUILT[dailyIdFor(d)]
+  const title = c ? c.title : 'Today\'s Course'
+  if (await api.hasDailySticky(d, postId)) return {created: false, title}
+  const dateLabel = new Date(d * 86_400_000).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})
+  const cmt = await reddit.submitComment({
+    id: postId,
+    text: `🌿 **Today's Thread (${dateLabel}) — ${title}**\n\nFinish today's Course of the Day above to drop your verified ghost here. Beat someone's ghost to reply and call them out — the most-upvoted run becomes today's **Thread's Pick**!`,
+  })
+  try { await cmt.distinguish(true) } catch { }
+  await api.setDailySticky(cmt.id, d, postId)
+  return {created: true, title}
+}
+
+// One playtest post + today's sticky thread when the app is installed
 async function onInstall(): Promise<Json> {
-  if (!(await redis.get('post:created'))) {
+  let postId = await redis.get('post:created')
+  if (!postId) {
     const post = await reddit.submitCustomPost({title: TITLE, textFallback: FALLBACK})
-    await redis.set('post:created', post.id)
+    postId = post.id
+    await redis.set('post:created', postId)
   }
+  try { await createDailyStickyFor(postId) } catch (e) { console.error(`install sticky failed; ${e}`) }
+  return {}
+}
+
+// Automated UTC 00:05 daily sticky thread: keeps judging days fresh with zero manual mod clicks!
+async function onDailyScheduler(): Promise<Json> {
+  const postId = await redis.get('post:created')
+  if (!postId) return {}
+  try { await createDailyStickyFor(postId) } catch (e) { console.error(`daily scheduler failed; ${e}`) }
   return {}
 }
 
 async function menuNewPost(): Promise<Json> {
   const post = await reddit.submitCustomPost({title: TITLE, textFallback: FALLBACK})
+  await redis.set('post:created', post.id)
+  try { await createDailyStickyFor(post.id) } catch { }
   return {showToast: {text: 'Vineswing post created', appearance: 'success'}, navigateTo: post.url}
 }
 
-// Moderator-triggered daily sticky thread: score comments & call-outs nest cleanly underneath it (Devvit Rules compliant)
 async function menuDailyThread(): Promise<Json> {
   const postId = context.postId
   if (!postId) return {showToast: {text: 'Open a Vineswing post first', appearance: 'neutral'}}
-  const d = utcDay(), c = BUILT[dailyIdFor(d)]
-  const title = c ? c.title : 'Today\'s Course'
-  const cmt = await reddit.submitComment({
-    id: postId,
-    text: `🌿 **Today's Thread — ${title}**\n\nPost your verified run from the game above to drop your ghost here. Beat someone's ghost to reply and call them out — the most-upvoted run becomes today's **Thread's Pick**!`,
-  })
-  try { await cmt.distinguish(true) } catch { }
-  await api.setDailySticky(cmt.id, d)
-  return {showToast: {text: `Started today's thread for ${title}`, appearance: 'success'}}
+  const res = await createDailyStickyFor(postId)
+  return {
+    showToast: {
+      text: res.created ? `Started today's thread for ${res.title}` : `Today's thread for ${res.title} is already active`,
+      appearance: 'success',
+    },
+  }
+}
+
+// Moderator UGC moderation: list and remove player-created courses directly from Reddit's mod menu
+async function menuRemoveCourse(): Promise<Json> {
+  const list = await api.listUserCourses()
+  if (!list.length) return {showToast: {text: 'No player-created courses to remove', appearance: 'neutral'}}
+  return {
+    showForm: {
+      name: 'removeCourseForm',
+      form: {
+        title: 'Remove a player course',
+        description: 'Select a player-created course to remove from Vineswing.',
+        acceptLabel: 'Remove course',
+        fields: [
+          {
+            type: 'select',
+            name: 'courseId',
+            label: 'Course',
+            required: true,
+            options: list.map(c => ({label: `${c.title} (by u/${c.by})`, value: c.id})),
+          },
+        ],
+      },
+    },
+  }
+}
+
+async function formRemoveCourse(b: Json): Promise<Json> {
+  const raw = b && (b.courseId || (b.values && b.values.courseId))
+  const id = Array.isArray(raw) ? String(raw[0] || '') : String(raw || '')
+  if (!id) return {showToast: {text: 'No course selected', appearance: 'neutral'}}
+  const out = await api.removeCourse(id)
+  return {showToast: {text: out.ok ? 'Player course removed' : (out.error || 'Could not remove course'), appearance: out.ok ? 'success' : 'neutral'}}
 }
 
 async function onPostDelete(b: Json): Promise<Json> {
@@ -120,6 +205,15 @@ async function onPostDelete(b: Json): Promise<Json> {
 async function onCommentDelete(b: Json): Promise<Json> {
   const commentId = b && (b.commentId || (b.comment && b.comment.id))
   return api.deleteComment(String(commentId || ''))
+}
+
+async function onModAction(b: Json): Promise<Json> {
+  const action = String((b && b.action) || '').toLowerCase()
+  if (action.includes('removecomment') || action.includes('spamcomment')) {
+    const cid = b && (b.targetComment && b.targetComment.id || b.commentId)
+    if (cid) await api.deleteComment(String(cid))
+  }
+  return {}
 }
 
 async function body(req: IncomingMessage): Promise<Json> {

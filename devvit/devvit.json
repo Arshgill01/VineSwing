@@ -1,6 +1,9 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "vineswingg",
+  "marketingAssets": {
+    "icon": "assets/icon.png"
+  },
   "post": {
     "dir": "public",
     "entrypoints": {
@@ -28,6 +31,17 @@
     "redis": true,
     "journeys": true
   },
+  "scheduler": {
+    "tasks": {
+      "daily-thread": {
+        "endpoint": "/internal/scheduler/daily-thread",
+        "cron": "5 0 * * *"
+      }
+    }
+  },
+  "forms": {
+    "removeCourseForm": "/internal/form/remove-course"
+  },
   "menu": {
     "items": [
       {
@@ -43,13 +57,24 @@
         "location": "post",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/daily-thread"
+      },
+      {
+        "label": "Remove a player course",
+        "description": "Moderate and remove a player-created course from Vineswing.",
+        "location": [
+          "subreddit",
+          "post"
+        ],
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/remove-course"
       }
     ]
   },
   "triggers": {
     "onAppInstall": "/internal/on/app/install",
     "onPostDelete": "/internal/on/post/delete",
-    "onCommentDelete": "/internal/on/comment/delete"
+    "onCommentDelete": "/internal/on/comment/delete",
+    "onModAction": "/internal/on/mod/action"
   },
   "scripts": {
     "build": "node build.mjs"

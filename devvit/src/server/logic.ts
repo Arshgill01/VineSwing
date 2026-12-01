@@ -1,5 +1,5 @@
 // Vineswing game server logic, independent of Devvit so it can be tested against an in-memory Redis.
-// Centerpiece: Call-outs — every run comment on Reddit IS a verified ghost; replying means you beat their ghost.
+// Centerpiece: Call-outs — every run comment in today's thread IS a verified ghost; replying means you beat their ghost.
 // Everything is deterministic (sim.js replays every submitted input log) and uses real UTC calendar days.
 // @ts-ignore plain JS, CommonJS export
 import VS from '../../../prototypes/vineswing/sim.js'
@@ -26,6 +26,7 @@ export interface Db {
   hMGet(k: string, f: string[]): Promise<(string | null)[]>
   hGetAll(k: string): Promise<Record<string, string>>
   hDel(k: string, f: string[]): Promise<unknown>
+  zRem?(k: string, members: string[]): Promise<unknown>
 }
 
 const BUILT = COURSES as Record<string, Json>
@@ -35,42 +36,35 @@ const SKIES = new Set(['dawn', 'day', 'dusk', 'night'])
 const compiled = new Map<string, unknown>()
 export const utcDay = (ms = Date.now()) => Math.floor(ms / 86_400_000)
 
-// Real UTC daily rotation: 21 distinct courses covering Dec 1-21+ with zero code uploads during judging.
-// Hand-crafted showcases (with High/Low forks, whips, bounces, twigs, canopy, night) lead the rotation,
-// interleaved with varied generated course types so every day feels genuinely fresh.
-const HAND_ORDER = ['c1', 'c3', 'c6', 'c5', 'c2', 'c7', 'bonus_night', 'c4']
+// Real UTC daily rotation: 21 distinct courses with ZERO code uploads needed during judging.
+// Anchored at Dec 9, 2026 so the 8 hand-crafted showcases (forks, night, whips, bounces, twigs, canopy)
+// headline the entire Dec 9–16 judging window, while Dec 1–8 and Dec 17+ rotate curated generated courses.
+const HAND_ORDER = ['c1', 'c6', 'bonus_night', 'c5', 'c3', 'c2', 'c7', 'c4']
 const GEN_ORDER = Object.keys(BUILT).filter(id => /^g\d+$/.test(id)).sort((a, b) => +a.slice(1) - +b.slice(1))
-const DAILY_POOL: string[] = []
+export const DAILY_POOL: string[] = []
 {
   const seen = new Set<string>()
   const push = (id: string) => { if (BUILT[id] && !seen.has(id)) { seen.add(id); DAILY_POOL.push(id) } }
-  // Interleave hand-crafted courses with generated variety across a 21-day cycle
-  let gi = 0
-  for (let i = 0; i < HAND_ORDER.length; i++) {
-    push(HAND_ORDER[i]!)
-    if (GEN_ORDER[gi]) push(GEN_ORDER[gi++]!)
-    if (i % 2 === 1 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]!)
-  }
-  while (DAILY_POOL.length < 21 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]!)
+  for (const id of HAND_ORDER) push(id)
+  for (let i = 0; i < GEN_ORDER.length && DAILY_POOL.length < 21; i++) push(GEN_ORDER[i]!)
 }
-// Anchor 2026-12-01 (utcDay 20788) to index 0 ('c1' Bramble Run) so Dec 1-17 rotates cleanly across distinct courses
-const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 1) / 86_400_000)
-export function dailyIdFor(d: number): string {
+// Anchor index 0 ('c1' Bramble Run) to 2026-12-09 UTC (start of judging week: Dec 9–16 = all 8 hand-crafted courses!)
+const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000)
+export function dailyIdFor(d = utcDay()): string {
   if (!DAILY_POOL.length) return 'c1'
   const idx = ((d - EPOCH_DAY) % DAILY_POOL.length + DAILY_POOL.length) % DAILY_POOL.length
   return DAILY_POOL[idx]!
 }
 
-// Reddit actions: always user-triggered (runAs: USER) except mod-triggered sticky thread setup
 export interface RedditActs {
-  reply(parentId: string, text: string): Promise<string | null>
   postId(): string | null
+  reply(parentId: string, text: string): Promise<string | null>
   flair(username: string, text: string): Promise<void>
-  scores?(commentIds: string[]): Promise<Record<string, number>>
+  scores?(commentIds: string[], stickyId?: string | null): Promise<Record<string, number>>
 }
 
-// Optional verified style tags stamped onto Call-out comments (merges Hold My Acorn cleanly into Call-outs)
-const RULES: Record<string, {ok: (st: Json, n: number) => boolean; name: (n: number) => string}> = {
+type RunStats = {hooks: number; bounces: number; perfects: number; whips: number; acorns: number}
+const RULES: Record<string, {ok: (st: RunStats, n: number) => boolean; name: (n: number) => string}> = {
   nomush: {ok: st => st.bounces === 0, name: () => 'no mushrooms'},
   hooks: {ok: (st, n) => st.hooks <= n, name: n => `${n} grabs or fewer`},
   perfect: {ok: (st, n) => st.perfects >= n, name: n => `${n}+ perfects`},
@@ -79,9 +73,11 @@ const RULES: Record<string, {ok: (st: Json, n: number) => boolean; name: (n: num
 }
 const STRIP: Record<string, string> = {P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀'}
 const r2 = (t: number) => Math.round(t * 100)
+const cleanTitle = (s: unknown) => String(s || '').replace(/[\[\]\(\)*_~`<>\\#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28)
 
 export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => string | null, acts?: RedditActs, nowFn: () => number = () => Date.now()) {
   const day = () => utcDay(nowFn())
+  const postKey = () => (acts && acts.postId()) || 'global'
 
   async function course(id: string): Promise<Json | null> {
     if (BUILT[id]) return BUILT[id]
@@ -95,59 +91,82 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const c = await course(id)
     if (!c) return null
     x = VS.compile(c)
-    compiled.set(id, x)
+    if (BUILT[id]) compiled.set(id, x)
     return x
   }
-  function okLog(log: unknown): log is number[] {
-    if (!Array.isArray(log) || log.length > 6000) return false
-    for (let i = 0; i < log.length; i++) {
-      const n = log[i]
-      if (!Number.isInteger(n) || n < 0 || n >= 120 * 90 || (i && n < log[i - 1])) return false
-    }
-    return true
+  function okLog(a: unknown): a is number[] {
+    return Array.isArray(a) && a.length > 0 && a.length <= 2000 && a.every((v, i) => Number.isInteger(v) && v >= 0 && v < 120 * 60 && (i === 0 || v > a[i - 1]))
   }
-  const statsOf = (r: Json) => ({hooks: r.hooks, bounces: r.bounces, perfects: r.perfects, whips: r.whips, acorns: r.acorns})
-  const okRule = (rule: Json) => rule && RULES[rule.k] && Number.isInteger(rule.n) && rule.n >= 0 && rule.n < 100
+  function okRule(r: unknown): r is {k: string; n: number} {
+    if (!r || typeof r !== 'object') return false
+    const k = (r as Json).k, n = (r as Json).n
+    return typeof k === 'string' && Object.hasOwn(RULES, k) && Number.isInteger(n) && n >= 0 && n <= 20
+  }
+  function statsOf(r: Json): RunStats {
+    return {hooks: r.nHooks || 0, bounces: r.nBounce || 0, perfects: r.perfects || 0, whips: r.nWhip || 0, acorns: r.acorns || 0}
+  }
   function strip(C: unknown, log: number[]): string {
-    const a = VS.runStrip(C, log).map((k: string) => STRIP[k])
-    return a.length > 12 ? a.slice(0, 12).join('') + '\n\n' + a.slice(12, 24).join('') : a.join('')
+    const a: string[] = VS.runStrip(C, log).map((k: string) => STRIP[k] || '')
+    return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join('')
   }
 
-  async function board(cid: string, withLogs = true): Promise<Json[]> {
-    const top = await db.zRange(`lb:${cid}`, 0, TOP - 1, {by: 'rank'})
+  async function boardFrom(lbKey: string, logKey: string, withLogs: boolean): Promise<Json[]> {
+    const top = await db.zRange(lbKey, 0, TOP - 1, {by: 'rank'})
     if (!top.length) return []
-    const logs = await db.hMGet(`log:${cid}`, top.map(x => x.member))
+    const raws = await db.hMGet(logKey, top.map(x => x.member))
     return top.map((x, i) => {
-      let o: Json = {}
-      try { o = JSON.parse(logs[i] || '{}') } catch { }
-      return {n: x.member, t: x.score, h: o.h || 'none', ac: o.ac || 0, fk: o.fk || 0, tr: 1, log: withLogs ? (o.log || null) : null, real: true}
+      const m = raws[i] ? JSON.parse(raws[i]!) : {}
+      const row: Json = {n: x.member, t: x.score, h: m.h || 'none', ac: m.ac || 0, fk: m.fk || 0, real: 1}
+      if (withLogs && m.log) row.log = m.log
+      return row
     })
   }
-  async function forkStats(cid: string): Promise<{hi: number; lo: number}> {
-    const all = await db.hGetAll(`fk:${cid}`)
+  async function board(id: string, withLogs: boolean): Promise<Json[]> {
+    return boardFrom(`lb:${id}`, `log:${id}`, withLogs)
+  }
+  async function dailyBoard(d: number, withLogs: boolean): Promise<Json[]> {
+    return boardFrom(`lb:d:${d}`, `log:d:${d}`, withLogs)
+  }
+  async function forkStats(id: string): Promise<{hi: number; lo: number}> {
+    const all = await db.hGetAll(`fk:${id}`)
     let hi = 0, lo = 0
     for (const v of Object.values(all)) { if (v === '1') hi++; else if (v === '2') lo++ }
     return {hi, lo}
   }
-  async function fallStats(cid: string): Promise<Json[]> {
-    const cnts = await db.hGetAll(`flc:${cid}`), lasts = await db.hGetAll(`fll:${cid}`)
-    return Object.entries(cnts).map(([bx, raw]) => {
-      let l: Json = {}
-      try { l = JSON.parse(lasts[bx] || '{}') } catch { }
-      return {x: +bx, n: +raw || 0, last: l.by || null, at: l.at || 0, real: true}
-    }).filter(f => f.n > 0).sort((a, b) => b.n - a.n).slice(0, 12)
+  async function fallStats(id: string): Promise<Json[]> {
+    const counts = await db.hGetAll(`flc:${id}`)
+    const lasts = await db.hGetAll(`fll:${id}`)
+    return Object.entries(counts)
+      .map(([bx, n]) => {
+        let last: string | null = null
+        try { const o = lasts[bx] ? JSON.parse(lasts[bx]!) : null; last = o && o.by ? o.by : null } catch { }
+        return {x: +bx, n: +n || 0, last, real: 1}
+      })
+      .filter(f => Number.isFinite(f.x) && f.n > 0)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 12)
   }
 
-  // ---------- Centerpiece: Call-outs (every run comment in today's thread IS a verified ghost) ----------
-  async function threadList(d: number): Promise<{entries: Json[]; pickId: string | null; stickyId: string | null}> {
-    const stickyId = (await db.get(`sticky:${d}`)) || null
-    const raw = await db.hGetAll(`co:${d}`)
+  // ---------- Centerpiece: Post-scoped Call-outs (every run comment in today's thread IS a verified ghost) ----------
+  async function threadList(d: number, liveScores = true): Promise<{entries: Json[]; pickId: string | null; stickyId: string | null}> {
+    const pk = postKey()
+    const stickyId = (await db.get(`sticky:${pk}:${d}`)) || null
+    const raw = await db.hGetAll(`co:${pk}:${d}`)
     const entries: Json[] = Object.values(raw).map(s => { try { return JSON.parse(s) } catch { return null } }).filter(Boolean)
     if (!entries.length) return {entries: [], pickId: null, stickyId}
-    // Live Reddit upvote scores -> highest-upvoted comment becomes "Thread's pick"
+
+    // Cache live Reddit upvote scores in Redis for 60s so we never hammer Reddit's API
+    const scKey = `cosc:${pk}:${d}`
     let scoreMap: Record<string, number> = {}
-    if (acts && acts.scores) {
-      try { scoreMap = await acts.scores(entries.map(e => e.id)) } catch { }
+    const cached = await db.get(scKey)
+    if (cached) {
+      try { scoreMap = JSON.parse(cached) } catch { }
+    } else if (liveScores && acts && acts.scores) {
+      try {
+        scoreMap = await acts.scores(entries.map(e => e.id), stickyId)
+        await db.set(scKey, JSON.stringify(scoreMap))
+        await db.expire(scKey, 60)
+      } catch { }
     }
     const replyCounts: Record<string, number> = {}
     for (const e of entries) if (e.parentId) replyCounts[e.parentId] = (replyCounts[e.parentId] || 0) + 1
@@ -166,7 +185,6 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const d = day(), days = await db.hGetAll(`dly:${u.id}`)
     const dailyDone = !!days[String(d)]
     let streak = 0
-    // active streak counts back from today if done, otherwise from yesterday so your streak stays visible until midnight UTC
     for (let k = dailyDone ? d : d - 1; days[String(k)]; k--) streak++
     const storedBest = +((await db.get(`bst:${u.id}`)) || 0)
     const bestStreak = Math.max(storedBest, streak)
@@ -174,35 +192,52 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {streak, bestStreak, dailyDone}
   }
 
+  // Ultra-fast splash endpoint for the inline feed card: ZERO save blob, ZERO Reddit API calls!
+  async function splash(): Promise<Json> {
+    const u = await whoami(), d = day(), dId = dailyIdFor(d)
+    const th = await threadList(d, false) // uses cached scores only
+    const dailyCount = await db.zCard(`lb:d:${d}`)
+    const dBoard = dailyCount ? await dailyBoard(d, false) : []
+    const topTh = th.entries[0] || null
+    const holder = topTh
+      ? {n: topTh.by, t: topTh.t, h: topTh.h || 'none', fromThread: true}
+      : dBoard[0] ? {n: dBoard[0].n, t: dBoard[0].t, h: dBoard[0].h || 'none', fromThread: false} : null
+    return {
+      username: u ? u.name : null, sub: sub(), utcDay: d, dailyId: dId,
+      dailyCount, threadCount: th.entries.length, holder, pickId: th.pickId, canComment: !!acts,
+    }
+  }
+
   async function init(): Promise<Json> {
     const u = await whoami(), d = day(), dId = dailyIdFor(d), yId = dailyIdFor(d - 1)
-    // player-built courses, newest first
     const feed = await db.zRange('uc:t', 0, FEED - 1, {by: 'rank', reverse: true})
     const raws = feed.length ? await db.hMGet('uc', feed.map(x => x.member)) : []
     const ucourses = raws.map(r => { try { return r ? JSON.parse(r) : null } catch { return null } }).filter(Boolean)
     const known = new Set([...Object.keys(BUILT), ...ucourses.map((c: Json) => c.id)])
     const ids = Object.keys(await db.hGetAll('lbids')).filter(id => known.has(id))
-    // Keep init() payload lean: full replay logs for today + yesterday; counts for all courses; other courses load on demand via /api/board
-    const hotIds = new Set([dId, yId])
     const counts = await Promise.all(ids.map(id => db.zCard(`lb:${id}`)))
     const realN: Record<string, number> = {}
     ids.forEach((id, i) => { if (counts[i]) realN[id] = counts[i] })
+
+    // Per-day daily leaderboard for today (lb:d:{d}) and true yesterday winner from lb:d:{d-1}!
+    const todayCount = await db.zCard(`lb:d:${d}`)
+    realN[dId] = todayCount
     const real: Record<string, Json[]> = {}
-    for (const id of hotIds) {
-      if (known.has(id)) {
-        const b0 = await board(id, true)
-        if (b0.length) real[id] = b0
-      }
-    }
-    const yBoard = real[yId] || []
+    const dBoard = await dailyBoard(d, true)
+    if (dBoard.length) real[dId] = dBoard
+    const yBoard = await dailyBoard(d - 1, false)
     const yesterdayWinner = yBoard.length ? {n: yBoard[0].n, t: yBoard[0].t, h: yBoard[0].h} : null
-    const fkids = Object.keys(await db.hGetAll('fkids')).filter(id => hotIds.has(id))
+
     const forks: Record<string, {hi: number; lo: number}> = {}
-    for (const id of fkids) { const fs = await forkStats(id); if (fs.hi || fs.lo) forks[id] = fs }
+    const dFk = await forkStats(dId)
+    if (dFk.hi || dFk.lo) forks[dId] = dFk
     const falls: Record<string, Json[]> = {}
-    for (const id of hotIds) { const fl = await fallStats(id); if (fl.length) falls[id] = fl }
-    const thread = await threadList(d)
+    const dFl = await fallStats(dId)
+    if (dFl.length) falls[dId] = dFl
+
+    const thread = await threadList(d, true)
     const st = await streakInfo(u)
+    const flairOptIn = u ? (await db.get(`flopt:${u.id}`)) === '1' : false
     let save = null
     if (u) { const raw = await db.get(`save:${u.id}`); if (raw) { try { save = JSON.parse(raw) } catch { } } }
     const courses: Record<string, 1> = {}
@@ -210,15 +245,17 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {
       username: u ? u.name : null, sub: sub(), save, real, realN, courses, ucourses, forks, falls,
       utcDay: d, dailyId: dId, yesterdayId: yId, yesterdayWinner, streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
-      thread: thread.entries, pickId: thread.pickId, stickyId: thread.stickyId, canComment: !!acts,
+      thread: thread.entries, pickId: thread.pickId, stickyId: thread.stickyId, canComment: !!acts, flairOptIn,
     }
   }
 
-  // On-demand board + falls + fork stats for any course (keeps init() fast and bounded)
+  // On-demand board + falls + fork stats for any non-daily course
   async function courseData(b: Json): Promise<Json> {
-    const id = String(b && b.id)
+    const id = String(b && b.id), d = day(), isDaily = id === dailyIdFor(d)
     if (!(await course(id))) return {error: 'unknown course', status: 400}
-    return {ok: true, id, board: await board(id, true), total: await db.zCard(`lb:${id}`), falls: await fallStats(id), forkStats: await forkStats(id)}
+    const bd = isDaily ? await dailyBoard(d, true) : await board(id, true)
+    const total = isDaily ? await db.zCard(`lb:d:${d}`) : await db.zCard(`lb:${id}`)
+    return {ok: true, id, board: bd, total, falls: await fallStats(id), forkStats: await forkStats(id)}
   }
 
   async function saveGame(b: Json): Promise<Json> {
@@ -233,7 +270,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function submitRun(b: Json): Promise<Json> {
     const u = await whoami()
     if (!u) return {error: 'not logged in', status: 401}
-    const id = String(b && b.id), log = b && b.log
+    const id = String(b && b.id), log = b && b.log, d = day(), isDaily = id === dailyIdFor(d)
     const C = await compiledCourse(id)
     if (!C) return {error: 'unknown course', status: 400}
     if (!okLog(log)) return {error: 'bad log', status: 400}
@@ -241,14 +278,28 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     if (!r.done) return {error: 'run does not finish', status: 422}
     const t = Math.round(r.t * 1000) / 1000
     const ac = VS.bits(r.acorns || 0)
+    const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
+    const meta = JSON.stringify({log, h: hat, ac, fk: r.fork || 0})
+
+    // All-time course board
     const prev = await db.zScore(`lb:${id}`, u.name)
     let best = prev ?? t
     if (prev == null || t < prev) {
       best = t
-      const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
       await db.zAdd(`lb:${id}`, {member: u.name, score: t})
-      await db.hSet(`log:${id}`, {[u.name]: JSON.stringify({log, h: hat, ac, fk: r.fork || 0})})
+      await db.hSet(`log:${id}`, {[u.name]: meta})
       await db.hSet('lbids', {[id]: '1'})
+    }
+    // Today's dedicated daily board (refreshes every UTC midnight!)
+    if (isDaily) {
+      const prevD = await db.zScore(`lb:d:${d}`, u.name)
+      if (prevD == null || t < prevD) {
+        best = t
+        await db.zAdd(`lb:d:${d}`, {member: u.name, score: t})
+        await db.hSet(`log:d:${d}`, {[u.name]: meta})
+        await db.expire(`lb:d:${d}`, 2_592_000)
+        await db.expire(`log:d:${d}`, 2_592_000)
+      } else best = prevD
     }
     let fkStats: {hi: number; lo: number} | null = null
     if (r.fork === 1 || r.fork === 2) {
@@ -256,19 +307,23 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       await db.hSet('fkids', {[id]: '1'})
       fkStats = await forkStats(id)
     }
-    await updateFlair(u, id, t)
+    await recordProgressAndFlair(u, id, t)
     const st = await streakInfo(u)
-    const rank = await db.zRank(`lb:${id}`, u.name)
-    const total = await db.zCard(`lb:${id}`)
-    return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: await board(id, true), fork: r.fork || 0, forkStats: fkStats, streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone}
+    const lbKey = isDaily ? `lb:d:${d}` : `lb:${id}`
+    const rank = await db.zRank(lbKey, u.name)
+    const total = await db.zCard(lbKey)
+    const bd = isDaily ? await dailyBoard(d, true) : await board(id, true)
+    return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: bd, fork: r.fork || 0, forkStats: fkStats, streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone}
   }
 
   // Centerpiece: Post your verified ghost to today's thread OR call out a commenter whose ghost you just beat!
+  // Restricted to today's Course of the Day and scoped per postId so today's thread stays clean and focused.
   async function postCallout(b: Json): Promise<Json> {
     const u = await whoami()
     if (!u) return {error: 'not logged in', status: 401}
     if (!acts) return {error: 'not on Reddit', status: 400}
-    const d = day(), cid = String(b && b.id), log = b && b.log
+    const d = day(), pk = postKey(), cid = String(b && b.id), log = b && b.log
+    if (cid !== dailyIdFor(d)) return {error: 'call-outs are for today\'s Course of the Day', status: 400}
     const c = await course(cid), C = await compiledCourse(cid)
     if (!c || !C) return {error: 'unknown course', status: 400}
     if (!okLog(log)) return {error: 'bad log', status: 400}
@@ -281,7 +336,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const targetId = b && b.targetId ? String(b.targetId) : null
     let target: Json = null
     if (targetId) {
-      const rawT = await db.hGet(`co:${d}`, targetId)
+      const rawT = await db.hGet(`co:${pk}:${d}`, targetId)
       if (!rawT) return {error: 'that call-out is no longer in today\'s thread', status: 400}
       target = JSON.parse(rawT)
       if (target.by === u.name) return {error: 'cannot call out yourself', status: 400}
@@ -292,12 +347,10 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       }
     }
 
-    // Rate limit user-triggered Reddit comments cleanly
     const ck = `cmn:${u.id}:${d}`, cnt = await db.incrBy(ck, 1)
     await db.expire(ck, 172_800)
     if (cnt > COMMENTS_PER_DAY) return {error: 'daily comment limit reached (6/day)', status: 429}
 
-    // Build verified comment text server-side
     const medal = !c.builderT ? '🌿' : r2(t) <= r2(c.builderT) ? '🥇' : t <= c.builderT * 1.25 ? '🥈' : '🌿'
     let fkTag = ''
     if (c.fork && (r.fork === 1 || r.fork === 2)) {
@@ -308,13 +361,13 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const effRule = target && target.rule ? target.rule : rule
     const ruleTag = effRule ? ` · ${RULES[effRule.k]!.name(effRule.n)}` : ''
     const diff = target ? Math.max(0.01, target.t - t) : 0
+    const safeTitle = cleanTitle(c.title) || 'Course of the Day'
     const head = target
-      ? `⚔️ **${t.toFixed(2)}s** on **${c.title}**${fkTag} — beat u/${target.by} by **${diff.toFixed(2)}s**${ruleTag}`
-      : `${medal} **${t.toFixed(2)}s** on **${c.title}**${fkTag}${ruleTag}`
+      ? `⚔️ **${t.toFixed(2)}s** on **${safeTitle}**${fkTag} — beat u/${target.by} by **${diff.toFixed(2)}s**${ruleTag}`
+      : `${medal} **${t.toFixed(2)}s** on **${safeTitle}**${fkTag}${ruleTag}`
     const text = [head, strip(C, log), '*Beat my ghost in the game above to reply.*'].filter(Boolean).join('\n\n')
 
-    // Reply directly to beaten commenter's Reddit comment, else under today's stickied thread comment, else post
-    const stickyId = await db.get(`sticky:${d}`)
+    const stickyId = await db.get(`sticky:${pk}:${d}`)
     const parentId = targetId || stickyId || acts.postId()
     if (!parentId) return {error: 'no post found to comment on', status: 500}
     let commentId: string | null = null
@@ -323,13 +376,13 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
 
     const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
     const entry = {
-      id: commentId, cid, by: u.name, t, log, h: hat, fork: r.fork || 0, rule: target && target.rule ? target.rule : rule,
+      id: commentId, cid, by: u.name, t, log, h: hat, fork: r.fork || 0, rule: effRule,
       day: d, at: nowFn(), parentId: targetId || null, beatUser: target ? target.by : null, beatBy: target ? +diff.toFixed(2) : null, score: 1,
     }
-    await db.hSet(`co:${d}`, {[commentId]: JSON.stringify(entry)})
-    await db.expire(`co:${d}`, 604_800)
-    await db.hSet('co:map', {[commentId]: String(d)})
-    const th = await threadList(d)
+    await db.hSet(`co:${pk}:${d}`, {[commentId]: JSON.stringify(entry)})
+    await db.expire(`co:${pk}:${d}`, 604_800)
+    await db.hSet('co:map', {[commentId]: `${pk}:${d}`})
+    const th = await threadList(d, false)
     return {ok: true, entry, thread: th.entries, pickId: th.pickId}
   }
 
@@ -352,36 +405,39 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {ok: true, falls: await fallStats(cid)}
   }
 
-  // Player-built courses & Pass the Vine parts: verified server-side, never auto-posted to Reddit
+  // Player-built courses & Pass the Vine parts: verified server-side, markdown-sanitized titles
   async function postCourse(b: Json): Promise<Json> {
     const u = await whoami()
     if (!u) return {error: 'not logged in', status: 401}
     const c = b && b.course
     if (!c || typeof c !== 'object') return {error: 'no course', status: 400}
     const id = String(c.id || '')
-    if (!/^p[a-z0-9]{6,16}$/.test(id) || BUILT[id] || await db.hGet('uc', id)) return {error: 'bad id', status: 400}
-    const title = String(c.title || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 28) || 'Untitled'
-    const items = Array.isArray(c.items) ? c.items : []
-    const len = Number(c.len)
-    let par: Json = null
-    if (c.relayOf) { par = await course(String(c.relayOf)); if (!par || !par.relay) return {error: 'unknown relay part', status: 400} }
+    if (!/^p[a-z0-9]{4,20}$/.test(id) || BUILT[id] || (await db.hGet('uc', id))) return {error: 'bad id', status: 400}
+    const par = c.relayOf ? await course(String(c.relayOf)) : null
+    if (c.relayOf && (!par || !par.relay)) return {error: 'unknown relay', status: 400}
     const maxLen = par ? VS.RELAY_MAXLEN : VS.MAXLEN, maxItems = par ? VS.RELAY_MAXITEMS : VS.MAXITEMS
+    const len = Number(c.len)
     if (!Number.isFinite(len) || len < VS.MINLEN || len > maxLen) return {error: 'bad length', status: 400}
-    if (!items.length || items.length > maxItems) return {error: 'bad items', status: 400}
-    const clean: Json[] = []
-    for (const it of items) {
-      const noY = it && it.t === 'mush' && it.y == null
-      if (!it || !TYPES.has(it.t) || !Number.isFinite(it.x) || it.x < 0 || it.x > len || (!noY && (!Number.isFinite(it.y) || Math.abs(it.y) > 2000))) return {error: 'bad item', status: 400}
-      const o: Json = noY ? {t: it.t, x: Math.round(it.x)} : {t: it.t, x: Math.round(it.x), y: Math.round(it.y)}
-      if (it.t === 'bob' && Number.isFinite(it.a)) o.a = Math.max(20, Math.min(160, Math.round(it.a)))
-      clean.push(o)
+    if (!Array.isArray(c.items) || c.items.length < 1 || c.items.length > maxItems) return {error: 'bad items', status: 400}
+    const items: Json[] = []
+    for (const p of c.items) {
+      if (!p || typeof p !== 'object' || !TYPES.has(p.t)) return {error: 'bad piece', status: 400}
+      const x = Number(p.x), y = p.t === 'mush' ? VS.FLOOR : Number(p.y)
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > len + 100 || y < -500 || y > 900) return {error: 'piece out of bounds', status: 400}
+      const it: Json = {t: p.t, x: Math.round(x), y: Math.round(y)}
+      if (p.t === 'bob') it.a = Math.max(20, Math.min(140, Math.round(Number(p.a) || 70)))
+      items.push(it)
     }
     if (!okLog(c.builderLog)) return {error: 'bad clear', status: 400}
-    const out: Json = {id, title: par ? par.title : title, by: u.name, len: Math.round(len), sky: SKIES.has(c.sky) ? c.sky : 'day', items: clean, builderLog: c.builderLog, posted: nowFn()}
-    if (c.remixOf && (BUILT[c.remixOf] || await db.hGet('uc', String(c.remixOf)))) out.remixOf = String(c.remixOf)
+    const out: Json = {
+      id, title: cleanTitle(par ? par.title : c.title) || 'Untitled', by: u.name, len: Math.round(len),
+      sky: SKIES.has(c.sky) ? c.sky : 'day', items, builderLog: c.builderLog, posted: nowFn(),
+    }
+    if (c.remixOf && typeof c.remixOf === 'string') out.remixOf = c.remixOf.slice(0, 24)
     if (par) {
       const lock = par.len - 120
-      const has = (p: Json) => clean.some(q => q.t === p.t && q.x === Math.round(p.x) && (p.y == null ? q.y == null : q.y === Math.round(p.y)))
+      if (out.len < lock + 450 || out.len > Math.min(VS.RELAY_MAXLEN, lock + 1200)) return {error: 'bad extension', status: 400}
+      const has = (q: Json) => items.some(p => p.t === q.t && Math.abs(p.x - q.x) <= 2 && Math.abs((p.y || 0) - (q.y || 0)) <= 2)
       if (!par.items.filter((p: Json) => p.t !== 'acorn' && p.x < lock).every(has)) return {error: 'earlier parts were changed', status: 400}
       out.relay = {parent: par.id, part: par.relay.part + 1, segs: par.relay.segs.concat([{by: u.name, x0: lock, real: true}])}
     }
@@ -399,26 +455,51 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {ok: true, course: out}
   }
 
-  // Flair: gold medals (official built-in courses only, so it can't be farmed) + real UTC daily streak
-  async function updateFlair(u: User, cid: string, t: number): Promise<void> {
-    if (!acts) return
+  // Record UTC daily completion & official gold medals; write subreddit flair ONLY if user explicitly opted in!
+  async function recordProgressAndFlair(u: User, cid: string, t: number): Promise<void> {
     const c = BUILT[cid]
     if (c && c.builderT && r2(t) <= r2(c.builderT)) await db.hSet(`gold:${u.id}`, {[cid]: '1'})
     const d = day()
     if (cid === dailyIdFor(d)) await db.hSet(`dly:${u.id}`, {[String(d)]: '1'})
+    if ((await db.get(`flopt:${u.id}`)) === '1') await syncFlair(u)
+  }
+  async function syncFlair(u: User): Promise<void> {
+    if (!acts) return
     const st = await streakInfo(u)
     const golds = Object.keys(await db.hGetAll(`gold:${u.id}`)).length
     const text = [golds ? `🥇 ${golds} gold` : '', st.streak > 1 ? `🔥 ${st.streak}d` : ''].filter(Boolean).join(' · ') || '🌿 Vineswinger'
     if ((await db.get(`fl:${u.id}`)) === text) return
     try { await acts.flair(u.name, text); await db.set(`fl:${u.id}`, text) } catch (e) { console.error(`flair failed; ${e}`) }
   }
+  async function setFlairOptIn(b: Json): Promise<Json> {
+    const u = await whoami()
+    if (!u) return {error: 'not logged in', status: 401}
+    const on = !!(b && b.enabled)
+    await db.set(`flopt:${u.id}`, on ? '1' : '0')
+    if (on) await syncFlair(u)
+    return {ok: true, flairOptIn: on}
+  }
 
-  // Devvit compliance: clean up stored call-out/sticky records when comments or posts are deleted
+  // Moderator tools & Devvit compliance triggers
+  async function listUserCourses(): Promise<Json[]> {
+    const feed = await db.zRange('uc:t', 0, 29, {by: 'rank', reverse: true})
+    if (!feed.length) return []
+    const raws = await db.hMGet('uc', feed.map(x => x.member))
+    return raws.map(r => { try { return r ? JSON.parse(r) : null } catch { return null } }).filter(Boolean)
+  }
+  async function removeCourse(id: string): Promise<Json> {
+    if (!id || BUILT[id]) return {error: 'cannot remove built-in course', status: 400}
+    await db.hDel('uc', [id])
+    if (db.zRem) await db.zRem('uc:t', [id])
+    await db.hDel('lbids', [id])
+    if (db.del) { await db.del(`lb:${id}`); await db.del(`log:${id}`); await db.del(`flc:${id}`); await db.del(`fll:${id}`) }
+    return {ok: true, removed: id}
+  }
   async function deleteComment(commentId: string): Promise<Json> {
     if (!commentId) return {ok: true}
-    const d = await db.hGet('co:map', commentId)
-    if (d) {
-      await db.hDel(`co:${d}`, [commentId])
+    const loc = await db.hGet('co:map', commentId)
+    if (loc) {
+      await db.hDel(`co:${loc}`, [commentId])
       await db.hDel('co:map', [commentId])
     }
     return {ok: true}
@@ -429,10 +510,19 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     if (created === postId && db.del) await db.del('post:created')
     return {ok: true}
   }
-  async function setDailySticky(commentId: string, d = day()): Promise<void> {
-    await db.set(`sticky:${d}`, commentId)
-    await db.expire(`sticky:${d}`, 604_800)
+  async function setDailySticky(commentId: string, d = day(), postIdOverride?: string): Promise<void> {
+    const pk = postIdOverride || postKey()
+    await db.set(`sticky:${pk}:${d}`, commentId)
+    await db.expire(`sticky:${pk}:${d}`, 604_800)
+  }
+  async function hasDailySticky(d = day(), postIdOverride?: string): Promise<boolean> {
+    const pk = postIdOverride || postKey()
+    return !!(await db.get(`sticky:${pk}:${d}`))
   }
 
-  return {init, courseData, saveGame, submitRun, postCallout, recordFall, postCourse, deleteComment, deletePost, setDailySticky, dailyIdFor}
+  return {
+    splash, init, courseData, saveGame, submitRun, postCallout, recordFall, postCourse,
+    setFlairOptIn, listUserCourses, removeCourse, deleteComment, deletePost,
+    setDailySticky, hasDailySticky, dailyIdFor,
+  }
 }

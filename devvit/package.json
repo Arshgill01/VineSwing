@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "test": "node test/logic.test.mjs",
     "upload": "node build.mjs && devvit upload"
   },
   "devDependencies": {

@@ -168,7 +168,10 @@
       if (m === 3 || (beat && beat.won && co)) SFX.gold(); else SFX.finish();
       const delta = out.prev ? res.t - out.prev : null;
       const next = B.list('hot').find(x => x.id !== c.id && !(B.S.runs[x.id] && B.S.runs[x.id].best));
-      const headline = co && beat && beat.won ? `Beat u/${co.by}!` : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
+      const wonCallout = !!(co && beat && beat.won);
+      const callTarget = beat && beat.won ? beat.target : null;
+      const callDiff = callTarget ? Math.max(0.01, callTarget.t - res.t).toFixed(2) : '';
+      const headline = wonCallout ? `Beat u/${co.by}! · −${callDiff}s` : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       const fk = B.forkStats(c);
       const fkNote = fk && res.fork ? (res.fork === 1 ? fk.hiLabel : fk.loLabel) : '';
       const subBits = [
@@ -177,12 +180,11 @@
         B.rankText(c),
       ].filter(Boolean).join(' · ');
 
-      // Block 2: one calm rival / call-out status line
+      // Block 2: one calm rival / call-out status line (never repeats the headline!)
       let rivalHtml = '';
       if (co && beat) {
-        if (beat.won) {
-          const diff = Math.max(0.01, co.t - res.t);
-          rivalHtml = `<div class="fin-rival won"><div class="tx">${I('crown')} Beat <b>u/${esc(co.by)}</b> by <b>${diff.toFixed(2)}s</b> — call them out below!</div></div>`;
+        if (wonCallout) {
+          rivalHtml = '';
         } else if (!beat.okRule) {
           rivalHtml = `<div class="fin-chase">${I('skull')} Rule broken: <b>${esc(B.ruleText(co.rule))}</b>. Try again.</div>`;
         } else {
@@ -196,14 +198,12 @@
         rivalHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
       }
 
-      // Block 4: ONE unmistakable Call-out CTA (every comment is a ghost)
-      const canCallout = !B.HOSTED || !!(B.H && B.H.canComment && B.H.courses && B.H.courses[c.id]);
-      const callTarget = beat && beat.won ? beat.target : null;
-      const callDiff = callTarget ? Math.max(0.01, callTarget.t - res.t).toFixed(2) : '';
+      // Block 4: ONE unmistakable Call-out CTA (daily Course of the Day only — keeps today's thread focused)
+      const canCallout = B.canCallout(c);
       const calloutHtml = canCallout ? `<div class="fin-callout">
-        <button class="btn gold" id="b-co">${callTarget ? `⚔ Call out u/${esc(callTarget.by)} (−${callDiff}s)` : `${I('comment')} Post ghost to ${c.id === B.dailyId() ? "today's thread" : 'thread'}`}</button>
-        <div class="co-sub">${callTarget ? `Replies to u/${esc(callTarget.by)}'s comment with your verified ghost` : `Drops your verified run in the thread for redditors to race`}</div>
-      </div>` : '';
+        <button class="btn gold" id="b-co">${callTarget ? `⚔ Call out u/${esc(callTarget.by)}${wonCallout ? '' : ` (−${callDiff}s)`}` : `${I('comment')} Post ghost to today's thread`}</button>
+        <div class="co-sub">${callTarget ? `Reply to their comment with your verified ghost` : `Drop your verified run in today's thread for redditors to race`}</div>
+      </div>` : (B.HOSTED && !B.LOGGED_IN && c.id === B.dailyId() ? `<div class="fin-callout"><div class="co-sub">Log in on Reddit to drop your verified ghost in today's thread.</div></div>` : '');
 
       const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${esc(headline)}</div><div class="fin-sub">${esc(subBits)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
@@ -214,7 +214,7 @@
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${c.relay ? `<button class="btn alt" id="ext-rl">${I('plus')} Add Part ${c.relay.part + 1}</button>` : next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
         <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="cp">${I('copy')} Share</button></div>`);
 
-      if (out.newHat) setTimeout(() => alive && A.toast(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000), 900);
+      if (out.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       if ($('#race-rv', d) && ahead) $('#race-rv', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(c, { mode: 'play', rival: ahead.n }), 180); };
       if ($('#ext-rl', d)) $('#ext-rl', d).onclick = () => { SFX.tap(); A.pop(); const dr = B.extendRelay(c); if (dr) setTimeout(() => root.VE.open(dr), 180); else A.toast('This relay has reached its max length'); };
@@ -323,7 +323,7 @@
       const d = shade(`<div class="fin-head">${medal(3, true)}<div><div class="fin-k">You've got it</div><div class="fin-sub">${res.perfects} perfect releases</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small></div>
         <div class="fin-chase">A new Course of the Day every day — beat a ghost in today's thread to call them out.</div>
-        <div class="fin-btns"><button class="btn" id="go">Let's go ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
+        <div class="fin-btns"><button class="btn" id="go">Play today's course ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       $('#go', d).onclick = () => { SFX.tap(); A.pop(); opts.onDone && opts.onDone(); };
     }

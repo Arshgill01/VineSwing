@@ -4,35 +4,39 @@
 (function (root) {
   'use strict';
   const V = root.VS, D = root.VS_DATA, H = root.VS_HOST || null;
-  const HOSTED = !!(H && H.username);
-  const KEY = 'vs-save-v4' + (HOSTED ? ':' + H.username : '');
+  // Build-time flag (VS_REDDIT) guarantees ZERO simulated players/counts ever leak on Reddit,
+  // even when logged out or on a slow/offline network.
+  const HOSTED = !!(root.VS_REDDIT || (H && H.username));
+  const LOGGED_IN = !!(H && H.username);
+  const KEY = 'vs-save-v4' + (LOGGED_IN ? ':' + H.username : HOSTED ? ':guest' : '');
   const LEVELS = [0, 50, 120, 220, 350, 520, 740, 1000, 1300, 1650, 2100, 2600];
   const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 };
   const ccCache = new Map();
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
 
   // Real UTC calendar day & 21-day daily schedule (mirrors devvit/src/server/logic.ts exactly)
+  // Anchored at Dec 9, 2026 so the 8 hand-crafted showcase courses headline Dec 9–16 judging week!
   const utcDay = (ms) => Math.floor((ms == null ? Date.now() : ms) / 86_400_000);
-  const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 1) / 86_400_000); // 2026-12-01
+  const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000); // 2026-12-09
   const COMMUNITY = D.courses;
-  const HAND_ORDER = ['c1', 'c3', 'c6', 'c5', 'c2', 'c7', 'bonus_night', 'c4'];
+  const HAND_ORDER = ['c1', 'c6', 'bonus_night', 'c5', 'c3', 'c2', 'c7', 'c4'];
   const GEN_ORDER = COMMUNITY.map(c => c.id).filter(id => /^g\d+$/.test(id)).sort((a, b) => +a.slice(1) - +b.slice(1));
   const DAILY_POOL = [];
   {
     const seen = new Set(), has = id => COMMUNITY.some(c => c.id === id);
     const push = id => { if (has(id) && !seen.has(id)) { seen.add(id); DAILY_POOL.push(id); } };
-    let gi = 0;
-    for (let i = 0; i < HAND_ORDER.length; i++) {
-      push(HAND_ORDER[i]);
-      if (GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
-      if (i % 2 === 1 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
-    }
-    while (DAILY_POOL.length < 21 && GEN_ORDER[gi]) push(GEN_ORDER[gi++]);
+    for (const id of HAND_ORDER) push(id);
+    for (let i = 0; i < GEN_ORDER.length && DAILY_POOL.length < 21; i++) push(GEN_ORDER[i]);
   }
   function scheduleId(d) {
     if (!DAILY_POOL.length) return 'c1';
     const idx = ((d - EPOCH_DAY) % DAILY_POOL.length + DAILY_POOL.length) % DAILY_POOL.length;
     return DAILY_POOL[idx];
+  }
+  function upcomingDailySet() {
+    const d = curDay(), out = new Set();
+    for (let i = 1; i <= 7; i++) out.add(scheduleId(d + i));
+    return out;
   }
 
   function fresh() {
@@ -55,7 +59,7 @@
   let pushT = null;
   function save() {
     S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
-    if (HOSTED) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
+    if (LOGGED_IN) { clearTimeout(pushT); pushT = setTimeout(() => H.post('/api/save', { save: S }).catch(() => { }), 1500); }
   }
 
   const curDay = () => HOSTED && typeof H.utcDay === 'number' ? H.utcDay : utcDay() + (S.dayOff || 0);
@@ -136,7 +140,8 @@
     return c.hand ? 'Featured' : 'Course';
   }
   function list(kind) {
-    const L = all().filter(c => !c.relay || kind === 'relay');
+    const hide = HOSTED ? upcomingDailySet() : null;
+    const L = all().filter(c => (!c.relay || kind === 'relay') && (!hide || !hide.has(c.id) || c.id === dailyId() || (S.runs[c.id] && S.runs[c.id].best)));
     if (kind === 'relay') return all().filter(c => c.relay).sort((a, b) => (b.relay.part - a.relay.part) || ((b.posted || 0) - (a.posted || 0)));
     if (kind === 'real') return L.filter(c => c.hosted || (c.mine && c.live)).sort((a, b) => (b.posted || 0) - (a.posted || 0));
     if (kind === 'new') return L.slice().sort((a, b) => (b.posted || 0) - (a.posted || 0) || (b.hand ? 1 : 0) - (a.hand ? 1 : 0));
@@ -282,8 +287,13 @@
     const beaten = th.find(e => r2(res.t) < r2(e.t) && (!e.rule || ruleOk(e.rule, res.stats)));
     return beaten ? { target: beaten, won: true, okTime: true, okRule: true } : null;
   }
+  function canCallout(c) {
+    if (!c || c.id !== dailyId()) return false;
+    return !HOSTED || (LOGGED_IN && !!(H && H.canComment && H.courses && H.courses[c.id]));
+  }
   function postCallout(c, log, target, rule, cb) {
-    if (HOSTED && H && H.canComment) {
+    if (HOSTED) {
+      if (!LOGGED_IN || !H || !H.canComment) { cb && cb({ error: 'Log in on Reddit to post a call-out' }); return; }
       H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
         .then(r => {
           if (r && r.ok) { H.thread = r.thread || H.thread; H.pickId = r.pickId ?? H.pickId; emit({ kind: 'me' }); }
@@ -349,7 +359,7 @@
       if (!prev || x > prev.x) S.relayBest[c.id] = { x: Math.round(x), seg, pct };
     }
     if (HOSTED) {
-      if (log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
+      if (LOGGED_IN && log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
         lastFallSent = Date.now();
         H.post('/api/fall', { id: c.id, log }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; }).catch(() => { });
       }
@@ -417,7 +427,7 @@
       gainXP(40, out);
     }
     save(); emit({ kind: 'me' });
-    if (HOSTED && res.log && H.courses && H.courses[c.id]) {
+    if (LOGGED_IN && res.log && H.courses && H.courses[c.id]) {
       pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r2 => {
         if (r2 && r2.ok) {
           r2.board && ((H.real || (H.real = {}))[c.id] = r2.board);
@@ -431,6 +441,13 @@
     return out;
   }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
+  function setFlairOptIn(on, cb) {
+    if (!LOGGED_IN || !H) { cb && cb({ error: 'Log in on Reddit first' }); return; }
+    H.post('/api/flair', { enabled: !!on }).then(r => {
+      if (r && r.ok) { H.flairOptIn = !!r.flairOptIn; emit({ kind: 'me' }); }
+      cb && cb(r || {});
+    }).catch(() => cb && cb({}));
+  }
 
   // ---------- drafts & posting ----------
   function newDraft(from, tpl) {
@@ -459,7 +476,7 @@
     S.runs[c.id] = { best: d.cleared.t, plan: d.cleared.plan, log: d.cleared.log || null, acorns: V.bits(d.cleared.mask || 0), mask: d.cleared.mask || 0, tries: d.cleared.tries || 1, medal: 3, day: curDay(), builder: true };
     const out = { newHat: null }; gainXP(50, out);
     save(); emit({ kind: 'posted', id: c.id });
-    if (HOSTED && d.cleared.log) {
+    if (LOGGED_IN && d.cleared.log) {
       H.post('/api/course', { course: { id: c.id, title: c.title, len: c.len, sky: c.sky, items: c.items, builderLog: d.cleared.log, remixOf: c.remixOf, relayOf: d.relayOf || null }, h: S.me.hat })
         .then(r => { if (r && r.ok) { H.courses[c.id] = 1; c.live = true; save(); emit({ kind: 'live', id: c.id }); } }).catch(() => { });
     }
@@ -476,10 +493,14 @@
     const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best - 1e-4).pop() : fin[0]);
     if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
     if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
-    if (!c.mine && !HOSTED) {
-      const b = c.builder, res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null;
-      add(author(c) + ' · gold', { h: b ? b.h : 'none' }, res, '#b8467a', 'builder');
-    } else if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
+    // Always provide the verified Gold benchmark ghost (honestly labelled "Gold · Vineswing" on built-in courses)
+    // so solo players & early judges always have a real ghost to race from run #1!
+    if (!c.mine) {
+      const b = !HOSTED && c.builder;
+      const res = b ? replay(b, b.bt) : c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : c.builderPlan ? V.runPlan(C, c.builderPlan, { path: true }) : null;
+      add((HOSTED && !c.hosted ? 'Gold ghost' : author(c) + ' · gold'), { h: b ? b.h : 'sprig' }, res, '#b8467a', 'builder');
+    }
+    if (fin[0] && fin[0] !== target) add('u/' + fin[0].n + ' · #1', fin[0], replay(fin[0], fin[0].bt), '#d0721e', 'leader');
     return out;
   }
   const crowdCache = new Map();
@@ -512,12 +533,12 @@
   function reset() { if (HOSTED) return; S = fresh(); ccCache.clear(); save(); emit({ kind: 'reset' }); }
 
   root.VB = {
-    who, author, relaySegAuthor, rankText, HOSTED, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
+    who, author, relaySegAuthor, rankText, HOSTED, LOGGED_IN, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
     real, realRank, ensureCourse, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT,
     cc, all, byId, players, stats, ageText, list, daily, dailyId, yesterdayId, yesterdayInfo,
-    board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, markTip,
+    board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, setFlairOptIn, markTip,
     forkStats, rivalFor, recordFall, fallsAll, falls,
-    thread, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
+    thread, canCallout, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
     extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, nextDay, reset, ghosts, crowd, save,
     on: f => listeners.add(f),
   };
