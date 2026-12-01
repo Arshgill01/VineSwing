@@ -1,9 +1,9 @@
-// TypeScript config for all server code.
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
+    "resolveJsonModule": true,
     "customConditions": ["server"]
   },
-  "references": [{"path": "../shared/"}]
+  "include": ["./*.ts"]
 }

@@ -212,7 +212,7 @@
   .fin-stats { display:flex; gap:14px; margin-top:6px; font-size:12.5px; font-weight:600; color:var(--ink3); }
   .xpbar { position:relative; height:22px; border-radius:11px; background:var(--soft); overflow:hidden; margin-top:14px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:12px; font-weight:800; color:var(--ink2); }
   .xpbar i { position:absolute; left:0; top:0; bottom:0; background:#3d8a462b; border-radius:11px; transition:width .8s cubic-bezier(.2,.8,.2,1); }
-  .xpbar span, .xpbar b { position:relative; } .xpbar b { color:var(--leaf-d); }
+  .xpbar span, .xpbar b { position:relative; } .xpbar b { color:var(--leaf-t); }
   .xpbar.thin { height:6px; padding:0; margin-top:8px; } .xpbar.thin i { background:var(--leaf); }
   .fin-btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
   .fin-btns .btn:only-child { grid-column:1 / -1; }
@@ -280,7 +280,7 @@
   .empty { padding:20px 16px; text-align:center; color:var(--ink3); font-weight:600; font-size:14px; }
   .note { display:flex; gap:12px; padding:13px 16px; border-top:1px solid var(--line); align-items:flex-start; width:100%; text-align:left; }
   .note:first-child { border-top:0; }
-  .note .ic { width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; background:#3d8a4614; color:var(--leaf-d); }
+  .note .ic { width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; background:#3d8a4614; color:var(--leaf-t); }
   .note .ic.rival { background:#2f7fa614; color:var(--blue); } .note .ic.featured { background:#d99a1e24; color:#9a6c10; } .note .ic.quit { background:#c8452f14; color:var(--red); }
   .note .tx { flex:1; font-size:14px; font-weight:600; line-height:1.4; color:var(--ink2); }
   .note .tx small { display:block; color:var(--ink3); font-size:11.5px; margin-top:2px; }
@@ -310,12 +310,12 @@
   .flb .fr .av { width:22px; height:22px; }
   .flb .fr .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .flb .fr .tm { font-variant-numeric:tabular-nums; font-weight:800; }
-  .flb .fr.me .n { color:var(--leaf-d); }
+  .flb .fr.me .n { color:var(--leaf-t); }
   .layer.inline .pad { padding:0 14px 12px; }
   .layer.inline .hint { text-align:center; margin-top:7px; }
-  /* toasts sit over the header strip, not over content; in a run they drop below the timer */
-  #app:has(.run) #toasts { top:calc(104px + env(safe-area-inset-top)); }
-  #toasts { position:absolute; left:0; right:0; top:calc(58px + env(safe-area-inset-top)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
+  /* toasts float cleanly above the bottom nav bar (never covering the hero, brand bar, or avatar); in a run they drop below the timer */
+  #toasts { position:absolute; left:0; right:0; bottom:calc(68px + env(safe-area-inset-bottom)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
+  #app:has(.run) #toasts { top:calc(104px + env(safe-area-inset-top)); bottom:auto; }
   .toast { background:#1f2b22f2; color:#fff; border-radius:14px; padding:11px 15px; min-height:44px; font-size:14px; font-weight:600; box-shadow:0 6px 20px #0003; display:flex; gap:8px; align-items:center; width:100%; max-width:480px; animation:tin .28s cubic-bezier(.2,.9,.25,1.1); pointer-events:auto; }
   .toast b { font-weight:800; }
   .toast.lv { background:var(--gold); color:#3b2a05; }
@@ -1338,22 +1338,34 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     return L.slice().sort((a, b) => (b.hand ? 2 : b.hosted ? 1 : 0) - (a.hand ? 2 : a.hosted ? 1 : 0) || (b.likeP || 0) - (a.likeP || 0));
   }
 
-  // ---------- Real UTC daily schedule & weekday tier ----------
+  // Honest structural difficulty tier derived purely from course geometry (ZERO simulated player data!)
+  function tierOf(c) {
+    const K = root.VK; if (!K || !c || !c.items) return null;
+    if (!HOSTED && c.com && c.com.players && c.com.players.length) {
+      return K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length);
+    }
+    let score = 0;
+    for (const it of c.items) {
+      if (it.t === 'twig') score += 2.2;
+      else if (it.t === 'knot') score += 1.6;
+      else if (it.t === 'pillar' || it.t === 'hang') score += 1.8;
+      else if (it.t === 'bob' || it.t === 'ball') score += 1.2;
+    }
+    if (c.sky === 'night') score += 2;
+    if ((c.len || 0) > 4200) score += 2;
+    // Map structural complexity score cleanly to Gentle / Steady / Tricky / Tough
+    const rate = Math.max(0.18, Math.min(0.75, 0.72 - score * 0.025));
+    return K.tierOf(rate);
+  }
   const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function dayInfo(d) {
     const dd = d == null ? curDay() : d;
     const dt = new Date(dd * 86_400_000);
     const wd = WEEK[dt.getUTCDay()];
-    const c = byId(dailyId(dd)), K = root.VK;
-    const tier = c && c.com && c.com.players && c.com.players.length && K ? K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length) : null;
-    return { wd, tier, dateStr: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+    const c = byId(dailyId(dd));
+    return { wd, tier: tierOf(c), dateStr: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
   }
   function kindOf(c) { const K = root.VK; return c && c.kind && K && K.KINDS[c.kind] ? K.KINDS[c.kind] : null; }
-  function tierOf(c) {
-    const K = root.VK; if (!K) return null;
-    if (c && c.com && c.com.players && c.com.players.length) return K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length);
-    return null;
-  }
   function dailyId(d) {
     if (d == null && HOSTED && H.dailyId) return H.dailyId;
     return scheduleId(d == null ? curDay() : d);
@@ -2274,7 +2286,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
         <div class="over"><div class="kick">Vineswing · Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">Gold under ${fmt(c.builderT)} · race ghosts in the comments</div></div></div>
       ${inlineHolder(c, r)}
-      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go on gold to fly</div></div></div>`);
+      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go to fly</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
     if (B.H && B.H.journey) B.H.journey.ready();
     const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };

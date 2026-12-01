@@ -538,7 +538,7 @@
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
         <div class="over"><div class="kick">Vineswing · Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">Gold under ${fmt(c.builderT)} · race ghosts in the comments</div></div></div>
       ${inlineHolder(c, r)}
-      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go on gold to fly</div></div></div>`);
+      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go to fly</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
     if (B.H && B.H.journey) B.H.journey.ready();
     const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };

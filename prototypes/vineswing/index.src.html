@@ -217,7 +217,7 @@
   .fin-stats { display:flex; gap:14px; margin-top:6px; font-size:12.5px; font-weight:600; color:var(--ink3); }
   .xpbar { position:relative; height:22px; border-radius:11px; background:var(--soft); overflow:hidden; margin-top:14px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:12px; font-weight:800; color:var(--ink2); }
   .xpbar i { position:absolute; left:0; top:0; bottom:0; background:#3d8a462b; border-radius:11px; transition:width .8s cubic-bezier(.2,.8,.2,1); }
-  .xpbar span, .xpbar b { position:relative; } .xpbar b { color:var(--leaf-d); }
+  .xpbar span, .xpbar b { position:relative; } .xpbar b { color:var(--leaf-t); }
   .xpbar.thin { height:6px; padding:0; margin-top:8px; } .xpbar.thin i { background:var(--leaf); }
   .fin-btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
   .fin-btns .btn:only-child { grid-column:1 / -1; }
@@ -285,7 +285,7 @@
   .empty { padding:20px 16px; text-align:center; color:var(--ink3); font-weight:600; font-size:14px; }
   .note { display:flex; gap:12px; padding:13px 16px; border-top:1px solid var(--line); align-items:flex-start; width:100%; text-align:left; }
   .note:first-child { border-top:0; }
-  .note .ic { width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; background:#3d8a4614; color:var(--leaf-d); }
+  .note .ic { width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; background:#3d8a4614; color:var(--leaf-t); }
   .note .ic.rival { background:#2f7fa614; color:var(--blue); } .note .ic.featured { background:#d99a1e24; color:#9a6c10; } .note .ic.quit { background:#c8452f14; color:var(--red); }
   .note .tx { flex:1; font-size:14px; font-weight:600; line-height:1.4; color:var(--ink2); }
   .note .tx small { display:block; color:var(--ink3); font-size:11.5px; margin-top:2px; }
@@ -315,12 +315,12 @@
   .flb .fr .av { width:22px; height:22px; }
   .flb .fr .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .flb .fr .tm { font-variant-numeric:tabular-nums; font-weight:800; }
-  .flb .fr.me .n { color:var(--leaf-d); }
+  .flb .fr.me .n { color:var(--leaf-t); }
   .layer.inline .pad { padding:0 14px 12px; }
   .layer.inline .hint { text-align:center; margin-top:7px; }
-  /* toasts sit over the header strip, not over content; in a run they drop below the timer */
-  #app:has(.run) #toasts { top:calc(104px + env(safe-area-inset-top)); }
-  #toasts { position:absolute; left:0; right:0; top:calc(58px + env(safe-area-inset-top)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
+  /* toasts float cleanly above the bottom nav bar (never covering the hero, brand bar, or avatar); in a run they drop below the timer */
+  #toasts { position:absolute; left:0; right:0; bottom:calc(68px + env(safe-area-inset-bottom)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 14px; }
+  #app:has(.run) #toasts { top:calc(104px + env(safe-area-inset-top)); bottom:auto; }
   .toast { background:#1f2b22f2; color:#fff; border-radius:14px; padding:11px 15px; min-height:44px; font-size:14px; font-weight:600; box-shadow:0 6px 20px #0003; display:flex; gap:8px; align-items:center; width:100%; max-width:480px; animation:tin .28s cubic-bezier(.2,.9,.25,1.1); pointer-events:auto; }
   .toast b { font-weight:800; }
   .toast.lv { background:var(--gold); color:#3b2a05; }

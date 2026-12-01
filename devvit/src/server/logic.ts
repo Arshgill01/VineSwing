@@ -61,6 +61,21 @@ export interface RedditActs {
   reply(parentId: string, text: string): Promise<string | null>
   flair(username: string, text: string): Promise<void>
   scores?(commentIds: string[], stickyId?: string | null): Promise<Record<string, number>>
+  ensureSticky?(postId: string, d: number): Promise<string | null>
+}
+
+// Collect scores from a Devvit Comment tree (handles real @devvit/reddit Listing `{ children: [...] }` AND arrays!)
+export function collectScores(nodes: unknown, wanted: Set<string>, out: Record<string, number>): void {
+  const list: Json[] = Array.isArray(nodes)
+    ? nodes
+    : nodes && typeof nodes === 'object' && Array.isArray((nodes as Json).children)
+      ? (nodes as Json).children
+      : []
+  for (const c of list) {
+    if (!c || typeof c !== 'object') continue
+    if (typeof c.id === 'string' && wanted.has(c.id)) out[c.id] = typeof c.score === 'number' ? c.score : 1
+    if (c.replies) collectScores(c.replies, wanted, out)
+  }
 }
 
 type RunStats = {hooks: number; bounces: number; perfects: number; whips: number; acorns: number}
@@ -177,7 +192,13 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       if (e.score > bestScore) { bestScore = e.score; pickId = e.id }
     }
     entries.sort((a, b) => a.t - b.t || a.at - b.at)
-    return {entries: entries.slice(0, 20), pickId, stickyId}
+    const visible = entries.slice(0, 20)
+    // Guarantee Thread's Pick is always visible in the returned list even if outside the fastest 20!
+    if (pickId && !visible.some(e => e.id === pickId)) {
+      const pick = entries.find(e => e.id === pickId)
+      if (pick) visible[visible.length - 1] = pick
+    }
+    return {entries: visible, pickId, stickyId}
   }
 
   async function streakInfo(u: User | null): Promise<{streak: number; bestStreak: number; dailyDone: boolean}> {
@@ -367,12 +388,16 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       : `${medal} **${t.toFixed(2)}s** on **${safeTitle}**${fkTag}${ruleTag}`
     const text = [head, strip(C, log), '*Beat my ghost in the game above to reply.*'].filter(Boolean).join('\n\n')
 
-    const stickyId = await db.get(`sticky:${pk}:${d}`)
+    let stickyId = await db.get(`sticky:${pk}:${d}`)
+    // On-demand fallback if a player posts right at UTC midnight before the cron sticky exists
+    if (!stickyId && !targetId && acts.ensureSticky && acts.postId()) {
+      try { stickyId = (await acts.ensureSticky(acts.postId()!, d)) || undefined } catch { }
+    }
     const parentId = targetId || stickyId || acts.postId()
-    if (!parentId) return {error: 'no post found to comment on', status: 500}
+    if (!parentId) { await db.incrBy(ck, -1); return {error: 'no post found to comment on', status: 500} }
     let commentId: string | null = null
     try { commentId = await acts.reply(parentId, text) } catch (e) { console.error(`callout comment failed; ${e}`) }
-    if (!commentId) return {error: 'could not post comment to Reddit', status: 502}
+    if (!commentId) { await db.incrBy(ck, -1); return {error: 'could not post comment to Reddit', status: 502} }
 
     const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
     const entry = {

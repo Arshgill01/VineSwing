@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 const require = createRequire(import.meta.url)
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..')
-const {makeApi} = require(path.join(ROOT, 'devvit/dist/logic.cjs'))
+const {collectScores, makeApi} = require(path.join(ROOT, 'devvit/dist/logic.cjs'))
 const VS = require(path.join(ROOT, 'prototypes/vineswing/sim.js'))
 
 const sandbox = {VS}
@@ -182,4 +182,64 @@ await api.setFlairOptIn({enabled: true})
 assert.strictEqual(flairs.length, 1)
 assert(flairs[0].text.includes('🥇 1 gold'), 'Opted-in user gets official gold flair! Got: ' + flairs[0].text)
 console.log('PASS 4: Verified falls, title markdown sanitization, mod removeCourse, & opt-in official flair')
-console.log('ALL v0.7.0 SERVER LOGIC TESTS PASSED!')
+
+// 5. Real @devvit/reddit Listing-shaped nested Comment.replies.children + quota refund + on-demand sticky + Pick visibility
+{
+  const wanted = new Set(['t1_d1', 't1_d2', 't1_d3'])
+  const devvitTree = {
+    children: [
+      {
+        id: 't1_d1', score: 4,
+        replies: {
+          children: [
+            {
+              id: 't1_d2', score: 17,
+              replies: {children: [{id: 't1_d3', score: 9, replies: {children: []}}]},
+            },
+          ],
+        },
+      },
+    ],
+  }
+  const scoresOut = {}
+  collectScores(devvitTree, wanted, scoresOut)
+  assert.deepStrictEqual(scoresOut, {t1_d1: 4, t1_d2: 17, t1_d3: 9}, 'collectScores MUST traverse Devvit Listing .replies.children at depth 1, 2, 3!')
+
+  // On-demand sticky + quota refund on failed reply
+  const db2 = makeRedis()
+  let failReply = true, stickyCreated = 0
+  const acts2 = {
+    postId: () => 't3_fresh',
+    async ensureSticky(pid, d) { stickyCreated++; await db2.set(`sticky:${pid}:${d}`, 't1_auto_sticky'); return 't1_auto_sticky' },
+    async reply(parentId) { if (failReply) return null; return 't1_ok_' + parentId },
+    async flair() {},
+    async scores() { return {} },
+  }
+  const api2 = makeApi(db2, async () => ({id: 'u_z', name: 'zoe'}), () => 'Vineswing', acts2, () => Date.UTC(2026, 11, 9, 0, 1, 0))
+  const failed = await api2.postCallout({id: 'c1', log: fast.log, h: 'sprig'})
+  assert.strictEqual(failed.status, 502)
+  assert.strictEqual(stickyCreated, 1, 'Missing sticky must be created on demand right after 00:00 UTC!')
+  // Quota must be refunded on failure -> 6 subsequent calls should ALL succeed!
+  failReply = false
+  for (let i = 0; i < 6; i++) {
+    const ok = await api2.postCallout({id: 'c1', log: fast.log, h: 'sprig'})
+    assert.strictEqual(ok.ok, true, `Call ${i + 1}/6 should succeed after refunded failure!`)
+  }
+  const seventh = await api2.postCallout({id: 'c1', log: fast.log, h: 'sprig'})
+  assert.strictEqual(seventh.status, 429, '7th successful comment must hit daily limit')
+
+  // Pick visibility guarantee: when 25 entries exist and the slowest entry (#25) has highest score, it MUST be in returned 20!
+  const d9 = Math.floor(Date.UTC(2026, 11, 9, 0, 1, 0) / 86_400_000)
+  const fakeScores = {}
+  for (let i = 1; i <= 25; i++) {
+    const id = 't1_bulk_' + i
+    await db2.hSet(`co:t3_fresh:${d9}`, {[id]: JSON.stringify({id, cid: 'c1', by: 'u' + i, t: 5 + i * 0.1, log: fast.log, h: 'none', day: d9, at: i, score: 1})})
+    fakeScores[id] = i === 25 ? 42 : 2
+  }
+  acts2.scores = async () => fakeScores
+  const iniBulk = await api2.init()
+  assert.strictEqual(iniBulk.pickId, 't1_bulk_25')
+  assert(iniBulk.thread.some(e => e.id === 't1_bulk_25'), 'Thread Pick MUST be present in the returned 20 entries!')
+}
+console.log('PASS 5: Real Devvit Listing.replies.children, on-demand sticky, quota refund, & Pick visibility verified!')
+console.log('ALL v0.8.0 SERVER LOGIC TESTS PASSED!')

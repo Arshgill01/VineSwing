@@ -150,22 +150,34 @@
     return L.slice().sort((a, b) => (b.hand ? 2 : b.hosted ? 1 : 0) - (a.hand ? 2 : a.hosted ? 1 : 0) || (b.likeP || 0) - (a.likeP || 0));
   }
 
-  // ---------- Real UTC daily schedule & weekday tier ----------
+  // Honest structural difficulty tier derived purely from course geometry (ZERO simulated player data!)
+  function tierOf(c) {
+    const K = root.VK; if (!K || !c || !c.items) return null;
+    if (!HOSTED && c.com && c.com.players && c.com.players.length) {
+      return K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length);
+    }
+    let score = 0;
+    for (const it of c.items) {
+      if (it.t === 'twig') score += 2.2;
+      else if (it.t === 'knot') score += 1.6;
+      else if (it.t === 'pillar' || it.t === 'hang') score += 1.8;
+      else if (it.t === 'bob' || it.t === 'ball') score += 1.2;
+    }
+    if (c.sky === 'night') score += 2;
+    if ((c.len || 0) > 4200) score += 2;
+    // Map structural complexity score cleanly to Gentle / Steady / Tricky / Tough
+    const rate = Math.max(0.18, Math.min(0.75, 0.72 - score * 0.025));
+    return K.tierOf(rate);
+  }
   const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function dayInfo(d) {
     const dd = d == null ? curDay() : d;
     const dt = new Date(dd * 86_400_000);
     const wd = WEEK[dt.getUTCDay()];
-    const c = byId(dailyId(dd)), K = root.VK;
-    const tier = c && c.com && c.com.players && c.com.players.length && K ? K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length) : null;
-    return { wd, tier, dateStr: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+    const c = byId(dailyId(dd));
+    return { wd, tier: tierOf(c), dateStr: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
   }
   function kindOf(c) { const K = root.VK; return c && c.kind && K && K.KINDS[c.kind] ? K.KINDS[c.kind] : null; }
-  function tierOf(c) {
-    const K = root.VK; if (!K) return null;
-    if (c && c.com && c.com.players && c.com.players.length) return K.tierOf(c.com.players.filter(p => p.t).length / c.com.players.length);
-    return null;
-  }
   function dailyId(d) {
     if (d == null && HOSTED && H.dailyId) return H.dailyId;
     return scheduleId(d == null ? curDay() : d);

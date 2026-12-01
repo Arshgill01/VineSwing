@@ -2,6 +2,8 @@
 
 **A daily one-button vine-swinging game for Reddit — where every run comment in today's thread is a ghost you can race and call out.**
 
+![Vineswing gameplay preview](assets/preview.gif)
+
 ---
 
 ## How to Play
@@ -35,6 +37,6 @@ Vineswing turns the Reddit comment section into a playable ghost ladder:
 
 ## For Moderators
 
-- **Automatic setup:** Installing Vineswing creates one pinned-ready game post and starts today's stickied daily thread automatically. A daily UTC scheduler starts a fresh stickied thread each midnight with zero manual work.
-- **Manual controls:** Use the subreddit menu (**New Vineswing post**) or post menu (**Start today's thread**) any time to create a new game post or daily thread.
+- **Automatic daily posts:** Installing Vineswing creates today's dated Course of the Day post (`Vineswing · Dec 9 — Bramble Run`) with a stickied daily Call-out thread underneath. Every midnight UTC (`00:00`), the built-in scheduler automatically posts the next day's dated Course of the Day and stickied thread with zero manual work.
+- **Manual controls:** Use **New Vineswing post** (subreddit menu — sets the new post as the active daily thread host) or **Start today's thread** (post menu) any time.
 - **Moderation:** Deleting or removing a comment automatically removes its ghost from the game, and moderators can remove any player-built course via **Remove a player course** in the mod menu.
