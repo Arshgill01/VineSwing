@@ -38,5 +38,5 @@ Vineswing turns the Reddit comment section into a playable ghost ladder:
 ## For Moderators
 
 - **Automatic daily posts:** Installing Vineswing creates today's dated Course of the Day post (`Vineswing · Dec 9 — Bramble Run`) with a stickied daily Call-out thread underneath. Every midnight UTC (`00:00`), the built-in scheduler automatically posts the next day's dated Course of the Day and stickied thread with zero manual work.
-- **Manual controls:** Use **New Vineswing post** (subreddit menu — sets the new post as the active daily thread host) or **Start today's thread** (post menu) any time.
+- **Manual controls:** Use **New Vineswing post** (subreddit menu — creates a post bound to today's course with its own Call-out thread) or **Start today's thread** (post menu) any time.
 - **Moderation:** Deleting or removing a comment automatically removes its ghost from the game, and moderators can remove any player-built course via **Remove a player course** in the mod menu.

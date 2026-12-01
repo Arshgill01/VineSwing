@@ -2069,12 +2069,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const threadHtml = topTh.length
       ? `<div class="card thread-list">${topTh.map((e, i) => calloutRow(e, th.pickId, i + 1)).join('')}</div>`
       : `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
+    const archiveBanner = B.HOSTED && B.H && B.H.isArchive
+      ? `<div class="blurb" style="margin-top:8px"><b>${di.dateStr} archive.</b>${B.H.todayTitle ? ` Today's course (${esc(B.H.todayTitle)}) is in the newest post on ${VB.SUB}.` : ` Check ${VB.SUB} for today's newest daily post.`}</div>` : '';
     const offlineBanner = B.HOSTED && B.H && B.H.offline
       ? `<div class="blurb" style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px"><span>Couldn't reach Reddit right now.</span><button class="link" id="b-reconn">Retry</button></div>` : '';
     return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
-        <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${di.wd}${di.tier ? ' · ' + di.tier.name : ''}</span><span class="chip r">${I('clock')} ${untilMidnight()}</span>
+        <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${di.wd}${di.tier ? ' · ' + di.tier.name : ''}</span><span class="chip r">${B.HOSTED && B.H && B.H.isArchive ? di.dateStr : `${I('clock')} ${untilMidnight()}`}</span>
         <div class="over"><div class="kick">Course of the Day · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div></div></div>
-      ${offlineBanner}
+      ${archiveBanner}${offlineBanner}
       <div class="play-row"><div class="meta">${meta}</div></div>
       ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b>${B.rankText(c) ? ' · ' + B.rankText(c) : ''}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
@@ -2176,7 +2178,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       $('#b-mus', el).onclick = () => { SFX.toggleMusic(); render(); };
       $('#b-gh', el).onclick = () => { SFX.tap(); GHOSTS.set(!GHOSTS.on); render(); };
       const bFlair = $('#b-flair', el);
-      if (bFlair) bFlair.onclick = () => { SFX.tap(); const want = !(B.H && B.H.flairOptIn); B.setFlairOptIn(want, r2 => { if (r2 && r2.ok) { toast(want ? `${I('check')} Flair enabled on ${VB.SUB}` : 'Flair paused', '', 2000); render(); } else toast('Could not update flair', '', 2200); }); };
+      if (bFlair) bFlair.onclick = () => { SFX.tap(); const want = !(B.H && B.H.flairOptIn); B.setFlairOptIn(want, r2 => { if (r2 && r2.ok) render(); else toast('Could not update flair', '', 2200); }); };
       el.querySelectorAll('[data-hat]').forEach(b => b.onclick = () => { if (!B.S.me.hats.includes(b.dataset.hat)) { toast(`${I('lock')} ${b.textContent.trim()} to unlock`); return; } SFX.pick(); B.setHat(b.dataset.hat); render(); });
       $('#b-tut', el).onclick = () => { SFX.tap(); tutorial(); };
       const bDay = $('#b-day', el);

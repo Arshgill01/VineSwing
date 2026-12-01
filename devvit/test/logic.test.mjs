@@ -240,6 +240,19 @@ console.log('PASS 4: Verified falls, title markdown sanitization, mod removeCour
   const iniBulk = await api2.init()
   assert.strictEqual(iniBulk.pickId, 't1_bulk_25')
   assert(iniBulk.thread.some(e => e.id === 't1_bulk_25'), 'Thread Pick MUST be present in the returned 20 entries!')
+
+  // B1: Opening an older dated post (Dec 9 Bramble Run) on Dec 12 MUST still serve Dec 9's course, board, & thread!
+  const dec9 = Math.floor(Date.UTC(2026, 11, 9, 12, 0, 0) / 86_400_000)
+  await api2.bindPostDay('t3_fresh', dec9)
+  const apiArchive = makeApi(db2, async () => ({id: 'u_z', name: 'zoe'}), () => 'Vineswing', acts2, () => Date.UTC(2026, 11, 12, 12, 0, 0))
+  const iniArch = await apiArchive.init()
+  assert.strictEqual(iniArch.dailyId, 'c1', 'Dec 9 post opened on Dec 12 MUST still serve Dec 9 Bramble Run (c1)!')
+  assert.strictEqual(iniArch.isArchive, true)
+  assert.strictEqual(iniArch.todayTitle, 'Whip It', 'Archive banner points to Dec 12 actual course (Whip It)!')
+  assert(iniArch.thread.length > 0, 'Dec 9 Call-out thread stays intact on Dec 9 post!')
+  const splArch = await apiArchive.splash()
+  assert.strictEqual(splArch.dailyId, 'c1')
+  assert.strictEqual(splArch.isArchive, true)
 }
-console.log('PASS 5: Real Devvit Listing.replies.children, on-demand sticky, quota refund, & Pick visibility verified!')
-console.log('ALL v0.8.0 SERVER LOGIC TESTS PASSED!')
+console.log('PASS 5: Devvit Listing.replies.children, on-demand sticky, quota refund, Pick visibility, & dated post archive isolation verified!')
+console.log('ALL v0.8.1 SERVER LOGIC TESTS PASSED!')

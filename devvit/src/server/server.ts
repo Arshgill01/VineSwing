@@ -125,17 +125,25 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
   }
 }
 
-// Create today's dated Course of the Day post + stickied Call-out thread (idempotent per UTC day)
+// Create today's dated Course of the Day post + stickied Call-out thread (atomic lock prevents double-posting!)
 async function ensureDailyPost(d = utcDay()): Promise<{postId: string; created: boolean; url?: string}> {
   const existing = await redis.get(`post:day:${d}`)
   if (existing) {
     try { await createDailyStickyFor(existing, d) } catch { }
     return {postId: existing, created: false}
   }
+  const lockKey = `post:lock:${d}`
+  const locked = await redis.incrBy(lockKey, 1)
+  await redis.expire(lockKey, 120)
+  if (locked > 1) {
+    const raced = await redis.get(`post:day:${d}`)
+    return {postId: raced || '', created: false}
+  }
   const {title} = dailyTitle(d)
   const post = await reddit.submitCustomPost({title, textFallback: FALLBACK})
   await redis.set(`post:day:${d}`, post.id)
   await redis.expire(`post:day:${d}`, 604_800)
+  await api.bindPostDay(post.id, d)
   await redis.set('post:created', post.id)
   try { await createDailyStickyFor(post.id, d) } catch (e) { console.error(`daily sticky failed; ${e}`) }
   return {postId: post.id, created: true, url: post.url}
@@ -159,11 +167,10 @@ async function menuNewPost(): Promise<Json> {
   const d = utcDay()
   const {title} = dailyTitle(d)
   const post = await reddit.submitCustomPost({title, textFallback: FALLBACK})
+  await api.bindPostDay(post.id, d)
   await redis.set('post:created', post.id)
-  await redis.set(`post:day:${d}`, post.id)
-  await redis.expire(`post:day:${d}`, 604_800)
   try { await createDailyStickyFor(post.id, d) } catch { }
-  return {showToast: {text: 'New Vineswing post created (now active for today\'s thread)', appearance: 'success'}, navigateTo: post.url}
+  return {showToast: {text: 'New Vineswing post created with its own Call-out thread', appearance: 'success'}, navigateTo: post.url}
 }
 
 async function menuDailyThread(): Promise<Json> {
