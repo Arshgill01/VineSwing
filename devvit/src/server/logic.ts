@@ -52,8 +52,11 @@ export const DAILY_POOL: string[] = []
 }
 // Anchor index 0 ('c1' Bramble Run) to 2026-12-09 UTC (start of judging week: Dec 9–16 = all 8 hand-crafted courses!)
 const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000)
+// Pre-judging playtest day (Dec 2, 2026) spotlights Bramble Run (c1) so existing r/vineswingg_dev players show up immediately
+const PLAYTEST_C1_DAY = Math.floor(Date.UTC(2026, 11, 2) / 86_400_000)
 export function dailyIdFor(d = utcDay()): string {
   if (!DAILY_POOL.length) return 'c1'
+  if (d === PLAYTEST_C1_DAY && BUILT['c1']) return 'c1'
   const idx = ((d - EPOCH_DAY) % DAILY_POOL.length + DAILY_POOL.length) % DAILY_POOL.length
   return DAILY_POOL[idx]!
 }
@@ -157,6 +160,24 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   }
   async function dailyBoard(d: number, withLogs: boolean): Promise<Json[]> {
     return boardFrom(`lb:d:${d}`, `log:d:${d}`, withLogs)
+  }
+  // Merge today's verified runs (lb:d:{d}) with earlier verified finishers on the same course (lb:{cid})
+  // so real players who already cleared a course remain visible and raceable while today's runs are flagged `today: 1`.
+  async function mergedDailyBoard(d: number, cid: string, withLogs: boolean): Promise<{rows: Json[]; todayCount: number; allTimeCount: number}> {
+    const [tRows, aRows, todayCount, allTimeCount] = await Promise.all([
+      dailyBoard(d, withLogs),
+      board(cid, withLogs),
+      db.zCard(`lb:d:${d}`),
+      db.zCard(`lb:${cid}`),
+    ])
+    const byUser = new Map<string, Json>()
+    for (const r of aRows) byUser.set(r.n, {...r, earlier: 1})
+    for (const r of tRows) {
+      const prev = byUser.get(r.n)
+      byUser.set(r.n, prev && prev.t < r.t ? {...prev, today: 1} : {...r, today: 1})
+    }
+    const rows = [...byUser.values()].sort((a, b) => a.t - b.t).slice(0, TOP)
+    return {rows, todayCount, allTimeCount}
   }
   async function forkStats(id: string): Promise<{hi: number; lo: number}> {
     const all = await db.hGetAll(`fk:${id}`)
@@ -309,17 +330,19 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function splash(): Promise<Json> {
     const u = await whoami(), {d, today, isArchive} = await postDay(), dId = dailyIdFor(d)
     const th = await threadList(d, false) // uses cached scores only
-    const dailyCount = await db.zCard(`lb:d:${d}`)
+    const [dailyCount, allTimeCount] = await Promise.all([db.zCard(`lb:d:${d}`), db.zCard(`lb:${dId}`)])
     const dBoard = dailyCount ? await dailyBoard(d, false) : []
+    const aBoard = !dBoard.length && allTimeCount ? await board(dId, false) : []
     const topTh = th.entries[0] || null
     const holder = topTh
       ? {n: topTh.by, t: topTh.t, h: topTh.h || 'none', fromThread: true, id: topTh.id}
-      : dBoard[0] ? {n: dBoard[0].n, t: dBoard[0].t, h: dBoard[0].h || 'none', fromThread: false} : null
+      : dBoard[0] ? {n: dBoard[0].n, t: dBoard[0].t, h: dBoard[0].h || 'none', fromThread: false}
+      : aBoard[0] ? {n: aBoard[0].n, t: aBoard[0].t, h: aBoard[0].h || 'none', fromThread: false, allTime: true} : null
     const todayCourse = BUILT[dailyIdFor(today)]
     return {
       username: u ? u.name : null, sub: sub(), utcDay: d, dailyId: dId, isArchive,
       todayTitle: isArchive && todayCourse ? todayCourse.title : null,
-      dailyCount, threadCount: th.all.length, holder, pickId: th.pickId, canComment: !!acts,
+      dailyCount, allTimeCount, threadCount: th.all.length, holder, pickId: th.pickId, canComment: !!acts,
       nemesis: await nemesisFor(d, dId), calledOut: calledOutFor(u, th.all)[0] || null,
     }
   }
@@ -335,12 +358,12 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const realN: Record<string, number> = {}
     ids.forEach((id, i) => { if (counts[i]) realN[id] = counts[i] })
 
-    // Per-day daily leaderboard for this post's day (lb:d:{d}) and true previous day winner (lb:d:{d-1})!
-    const todayCount = await db.zCard(`lb:d:${d}`)
-    realN[dId] = todayCount
+    // Daily course board merges today's runs (lb:d:{d}) with earlier verified finishers on this course (lb:{dId}),
+    // while yesterdayWinner stays strictly from lb:d:{d-1}.
+    const merged = await mergedDailyBoard(d, dId, true)
+    realN[dId] = Math.max(merged.todayCount, merged.allTimeCount, merged.rows.length)
     const real: Record<string, Json[]> = {}
-    const dBoard = await dailyBoard(d, true)
-    if (dBoard.length) real[dId] = dBoard
+    if (merged.rows.length) real[dId] = merged.rows
     const yBoard = await dailyBoard(d - 1, false)
     const yesterdayWinner = yBoard.length ? {n: yBoard[0].n, t: yBoard[0].t, h: yBoard[0].h} : null
 
@@ -361,7 +384,8 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const todayCourse = BUILT[dailyIdFor(today)]
     return {
       username: u ? u.name : null, sub: sub(), save, real, realN, courses, ucourses, forks, falls,
-      utcDay: d, dailyId: dId, yesterdayId: yId, yesterdayWinner, isArchive,
+      utcDay: d, dailyId: dId, dailyCount: merged.todayCount, allTimeCount: merged.allTimeCount,
+      yesterdayId: yId, yesterdayWinner, isArchive,
       todayTitle: isArchive && todayCourse ? todayCourse.title : null,
       streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
       thread: thread.entries, threadCount: thread.all.length, pickId: thread.pickId, throneId: thread.throneId, stickyId: thread.stickyId, canComment: !!acts, flairOptIn,
@@ -373,8 +397,12 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function courseData(b: Json): Promise<Json> {
     const id = String(b && b.id), {d} = await postDay(), isDaily = id === dailyIdFor(d)
     if (!(await course(id))) return {error: 'unknown course', status: 400}
-    const bd = isDaily ? await dailyBoard(d, true) : await board(id, true)
-    const total = isDaily ? await db.zCard(`lb:d:${d}`) : await db.zCard(`lb:${id}`)
+    if (isDaily) {
+      const m = await mergedDailyBoard(d, id, true)
+      return {ok: true, id, board: m.rows, total: Math.max(m.todayCount, m.allTimeCount, m.rows.length), falls: await fallStats(id), forkStats: await forkStats(id)}
+    }
+    const bd = await board(id, true)
+    const total = await db.zCard(`lb:${id}`)
     return {ok: true, id, board: bd, total, falls: await fallStats(id), forkStats: await forkStats(id)}
   }
 
@@ -430,10 +458,16 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     }
     await recordProgressAndFlair(u, id, t)
     const st = await streakInfo(u)
-    const lbKey = isDaily ? `lb:d:${d}` : `lb:${id}`
-    const rank = await db.zRank(lbKey, u.name)
-    const total = await db.zCard(lbKey)
-    const bd = isDaily ? await dailyBoard(d, true) : await board(id, true)
+    const rank = await db.zRank(`lb:${id}`, u.name)
+    let bd: Json[], total: number
+    if (isDaily) {
+      const m = await mergedDailyBoard(d, id, true)
+      bd = m.rows
+      total = Math.max(m.todayCount, m.allTimeCount, m.rows.length)
+    } else {
+      bd = await board(id, true)
+      total = await db.zCard(`lb:${id}`)
+    }
     return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: bd, fork: r.fork || 0, forkStats: fkStats, streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone}
   }
 

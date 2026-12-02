@@ -453,6 +453,17 @@
     hydrate(view); wireOpen(view); (wire[tab] || (() => { }))(view);
     view.scrollTop = keep;
   }
+  function renderBoardCard(c, limit) {
+    const bd = B.board(c), r = B.S.runs[c.id];
+    const rows = bd.rows.slice(0, limit).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+    if (bd.mine) {
+      const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r && r.medal || 0)}<span class="tm">${fmt(bd.mine.t)}</span></div>`;
+      const i = bd.rows.slice(0, limit).findIndex(x => x.t > bd.mine.t);
+      if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, limit + 1); }
+      else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr);
+    }
+    return { rows, bd };
+  }
   function viewToday() {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
     const th = B.thread(c);
@@ -462,6 +473,11 @@
       ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${thTotal ? `<span><b>${num(thTotal)}</b> ${thTotal === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
       : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
     const threadHtml = renderThreadCard(c, th, 8, 4);
+    const lb = renderBoardCard(c, 8);
+    const boardSec = lb.rows.length
+      ? `<div class="sec">Leaderboard <button id="b-lb">See all${st.finishes ? ` · ${num(st.finishes)}` : ''}</button></div>
+        <div class="card lb" style="margin:0 14px">${lb.rows.join('')}</div>
+        <div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>` : '';
     const archiveBanner = B.HOSTED && B.H && B.H.isArchive
       ? `<div class="blurb" style="margin-top:8px"><b>${di.dateStr} archive.</b>${B.H.todayTitle ? ` Today's course (${esc(B.H.todayTitle)}) is in the newest post on ${VB.SUB}.` : ` Check ${VB.SUB} for today's newest daily post.`}</div>` : '';
     const offlineBanner = B.HOSTED && B.H && B.H.offline
@@ -475,6 +491,7 @@
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
       <div class="sec">Today's Thread <small>every comment is a ghost</small></div>
       ${spotlight(c, th)}${threadHtml}
+      ${boardSec}
       ${yesterday()}
       <div class="sec">More courses <button id="b-all">See all</button></div>
       <div class="list">${more.map(x => listItem(x)).join('')}</div>
@@ -509,11 +526,14 @@
   }
   const wire = {
     today(v) {
-      const hc = $('#hero-cv', v); if (hc) preview(hc, B.daily());
-      $('#hero', v).onclick = () => { SFX.tap(); openCourse(B.daily()); };
-      $('#b-daily', v).onclick = () => { SFX.tap(); startRun(B.daily()); };
+      const c = B.daily();
+      const hc = $('#hero-cv', v); if (hc) preview(hc, c);
+      $('#hero', v).onclick = () => { SFX.tap(); openCourse(c); };
+      $('#b-daily', v).onclick = () => { SFX.tap(); startRun(c); };
       const rc = $('#b-reconn', v); if (rc) rc.onclick = () => location.reload();
-      wireCallouts(v, B.daily()); wireTake(v, B.daily());
+      wireCallouts(v, c); wireTake(v, c);
+      const lbBtn = $('#b-lb', v); if (lbBtn) lbBtn.onclick = () => { SFX.tap(); openCourse(c, { focus: 'board' }); };
+      v.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); startRun(c, { rival: b.dataset.rival }); });
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
     },
     courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); v.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { SFX.tap(); kindFilter = b.dataset.kf; refresh(); }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
@@ -671,11 +691,13 @@
     }
     if (B.HOSTED && H0.holder) {
       const ld = H0.holder, isMe = B.LOGGED_IN && ld.n === B.S.me.name;
-      const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0;
-      if (isMe) return wrap(`You hold today at <b>${fmt(ld.t)}</b>`, ld.fromThread ? `${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · defend your crown` : `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board`);
+      const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0, nAll = H0.allTimeCount || nB;
+      if (isMe) return wrap(`You hold ${ld.allTime ? 'the record' : 'today'} at <b>${fmt(ld.t)}</b>`, ld.fromThread ? `${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · defend your crown` : ld.allTime ? `${nAll} ${nAll === 1 ? 'redditor' : 'redditors'} on this course · open today's thread` : `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board`);
       return ld.fromThread
         ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b> Call-out`, `👑 #1 of ${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · reply to dethrone`)
-        : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board · the thread is still open`);
+        : ld.allTime
+          ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nAll} ${nAll === 1 ? 'redditor' : 'redditors'} on this course · open today's thread`)
+          : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board · the thread is still open`);
     }
     if (B.HOSTED) return wrap(`Set the first time for <b>${esc(VB.SUB)}</b>`, `Gold under ${fmt(c.builderT)} · your ghost opens today's thread`);
     const th = B.thread(c), lead = th.entries[0];

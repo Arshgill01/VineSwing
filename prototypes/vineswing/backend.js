@@ -18,6 +18,7 @@
   // Anchored at Dec 9, 2026 so the 8 hand-crafted showcase courses headline Dec 9–16 judging week!
   const utcDay = (ms) => Math.floor((ms == null ? Date.now() : ms) / 86_400_000);
   const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000); // 2026-12-09
+  const PLAYTEST_C1_DAY = Math.floor(Date.UTC(2026, 11, 2) / 86_400_000); // 2026-12-02 pre-judging playtest
   const COMMUNITY = D.courses;
   const HAND_ORDER = ['c1', 'c6', 'bonus_night', 'c5', 'c3', 'c2', 'c7', 'c4'];
   const GEN_ORDER = COMMUNITY.map(c => c.id).filter(id => /^g\d+$/.test(id)).sort((a, b) => +a.slice(1) - +b.slice(1));
@@ -30,6 +31,7 @@
   }
   function scheduleId(d) {
     if (!DAILY_POOL.length) return 'c1';
+    if (d === PLAYTEST_C1_DAY && COMMUNITY.some(c => c.id === 'c1')) return 'c1';
     const idx = ((d - EPOCH_DAY) % DAILY_POOL.length + DAILY_POOL.length) % DAILY_POOL.length;
     return DAILY_POOL[idx];
   }
@@ -46,14 +48,59 @@
       runs: {}, mine: [], extra: [], drafts: [], notes: [], extraSims: {}, nid: 1, did: 1, uid: 1,
     };
   }
+  function migrateSave(o) {
+    if (!o || (o.v !== 4 && o.v !== 3)) return null;
+    const base = fresh();
+    if (o.v === 4) {
+      const m = Object.assign(base, o);
+      m.me = Object.assign(fresh().me, o.me || {});
+      return m;
+    }
+    // Seamless v3 (v0.4.0) -> v4 migration: preserve clears, hats, drafts, user courses, tutorial state
+    base.tut = !!o.tut;
+    base.me = Object.assign(base.me, o.me || {});
+    if (o.runs && typeof o.runs === 'object') base.runs = o.runs;
+    if (Array.isArray(o.mine)) base.mine = o.mine;
+    if (Array.isArray(o.extra)) base.extra = o.extra;
+    if (Array.isArray(o.drafts)) base.drafts = o.drafts;
+    if (o.relayBest && typeof o.relayBest === 'object') base.relayBest = o.relayBest;
+    if (o.fallsLocal && typeof o.fallsLocal === 'object') base.fallsLocal = o.fallsLocal;
+    if (o.seenTips && typeof o.seenTips === 'object') base.seenTips = o.seenTips;
+    if (typeof o.nid === 'number') base.nid = o.nid;
+    if (typeof o.did === 'number') base.did = o.did;
+    if (typeof o.uid === 'number') base.uid = o.uid;
+    if (typeof o.savedAt === 'number') base.savedAt = o.savedAt;
+    return base;
+  }
   let S = fresh();
-  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 4) S = Object.assign(fresh(), o); } } catch (e) { }
+  try {
+    const raw = localStorage.getItem(KEY) || localStorage.getItem('vs-save-v3' + (LOGGED_IN ? ':' + H.username : ''));
+    if (raw) { const m = migrateSave(JSON.parse(raw)); if (m) S = m; }
+  } catch (e) { }
   if (H) {
-    if (H.save && H.save.v === 4 && (H.save.savedAt || 0) >= (S.savedAt || 0)) S = Object.assign(fresh(), H.save);
+    const hm = migrateSave(H.save);
+    if (hm && (hm.savedAt || 0) >= (S.savedAt || 0)) S = hm;
     if (H.username) S.me.name = H.username;
     if (HOSTED) {
       if (typeof H.streak === 'number') S.me.streak = H.streak;
       if (typeof H.bestStreak === 'number') S.me.bestStreak = Math.max(S.me.bestStreak || 0, H.bestStreak);
+      // Hydrate my own verified server times if missing locally (e.g. returning player on a new device)
+      if (LOGGED_IN && H.real) {
+        for (const [cid, rows] of Object.entries(H.real)) {
+          const mineRow = Array.isArray(rows) ? rows.find(p => p && p.n === S.me.name && typeof p.t === 'number') : null;
+          if (!mineRow) continue;
+          const cur = S.runs[cid];
+          if (!cur || !cur.best || mineRow.t < cur.best) {
+            const c0 = COMMUNITY.find(x => x.id === cid);
+            const med = c0 && c0.builderT ? (Math.round(mineRow.t * 100) <= Math.round(c0.builderT * 100) ? 3 : mineRow.t <= c0.builderT * 1.25 ? 2 : 1) : 1;
+            S.runs[cid] = Object.assign({ best: null, plan: null, acorns: 0, mask: 0, tries: 1, medal: 0, day: utcDay() }, cur || {}, {
+              best: mineRow.t, acorns: Math.max((cur && cur.acorns) || 0, mineRow.ac || 0), medal: Math.max((cur && cur.medal) || 0, med),
+              log: mineRow.log || (cur && cur.log) || null,
+            });
+            S.tut = true;
+          }
+        }
+      }
     }
   }
   let pushT = null;
@@ -96,7 +143,7 @@
   const fetchedBoards = new Set();
   function ensureCourse(c) {
     if (!HOSTED || !c || fetchedBoards.has(c.id)) return;
-    if (c.id === dailyId() || c.id === yesterdayId()) { fetchedBoards.add(c.id); return; }
+    if (c.id === dailyId()) { fetchedBoards.add(c.id); return; }
     fetchedBoards.add(c.id);
     H.post('/api/board', { id: c.id }).then(r => {
       if (!r || !r.ok) return;
@@ -141,13 +188,14 @@
   }
   function list(kind) {
     const hide = HOSTED ? upcomingDailySet() : null;
-    const L = all().filter(c => (!c.relay || kind === 'relay') && (!hide || !hide.has(c.id) || c.id === dailyId() || (S.runs[c.id] && S.runs[c.id].best)));
+    const hasReal = id => !!(H && H.realN && H.realN[id] > 0);
+    const L = all().filter(c => (!c.relay || kind === 'relay') && (!hide || !hide.has(c.id) || c.id === dailyId() || c.id === 'c1' || hasReal(c.id) || (S.runs[c.id] && S.runs[c.id].best)));
     if (kind === 'relay') return all().filter(c => c.relay).sort((a, b) => (b.relay.part - a.relay.part) || ((b.posted || 0) - (a.posted || 0)));
     if (kind === 'real') return L.filter(c => c.hosted || (c.mine && c.live)).sort((a, b) => (b.posted || 0) - (a.posted || 0));
     if (kind === 'new') return L.slice().sort((a, b) => (b.posted || 0) - (a.posted || 0) || (b.hand ? 1 : 0) - (a.hand ? 1 : 0));
     if (kind === 'top') return L.slice().sort((a, b) => ((H && H.realN && H.realN[b.id]) || stats(b).likes) - ((H && H.realN && H.realN[a.id]) || stats(a).likes));
-    // 'hot' / featured: hand-crafted showcases first, then real community courses, then generated variety
-    return L.slice().sort((a, b) => (b.hand ? 2 : b.hosted ? 1 : 0) - (a.hand ? 2 : a.hosted ? 1 : 0) || (b.likeP || 0) - (a.likeP || 0));
+    // 'hot' / featured: hand-crafted showcases first (with already-played boards right at the top), then real community courses, then generated variety
+    return L.slice().sort((a, b) => (b.hand ? 2 : b.hosted ? 1 : 0) - (a.hand ? 2 : a.hosted ? 1 : 0) || ((H && H.realN && H.realN[b.id]) || 0) - ((H && H.realN && H.realN[a.id]) || 0) || (b.likeP || 0) - (a.likeP || 0));
   }
 
   // Honest structural difficulty tier derived purely from course geometry (ZERO simulated player data!)

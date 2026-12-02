@@ -1730,6 +1730,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // Anchored at Dec 9, 2026 so the 8 hand-crafted showcase courses headline Dec 9–16 judging week!
   const utcDay = (ms) => Math.floor((ms == null ? Date.now() : ms) / 86_400_000);
   const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000); // 2026-12-09
+  const PLAYTEST_C1_DAY = Math.floor(Date.UTC(2026, 11, 2) / 86_400_000); // 2026-12-02 pre-judging playtest
   const COMMUNITY = D.courses;
   const HAND_ORDER = ['c1', 'c6', 'bonus_night', 'c5', 'c3', 'c2', 'c7', 'c4'];
   const GEN_ORDER = COMMUNITY.map(c => c.id).filter(id => /^g\d+$/.test(id)).sort((a, b) => +a.slice(1) - +b.slice(1));
@@ -1742,6 +1743,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   function scheduleId(d) {
     if (!DAILY_POOL.length) return 'c1';
+    if (d === PLAYTEST_C1_DAY && COMMUNITY.some(c => c.id === 'c1')) return 'c1';
     const idx = ((d - EPOCH_DAY) % DAILY_POOL.length + DAILY_POOL.length) % DAILY_POOL.length;
     return DAILY_POOL[idx];
   }
@@ -1758,14 +1760,59 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       runs: {}, mine: [], extra: [], drafts: [], notes: [], extraSims: {}, nid: 1, did: 1, uid: 1,
     };
   }
+  function migrateSave(o) {
+    if (!o || (o.v !== 4 && o.v !== 3)) return null;
+    const base = fresh();
+    if (o.v === 4) {
+      const m = Object.assign(base, o);
+      m.me = Object.assign(fresh().me, o.me || {});
+      return m;
+    }
+    // Seamless v3 (v0.4.0) -> v4 migration: preserve clears, hats, drafts, user courses, tutorial state
+    base.tut = !!o.tut;
+    base.me = Object.assign(base.me, o.me || {});
+    if (o.runs && typeof o.runs === 'object') base.runs = o.runs;
+    if (Array.isArray(o.mine)) base.mine = o.mine;
+    if (Array.isArray(o.extra)) base.extra = o.extra;
+    if (Array.isArray(o.drafts)) base.drafts = o.drafts;
+    if (o.relayBest && typeof o.relayBest === 'object') base.relayBest = o.relayBest;
+    if (o.fallsLocal && typeof o.fallsLocal === 'object') base.fallsLocal = o.fallsLocal;
+    if (o.seenTips && typeof o.seenTips === 'object') base.seenTips = o.seenTips;
+    if (typeof o.nid === 'number') base.nid = o.nid;
+    if (typeof o.did === 'number') base.did = o.did;
+    if (typeof o.uid === 'number') base.uid = o.uid;
+    if (typeof o.savedAt === 'number') base.savedAt = o.savedAt;
+    return base;
+  }
   let S = fresh();
-  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 4) S = Object.assign(fresh(), o); } } catch (e) { }
+  try {
+    const raw = localStorage.getItem(KEY) || localStorage.getItem('vs-save-v3' + (LOGGED_IN ? ':' + H.username : ''));
+    if (raw) { const m = migrateSave(JSON.parse(raw)); if (m) S = m; }
+  } catch (e) { }
   if (H) {
-    if (H.save && H.save.v === 4 && (H.save.savedAt || 0) >= (S.savedAt || 0)) S = Object.assign(fresh(), H.save);
+    const hm = migrateSave(H.save);
+    if (hm && (hm.savedAt || 0) >= (S.savedAt || 0)) S = hm;
     if (H.username) S.me.name = H.username;
     if (HOSTED) {
       if (typeof H.streak === 'number') S.me.streak = H.streak;
       if (typeof H.bestStreak === 'number') S.me.bestStreak = Math.max(S.me.bestStreak || 0, H.bestStreak);
+      // Hydrate my own verified server times if missing locally (e.g. returning player on a new device)
+      if (LOGGED_IN && H.real) {
+        for (const [cid, rows] of Object.entries(H.real)) {
+          const mineRow = Array.isArray(rows) ? rows.find(p => p && p.n === S.me.name && typeof p.t === 'number') : null;
+          if (!mineRow) continue;
+          const cur = S.runs[cid];
+          if (!cur || !cur.best || mineRow.t < cur.best) {
+            const c0 = COMMUNITY.find(x => x.id === cid);
+            const med = c0 && c0.builderT ? (Math.round(mineRow.t * 100) <= Math.round(c0.builderT * 100) ? 3 : mineRow.t <= c0.builderT * 1.25 ? 2 : 1) : 1;
+            S.runs[cid] = Object.assign({ best: null, plan: null, acorns: 0, mask: 0, tries: 1, medal: 0, day: utcDay() }, cur || {}, {
+              best: mineRow.t, acorns: Math.max((cur && cur.acorns) || 0, mineRow.ac || 0), medal: Math.max((cur && cur.medal) || 0, med),
+              log: mineRow.log || (cur && cur.log) || null,
+            });
+            S.tut = true;
+          }
+        }
+      }
     }
   }
   let pushT = null;
@@ -1808,7 +1855,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   const fetchedBoards = new Set();
   function ensureCourse(c) {
     if (!HOSTED || !c || fetchedBoards.has(c.id)) return;
-    if (c.id === dailyId() || c.id === yesterdayId()) { fetchedBoards.add(c.id); return; }
+    if (c.id === dailyId()) { fetchedBoards.add(c.id); return; }
     fetchedBoards.add(c.id);
     H.post('/api/board', { id: c.id }).then(r => {
       if (!r || !r.ok) return;
@@ -1853,13 +1900,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   function list(kind) {
     const hide = HOSTED ? upcomingDailySet() : null;
-    const L = all().filter(c => (!c.relay || kind === 'relay') && (!hide || !hide.has(c.id) || c.id === dailyId() || (S.runs[c.id] && S.runs[c.id].best)));
+    const hasReal = id => !!(H && H.realN && H.realN[id] > 0);
+    const L = all().filter(c => (!c.relay || kind === 'relay') && (!hide || !hide.has(c.id) || c.id === dailyId() || c.id === 'c1' || hasReal(c.id) || (S.runs[c.id] && S.runs[c.id].best)));
     if (kind === 'relay') return all().filter(c => c.relay).sort((a, b) => (b.relay.part - a.relay.part) || ((b.posted || 0) - (a.posted || 0)));
     if (kind === 'real') return L.filter(c => c.hosted || (c.mine && c.live)).sort((a, b) => (b.posted || 0) - (a.posted || 0));
     if (kind === 'new') return L.slice().sort((a, b) => (b.posted || 0) - (a.posted || 0) || (b.hand ? 1 : 0) - (a.hand ? 1 : 0));
     if (kind === 'top') return L.slice().sort((a, b) => ((H && H.realN && H.realN[b.id]) || stats(b).likes) - ((H && H.realN && H.realN[a.id]) || stats(a).likes));
-    // 'hot' / featured: hand-crafted showcases first, then real community courses, then generated variety
-    return L.slice().sort((a, b) => (b.hand ? 2 : b.hosted ? 1 : 0) - (a.hand ? 2 : a.hosted ? 1 : 0) || (b.likeP || 0) - (a.likeP || 0));
+    // 'hot' / featured: hand-crafted showcases first (with already-played boards right at the top), then real community courses, then generated variety
+    return L.slice().sort((a, b) => (b.hand ? 2 : b.hosted ? 1 : 0) - (a.hand ? 2 : a.hosted ? 1 : 0) || ((H && H.realN && H.realN[b.id]) || 0) - ((H && H.realN && H.realN[a.id]) || 0) || (b.likeP || 0) - (a.likeP || 0));
   }
 
   // Honest structural difficulty tier derived purely from course geometry (ZERO simulated player data!)
@@ -2775,6 +2823,17 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     hydrate(view); wireOpen(view); (wire[tab] || (() => { }))(view);
     view.scrollTop = keep;
   }
+  function renderBoardCard(c, limit) {
+    const bd = B.board(c), r = B.S.runs[c.id];
+    const rows = bd.rows.slice(0, limit).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+    if (bd.mine) {
+      const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r && r.medal || 0)}<span class="tm">${fmt(bd.mine.t)}</span></div>`;
+      const i = bd.rows.slice(0, limit).findIndex(x => x.t > bd.mine.t);
+      if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, limit + 1); }
+      else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr);
+    }
+    return { rows, bd };
+  }
   function viewToday() {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
     const th = B.thread(c);
@@ -2784,6 +2843,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${thTotal ? `<span><b>${num(thTotal)}</b> ${thTotal === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
       : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
     const threadHtml = renderThreadCard(c, th, 8, 4);
+    const lb = renderBoardCard(c, 8);
+    const boardSec = lb.rows.length
+      ? `<div class="sec">Leaderboard <button id="b-lb">See all${st.finishes ? ` · ${num(st.finishes)}` : ''}</button></div>
+        <div class="card lb" style="margin:0 14px">${lb.rows.join('')}</div>
+        <div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>` : '';
     const archiveBanner = B.HOSTED && B.H && B.H.isArchive
       ? `<div class="blurb" style="margin-top:8px"><b>${di.dateStr} archive.</b>${B.H.todayTitle ? ` Today's course (${esc(B.H.todayTitle)}) is in the newest post on ${VB.SUB}.` : ` Check ${VB.SUB} for today's newest daily post.`}</div>` : '';
     const offlineBanner = B.HOSTED && B.H && B.H.offline
@@ -2797,6 +2861,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
       <div class="sec">Today's Thread <small>every comment is a ghost</small></div>
       ${spotlight(c, th)}${threadHtml}
+      ${boardSec}
       ${yesterday()}
       <div class="sec">More courses <button id="b-all">See all</button></div>
       <div class="list">${more.map(x => listItem(x)).join('')}</div>
@@ -2831,11 +2896,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   const wire = {
     today(v) {
-      const hc = $('#hero-cv', v); if (hc) preview(hc, B.daily());
-      $('#hero', v).onclick = () => { SFX.tap(); openCourse(B.daily()); };
-      $('#b-daily', v).onclick = () => { SFX.tap(); startRun(B.daily()); };
+      const c = B.daily();
+      const hc = $('#hero-cv', v); if (hc) preview(hc, c);
+      $('#hero', v).onclick = () => { SFX.tap(); openCourse(c); };
+      $('#b-daily', v).onclick = () => { SFX.tap(); startRun(c); };
       const rc = $('#b-reconn', v); if (rc) rc.onclick = () => location.reload();
-      wireCallouts(v, B.daily()); wireTake(v, B.daily());
+      wireCallouts(v, c); wireTake(v, c);
+      const lbBtn = $('#b-lb', v); if (lbBtn) lbBtn.onclick = () => { SFX.tap(); openCourse(c, { focus: 'board' }); };
+      v.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); startRun(c, { rival: b.dataset.rival }); });
       $('#b-all', v).onclick = () => { tab = 'courses'; refresh(); };
     },
     courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); v.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { SFX.tap(); kindFilter = b.dataset.kf; refresh(); }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
@@ -2993,11 +3061,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     if (B.HOSTED && H0.holder) {
       const ld = H0.holder, isMe = B.LOGGED_IN && ld.n === B.S.me.name;
-      const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0;
-      if (isMe) return wrap(`You hold today at <b>${fmt(ld.t)}</b>`, ld.fromThread ? `${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · defend your crown` : `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board`);
+      const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0, nAll = H0.allTimeCount || nB;
+      if (isMe) return wrap(`You hold ${ld.allTime ? 'the record' : 'today'} at <b>${fmt(ld.t)}</b>`, ld.fromThread ? `${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · defend your crown` : ld.allTime ? `${nAll} ${nAll === 1 ? 'redditor' : 'redditors'} on this course · open today's thread` : `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board`);
       return ld.fromThread
         ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b> Call-out`, `👑 #1 of ${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · reply to dethrone`)
-        : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board · the thread is still open`);
+        : ld.allTime
+          ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nAll} ${nAll === 1 ? 'redditor' : 'redditors'} on this course · open today's thread`)
+          : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board · the thread is still open`);
     }
     if (B.HOSTED) return wrap(`Set the first time for <b>${esc(VB.SUB)}</b>`, `Gold under ${fmt(c.builderT)} · your ghost opens today's thread`);
     const th = B.thread(c), lead = th.entries[0];

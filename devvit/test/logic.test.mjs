@@ -68,7 +68,9 @@ const acts = {
 }
 const api = makeApi(db, async () => curUser, () => 'Vineswing', acts, () => curNow)
 
-// 1. Judging window Dec 9–16 MUST serve all 8 hand-crafted showcase courses, and all 21 days distinct!
+// 1. Judging window Dec 9–16 MUST serve all 8 hand-crafted showcase courses, Dec 2 spotlights c1, and all 21 live days (Dec 9–29) are distinct!
+curNow = Date.UTC(2026, 11, 2, 12, 0, 0)
+assert.strictEqual((await api.init()).dailyId, 'c1', 'Dec 2 pre-judging playtest serves c1 Bramble Run')
 const judgingCourses = []
 for (let i = 0; i < 8; i++) {
   curNow = Date.UTC(2026, 11, 9 + i, 12, 0, 0)
@@ -78,11 +80,11 @@ for (let i = 0; i < 8; i++) {
 assert.deepStrictEqual(judgingCourses, ['c1', 'c6', 'bonus_night', 'c5', 'c3', 'c2', 'c7', 'c4'], 'Dec 9-16 must serve all 8 hand-crafted courses!')
 const all21 = new Set()
 for (let i = 0; i < 21; i++) {
-  curNow = Date.UTC(2026, 11, 1 + i, 12, 0, 0)
+  curNow = Date.UTC(2026, 11, 9 + i, 12, 0, 0)
   all21.add((await api.init()).dailyId)
 }
-assert.strictEqual(all21.size, 21, '21 consecutive days must all be distinct!')
-console.log('PASS 1: Judging week Dec 9-16 serves all 8 hand-crafted showcases & 21-day UTC rotation is distinct')
+assert.strictEqual(all21.size, 21, '21 consecutive live days (Dec 9-29) must all be distinct!')
+console.log('PASS 1: Dec 2 serves c1, judging week Dec 9-16 serves all 8 hand-crafted showcases, & 21-day UTC rotation is distinct')
 
 // 2. Per-day daily board + true yesterdayWinner + UTC streaks
 curNow = Date.UTC(2026, 11, 9, 12, 0, 0)
@@ -483,4 +485,53 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   assert(!big.keys.some(k => /fldu|fldv|rnr:/.test(k)), 'never scans per-player hashes')
   console.log(`PASS 9: Nemesis Vine reads ${big.keys.length} counter keys at 5 and at 400 fallers (O(1)), one replay per verified fall`)
 }
-console.log('ALL v1.0.0 SERVER LOGIC TESTS PASSED!')
+
+// 11. Earlier all-time finishers (lb:c1 from v0.4.0) merge seamlessly into Today's board & splash without polluting yesterdayWinner/folklore
+{
+  const db11 = makeRedis()
+  let u11 = {id: 'u_new', name: 'new_runner'}
+  const api11 = makeApi(db11, async () => u11, () => 'vineswingg_dev', {postId: () => 't3_dev11', async reply() { return 't1_11' }, async flair() {}, async scores() { return {} }}, () => Date.UTC(2026, 11, 2, 20, 0, 0))
+  const C1 = VS.compile(coursesMap.c1)
+  const sampleLog = coursesMap.c1.builderLog
+  // Seed 7 real earlier players directly in lb:c1 / log:c1 (exact v0.4.0 Redis layout, empty lb:d:{today})
+  for (let i = 0; i < 7; i++) {
+    const name = 'og_player_' + (i + 1)
+    const t = +(5.2 + i * 0.25).toFixed(3)
+    await db11.zAdd('lb:c1', {member: name, score: t})
+    await db11.hSet('log:c1', {[name]: JSON.stringify({log: sampleLog, h: 'sprig', ac: 2})})
+  }
+  await db11.hSet('lbids', {c1: '1'})
+
+  const ini11 = await api11.init()
+  assert.strictEqual(ini11.dailyId, 'c1')
+  assert.strictEqual(ini11.realN.c1, 7, 'init realN.c1 surfaces all 7 earlier finishers')
+  assert.strictEqual(ini11.real.c1.length, 7, 'init real.c1 carries all 7 earlier verified ghosts')
+  assert.strictEqual(ini11.real.c1[0].n, 'og_player_1')
+  assert.strictEqual(ini11.dailyCount, 0, 'dailyCount stays honestly 0 before anyone runs today')
+  assert.strictEqual(ini11.allTimeCount, 7)
+
+  const spl11 = await api11.splash()
+  assert.strictEqual(spl11.holder.n, 'og_player_1')
+  assert.strictEqual(spl11.holder.allTime, true)
+  assert.strictEqual(spl11.allTimeCount, 7)
+  assert.strictEqual(spl11.dailyCount, 0)
+
+  const cd11 = await api11.courseData({id: 'c1'})
+  assert.strictEqual(cd11.total, 7)
+  assert.strictEqual(cd11.board.length, 7)
+
+  // New runner beats all 7 today -> merged board has 8, rank #1 of 8, today:1 for new_runner & earlier:1 for og_players
+  const sub11 = await api11.submitRun({id: 'c1', log: sampleLog, h: 'acorn'})
+  assert.strictEqual(sub11.ok, true)
+  assert.strictEqual(sub11.rank, 1)
+  assert.strictEqual(sub11.total, 8)
+  assert.strictEqual(sub11.board.length, 8)
+  assert.strictEqual(sub11.board[0].n, 'new_runner')
+  assert.strictEqual(sub11.board[0].today, 1)
+  assert.strictEqual(sub11.board[1].n, 'og_player_1')
+  assert.strictEqual(sub11.board[1].earlier, 1)
+  // Folklore on an unplayed day stays strictly null (all-time never leaks into daily folklore)
+  assert.strictEqual(await api11.folklore(Math.floor(Date.UTC(2026, 11, 1) / 86_400_000)), null)
+  console.log('PASS 11: Earlier v0.4.0 all-time finishers (lb:c1) surface cleanly in init/splash/board/submitRun without polluting daily folklore')
+}
+console.log('ALL v1.1.1 SERVER LOGIC TESTS PASSED!')
