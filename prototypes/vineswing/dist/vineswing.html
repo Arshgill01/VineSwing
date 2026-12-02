@@ -2443,16 +2443,24 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         const k = kids.get(e.parentId) || []; k.push(e); kids.set(e.parentId, k);
       } else roots.push(e);
     }
+    const r2 = t => Math.round(t * 100);
+    // Fastest (r2, at) anywhere in a node's subtree so both roots and nested branches pull the 👑 king to the top
     const chainBest = (e, seen) => {
-      seen = seen || new Set(); if (seen.has(e.id)) return e.t; seen.add(e.id);
-      let m = e.t; for (const k of kids.get(e.id) || []) m = Math.min(m, chainBest(k, seen)); return m;
+      seen = seen || new Set(); let best = { t: r2(e.t), at: e.at || 0 };
+      if (seen.has(e.id)) return best; seen.add(e.id);
+      for (const k of kids.get(e.id) || []) {
+        const kb = chainBest(k, seen);
+        if (kb.t < best.t || (kb.t === best.t && kb.at < best.at)) best = kb;
+      }
+      return best;
     };
-    roots.sort((a, b) => chainBest(a) - chainBest(b) || a.at - b.at);
+    const cmpBest = (a, b) => { const ba = chainBest(a), bb = chainBest(b); return ba.t - bb.t || ba.at - bb.at; };
+    roots.sort(cmpBest);
     const ordered = [], visited = new Set();
     const walk = (node, depth) => {
       if (visited.has(node.id)) return; visited.add(node.id);
       ordered.push({ e: node, rank: rankOf.get(node.id) || 0, depth });
-      const ch = (kids.get(node.id) || []).slice().sort((a, b) => a.t - b.t || a.at - b.at);
+      const ch = (kids.get(node.id) || []).slice().sort(cmpBest);
       for (const k of ch) walk(k, depth + 1);
     };
     for (const r of roots) walk(r, 0);
@@ -2688,7 +2696,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>${c.mine ? 'Your builder time' : 'Your best'} <b>${fmt(r.best)}</b>${B.rankText(c) ? ` · ${B.rankText(c)}` : ''}</span></div>` : ''}
           <div class="pad mt"><button class="btn" id="go">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
           ${c.relay ? relayBlock(c, r) : ''}
-          ${isDaily ? `<div class="seg mt">${[['thread', `Thread · ${th.entries.length}`], ['board', `Board · ${st.finishes}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : `<div class="sec">Leaderboard</div>`}
+          ${isDaily ? `<div class="seg mt">${[['thread', `Thread · ${th.total != null ? th.total : th.entries.length}`], ['board', `Board · ${st.finishes}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : `<div class="sec">Leaderboard</div>`}
           <div style="margin-top:10px">${body}</div>
           <div style="padding:22px 18px 28px;text-align:center"><button class="link" id="rmx2">${I('remix')} Remix this course</button></div></div>`;
       hydrate(el);
