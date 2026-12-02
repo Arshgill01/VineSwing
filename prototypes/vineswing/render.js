@@ -183,11 +183,14 @@
     ctx.imageSmoothingEnabled = prev;
   }
 
-  function backdrop(ctx, v, th, t) {
+  function backdrop(ctx, v, th, t, cssSky) {
     const { W, H, k, camX } = v, camY = v.camY, B = useStrips(W) ? stripsOf(th) : null;
     // Only fill sky down to where the opaque far ridge fully covers the bottom (cuts wasted sky fill over hills/ground)
     const skyH = Math.min(H, Math.ceil(((B ? B.far.yBot : 470) - (camY * 0.12 + (-200) * 0.88)) * k) + 12);
-    if (skyH > 0) {
+    if (cssSky) {
+      // iOS WKWebView: .run CSS paints the exact 3-stop sky gradient on GPU; clearRect avoids a ~500k-px CPU gradient fill
+      ctx.clearRect(-16, -16, W + 32, H + 32);
+    } else if (skyH > 0) {
       if (B) {
         const prev = ctx.imageSmoothingEnabled;
         ctx.imageSmoothingEnabled = false;
@@ -493,7 +496,7 @@
   function world(ctx, v, c, cc, o) {
     o = o || {}; const t = o.t || 0, simT = o.simT || 0, k = v.k, th = o.theme || themeOf(c);
     if (!(k > 0.02) || !(v.W > 0)) return; // not laid out yet (a zero scale would never finish the tiling loops)
-    backdrop(ctx, v, th, t); canopy(ctx, v, th); stump(ctx, v);
+    backdrop(ctx, v, th, t, o.cssSky); canopy(ctx, v, th); stump(ctx, v);
     if (o.wind) windRibbons(ctx, v, t, o.wind, th);
     cc.pillars.forEach(p => pillar(ctx, v, p, th)); cc.hangs.forEach(p => hang(ctx, v, p, th));
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
@@ -664,5 +667,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath };
+  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips };
 })(this);

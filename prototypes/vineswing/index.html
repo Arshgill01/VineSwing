@@ -203,6 +203,7 @@
   .run-hint { will-change:opacity, transform; position:absolute; left:50%; top:calc(21% + env(safe-area-inset-top)); /* up in the sky, clear of the thumb */ transform:translate(-50%, 8px); z-index:2; pointer-events:none; background:#1f2b228c; color:#fff; font-size:14px; font-weight:600; line-height:1.3; text-align:center; border-radius:18px; padding:9px 16px; max-width:calc(100% - 28px); width:max-content; white-space:normal; opacity:0; transition:opacity .2s, transform .2s; }
   .run-hint.on { opacity:1; transform:translate(-50%, 0); }
   .run-hint b { color:#ffe28a; font-weight:900; }
+  .perf-hud { position:absolute; left:10px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:6; pointer-events:none; background:#101812cc; color:#dff5df; font:700 10.5px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; padding:6px 9px; border-radius:9px; white-space:pre; }
   .shade { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:center; padding:10px; z-index:4; animation:fade .3s; background:linear-gradient(to top, #0e1a1240, #0e1a1200 60%); }
   @keyframes fade { from { opacity:0; } }
   .sheet { background:var(--bg); border-radius:26px; padding:20px 18px 16px; width:100%; max-width:480px; margin:0 auto; max-height:100%; overflow-y:auto; box-shadow:0 12px 40px #0004; animation:up .34s cubic-bezier(.2,.9,.25,1.05); }
@@ -1264,11 +1265,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     ctx.imageSmoothingEnabled = prev;
   }
 
-  function backdrop(ctx, v, th, t) {
+  function backdrop(ctx, v, th, t, cssSky) {
     const { W, H, k, camX } = v, camY = v.camY, B = useStrips(W) ? stripsOf(th) : null;
     // Only fill sky down to where the opaque far ridge fully covers the bottom (cuts wasted sky fill over hills/ground)
     const skyH = Math.min(H, Math.ceil(((B ? B.far.yBot : 470) - (camY * 0.12 + (-200) * 0.88)) * k) + 12);
-    if (skyH > 0) {
+    if (cssSky) {
+      // iOS WKWebView: .run CSS paints the exact 3-stop sky gradient on GPU; clearRect avoids a ~500k-px CPU gradient fill
+      ctx.clearRect(-16, -16, W + 32, H + 32);
+    } else if (skyH > 0) {
       if (B) {
         const prev = ctx.imageSmoothingEnabled;
         ctx.imageSmoothingEnabled = false;
@@ -1574,7 +1578,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function world(ctx, v, c, cc, o) {
     o = o || {}; const t = o.t || 0, simT = o.simT || 0, k = v.k, th = o.theme || themeOf(c);
     if (!(k > 0.02) || !(v.W > 0)) return; // not laid out yet (a zero scale would never finish the tiling loops)
-    backdrop(ctx, v, th, t); canopy(ctx, v, th); stump(ctx, v);
+    backdrop(ctx, v, th, t, o.cssSky); canopy(ctx, v, th); stump(ctx, v);
     if (o.wind) windRibbons(ctx, v, t, o.wind, th);
     cc.pillars.forEach(p => pillar(ctx, v, p, th)); cc.hangs.forEach(p => hang(ctx, v, p, th));
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
@@ -1745,7 +1749,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath };
+  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips };
 })(this);
 
 </script>
@@ -3155,6 +3159,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const VER = 'v1.1.3';
+  let sessionDprScale = 1, perfHudOn = false;
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
   function open(c, opts) {
@@ -3171,7 +3177,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
+      <div class="perf-hud" id="perf" hidden></div>
     </div>`);
+    if (IS_IOS) el.style.background = `linear-gradient(to bottom, ${th.sky[0]} 0%, ${th.sky[1]} 55%, ${th.sky[2]} 100%)`;
     A.push(el, () => {
       alive = false; ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       el.removeEventListener('lostpointercapture', up);
@@ -3229,7 +3237,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
 
     let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
-    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, camFu = 1, spdS = 0, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     let sweetFired = false, ghostWasBehind = false, ghostPassedAt = -1, postedCoId = null, skipTipUntil = -1;
     // feel state (presentation only: none of this ever reaches the engine or the log)
     // ss/ssv: a squash-stretch spring (jelly overshoot on grabs, releases, bounces). punch: camera kick. face/faceT: the
@@ -3242,8 +3250,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const kick = (v0) => { ssv += v0; };
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c.id];
-    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
-    let dprScale = 1, slowFrames = 0;
+    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camFu = 1; spdS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
+    let dprScale = sessionDprScale;
+    const WIN_N = 90, winDt = new Float32Array(WIN_N), winJs = new Float32Array(WIN_N);
+    let winI = 0, winCount = 0, winDrops = 0, runFrames = 0;
     function resize() {
       const r = el.getBoundingClientRect();
       const nw = Math.round(r.width), nh = Math.round(r.height);
@@ -3270,7 +3280,18 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     function lift(id) { holds.delete(id); hold = holds.size > 0; }
     function liftAll() { holds.clear(); hold = false; }
-    const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault(); };
+    const clkTaps = [];
+    const down = e => {
+      if (clkBox) {
+        const cr = clkBox.getBoundingClientRect();
+        if (e.clientX >= cr.left && e.clientX <= cr.right && e.clientY >= cr.top && e.clientY <= cr.bottom) {
+          const t0 = performance.now(); clkTaps.push(t0);
+          while (clkTaps.length && t0 - clkTaps[0] > 900) clkTaps.shift();
+          if (clkTaps.length >= 3) { clkTaps.length = 0; perfHudOn = !perfHudOn; if (perfEl) perfEl.hidden = !perfHudOn; }
+        }
+      }
+      if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault();
+    };
     const up = e => {
       if (e && e.pointerId != null) {
         lift('p' + e.pointerId);
@@ -3310,7 +3331,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const clk = $('#clk', el), clkBox = $('.clock', el), flowEl = $('#flow', el), flowPips = [...flowEl.querySelectorAll('i')], splitEl = $('#split', el), hintEl = $('#hint', el);
+    const clk = $('#clk', el), clkBox = $('.clock', el), flowEl = $('#flow', el), flowPips = [...flowEl.querySelectorAll('i')], splitEl = $('#split', el), hintEl = $('#hint', el), perfEl = $('#perf', el);
+    if (perfEl) perfEl.hidden = !perfHudOn;
+    let lastPerfDraw = 0;
     let lastFlow = -1, lastClk = '';
     // Trackmania-style split pill: green when you're ahead of the reference run, amber when behind, with who it is
     function setSplit(d) { if (d == null) { splitEl.className = 'split'; return; } splitEl.innerHTML = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}${refName ? ` <small>${esc(refName)}</small>` : ''}`; splitEl.className = 'split on ' + (d < 0 ? 'ahead' : 'behind'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', 1500); }
@@ -3685,11 +3708,25 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const pf0 = performance.now(), mark = {};
       const rdt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
-      // Adaptive DPR safeguard: stays at 100% native Retina DPR on fast GPUs; only steps down gently if a huge (>3.6MP)
-      // fullscreen canvas sustains <38fps while actively swinging, so constrained WebViews/5K monitors stay buttery smooth
-      if (s.started && !finished && !deadT && !document.hidden && dprScale > 0.72 && cv.width * cv.height > 3_600_000) {
-        if (rdt > 0.026) { if (++slowFrames >= 28) { slowFrames = 0; dprScale = dprScale > 0.9 ? 0.85 : 0.72; resize(); } }
-        else if (slowFrames > 0) slowFrames--;
+      // Rolling-window adaptive DPR guard (works on both phones & 4K/5K desktops): stays at 100% native Retina DPR on
+      // smooth devices; only steps down once (2x -> 1.5x -> 1.25x floor, never back up mid-run) if >12% of the last 90
+      // active frames miss 60Hz (>20.5ms).
+      if (s.started && !finished && !deadT && !document.hidden) {
+        runFrames++;
+        if (runFrames > 20) {
+          const dtMs = rdt * 1000;
+          if (winCount === WIN_N && winDt[winI] > 20.5) winDrops--;
+          winDt[winI] = dtMs;
+          if (dtMs > 20.5) winDrops++;
+          if (winCount < WIN_N) winCount++;
+          winI = (winI + 1) % WIN_N;
+          if (dprScale > 0.63 && winCount === WIN_N && winDrops / WIN_N > 0.12) {
+            dprScale = dprScale > 0.8 ? 0.75 : 0.625;
+            sessionDprScale = dprScale;
+            winCount = 0; winDrops = 0; winI = 0;
+            resize();
+          }
+        }
       }
       // tutorial: time eases down to 40% inside the Perfect window on the first swings, so a new player can see it and nail it
       if (finAt) { const u = Math.max(0, Math.min(1, (now - finAt) / 1100)); slow = 0.18 + 0.82 * u * u * (3 - 2 * u); }
@@ -3780,20 +3817,34 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (coast) { const cd = rdt * slow; coast.vy += V.G * cd; coast.x += coast.vx * cd; coast.y += coast.vy * cd; if (coast.y > V.FLOOR - V.R - 2) { coast.y = V.FLOOR - V.R - 2; coast.vy *= -0.45; coast.vx *= 0.75; } rx = coast.x; ry = coast.y; }
       // ---------- camera: lead where you're going, pull back with speed, keep the hedge in view ----------
       let sw = null; if (finished && swarm && now > swarm.t0) { const t = Math.max(0, (now - swarm.t0) / 1000); sw = R.pathAt(swarm.win.path, t); if (t > swarm.dur + 1.5) swarm.t0 = now + 400; }
-      const fx = sw ? sw.x : rx, fy = sw ? sw.y : ry;
-      // each flow pip pulls the camera back a touch (more canopy ahead of you). No beat-synced zoom: the canopy stays calm
-      const spd = Math.hypot(s.vx, s.vy), kBase = Math.min(H / 860, W / 540), flowZoom = 0.011 * s.flow;
-      const kWant = sw ? kBase * 0.62 : kBase * (1 - 0.23 * Math.min(1, spd / 1600) - flowZoom) * (finished ? 1.1 : 1);
+      const narrow = W / 540 <= H / 860;
+      const hooked = !sw && s.hook >= 0 && !s.dead && !finished;
+      const spd = Math.hypot(s.vx, s.vy);
+      spdS += (spd - spdS) * (1 - Math.exp(-rdt * 1.5));
+      const fuWant = narrow && hooked ? 0.35 : 1;
+      camFu += (fuWant - camFu) * (1 - Math.exp(-rdt * 4));
+      let fx = sw ? sw.x : rx, fy = sw ? sw.y : ry;
+      if (narrow && hooked && C.hooks[s.hook]) {
+        const wLast = s.wraps && s.wraps.length ? s.wraps[s.wraps.length - 1] : null;
+        const hx = wLast ? wLast[0] : V.hookPos(C.hooks[s.hook], s.t)[0];
+        fx = hx + (rx - hx) * camFu;
+      }
+      // each flow pip pulls the camera back a touch (more canopy ahead of you). On narrow portrait screens use smoothed
+      // speed & pivot-anchored tracking so single-vine swings stay rock-steady instead of whipping the whole world left-right.
+      const kBase = Math.min(H / 860, W / 540), flowZoom = 0.011 * s.flow, zSpd = narrow ? spdS : spd;
+      const kWant = sw ? kBase * 0.62 : kBase * (1 - 0.23 * Math.min(1, zSpd / 1600) - flowZoom) * (finished ? 1.1 : 1);
       k += (kWant - k) * (1 - Math.exp(-rdt * 2.5));
-      const VWk = W / k, VHk = H / k, lead = Math.max(-40, Math.min(VWk * (0.14 + 0.012 * s.flow), s.vx * 0.12));
+      const VWk = W / k, VHk = H / k;
+      const lead = Math.max(narrow && hooked ? 0 : -40, Math.min(VWk * (0.14 + 0.012 * s.flow), s.vx * (narrow && hooked ? 0.06 : 0.12)));
       const wantX = Math.max(-30, fx - VWk * 0.3 + (sw ? 120 : lead));
       const floorCam = sw ? V.FLOOR + 30 - VHk * 0.5 : V.FLOOR + 70 - VHk, wantY = Math.min(floorCam, fy - VHk * (sw ? 0.12 : 0.32));
-      if (snapCam || (sw && !swarm.snapped)) { k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
+      if (snapCam || (sw && !swarm.snapped)) { spdS = spd; camFu = narrow && hooked ? 0.35 : 1; k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
       camX += (wantX - camX) * (1 - Math.exp(-rdt * 5)); camY += (wantY - camY) * (1 - Math.exp(-rdt * 3.5));
       // camera punch: a quick zoom kick centred on the hedgehog (Perfects, whips, fever, the finish)
       punch *= Math.exp(-rdt * 8); if (punch < 0.0005 || calm) punch = 0; if (calm) flash = Math.min(flash, 0.3);
-      const kk = k * (1 + punch), pcx = sw ? fx : rx, pcy = sw ? fy : ry;
-      const v = punch ? R.view2(W, H, pcx - (pcx - camX) * k / kk, pcy - (pcy - camY) * k / kk, kk) : R.view2(W, H, camX, camY, k);
+      const pAmt = narrow ? punch * 0.5 : punch;
+      const kk = k * (1 + pAmt), pcx = sw ? fx : rx, pcy = sw ? fy : ry;
+      const v = pAmt ? R.view2(W, H, pcx - (pcx - camX) * k / kk, pcy - (pcy - camY) * k / kk, kk) : R.view2(W, H, camX, camY, k);
 
       if (s.started && !s.dead && !s.done) {
         trail.push({ x: rx, y: ry }); if (trail.length > 26) trail.shift();
@@ -3819,7 +3870,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
       if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, nemesis: ghostsOn ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, cssSky: IS_IOS, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, nemesis: ghostsOn ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
       if (fever > 0.01) R.flowRays(ctx, v, now, fever, fever, th, beat);
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
@@ -3927,6 +3978,17 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       mark.draw = performance.now() - pf0;
       hud();
       mark.total = performance.now() - pf0; mark.at = now; mark.rx = rx; mark.sx = s.x; if (PERF.frames.length < 4000) PERF.frames.push(mark);
+      if (winCount > 0) winJs[(winI + WIN_N - 1) % WIN_N] = mark.total;
+      if (perfHudOn && perfEl && now - lastPerfDraw > 250) {
+        lastPerfDraw = now;
+        const cnt = Math.max(1, winCount);
+        const dts = Array.from(winDt.subarray(0, cnt)).sort((a, b) => a - b);
+        const jss = Array.from(winJs.subarray(0, cnt)).sort((a, b) => a - b);
+        const p50 = dts[Math.floor(cnt * 0.5)] || 0, p95 = dts[Math.floor(cnt * 0.95)] || 0, js95 = jss[Math.floor(cnt * 0.95)] || 0;
+        const fps = p50 > 0 ? Math.round(1000 / p50) : 0, dropPct = Math.round(100 * winDrops / cnt);
+        const stOn = R.usesStrips ? (R.usesStrips(W) ? 1 : 0) : 0;
+        perfEl.textContent = `${VER} · ${fps}fps p50:${p50.toFixed(1)} p95:${p95.toFixed(1)}ms (${dropPct}%>20)\njs95:${js95.toFixed(1)}ms · ${cv.width}x${cv.height}@${dpr}x ios:${IS_IOS ? 1 : 0} str:${stOn} ${narrow ? 'calm' : 'wide'}`;
+      }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
