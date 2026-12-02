@@ -256,12 +256,13 @@
     L.sort((a, b) => a.t - b.t);
     return `<div class="sec" style="margin-top:0">Redditors</div><div class="card lb" style="margin:0 14px">${L.length ? L.slice(0, 15).map((x, i) => `<div class="r real${x.me ? ' me' : ''}" ${x.me ? '' : `data-rival="${esc(x.n)}"`}><span class="k">${i + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('') : '<div class="empty">No real redditor has finished this one yet. Be first.</div>'}</div>`;
   }
+  const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   function preview(cv, c) {
     const C = B.cc(c); let crowd = [];
     try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
     const lead = crowd.find(g => g.lead) || crowd[0] || null; crowd.forEach((g, i) => { g.delay = g === lead ? 0 : 0.08 + (i % 9) * 0.07; });
     let nem = null; try { nem = B.nemesis(c); } catch (e) { }
-    const P0 = { cv, ctx: cv.getContext('2d', { alpha: false }), c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null, w: 0, h: 0 };
+    const P0 = { cv, ctx: IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false }), c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null, w: 0, h: 0 };
     const measure = () => { const r = cv.getBoundingClientRect(); P0.w = r.width; P0.h = r.height; };
     measure();
     if (typeof ResizeObserver === 'function') { P0.ro = new ResizeObserver(measure); P0.ro.observe(cv); }

@@ -8,6 +8,7 @@
   const { $, h, esc, fmt, num, I, medal, MEDAL_NAME, SFX } = A;
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
+  const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
   function open(c, opts) {
@@ -26,7 +27,7 @@
       <div class="run-hint" id="hint"></div>
     </div>`);
     A.push(el, () => {
-      alive = false; SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
+      alive = false; ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       el.removeEventListener('lostpointercapture', up);
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', liftAll); document.removeEventListener('visibilitychange', vis);
@@ -34,7 +35,7 @@
       if (!finished && s.started && B.H && B.H.journey) B.H.journey.end(false);
       opts.onClose && opts.onClose();
     });
-    const cv = $('#cv', el), ctx = cv.getContext('2d', { alpha: false });
+    const cv = $('#cv', el), ctx = IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false });
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
     // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
@@ -98,13 +99,17 @@
     function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
     let dprScale = 1, slowFrames = 0;
     function resize() {
-      const r = el.getBoundingClientRect(); W = r.width; H = r.height;
+      const r = el.getBoundingClientRect();
+      const nw = Math.round(r.width), nh = Math.round(r.height);
+      if (!nw || !nh) return;
+      W = nw; H = nh;
       const baseDpr = Math.min(2, root.devicePixelRatio || 1);
       dpr = Math.max(Math.min(baseDpr, 1.25), +(baseDpr * dprScale).toFixed(2));
       const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     }
-    new ResizeObserver(resize).observe(el);
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+    if (ro) ro.observe(el);
 
     // input: press and hold anywhere (snappy 60ms retry after thorns).
     // Every finger, the mouse and Space are tracked separately and you're holding while ANY of them is down, so tapping
