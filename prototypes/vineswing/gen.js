@@ -144,6 +144,10 @@ function add(c, day, by, fixedId) {
   // the builder's clear sits at the top ~12% of finishers, so gold (beat the builder) means something
   const finP = com.players.filter(p => p.t).sort((a, b) => a.t - b.t), bp = finP[Math.max(0, Math.floor(finP.length * 0.12))];
   com.players = com.players.filter(p => p !== bp); c.builder = { ...bp, n: c.by }; c.builderT = bp.t; c.builderPlan = com.plans[bp.pi];
+  // the exact input log of the gold run: the Gold ghost replays it (on Reddit too), and the server can verify it like any human run
+  const gr = V.simAttempt(V.compile(c), c.builderPlan, { seed: bp.sd, skill: bp.sk }, bp.bt, { log: true });
+  if (!gr.done || Math.abs(gr.t - bp.t) > 6e-4) { console.log('GOLD LOG MISMATCH', c.title); return false; }
+  c.builderLog = gr.log;
   // likes: the sweet spot is a course most people finish after a fight
   const avgTries = com.players.reduce((a, p) => a + p.tr, 0) / com.players.length, variety = new Set(c.items.map(i => i.t)).size;
   c.likeP = Math.max(0.25, Math.min(0.96, 0.55 + 0.4 * (1 - Math.abs(fin - 0.5) * 2) * 0.6 + variety * 0.03 - (avgTries > 14 ? 0.1 : 0) + (c.hand ? 0.12 : 0) + (R() - 0.5) * 0.2));

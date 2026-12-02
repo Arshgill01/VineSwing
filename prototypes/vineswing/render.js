@@ -214,6 +214,45 @@
     }
     ctx.restore();
   }
+  // Canopy Fever (flow 5 only; the run screen never calls this below it): subtle warm sunbeams slanting down from the sun
+  // (lvl 0..1) and edges that glow softly on the beat (fever 0..1). Night skies get pale moonbeams, kept low so the HUD stays crisp.
+  function flowRays(ctx, v, t, lvl, fever, th, beat) {
+    if (!(lvl > 0.01) && !(fever > 0.01)) return;
+    const { W, H } = v, sx = W * 0.74, col = th.night ? '214,226,255' : '255,214,120';
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.05 + 0.035 * hsh(i + 61)) * (1 + 0.25 * fever);
+      const L = Math.hypot(W, H) * 1.25, a = (th.night ? 0.05 : 0.085) * lvl * (0.65 + 0.35 * Math.sin(t / 900 + i * 2.1)) + (th.night ? 0.03 : 0.05) * fever;
+      const g = ctx.createLinearGradient(sx, -40, sx + Math.cos(ang) * L, -40 + Math.sin(ang) * L);
+      g.addColorStop(0, `rgba(${col},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx, -40);
+      ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L); ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L); ctx.closePath(); ctx.fill();
+    }
+    if (fever > 0.01) { // a warm frame that breathes with the beat
+      const b = beat == null ? 0.5 : beat, a = (th.night ? 0.16 : 0.22) * fever * (0.65 + 0.35 * b);
+      const g = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.38, W / 2, H * 0.5, Math.hypot(W, H) * 0.62);
+      g.addColorStop(0, `rgba(${th.night ? '255,214,120' : '255,190,70'},0)`); g.addColorStop(1, `rgba(${th.night ? '255,214,120' : '255,170,40'},${a.toFixed(3)})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+  // Release telegraph: the stretch of your CURRENT swing where letting go is a Perfect, drawn on your real future path
+  // (pts = world x,y pairs from the engine's own prediction). near 0..1 = how soon you get there, inside = you're in it.
+  function sweetPath(ctx, v, pts, o) {
+    if (!pts || pts.length < 4) return; o = o || {};
+    const k = Math.max(0.6, v.k), near = o.near || 0, inside = !!o.inside, pulse = 0.5 + 0.5 * Math.sin((o.t || 0) / 85);
+    const path = () => { ctx.beginPath(); ctx.moveTo(v.X(pts[0]), v.Y(pts[1])); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(v.X(pts[i]), v.Y(pts[i + 1])); };
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const lw = 9 * k * (inside ? 1.15 + pulse * 0.2 : 0.8 + 0.3 * near), base = o.strength == null ? 1 : o.strength;
+    // a dark under-stroke so gold reads on a pale dawn sky as well as at night
+    ctx.globalAlpha = base * (0.18 + 0.2 * near + (inside ? 0.12 : 0)); ctx.strokeStyle = o.night ? '#000000' : '#5a4210'; ctx.lineWidth = lw + 4; path(); ctx.stroke();
+    ctx.globalAlpha = base * (0.22 + 0.35 * near + (inside ? 0.25 + 0.15 * pulse : 0)); ctx.strokeStyle = '#ffce54'; ctx.lineWidth = lw * 2.1; path(); ctx.stroke();
+    ctx.globalAlpha = base * (0.55 + 0.4 * near); ctx.strokeStyle = inside ? '#fff2c4' : '#ffd45e'; ctx.lineWidth = lw * 0.55; path(); ctx.stroke();
+    // a notch where the window opens, so you can see it coming
+    const x0 = v.X(pts[0]), y0 = v.Y(pts[1]); ctx.globalAlpha = base * (0.5 + 0.5 * near); ctx.fillStyle = '#fff6d8'; ctx.strokeStyle = '#8a6410'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x0, y0, (3.2 + 1.6 * near) * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
   // full course; o = {t (ms), simT (s), target, hook, hookFlash, squash, acornsGot, leavesUsed, snapped, falls, signs, shakeHook}
   function world(ctx, v, c, cc, o) {
     o = o || {}; const t = o.t || 0, simT = o.simT || 0, k = v.k, th = o.theme || themeOf(c);
@@ -247,8 +286,19 @@
       }
       if (o.hook === i && o.hookFlash) { ctx.strokeStyle = `rgba(255,255,255,${o.hookFlash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (16 + (1 - o.hookFlash) * 22) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke(); }
     });
+    if (o.nemesis && cc.hooks[o.nemesis.hk]) nemesisMark(ctx, v, cc.hooks[o.nemesis.hk], o.nemesis, simT, th);
     cc.acorns.forEach((A, i) => { if (!(o.acornsGot & (1 << i))) acorn(ctx, v, A, t); });
     finish(ctx, v, cc.len, o.crossed ? { _crossed: true } : null); ground(ctx, v, th);
+  }
+  // Today's Nemesis Vine: a small warm tally tag on the pod that claimed the most real runners today. It carries the vine's
+  // public number (#N), so it reads as the same "Vine #N" the thread and the fall line talk about. One tag, never more.
+  function nemesisMark(ctx, v, h, nem, simT, th) {
+    const [px, py] = V.hookPos(h, simT), x = v.X(px), y = v.Y(py), k = Math.max(0.7, v.k); if (x < -90 || x > v.W + 90) return;
+    const text = `☠ #${nem.vine} ${nem.pct}%`; ctx.font = `800 ${Math.round(10.5 * Math.min(1.25, k))}px ${FONT}`;
+    const w = ctx.measureText(text).width + 12 * k, hh = 17 * k, bx = x + 14 * k, by = y - 34 * k;
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = th.night ? '#e9b8b099' : '#8e2f3a88'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 6 * k, y - 8 * k); ctx.lineTo(bx + 4 * k, by + hh); ctx.stroke();
+    ctx.fillStyle = th.night ? '#c8452f' : '#8e2f3a'; rr(ctx, bx, by, w, hh, hh / 2); ctx.fill();
+    ctx.fillStyle = '#fff3e0'; ctx.textAlign = 'left'; ctx.fillText(text, bx + 6 * k, by + hh * 0.72); ctx.globalAlpha = 1;
   }
   // the vine: a shoot animation (u 0..1), a little slack wobble, and a coil wound around the pod as you reel in
   function vine(ctx, v, px, py, x, y, alpha, col, o) {
@@ -291,13 +341,29 @@
     else if (kind === 'bow') { ctx.fillStyle = '#e07aa8'; ctx.beginPath(); ctx.moveTo(0, -r * 0.1); ctx.lineTo(-r * 0.5, -r * 0.4); ctx.lineTo(-r * 0.5, r * 0.2); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, -r * 0.1); ctx.lineTo(r * 0.5, -r * 0.4); ctx.lineTo(r * 0.5, r * 0.2); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#c75b8c'; ctx.beginPath(); ctx.arc(0, -r * 0.1, r * 0.14, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
-  // the hedgehog: screen coords (sx, sy), radius px. o.hang = angle to the pod (paws up, no spin). o.squash = stretch along o.dir
+  // the hedgehog: screen coords (sx, sy), radius px. o.hang = angle to the pod (paws up, no spin). o.stretch = stretch
+  // along o.dir (negative = squash). o.face: 'focus' (narrowed eye + brow), 'startle' (big eye, o-mouth), 'joy' (^ eye).
+  // o.scarf = {vx, vy, t, col}: a little scarf streaming behind you, longer and wilder the faster you go.
+  function scarf(ctx, r, sc) {
+    const sp = Math.hypot(sc.vx, sc.vy), L = r * (1.1 + Math.min(2.2, sp / 520)), ux = sp > 1 ? -sc.vx / sp : -0.6, uy = sp > 1 ? -sc.vy / sp : 0.8, nx = -uy, ny = ux, t = sc.t / 1000;
+    const wav = (q) => Math.sin(t * (9 + sp / 140) - q * 5.2) * r * (0.12 + 0.28 * q) * (0.4 + Math.min(1, sp / 900));
+    const x0 = ux * r * 0.55, y0 = uy * r * 0.55 + r * 0.15, pts = [];
+    for (let i = 0; i <= 6; i++) { const q = i / 6, w = wav(q); pts.push([x0 + ux * L * q + nx * w, y0 + uy * L * q + ny * w + q * q * r * 0.35]); }
+    const wd = r * 0.32; ctx.fillStyle = sc.col || '#d9483a'; ctx.beginPath();
+    for (let i = 0; i <= 6; i++) { const q = i / 6, hw = wd * (1 - q * 0.45); ctx.lineTo(pts[i][0] + nx * hw, pts[i][1] + ny * hw); }
+    for (let i = 6; i >= 0; i--) { const q = i / 6, hw = wd * (1 - q * 0.45); ctx.lineTo(pts[i][0] - nx * hw, pts[i][1] - ny * hw); }
+    ctx.closePath(); ctx.fill();
+    // a darker stripe so it reads at any size
+    ctx.strokeStyle = sc.edge || '#9c2b22'; ctx.lineWidth = Math.max(1, r * 0.09); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(pts[2][0], pts[2][1]); ctx.lineTo(pts[3][0], pts[3][1]); ctx.stroke();
+  }
   function hedgehogAt(ctx, sx, sy, r, rot, alpha, o) {
     o = o || {}; ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.translate(sx, sy);
-    if (o.stretch) { ctx.rotate(o.dir || 0); ctx.scale(1 + o.stretch, 1 - o.stretch * 0.6); ctx.rotate(-(o.dir || 0)); }
+    if (o.scarf) scarf(ctx, r, o.scarf);
+    if (o.stretch) { const st = Math.max(-0.4, Math.min(0.45, o.stretch)); ctx.rotate(o.dir || 0); ctx.scale(1 + st, 1 - st * 0.6); ctx.rotate(-(o.dir || 0)); }
     ctx.save(); ctx.rotate(o.hang != null ? o.hang : (rot || 0));
     if (o.hang != null) { ctx.fillStyle = '#5b3a22'; ctx.beginPath(); ctx.ellipse(-r * 0.28, -r * 1.02, r * 0.2, r * 0.3, -0.3, 0, Math.PI * 2); ctx.ellipse(r * 0.28, -r * 1.02, r * 0.2, r * 0.3, 0.3, 0, Math.PI * 2); ctx.fill(); }
-    if (o.curl) { // curled up: all spines, no face
+    if (o.curl) { // curled up (the real mid-air curl only): all spines, no face
       ctx.fillStyle = o.tint || '#5e3a20'; ctx.beginPath(); for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, a2 = a + Math.PI / 18; ctx.lineTo(Math.cos(a) * r * 1.45, Math.sin(a) * r * 1.45); ctx.lineTo(Math.cos(a2) * r * 0.85, Math.sin(a2) * r * 0.85); } ctx.closePath(); ctx.fill();
       ctx.fillStyle = o.tint || '#7a4c2c'; ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ecd1a4'; ctx.beginPath(); ctx.arc(r * 0.2, r * 0.2, r * 0.32, 0, Math.PI * 2); ctx.fill();
       ctx.restore(); hat(ctx, o.hat, r * 1.05, o.tilt || 0); ctx.restore(); ctx.globalAlpha = 1; return;
@@ -306,9 +372,20 @@
     ctx.fillStyle = o.tint || '#8a5a36'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ecd1a4'; ctx.beginPath(); ctx.ellipse(r * 0.42, r * 0.18, r * 0.62, r * 0.55, 0.3, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#23180f'; ctx.beginPath(); ctx.arc(r * 0.95, r * 0.28, r * 0.16, 0, Math.PI * 2); ctx.fill();
-    if (o.wince) { ctx.strokeStyle = '#23180f'; ctx.lineWidth = r * 0.1; ctx.beginPath(); ctx.moveTo(r * 0.35, -r * 0.12); ctx.lineTo(r * 0.55, -r * 0.02); ctx.lineTo(r * 0.35, r * 0.06); ctx.stroke(); }
-    else { ctx.beginPath(); ctx.arc(r * 0.45, -r * 0.05, r * 0.11, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#e98f8f88'; ctx.beginPath(); ctx.ellipse(r * 0.4, r * 0.38, r * 0.15, r * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    const face = o.wince ? 'wince' : o.face;
+    if (face === 'wince') { ctx.strokeStyle = '#23180f'; ctx.lineWidth = r * 0.1; ctx.beginPath(); ctx.moveTo(r * 0.35, -r * 0.12); ctx.lineTo(r * 0.55, -r * 0.02); ctx.lineTo(r * 0.35, r * 0.06); ctx.stroke(); }
+    else if (face === 'startle') { // wide white eye, tiny pupil, little o of a mouth
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(r * 0.46, -r * 0.08, r * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#23180f'; ctx.beginPath(); ctx.arc(r * 0.52, -r * 0.08, r * 0.085, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(r * 0.72, r * 0.5, r * 0.07, r * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (face === 'joy') { // ^ eye and a grin
+      ctx.strokeStyle = '#23180f'; ctx.lineWidth = r * 0.1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r * 0.32, -r * 0.0); ctx.lineTo(r * 0.45, -r * 0.16); ctx.lineTo(r * 0.58, -r * 0.0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.72, r * 0.36, r * 0.18, 0.2, Math.PI * 0.75); ctx.stroke();
+    } else if (face === 'focus') { // narrowed eye under a determined brow
+      ctx.fillStyle = '#23180f'; ctx.beginPath(); ctx.ellipse(r * 0.47, -r * 0.03, r * 0.11, r * 0.075, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3a2414'; ctx.lineWidth = r * 0.09; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r * 0.3, -r * 0.26); ctx.lineTo(r * 0.62, -r * 0.14); ctx.stroke();
+    } else { ctx.beginPath(); ctx.arc(r * 0.45, -r * 0.05, r * 0.11, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = face === 'joy' ? '#e98f8fcc' : '#e98f8f88'; ctx.beginPath(); ctx.ellipse(r * 0.4, r * 0.38, r * 0.15, r * 0.09, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     hat(ctx, o.hat, r * 1.15, o.tilt || 0);
     ctx.restore(); ctx.globalAlpha = 1;
@@ -351,5 +428,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh };
+  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath };
 })(this);

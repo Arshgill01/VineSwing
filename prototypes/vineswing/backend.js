@@ -3,7 +3,7 @@
 // On Reddit (HOSTED), zero simulated players, counts, or u/ names are ever shown.
 (function (root) {
   'use strict';
-  const V = root.VS, D = root.VS_DATA, H = root.VS_HOST || null;
+  const V = root.VS, D = root.VS_DATA, H = root.VS_HOST || null, SOC = root.VSOC;
   // Build-time flag (VS_REDDIT) guarantees ZERO simulated players/counts ever leak on Reddit,
   // even when logged out or on a slow/offline network.
   const HOSTED = !!(root.VS_REDDIT || (H && H.username));
@@ -198,6 +198,7 @@
     perfect: { name: n => `${n}+ perfects`, ok: (st, n) => st.perfects >= n },
     whips: { name: n => `${n}+ knot whips`, ok: (st, n) => st.whips >= n },
     acorns: { name: n => `all ${n} acorns`, ok: (st, n) => V.bits(st.acorns || 0) >= n },
+    skips: { name: n => `${n}+ sky skips`, ok: (st, n) => (st.skips || 0) >= n },
   };
   function ruleText(rule) { return rule && RULES[rule.k] ? RULES[rule.k].name(rule.n) : ''; }
   function ruleOk(rule, st) { return !rule || (RULES[rule.k] && RULES[rule.k].ok(st, rule.n)); }
@@ -209,6 +210,7 @@
     if (k === 'perfect') return { text: `${st.perfects}/${n} perfect`, state: st.perfects >= n ? 'ok' : 'going' };
     if (k === 'whips') return { text: `${st.whips}/${n} whips`, state: st.whips >= n ? 'ok' : 'going' };
     if (k === 'acorns') { const a = V.bits(st.acorns || 0); return { text: `${a}/${n} acorns`, state: a >= n ? 'ok' : 'going' }; }
+    if (k === 'skips') { const a = st.skips || 0; return { text: `${a}/${n} skips`, state: a >= n ? 'ok' : 'going' }; }
     return { text: '', state: 'going' };
   }
   function rulesFor(c, st) {
@@ -216,6 +218,7 @@
     if (C.mush.length && st.bounces === 0) opts.push({ k: 'nomush', n: 0 });
     if (C.knots.length && st.whips >= 1) opts.push({ k: 'whips', n: st.whips });
     if (C.acorns.length && V.bits(st.acorns || 0) === C.acorns.length) opts.push({ k: 'acorns', n: C.acorns.length });
+    if ((st.skips || 0) >= 3) opts.push({ k: 'skips', n: st.skips });
     if (st.perfects >= 3) opts.push({ k: 'perfect', n: st.perfects });
     if (st.hooks > 0 && st.hooks <= 8) opts.push({ k: 'hooks', n: st.hooks });
     return opts;
@@ -266,6 +269,7 @@
         base[0].parentId = base[1].id;
         base[0].beatUser = base[1].by;
         base[0].beatBy = +(base[1].t - base[0].t).toFixed(2);
+        base[0].depth = 1; base[0].rally = 1;
         base[1].replies = 1;
       }
       seedThreadCache.set(key, base);
@@ -282,10 +286,23 @@
   function thread(c) {
     if (HOSTED) {
       const list0 = (H.thread || []).filter(e => !c || e.cid === c.id);
-      return { entries: list0, pickId: H.pickId || null };
+      const k = SOC.throneOf(list0);
+      return { entries: list0, pickId: H.pickId || null, throneId: k ? k.id : null };
     }
-    return offlineThread(c || daily());
+    const th = offlineThread(c || daily()), k = SOC.throneOf(th.entries);
+    th.throneId = k ? k.id : null;
+    return th;
   }
+  // "Take it back": replies in today's thread that beat one of your ghosts and that you haven't answered yet (newest first).
+  // On Reddit this comes ONLY from the server, computed over every real entry (not just the visible fastest 20).
+  function calledOut(c) {
+    c = c || daily(); if (!c || c.id !== dailyId()) return [];
+    if (HOSTED) return LOGGED_IN && H && Array.isArray(H.calledOut) ? H.calledOut.filter(e => e && e.cid === c.id && Array.isArray(e.log) && e.by !== S.me.name) : [];
+    return SOC.calledOut(thread(c).entries, S.me.name);
+  }
+  // where a run would land in today's thread (crown, reply depth, rivalry round), from the same helper the server uses
+  function duelMeta(c, t, target) { return SOC.duelMeta(thread(c).entries, S.me.name, t, target || null); }
+  function rivalries(c) { return SOC.rivalries(thread(c).entries); }
   // Find the best commenter in today's thread that this run just beat (strictly faster & rule-compatible)
   function beatableCallout(c, res, racedCallout) {
     const r2 = t => Math.round(t * 100);
@@ -308,7 +325,11 @@
       if (!LOGGED_IN || !H || !H.canComment) { cb && cb({ error: 'Log in on Reddit to post a call-out' }); return; }
       H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
         .then(r => {
-          if (r && r.ok) { H.thread = r.thread || H.thread; H.pickId = r.pickId ?? H.pickId; emit({ kind: 'me' }); }
+          if (r && r.ok) {
+            H.thread = r.thread || H.thread; H.pickId = r.pickId ?? H.pickId; if ('throneId' in r) H.throneId = r.throneId;
+            if (Array.isArray(r.calledOut)) H.calledOut = r.calledOut; else if (target) H.calledOut = (H.calledOut || []).filter(e => e.id !== target.id);
+            emit({ kind: 'me' });
+          }
           cb && cb(r || {});
         }).catch(() => cb && cb({}));
       return;
@@ -316,8 +337,9 @@
     // Offline prototype local call-out
     const C = cc(c), r = V.runLog(C, log);
     if (!r.done) { cb && cb({ error: 'run did not finish' }); return; }
-    const t = Math.round(r.t * 1000) / 1000;
+    const t = Math.round(r.t * 1000) / 1000, meta = duelMeta(c, t, target);
     const entry = {
+      depth: meta.depth, rally: meta.rally, dethroned: meta.dethroned ? { n: meta.dethroned.n, by: meta.dethroned.by } : null, first: meta.first,
       id: 'loc_' + Date.now().toString(36), cid: c.id, by: S.me.name, t, log, h: S.me.hat,
       fork: r.fork || 0, rule: target && target.rule ? target.rule : (rule || null),
       day: curDay(), at: Date.now(), parentId: target ? target.id : null,
@@ -373,7 +395,7 @@
     if (HOSTED) {
       if (LOGGED_IN && log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
         lastFallSent = Date.now();
-        H.post('/api/fall', { id: c.id, log }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; }).catch(() => { });
+        H.post('/api/fall', { id: c.id, log }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; if (r && r.ok && 'nemesis' in r && c.id === dailyId()) H.nemesis = r.nemesis; }).catch(() => { });
       }
       return;
     }
@@ -395,6 +417,25 @@
     return [...b.values()];
   }
   function falls(c) { return fallsAll(c).sort((a, b) => b.n - a.n).slice(0, 12); }
+  // Today's Nemesis Vine: the vine that has claimed the biggest share of today's runners.
+  // On Reddit it comes ONLY from the server's count of real redditors' verified falls (null until >= 3 real fallers).
+  // Offline it is derived from the simulated crowd's fall marks, as a share of falls.
+  const nemCache = new Map();
+  function nemesis(c) {
+    if (!c) return null;
+    if (HOSTED) { const n = H && H.nemesis; return n && n.cid === c.id && n.vine && c.id === dailyId() ? n : null; }
+    const fa = fallsAll(c), C = cc(c), key = c.id + ':' + fa.reduce((a, f) => a + f.n, 0);
+    if (nemCache.has(key)) return nemCache.get(key);
+    const per = new Map(); let tot = 0;
+    for (const f of fa) {
+      let hk = -1; C.hooks.forEach((hh, i) => { if (hh.x <= f.x && (hk < 0 || hh.x > C.hooks[hk].x)) hk = i; });
+      tot += f.n; if (hk >= 0) per.set(hk, (per.get(hk) || 0) + f.n);
+    }
+    let best = -1, n = 0; for (const [k, v] of per) if (v > n) { best = k; n = v; }
+    const out = best >= 0 && tot >= SOC.NEMESIS_MIN_FALLERS && n >= SOC.NEMESIS_MIN_ON_VINE
+      ? { cid: c.id, hk: best, vine: V.vineNo(C, best), x: C.hooks[best].x, n, runners: tot, pct: Math.round(100 * n / tot), basis: 'falls' } : null;
+    nemCache.set(key, out); return out;
+  }
 
   // ---------- progression (quiet hats only — no XP clutter on finish card) ----------
   function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
@@ -408,6 +449,8 @@
       if (hats.length) out.newHat = hats[0];
     }
   }
+  // total finishes (older saves fall back to how many courses you've cleared): the release telegraph retires at 5
+  function clears() { return Math.max(S.me.clears || 0, Object.values(S.runs || {}).filter(r => r && r.best).length); }
   function markTip(k) { (S.seenTips || (S.seenTips = {}))[k] = true; save(); }
 
   let pendingRun = null;
@@ -416,6 +459,7 @@
     const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: curDay() });
     r.tries += res.tries || 1;
     if (!res.done) { save(); return out; }
+    S.me.clears = (S.me.clears || 0) + 1;
     const prevRival = rivalFor(c, r.best);
     out.prev = r.best; out.prevMedal = r.medal;
     if (!r.best) { out.firstClear = true; gainXP(35, out); }
@@ -554,8 +598,8 @@
     real, realRank, ensureCourse, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT,
     cc, all, byId, players, stats, ageText, list, daily, dailyId, yesterdayId, yesterdayInfo,
     board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, setFlairOptIn, markTip,
-    forkStats, rivalFor, recordFall, fallsAll, falls,
-    thread, canCallout, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
+    forkStats, rivalFor, recordFall, fallsAll, falls, nemesis, duelMeta, rivalries,
+    thread, calledOut, clears, canCallout, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
     extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, nextDay, reset, ghosts, crowd, save,
     on: f => listeners.add(f),
   };

@@ -1,0 +1,208 @@
+// Physics + course verification suite (runs with `npm test` in devvit/, after `npm run build`).
+// Proves: every shipped course is solvable and replays deterministically; the client data (data.js) and the server's
+// courses.json agree; each course's Gold run is a real input log that sim.js and the server replay to the exact Gold
+// time; all 21 daily slots (Dec 9-16 = the 8 hand-made showcases) verify end to end through the server; and the
+// mechanics (sky skip, stat-only; acorn surge, splits, near miss, call-out tags) behave as specified.
+import assert from 'node:assert'
+import fs from 'node:fs'
+import path from 'node:path'
+import {createRequire} from 'node:module'
+import {fileURLToPath} from 'node:url'
+
+const require = createRequire(import.meta.url)
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(HERE, '..', '..')
+const VS = require(path.join(ROOT, 'prototypes/vineswing/sim.js'))
+const {makeApi, DAILY_POOL, dailyIdFor} = require(path.join(ROOT, 'devvit/dist/logic.cjs'))
+const SERVER = JSON.parse(fs.readFileSync(path.join(ROOT, 'devvit/src/server/courses.json'), 'utf8'))
+
+const sandbox = {}
+new Function('window', fs.readFileSync(path.join(ROOT, 'prototypes/vineswing/data.js'), 'utf8'))(sandbox)
+const COURSES = sandbox.VS_DATA.courses
+const byId = Object.fromEntries(COURSES.map(c => [c.id, c]))
+const SHOWCASE = ['c1', 'c6', 'bonus_night', 'c5', 'c3', 'c2', 'c7', 'c4']
+const cs = t => Math.round(t * 100)
+const t3 = t => Math.round(t * 1000) / 1000
+const okLog = a => Array.isArray(a) && a.length > 0 && a.length <= 2000 && a.every((v, i) => Number.isInteger(v) && v >= 0 && v < 120 * 60 && (i === 0 || v > a[i - 1]))
+let checks = 0
+const ok = (cond, msg) => { assert(cond, msg); checks++ }
+const eq = (a, b, msg) => { assert.deepStrictEqual(a, b, msg); checks++ }
+
+// ---------- 1. every course: solvable, deterministic, consistent pars, exact Gold log ----------
+for (const c of COURSES) {
+  const C = VS.compile(c), tag = `${c.id} (${c.title})`
+  ok(c.len >= VS.MINLEN && c.len <= (c.relay ? VS.RELAY_MAXLEN : VS.MAXLEN), `${tag}: length ${c.len} out of bounds`)
+  ok(c.items.length <= (c.relay ? VS.RELAY_MAXITEMS : VS.MAXITEMS), `${tag}: too many items`)
+  // pars: Gold = beat the builder (cents), Silver = within 25% of Gold, Bronze = finish. Strictly ordered and sane
+  const gold = c.builderT, silver = gold * 1.25
+  ok(Number.isFinite(gold) && gold > 1.5 && gold < 20, `${tag}: implausible Gold ${gold}`)
+  ok(gold < silver && silver < 30, `${tag}: pars not monotonic (gold ${gold}, silver ${silver})`)
+  // every community plan is still a finish at its recorded time (catches physics drift after a sim.js change)
+  c.com.plans.forEach((p, i) => {
+    const r = VS.runPlan(C, p)
+    ok(r.done, `${tag}: plan ${i} no longer finishes`)
+    ok(Math.abs(r.t - c.com.planT[i]) < 6e-4, `${tag}: plan ${i} time drifted ${c.com.planT[i]} -> ${r.t}`)
+  })
+  // the Gold run is an exact human-style input log: it replays to the Gold time, twice, identically
+  ok(okLog(c.builderLog), `${tag}: missing or malformed builderLog`)
+  const a = VS.runLog(C, c.builderLog, {path: true}), b = VS.runLog(C, c.builderLog, {path: true})
+  ok(a.done, `${tag}: Gold log does not finish`)
+  eq(t3(a.t), gold, `${tag}: Gold log replays to ${a.t}, Gold is ${gold}`)
+  eq(a.path, b.path, `${tag}: replay is not deterministic`)
+  ok(a.t === b.t && a.skips === b.skips && a.acorns === b.acorns, `${tag}: replay stats not deterministic`)
+  // the simulated builder who set Gold reproduces it too (offline Gold ghost path)
+  const sim = VS.simAttempt(C, c.builderPlan, {seed: c.builder.sd, skill: c.builder.sk}, c.builder.bt)
+  eq(t3(sim.t), gold, `${tag}: builder attempt drifted`)
+  // client data and the server's verification copy are the same course
+  const s = SERVER[c.id]
+  ok(!!s, `${tag}: missing from server courses.json`)
+  eq([s.len, s.builderT, JSON.stringify(s.items), JSON.stringify(s.builderLog), JSON.stringify(s.fork || null)], [c.len, c.builderT, JSON.stringify(c.items), JSON.stringify(c.builderLog), JSON.stringify(c.fork || null)], `${tag}: server courses.json differs from data.js`)
+}
+ok(Object.keys(SERVER).length === COURSES.length, 'server has courses the client does not')
+// the Dec 9 opener keeps its tuned difficulty (Sky Skip is stat-only, so nothing about the course moved)
+{
+  const c1 = byId.c1, fin = c1.com.players.filter(p => p.t).length / c1.com.players.length
+  eq([c1.title, c1.builderT, Math.round(fin * 100)], ['Bramble Run', 5.092, 44], 'Bramble Run (c1) must stay Gold 5.092s at a 44% finish rate')
+  eq(COURSES.reduce((a, c) => a + c.com.plans.length, 0), 244, 'all 244 community runs are checked above')
+}
+console.log(`PASS 1: ${COURSES.length} courses solvable, deterministic, pars monotonic, Gold logs exact, client == server, 244 community runs at their recorded times`)
+
+// ---------- 2. the 21-day rotation: Dec 9-16 are the showcases, every slot verifies through the server ----------
+eq(DAILY_POOL.length, 21, 'daily pool must hold 21 courses')
+eq(new Set(DAILY_POOL).size, 21, 'daily pool must be distinct')
+const day0 = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000)
+eq(SHOWCASE.map((_, i) => dailyIdFor(day0 + i)), SHOWCASE, 'Dec 9-16 must serve the 8 showcases in order')
+function makeRedis() {
+  const kv = new Map(), H = new Map(), Z = new Map()
+  const hm = k => { if (!H.has(k)) H.set(k, new Map()); return H.get(k) }, zm = k => { if (!Z.has(k)) Z.set(k, new Map()); return Z.get(k) }
+  const sorted = (k, rev) => [...zm(k).entries()].sort((a, b) => rev ? b[1] - a[1] : a[1] - b[1]).map(([member, score]) => ({member, score}))
+  return {
+    async get(k) { return kv.get(k) }, async set(k, v) { kv.set(k, String(v)) }, async del(k) { kv.delete(k); H.delete(k); Z.delete(k) }, async expire() {},
+    async incrBy(k, n) { const v = Number(kv.get(k) || 0) + n; kv.set(k, String(v)); return v },
+    async hGet(k, f) { return hm(k).get(f) }, async hMGet(k, fs0) { return fs0.map(f => hm(k).has(f) ? hm(k).get(f) : null) },
+    async hSet(k, o) { for (const [f, v] of Object.entries(o)) hm(k).set(f, String(v)) }, async hGetAll(k) { return Object.fromEntries(hm(k)) },
+    async hDel(k, fs0) { for (const f of fs0) hm(k).delete(f) }, async hIncrBy(k, f, n) { const v = Number(hm(k).get(f) || 0) + n; hm(k).set(f, String(v)); return v },
+    async zAdd(k, ...it) { for (const x of it) zm(k).set(x.member, x.score) }, async zRem(k, ms) { for (const m of ms) zm(k).delete(m) },
+    async zScore(k, m) { return zm(k).get(m) }, async zCard(k) { return zm(k).size },
+    async zRank(k, m) { const i = sorted(k).findIndex(x => x.member === m); return i < 0 ? undefined : i },
+    async zRange(k, a, b, o) { return sorted(k, o && o.reverse).slice(a, b < 0 ? undefined : b + 1) },
+  }
+}
+const replies = []
+let now = 0, user = {id: 'u0', name: 'tester0'}
+const api = makeApi(makeRedis(), async () => user, () => 'Vineswing', {
+  postId: () => 't3_daily', async reply(parentId, text) { const id = 't1_' + replies.length; replies.push({id, parentId, text}); return id },
+  async flair() {}, async scores() { return {} },
+}, () => now)
+const summary = []
+for (let i = 0; i < 21; i++) {
+  now = Date.UTC(2026, 11, 9 + i, 12)
+  user = {id: 'u' + i, name: 'tester' + i}
+  const ini = await api.init(), c = byId[ini.dailyId]
+  ok(!!c, `day ${i}: unknown daily ${ini.dailyId}`)
+  // the Gold log submits, verifies and lands at exactly the Gold time; one tick slower is still a finish but not Gold
+  const res = await api.submitRun({id: c.id, log: c.builderLog, h: 'none'})
+  ok(res.ok, `day ${i} ${c.id}: Gold log rejected: ${res.error}`)
+  eq(res.t, c.builderT, `day ${i} ${c.id}: server time ${res.t} != Gold ${c.builderT}`)
+  eq(res.rank, 1, `day ${i}: first submit must rank #1`)
+  const co = await api.postCallout({id: c.id, log: c.builderLog, h: 'none'})
+  ok(co.ok, `day ${i} ${c.id}: Gold call-out rejected: ${co.error}`)
+  ok(replies[replies.length - 1].text.startsWith('🥇'), `day ${i}: Gold run must post as 🥇`)
+  const C = VS.compile(c), r = VS.runLog(C, c.builderLog)
+  summary.push(`${new Date(now).toISOString().slice(5, 10)} ${c.id.padEnd(11)} ${c.title.padEnd(22)} gold ${c.builderT.toFixed(2)} silver ${(c.builderT * 1.25).toFixed(2)} · gold run ${r.hooks} grabs ${r.skips} skips ${r.perfects} perfect`)
+}
+console.log('PASS 2: 21 daily slots, Dec 9-16 = showcases, every Gold log verifies server-side at the exact Gold time')
+console.log('  ' + summary.slice(0, 8).join('\n  '))
+
+// ---------- 3. Sky Skip (sim.js) ----------
+{
+  // a single pod at (600, 300); fly past it right underneath, not holding
+  const C = VS.compile({len: 3000, items: [{t: 'peg', x: 600, y: 300}, {t: 'peg', x: 900, y: 300}]})
+  const fly = (y, over) => { const s = VS.newState(); Object.assign(s, {started: true, x: 595, y, vx: 900, vy: 0}, over || {}); return s }
+  let s = fly(420), ev = VS.step(C, s, false)
+  eq([ev, s.nSkip, s.chain, s.flow], ['skip', 1, 1, 0], 'passing an in-range pod is a skip (stat only: flow stays 0)')
+  const s2 = fly(420); VS.step(C, s2, false); eq([s2.x, s2.y, s2.vx, s2.vy], [s.x, s.y, s.vx, s.vy], 'skip is deterministic')
+  // zero physics drift: the same flight with no pods in reach moves identically (a skip changes no speed, flow or position)
+  const C0 = VS.compile({len: 3000, items: [{t: 'peg', x: 600, y: -900}]}), s0 = fly(420); VS.step(C0, s0, false)
+  eq([s0.x, s0.y, s0.vx, s0.vy, s0.flow, s0.nSkip], [s.x, s.y, s.vx, s.vy, s.flow, 0], 'a skip is stat-only: identical physics to no skip')
+  // the second pod in the same flight chains
+  for (let n = 0; n < 60 && s.nSkip < 2; n++) VS.step(C, s, false)
+  eq([s.nSkip, s.chain, s.flow], [2, 2, 0], 'skips in one flight chain (flow untouched)')
+  s = fly(300 + VS.RANGE + 30); ev = VS.step(C, s, false)
+  eq([ev, s.nSkip], [null, 0], 'a pod out of grab range is not a skip')
+  s = fly(420, {lastHook: 0}); VS.step(C, s, false)
+  eq(s.nSkip, 0, 'the pod you just swung from is not a skip')
+  s = fly(420, {lock: true}); VS.step(C, s, true)
+  eq(s.nSkip, 0, 'no skip while still holding after a twig snap (locked out)')
+  s = fly(420); VS.step(C, s, false); s.x = 595; s.vx = 900; VS.step(C, s, false)
+  eq(s.nSkip, 1, 'each pod counts once')
+  s = fly(420, {flow: 3}); VS.step(C, s, false)
+  eq([s.nSkip, s.flow], [1, 3], 'a skip never adds flow (Flow stays a chain of Perfect releases)')
+  // grabbing resets the chain
+  s = fly(420); VS.step(C, s, false); ev = null
+  for (let n = 0; n < 40 && ev !== 'hook'; n++) ev = VS.step(C, s, true)
+  eq([ev, s.chain], ['hook', 0], 'a grab resets the skip chain')
+}
+// on real courses: the strip shows one 💨 per skip, and the server-side stats agree with the client
+{
+  let withSkips = 0
+  for (const c of COURSES) {
+    const C = VS.compile(c), r = VS.runLog(C, c.builderLog), strip = VS.runStrip(C, c.builderLog)
+    eq(strip.filter(k => k === 'S').length, r.skips, `${c.id}: strip skips != run skips`)
+    if (r.skips) withSkips++
+  }
+  ok(withSkips >= COURSES.length / 2, `skips should be part of most Gold lines (got ${withSkips}/${COURSES.length})`)
+  console.log(`PASS 3: sky skip unit rules + ${withSkips}/${COURSES.length} Gold runs skip pods, strip matches`)
+}
+
+// ---------- 4. acorn surge ----------
+{
+  const C = VS.compile({len: 3000, items: [{t: 'peg', x: 290, y: 250}, {t: 'acorn', x: 600, y: 400}]})
+  const s = VS.newState(); Object.assign(s, {started: true, x: 590, y: 400, vx: 800, vy: -100, lastHook: 0})
+  const vx0 = s.vx, vy0 = s.vy + VS.G * VS.DT, ev = VS.step(C, s, false)
+  eq(ev, 'acorn', 'touching an acorn fires the surge')
+  ok(Math.abs(s.vx - vx0 * VS.ACORN_SURGE) < 1e-9 && Math.abs(s.vy - vy0 * VS.ACORN_SURGE) < 1e-9, 'acorn surge multiplies velocity')
+  eq([VS.bits(s.acorns), s.flow], [1, 1], 'acorn collected once, +1 flow')
+  const vx1 = s.vx; VS.step(C, s, false)
+  ok(Math.abs(s.vx - vx1) < 1e-9, 'an acorn only surges once')
+  console.log('PASS 4: acorn surge x' + VS.ACORN_SURGE + ', +1 flow, once per acorn')
+}
+
+// ---------- 5. live splits + near miss (pure helpers the run screen uses) ----------
+{
+  const c = byId.c1, C = VS.compile(c), g = VS.runLog(C, c.builderLog, {path: true})
+  const xs = [0.25, 0.5, 0.75].map(f => VS.START.x + (C.len - VS.START.x) * f)
+  const ts = xs.map(x => VS.pathTimeAt(g.path, x))
+  ok(ts.every(t => t != null && t > 0 && t < g.t) && ts[0] < ts[1] && ts[1] < ts[2], 'split times are inside the run and increasing')
+  // the interpolated split matches stepping the exact replay to within one path sample (1/30 s)
+  const s = VS.newState(); let hold = false, li = 0, n = 0
+  for (; n < 120 * 60 && s.x < xs[1]; n++) { while (li < c.builderLog.length && c.builderLog[li] <= n) { hold = !hold; li++ } VS.step(C, s, hold) }
+  ok(Math.abs(ts[1] - s.t) <= 4 * VS.DT + 1e-9, `split interpolation ${ts[1]} vs exact ${s.t}`)
+  ok(Math.abs(VS.pathTimeAt([0, 0, -1, 30, 0, -1, 60, 0, -1], 45) - (6 * VS.DT + VS.DT)) < 1e-12, 'pathTimeAt interpolates linearly on the run clock')
+  eq(VS.pathTimeAt([0, 0, -1, 30, 0, -1], 99), null, 'pathTimeAt: never reached')
+  // near miss: callout beats gold beats rival beats PB; centisecond maths like medals
+  eq(VS.nearMiss([{k: 'gold', t: 5.0, mine: 5.11}]), {k: 'gold', d: 0.11, who: null}, 'gold near miss')
+  eq(VS.nearMiss([{k: 'gold', t: 5.0, mine: 5.004}]), null, 'same centisecond as Gold IS Gold, not a miss')
+  eq(VS.nearMiss([{k: 'gold', t: 5.0, mine: 5.36}]), null, 'beyond 0.35s is not a near miss')
+  eq(VS.nearMiss([{k: 'callout', t: 5.2, mine: 5.2, tie: true, who: 'u/x'}, {k: 'gold', t: 5.0, mine: 5.2}]), {k: 'callout', d: 0, who: 'u/x'}, 'a tie with a call-out is still a miss, and outranks Gold')
+  eq(VS.nearMiss([null, {k: 'gold', t: 5.0, mine: 6}, {k: 'best', t: 5.9, mine: 6}]), {k: 'best', d: 0.1, who: null}, 'falls through to the first stake in range')
+  console.log(`PASS 5: splits ${ts.map(t => t.toFixed(2)).join('/')}s on c1 Gold run, near-miss priority + cents`)
+}
+
+// ---------- 6. call-out tags are enforced from the verified replay (regression: whip/grab/mushroom tags) ----------
+{
+  const day = DAILY_POOL.map((id, i) => ({id, i})).find(({id}) => { const c = byId[id], C = VS.compile(c), r = VS.runLog(C, c.builderLog); return r.whips >= 1 && r.skips >= 1 })
+  ok(!!day, 'need a daily Gold run with a whip and a skip')
+  const c = byId[day.id], C = VS.compile(c), r = VS.runLog(C, c.builderLog)
+  now = Date.UTC(2026, 11, 9 + day.i, 15)
+  const tryTag = async (rule, who) => { user = {id: 'tag_' + who, name: 'tag_' + who}; return api.postCallout({id: c.id, log: c.builderLog, h: 'none', rule}) }
+  ok((await tryTag({k: 'whips', n: r.whips}, 'w1')).ok, `${c.id}: a run with ${r.whips} whips must be allowed the "${r.whips}+ whips" tag`)
+  eq((await tryTag({k: 'whips', n: r.whips + 1}, 'w2')).status, 422, 'claiming more whips than the run has is rejected')
+  ok((await tryTag({k: 'skips', n: r.skips}, 's1')).ok, `${r.skips}+ sky skips tag accepted`)
+  ok(replies[replies.length - 1].text.includes('sky skips') && replies[replies.length - 1].text.includes('💨'), 'skip tag + 💨 strip appear in the comment')
+  eq((await tryTag({k: 'skips', n: r.skips + 1}, 's2')).status, 422, 'claiming more skips than the run has is rejected')
+  eq((await tryTag({k: 'hooks', n: r.hooks - 1}, 'h1')).status, 422, '"N grabs or fewer" is enforced')
+  if (r.bounces) eq((await tryTag({k: 'nomush', n: 0}, 'm1')).status, 422, '"no mushrooms" is enforced')
+  console.log(`PASS 6: call-out tags enforced server-side on ${c.id} (${r.whips} whips, ${r.skips} skips, ${r.hooks} grabs, ${r.bounces} bounces)`)
+}
+console.log(`ALL SIM + COURSE TESTS PASSED (${checks} checks)`)

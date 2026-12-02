@@ -13,8 +13,8 @@ const PUB = path.join(HERE, 'public')
 fs.rmSync(PUB, {recursive: true, force: true})
 for (const d of ['js', 'audio', 'fonts']) fs.mkdirSync(path.join(PUB, d), {recursive: true})
 
-const GAME = ['sim.js', 'kinds.js', 'data.js', 'render.js', 'backend.js', 'app.js', 'play.js', 'editor.js']
-const INLINE = ['sim.js', 'kinds.js', 'data-splash.js', 'render.js', 'backend.js', 'app.js']
+const GAME = ['sim.js', 'social.js', 'kinds.js', 'data.js', 'render.js', 'backend.js', 'app.js', 'play.js', 'editor.js']
+const INLINE = ['sim.js', 'social.js', 'kinds.js', 'data-splash.js', 'render.js', 'backend.js', 'app.js']
 for (const f of GAME) fs.copyFileSync(path.join(G, f), path.join(PUB, 'js', f))
 fs.copyFileSync(path.join(HERE, 'src/client/boot.js'), path.join(PUB, 'boot.js'))
 fs.copyFileSync(path.join(HERE, 'src/client/fonts/nunito-latin.woff2'), path.join(PUB, 'fonts/nunito-latin.woff2'))
@@ -23,7 +23,7 @@ fs.copyFileSync(path.join(HERE, 'src/client/fonts/nunito-latin.woff2'), path.joi
 const rawDataCtx = {window: {}}; vm.runInNewContext(fs.readFileSync(path.join(G, 'data.js'), 'utf8'), rawDataCtx)
 const splashCourses = rawDataCtx.window.VS_DATA.courses.map(c => ({
   id: c.id, title: c.title, kind: c.kind, by: c.by, sky: c.sky, len: c.len,
-  fork: c.fork, items: c.items, hand: c.hand, relay: c.relay, builderT: c.builderT, builderPlan: c.builderPlan,
+  fork: c.fork, items: c.items, hand: c.hand, relay: c.relay, builderT: c.builderT, builderPlan: c.builderPlan, builderLog: c.builderLog,
 }))
 fs.writeFileSync(path.join(PUB, 'js/data-splash.js'), `window.VS_DATA = ${JSON.stringify({today: rawDataCtx.window.VS_DATA.today, courses: splashCourses})};\n`)
 
@@ -51,7 +51,7 @@ fs.writeFileSync(path.join(PUB, 'splash.html'), page(INLINE, true))
 // the courses the server verifies against
 const ctx = {window: {}}; vm.runInNewContext(fs.readFileSync(path.join(G, 'data.js'), 'utf8'), ctx)
 const courses = {}
-for (const c of ctx.window.VS_DATA.courses) courses[c.id] = {id: c.id, title: c.title, len: c.len, items: c.items, relay: c.relay, fork: c.fork, bonus: c.bonus, builderT: c.builderT, by: c.by}
+for (const c of ctx.window.VS_DATA.courses) courses[c.id] = {id: c.id, title: c.title, len: c.len, items: c.items, relay: c.relay, fork: c.fork, bonus: c.bonus, builderT: c.builderT, builderLog: c.builderLog, by: c.by}
 fs.writeFileSync(path.join(HERE, 'src/server/courses.json'), JSON.stringify(courses))
 
 await build({entryPoints: [path.join(HERE, 'src/client/host.ts')], bundle: true, format: 'esm', target: 'es2020', platform: 'browser', outfile: path.join(PUB, 'host.js'), minify: true, logLevel: 'warning'})

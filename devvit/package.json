@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc -b --noEmit",
-    "test": "node test/logic.test.mjs",
+    "test": "node test/logic.test.mjs && node test/sim-and-courses.test.mjs",
     "upload": "node build.mjs && devvit upload"
   },
   "devDependencies": {

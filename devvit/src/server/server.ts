@@ -32,9 +32,12 @@ async function createDailyStickyFor(postId: string, d = utcDay()): Promise<{crea
   const {courseTitle, dateLabel} = dailyTitle(d)
   const existing = await redis.get(`sticky:${postId}:${d}`)
   if (existing) return {created: false, commentId: existing, title: courseTitle}
+  // Yesterday's real folklore (winner + Nemesis Vine) carries into today's thread; omitted when nobody played
+  let recap = ''
+  try { const f = await api.folklore(d - 1); if (f && f.line) recap = `\n\n*Yesterday on the canopy: ${f.line}.*` } catch { }
   const cmt = await reddit.submitComment({
     id: postId as T3,
-    text: `🌿 **Today's Thread (${dateLabel}) — ${courseTitle}**\n\nFinish today's Course of the Day above to drop your verified ghost here. Beat someone's ghost to reply and call them out — the most-upvoted run becomes today's **Thread's Pick**!`,
+    text: `🌿 **Today's Thread (${dateLabel}) — ${courseTitle}**\n\nFinish today's Course of the Day above to drop your verified ghost here. Beat someone's ghost to reply and call them out — the fastest run wears the 👑 and the most-upvoted run becomes today's **Thread's Pick**!${recap}`,
   })
   try { await cmt.distinguish(true) } catch { }
   await api.setDailySticky(cmt.id, d, postId)

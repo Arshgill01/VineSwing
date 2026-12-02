@@ -15,6 +15,7 @@
 1. **Hold** anywhere on screen (or **hold Space / Mouse** on desktop) to latch onto the nearest canopy pod.
 2. **Release when your vine glows gold** for a Perfect launch — chaining Perfects builds Flow and raises your top speed.
 3. **Wrap knots** to whip forward, **hold mid-air** to curl onto mushrooms for a super bounce, and choose between risky **High Road** shortcuts and safer **Low Road** lines.
+4. **Sky skip:** fly straight past a pod you could have grabbed. Skips in one flight chain (*Double skip!*) and show as 💨 in your run strip. They're a stat, not a boost: the fastest lines simply use the fewest pods.
 
 A quick 10-second tutorial teaches the swing on first open and drops you straight into today's Course of the Day.
 

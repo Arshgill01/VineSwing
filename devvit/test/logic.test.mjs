@@ -1,4 +1,4 @@
-// Server logic test suite for Vineswing v0.7.0 (runs cleanly with `npm test` in devvit/).
+// Server logic test suite for Vineswing v1.0.0-rc1 (runs cleanly with `npm test` in devvit/).
 import assert from 'node:assert'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -259,4 +259,193 @@ console.log('PASS 4: Verified falls, title markdown sanitization, mod removeCour
   assert(coTtl >= 30 * 86_400, 'Thread TTL must be >= 30 days! Got: ' + coTtl)
 }
 console.log('PASS 5: Devvit Listing.replies.children, on-demand sticky, quota refund, Pick visibility, 90-day TTL, & dated post archive isolation verified!')
-console.log('ALL v0.9.1 SERVER LOGIC TESTS PASSED!')
+
+// 6. Shared daily folklore: real Nemesis Vine (empty, below threshold, dedupe, real share, archive isolation)
+const SOC = require(path.join(ROOT, 'prototypes/vineswing/social.js'))
+const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
+{
+  const db3 = makeRedis()
+  let u3 = {id: 'u_ann', name: 'ann'}, pid3 = 't3_nemA', now3 = Date.UTC(2026, 11, 9, 15, 0, 0)
+  const replies3 = []
+  const acts3 = {
+    postId: () => pid3,
+    async reply(parentId, text) { const id = 't1_n' + (replies3.length + 1); replies3.push({id, parentId, text, by: u3.name}); return id },
+    async flair() {},
+    async scores() { return {} },
+  }
+  const api3 = makeApi(db3, async () => u3, () => 'Vineswing', acts3, () => now3)
+  const as = (id, name) => { u3 = {id, name} }
+  const dec9 = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000)
+  await api3.bindPostDay('t3_nemA', dec9)
+
+  // Death logs on c1: prefixes of a finishing log that end on a release, grouped by the vine they fell from
+  const byVine = new Map()
+  for (const src of logsC1) for (let L = 2; L < src.log.length; L += 2) {
+    const lg = src.log.slice(0, L), rr = VS.runLog(C1, lg)
+    if (!rr.dead) continue
+    const hk = VS.lastVine(C1, lg)
+    if (hk >= 0 && !byVine.has(hk)) byVine.set(hk, lg)
+  }
+  const vines = [...byVine.keys()]
+  assert(vines.length >= 2, 'need falls from at least two different vines')
+  const [vA, vB] = vines, fallA = byVine.get(vA), fallB = byVine.get(vB)
+
+  // Empty: no falls -> no Nemesis anywhere
+  assert.strictEqual((await api3.init()).nemesis, null)
+  assert.strictEqual((await api3.splash()).nemesis, null)
+
+  // Below threshold: two real fallers (one falls 3x on the same vine: deduped per player) -> still nothing
+  as('u_ann', 'ann'); for (let i = 0; i < 3; i++) assert.strictEqual((await api3.recordFall({id: 'c1', log: fallA})).ok, true)
+  as('u_bob', 'bob'); const fb = await api3.recordFall({id: 'c1', log: fallA})
+  assert.strictEqual(fb.nemesis, null, 'Nemesis must stay hidden below 3 real fallers')
+  // O(1) counters: ann's three falls from vine A count once; two distinct fallers so far
+  assert.strictEqual(await db3.hGet(`fldc:${dec9}`, String(vA)), '2', 'Repeat falls on one vine count once per player')
+  assert.strictEqual(await db3.get(`fldn:${dec9}`), '2', 'fldn counts each faller once (on their first vine fall of the day)')
+  assert.strictEqual(await db3.hGet(`fldu:${dec9}`, `ann:${vA}`), '3', 'per-player dedupe guard')
+
+  // Third real faller -> Nemesis named, as a share of today's real runners
+  as('u_cat', 'cat'); const fc = await api3.recordFall({id: 'c1', log: fallA})
+  assert(fc.nemesis, 'Nemesis appears at 3 real fallers')
+  assert.strictEqual(fc.nemesis.hk, vA)
+  assert.strictEqual(fc.nemesis.vine, VS.vineNo(C1, vA))
+  assert.deepStrictEqual([fc.nemesis.n, fc.nemesis.runners, fc.nemesis.pct], [3, 3, 100])
+  // A finisher who never fell still counts as a runner (denominator), and falls elsewhere don't steal the crown
+  as('u_dan', 'dan'); assert.strictEqual((await api3.submitRun({id: 'c1', log: fast.log, h: 'none'})).ok, true)
+  as('u_eve', 'eve'); await api3.recordFall({id: 'c1', log: fallB})
+  const nem = (await api3.init()).nemesis
+  assert.deepStrictEqual([nem.hk, nem.n, nem.fallers, nem.runners, nem.pct], [vA, 3, 4, 5, 60])
+  assert.strictEqual(SOC.nemesisLine(nem), `Vine #${nem.vine} has claimed 60% of today's runners`)
+  assert.strictEqual((await api3.splash()).nemesis.pct, 60, '/api/splash carries the real Nemesis')
+  // A fall on a non-daily course never touches today's folklore
+  as('u_fay', 'fay'); const nd = await api3.recordFall({id: 'c6', log: [0, 3]})
+  assert.strictEqual(nd.nemesis, null)
+  assert.strictEqual((await api3.init()).nemesis.runners, 5)
+
+  // Archive isolation: the Dec 9 post opened on Dec 12 keeps Dec 9's Nemesis; a Dec 12 post has its own (empty) folklore
+  now3 = Date.UTC(2026, 11, 12, 9, 0, 0)
+  assert.strictEqual((await api3.init()).nemesis.pct, 60, 'Dec 9 post keeps Dec 9 folklore')
+  pid3 = 't3_nemD12'; await api3.bindPostDay('t3_nemD12', dec9 + 3)
+  const d12 = await api3.init()
+  assert.strictEqual(d12.dailyId, 'c5')
+  assert.strictEqual(d12.nemesis, null, 'Dec 12 post must not inherit Dec 9 falls')
+  // Yesterday's recap (for the next sticky) is all real: winner + Nemesis
+  const f9 = await api3.folklore(dec9)
+  assert(f9.line.includes('dan won') && f9.line.includes(`Vine #${nem.vine}`), 'Recap line: ' + f9.line)
+  assert(!/u\//.test(f9.line), 'The app-posted recap never u/-mentions anyone: ' + f9.line)
+  assert.strictEqual(await api3.folklore(dec9 + 5), null, 'No recap for a day nobody played')
+  console.log('PASS 6: Nemesis Vine aggregation (empty / below threshold / dedupe / real share), splash, recap, & postday isolation')
+
+  // 7. Dethrone & rivalry chain: real margins, reply depth, round counter, Wordle-style duel strip in the comment
+  now3 = Date.UTC(2026, 11, 9, 16, 0, 0); pid3 = 't3_nemA'
+  await api3.setDailySticky('t1_stkN', dec9, 't3_nemA')
+  const distinct = []
+  for (const x of logsC1) if (!distinct.some(y => Math.round(y.r.t * 100) === Math.round(x.r.t * 100))) distinct.push(x)
+  assert(distinct.length >= 3, 'need three distinct finishing times on c1')
+  const [lFast, lMid, lSlow] = [distinct[0], distinct[1], distinct[distinct.length - 1]]
+
+  // Empty thread splash: honest first-time state, no names at all
+  const spl0 = await api3.splash()
+  assert.strictEqual(spl0.holder && spl0.holder.fromThread, false, 'board holder only, no thread yet')
+  as('u_ann', 'ann')
+  const a1 = await api3.postCallout({id: 'c1', log: lSlow.log, h: 'sprig'})
+  assert.strictEqual(a1.ok, true)
+  assert.deepStrictEqual([a1.entry.depth, a1.entry.rally, a1.entry.dethroned, a1.entry.first], [0, 0, null, true])
+  assert(a1.text.includes("First ghost in today's thread"), a1.text)
+  assert.strictEqual(replies3.at(-1).parentId, 't1_stkN')
+
+  now3 += 7_200_000 + 14 * 60_000 // ann holds #1 for 2h 14m
+  as('u_bob', 'bob')
+  const b1 = await api3.postCallout({id: 'c1', log: lMid.log, h: 'acorn', targetId: a1.entry.id})
+  assert.strictEqual(b1.ok, true)
+  const m1 = +(a1.entry.t - b1.entry.t).toFixed(2)
+  assert.strictEqual(b1.entry.beatBy, m1)
+  assert.deepStrictEqual([b1.entry.depth, b1.entry.rally], [1, 1])
+  assert.deepStrictEqual(b1.entry.dethroned, {n: 'ann', by: m1})
+  assert(b1.text.startsWith(`👑 **${b1.entry.t.toFixed(2)}s** on **Bramble Run** — dethroned u/ann by **${m1.toFixed(2)}s**`), b1.text)
+  assert(b1.text.includes(`**me** ${SOC.stripRow(VS.runStrip(C1, lMid.log))} ${b1.entry.t.toFixed(2)}s  \n**them** ${SOC.stripRow(VS.runStrip(C1, lSlow.log))} ${a1.entry.t.toFixed(2)}s`), 'Head-to-head strip rows')
+  // the dethroned redditor is named once (the headline); the reign length still gets told, name-free
+  assert(b1.text.includes('👑 Their crown stood for 2h 14m.'), b1.text)
+  assert(!b1.text.includes('held it for'), 'no second "New #1 ... u/ann held it" line: ' + b1.text)
+  assert.strictEqual(replies3.at(-1).parentId, a1.entry.id, 'Reply lands under the beaten comment')
+
+  as('u_ann', 'ann')
+  const a2 = await api3.postCallout({id: 'c1', log: lFast.log, h: 'sprig', targetId: b1.entry.id})
+  assert.strictEqual(a2.ok, true)
+  assert.deepStrictEqual([a2.entry.depth, a2.entry.rally, a2.entry.dethroned.n], [2, 2, 'bob'])
+  assert(a2.text.includes('🔁 Round 2 of this rivalry.'), a2.text)
+  const ini7 = await api3.init()
+  assert.strictEqual(ini7.throneId, a2.entry.id, 'Fastest run wears the crown')
+  assert.deepStrictEqual(SOC.rivalries(ini7.thread).map(r => [r.a, r.b, r.rally]), [['ann', 'bob', 2]])
+  assert.strictEqual(ini7.thread.find(e => e.id === a2.entry.id).depth, 2)
+  // Slower reply to a non-crown entry: beats target, takes no crown
+  as('u_cat', 'cat')
+  const slowBeat = await api3.postCallout({id: 'c1', log: lMid.log, h: 'none', targetId: a1.entry.id})
+  assert.strictEqual(slowBeat.ok, true)
+  assert.strictEqual(slowBeat.entry.dethroned, null)
+  assert(slowBeat.text.startsWith('⚔️ '), slowBeat.text)
+
+  // Splash with a real Call-out: names the real #1 ghost to beat
+  const spl1 = await api3.splash()
+  assert.deepStrictEqual([spl1.holder.n, spl1.holder.fromThread, spl1.holder.id], ['ann', true, a2.entry.id])
+  assert.strictEqual(spl1.threadCount, 4)
+  // Zero fake players anywhere in what the server returns
+  const blob = JSON.stringify([spl0, spl1, ini7, d12, replies3])
+  for (const n of FAKE_NAMES) assert(!blob.includes(n), 'simulated name leaked: ' + n)
+  // every username appears at most once per comment (no double pings), and no comment carries filler folklore
+  for (const r of replies3) {
+    for (const n of ['ann', 'bob', 'cat', 'dan', 'eve']) assert((r.text.match(new RegExp(`\\b${n}\\b`, 'g')) || []).length <= 1, `${n} named twice: ${r.text}`)
+    assert(!r.text.includes('Cleared Vine'), 'no filler "Cleared Vine #N" line: ' + r.text)
+  }
+  console.log('PASS 7: Dethrone margin, reply depth, rivalry rounds, duel strip comment text, crown, deduped mentions, & real-only /api/splash')
+
+  // 8. "Take it back" (A2): replies that beat MY ghost and that I haven't answered, computed over ALL entries
+  as('u_ann', 'ann'); now3 += 60_000
+  // bob and cat both beat ann's first ghost (a1); ann answered bob already (a2 is ann's reply to b1) but never cat
+  const co8 = (await api3.init()).calledOut
+  assert.deepStrictEqual(co8.map(e => [e.id, e.by, e.myT, e.beatBy]), [[slowBeat.entry.id, 'cat', a1.entry.t, slowBeat.entry.beatBy]], 'only the unanswered reply that beat ann')
+  assert(Array.isArray(co8[0].log) && co8[0].log.length, 'carries the verified log to race straight away')
+  as('u_bob', 'bob'); assert.deepStrictEqual((await api3.init()).calledOut.map(e => e.by), ['ann'], 'bob was beaten back by ann and has not answered')
+  as('u_cat', 'cat'); assert.deepStrictEqual((await api3.init()).calledOut, [], 'nobody beat cat')
+  // Bulk: 30 extra slow top-level ghosts push the reply out of the visible 20, and calledOut still finds it
+  for (let i = 0; i < 30; i++) { as('u_bulk' + i, 'bulk' + i); now3 += 1000; await db3.hSet(`co:t3_nemA:${dec9}`, {['t1_bk' + i]: JSON.stringify({id: 't1_bk' + i, cid: 'c1', by: 'bulk' + i, t: 9 + i / 10, log: lSlow.log, h: 'none', day: dec9, at: now3, parentId: null, beatUser: null, beatBy: null, score: 1})}) }
+  await db3.hSet(`co:t3_nemA:${dec9}`, {t1_late: JSON.stringify({id: 't1_late', cid: 'c1', by: 'zed', t: 11.8, log: lSlow.log, h: 'none', day: dec9, at: now3, parentId: 't1_bk29', beatUser: 'bulk29', beatBy: 0.1, score: 1})})
+  as('u_bulk29', 'bulk29')
+  const ini8 = await api3.init()
+  assert(!ini8.thread.some(e => e.id === 't1_late'), 'the reply is outside the visible 20')
+  assert.deepStrictEqual(ini8.calledOut.map(e => e.id), ['t1_late'], 'calledOut is computed from ALL entries')
+  // answering it clears the banner; a logged-out viewer always gets an empty list
+  as('u_ann', 'ann'); const ans = await api3.postCallout({id: 'c1', log: lFast.log, h: 'sprig', targetId: slowBeat.entry.id})
+  assert.strictEqual(ans.ok, true); assert.deepStrictEqual(ans.calledOut, [], 'answering the call-out clears it (returned with the post)')
+  assert.deepStrictEqual((await api3.init()).calledOut, [])
+  const apiAnon = makeApi(db3, async () => null, () => 'Vineswing', acts3, () => now3)
+  assert.deepStrictEqual((await apiAnon.init()).calledOut, [], 'logged out: empty calledOut')
+  console.log('PASS 8: "Take it back" calledOut from ALL entries (beyond the visible 20), answered replies drop out, logged-out empty')
+}
+
+// 9. Nemesis Vine is O(1): reading it touches a fixed handful of keys, however many redditors fell today
+{
+  const reads = []
+  const base = makeRedis(), spy = Object.fromEntries(Object.keys(base).filter(k => typeof base[k] === 'function').map(k => [k, async (...a) => { if (/^(get|hGet|hGetAll|hMGet|zRange|zCard|zScore)$/.test(k)) reads.push(k + ' ' + a[0]); return base[k](...a) }]))
+  let u9 = {id: 'u9_0', name: 'p0'}
+  const api9 = makeApi(spy, async () => u9, () => 'Vineswing', {postId: () => 't3_n9', async reply() { return 't1_x' }, async flair() {}, async scores() { return {} }}, () => Date.UTC(2026, 11, 9, 15))
+  const d9 = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000)
+  await api9.bindPostDay('t3_n9', d9)
+  const C1n = VS.compile(coursesMap.c1)
+  const deaths = []
+  for (const src of [coursesMap.c1.builderLog]) for (let L = 2; L < src.length; L += 2) { const lg = src.slice(0, L), rr = VS.runLog(C1n, lg); if (rr.dead && rr.lastHook >= 0) deaths.push(lg) }
+  assert(deaths.length >= 1, 'need a death log on c1')
+  // lastHook (one replay) agrees with the folklore helper
+  for (const lg of deaths) assert.strictEqual(VS.runLog(C1n, lg).lastHook, VS.lastVine(C1n, lg))
+  const readsFor = async () => { reads.length = 0; const nm = await api9.nemesisFor(d9, 'c1'); return {nm, keys: reads.slice()} }
+  for (let i = 0; i < 5; i++) { u9 = {id: 'u9_' + i, name: 'p' + i}; await api9.recordFall({id: 'c1', log: deaths[0]}) }
+  const small = await readsFor()
+  for (let i = 5; i < 400; i++) { u9 = {id: 'u9_' + i, name: 'p' + i}; await api9.recordFall({id: 'c1', log: deaths[i % deaths.length]}) }
+  const big = await readsFor()
+  assert(small.nm && big.nm, 'Nemesis named')
+  assert.strictEqual(big.nm.fallers, 400)
+  assert.deepStrictEqual(big.keys, small.keys, 'same reads at 5 and 400 fallers: ' + big.keys.join(', '))
+  assert(big.keys.every(k => /(fldn|fldc|rnrn):/.test(k)), 'reads only the counters: ' + big.keys.join(', '))
+  assert(!big.keys.some(k => /fldu|fldv|rnr:/.test(k)), 'never scans per-player hashes')
+  console.log(`PASS 9: Nemesis Vine reads ${big.keys.length} counter keys at 5 and at 400 fallers (O(1)), one replay per verified fall`)
+}
+console.log('ALL v1.0.0-rc1 SERVER LOGIC TESTS PASSED!')
