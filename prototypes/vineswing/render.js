@@ -29,49 +29,222 @@
   // smooth value noise for silhouettes (render only; physics never sees it)
   const hsh = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const n1 = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hsh(i) * (1 - u) + hsh(i + 1) * u; };
-
-  function backdrop(ctx, v, th, t) {
-    const { W, H, k, camX } = v, camY = v.camY;
-    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, th.sky[0]); g.addColorStop(0.55, th.sky[1]); g.addColorStop(1, th.sky[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // sun or moon, barely moving
-    const sx = W * 0.74 - camX * 0.01 % W, sy = Math.max(H * 0.12, v.Y(-40) * 0.5 + H * 0.1);
-    ctx.fillStyle = th.sunGlow; ctx.beginPath(); ctx.arc(sx, sy, 90 * Math.max(0.6, k), 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(sx, sy, 38 * Math.max(0.6, k), 0, Math.PI * 2); ctx.fill();
-    if (th.night) { ctx.fillStyle = th.sky[0]; ctx.beginPath(); ctx.arc(sx + 14 * Math.max(0.6, k), sy - 8 * Math.max(0.6, k), 32 * Math.max(0.6, k), 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff'; for (let i = 0; i < 40; i++) { const x = (hsh(i) * W * 1.3 - camX * 0.02 * k) % W, y = hsh(i + 99) * H * 0.55; ctx.globalAlpha = 0.25 + 0.5 * hsh(i + 7) * (0.6 + 0.4 * Math.sin(t / 700 + i)); ctx.fillRect((x + W) % W, y, 1.6, 1.6); } ctx.globalAlpha = 1; }
-    // parallax silhouettes. p = horizontal parallax; vertical follows the camera at the same rate
-    const layer = (p, base, amp, freq, col, kind) => {
-      const off = camY * p - 0 * (1 - p), Yl = y => (y - (camY * p + (-200) * (1 - p))) * k;
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
-      const wx0 = camX * p;
-      for (let sx2 = -8; sx2 <= W + 8; sx2 += 6) {
-        const wx = wx0 + sx2 / k; let y;
-        if (kind === 'ridge') y = base - amp * (0.6 * n1(wx * freq) + 0.4 * n1(wx * freq * 2.7 + 9));
-        else { const c0 = wx * freq, ci = Math.floor(c0), f = c0 - ci, bump = Math.sqrt(Math.max(0, 1 - (2 * f - 1) * (2 * f - 1))); y = base - amp * (0.45 + 0.55 * hsh(ci + (kind === 'trees' ? 3 : 17))) * bump; }
-        ctx.lineTo(sx2, Yl(y));
-      }
-      ctx.lineTo(W + 8, H); ctx.closePath(); ctx.fill(); void off;
-    };
-    layer(0.12, 470, 260, 0.0022, th.far, 'ridge');
-    layer(0.3, 600, 170, 0.011, th.mid, 'trees');
-    layer(0.55, 690, 90, 0.02, th.near, 'bush');
-    // drifting motes (pollen by day, fireflies at night)
-    const n = th.night ? 26 : 14; ctx.fillStyle = th.mote;
-    for (let i = 0; i < n; i++) { const sp = 0.4 + hsh(i + 3) * 0.5, x = ((hsh(i) * 2400 - camX * sp * 0.6 + t * 0.012 * (0.5 + hsh(i + 5))) % 2400 + 2400) % 2400 * W / 2400, y = H * (0.15 + 0.75 * hsh(i + 11)) + Math.sin(t / 900 + i * 2) * 14;
-      ctx.globalAlpha = th.night ? 0.35 + 0.6 * Math.max(0, Math.sin(t / 500 + i * 1.7)) : 0.5; ctx.beginPath(); ctx.arc(x, y, th.night ? 2.2 : 1.6, 0, Math.PI * 2); ctx.fill(); }
-    ctx.globalAlpha = 1;
-  }
-  // the forest canopy everything hangs from
+  // periodic smooth value noise (wraps cleanly modulo period P so offscreen parallax/canopy strips tile with zero seam)
+  const pn1 = (x, P, off) => {
+    const o = off || 0, i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+    const i0 = ((i % P) + P) % P, i1 = (i0 + 1) % P;
+    return hsh(i0 + o) * (1 - u) + hsh(i1 + o) * u;
+  };
   const CANOPY = V.CEIL + 30;
   function canopyY(wx) { return CANOPY + 26 * n1(wx * 0.012) + 18 * n1(wx * 0.05 + 4); }
+  function mkCv(w, h) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c;
+  }
+  // Pre-baked per-theme seamless world-space strips (sky gradient, 3 parallax silhouettes, canopy foliage, bramble ground).
+  // Baked ONCE per theme so fullscreen desktop (6-8MP) renders background/canopy/floor via ~12 GPU blits instead of
+  // ~2,000 trig/noise vertices + 6 fullscreen vector polygons + ~180 individual thorn/bump draw calls every frame.
+  const STRIPS = new WeakMap();
+  function stripsOf(th) {
+    let B = STRIPS.get(th); if (B !== undefined) return B;
+    if (typeof document === 'undefined') { STRIPS.set(th, null); return null; }
+    // 1. Sky vertical gradient strip (1x512, blitted via nearest-neighbor row-copy — faster than 6MP LinearGradient fill!)
+    const sky = mkCv(1, 512), sc = sky.getContext('2d');
+    const sg = sc.createLinearGradient(0, 0, 0, 512);
+    sg.addColorStop(0, th.sky[0]); sg.addColorStop(0.55, th.sky[1]); sg.addColorStop(1, th.sky[2]);
+    sc.fillStyle = sg; sc.fillRect(0, 0, 1, 512);
+
+    // 2. Seamless parallax silhouette strips (baked in world coordinates at 1.25px/unit)
+    const bakePara = (tw, base, amp, col, kind, S) => {
+      const yTop = base - amp - 8, yBot = base + 8, thW = yBot - yTop;
+      const cv = mkCv(tw * S, thW * S), g = cv.getContext('2d');
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, cv.height);
+      const step = 3; // 3 world units = smooth crisp curve
+      for (let wx = 0; wx <= tw; wx += step) {
+        let y;
+        if (kind === 'ridge') {
+          y = base - amp * (0.6 * pn1(wx / tw * 4, 4, 0) + 0.4 * pn1(wx / tw * 11, 11, 9));
+        } else {
+          const N = kind === 'trees' ? 16 : 24, c0 = (wx / tw) * N, ci = Math.floor(c0) % N, f = c0 - Math.floor(c0);
+          const bump = Math.sqrt(Math.max(0, 1 - (2 * f - 1) * (2 * f - 1)));
+          y = base - amp * (0.45 + 0.55 * hsh(ci + (kind === 'trees' ? 3 : 17))) * bump;
+        }
+        g.lineTo(wx * S, (y - yTop) * S);
+      }
+      g.lineTo(cv.width, cv.height); g.closePath(); g.fill();
+      return { cv, tw, yTop, yBot, thW, col };
+    };
+    const far = bakePara(1800, 470, 260, th.far, 'ridge', 1.5);
+    const mid = bakePara(1440, 600, 170, th.mid, 'trees', 1.5);
+    const near = bakePara(1200, 690, 90, th.near, 'bush', 1.5);
+
+    // 3. Seamless 3-layer canopy strip + hanging leaf tips (baked at 1.75px/unit)
+    const can = (() => {
+      const tw = 1380, yTop = CANOPY - 64, yBot = CANOPY + 104, thW = yBot - yTop, S = 1.75;
+      const cv = mkCv(tw * S, thW * S), g = cv.getContext('2d');
+      const cy = wx => CANOPY + 26 * pn1(wx / tw * 16, 16, 0) + 18 * pn1(wx / tw * 69, 69, 4);
+      th.canopy.forEach((col, li) => {
+        const off = li * 16; g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
+        for (let wx = 0; wx <= tw; wx += 3) {
+          const u = (((wx + li * 23) / 46) % 1 + 1) % 1, bump = Math.sqrt(Math.max(0, 1 - (u * 2 - 1) * (u * 2 - 1)));
+          g.lineTo(wx * S, (cy(wx) - off - 10 + bump * (18 - li * 4) - yTop) * S);
+        }
+        g.lineTo(cv.width, 0); g.closePath(); g.fill();
+      });
+      // Hanging leaf tips (batched into 1 path, wrapped at edges so tiling is seamless)
+      g.fillStyle = th.canopy[2]; const nL = 20, st = tw / nL;
+      g.beginPath();
+      for (let i = 0; i < nL; i++) {
+        const wx = i * st + 14, y0 = cy(wx) + 4, L = 10 + 22 * hsh(i + 31);
+        const drawLeaf = ox => { g.moveTo((wx + ox + 6 + 5) * S, (y0 + L - yTop) * S); g.ellipse((wx + ox + 6) * S, (y0 + L - yTop) * S, 5 * S, 9 * S, 0.3, 0, Math.PI * 2); };
+        drawLeaf(0); if (wx < 24) drawLeaf(tw); if (wx > tw - 24) drawLeaf(-tw);
+      }
+      g.fill();
+      return { cv, tw, yTop, yBot, thW };
+    })();
+
+    // 4. Seamless bramble floor + thorns strip (baked at 2.0px/unit so thorns stay razor-sharp even zoomed in)
+    const gnd = (() => {
+      const tw = 1020, yTop = V.FLOOR - 24, yBot = V.FLOOR + 18, thW = yBot - yTop, S = 2;
+      const cv = mkCv(tw * S, thW * S), g = cv.getContext('2d');
+      // Bramble hedge bumps (30 exact 34-unit cycles, wrapped at edges)
+      g.fillStyle = th.ground; g.beginPath();
+      for (let i = 0; i < 30; i++) {
+        const wx = i * 34, r = 16 + 6 * hsh(i + 101);
+        const addArc = ox => { const cx = (wx + ox) * S, cy = (V.FLOOR + 10 - yTop) * S; g.moveTo(cx - r * S, cy); g.arc(cx, cy, r * S, Math.PI, 0); };
+        addArc(0); if (i === 0) addArc(tw); if (i === 29) addArc(-tw);
+      }
+      g.fill();
+      // Thorns (68 exact 15-unit cycles, single batched path, wrapped at edges)
+      g.fillStyle = th.thorn; g.beginPath();
+      for (let i = 0; i < 68; i++) {
+        const wx = i * 15, hgt = 9 + 7 * hsh(i + 5), lean = (hsh(i + 9) - 0.5) * 6;
+        const addT = ox => { const x = (wx + ox) * S, y0 = (V.FLOOR + 2 - yTop) * S; g.moveTo(x - 3.5 * S, y0); g.lineTo(x + lean * S, (V.FLOOR - hgt - yTop) * S); g.lineTo(x + 3.5 * S, y0); g.closePath(); };
+        addT(0); if (i === 0) addT(tw); if (i === 67) addT(-tw);
+      }
+      g.fill();
+      return { cv, tw, yTop, yBot, thW };
+    })();
+
+    B = { sky, far, mid, near, can, gnd }; STRIPS.set(th, B); return B;
+  }
+
+  // Cached 1D edge-glow gradients for Canopy Fever (only paints the thin 4-edge perimeter — touches ZERO center pixels!)
+  const FEVER_EDGES = new WeakMap();
+  function feverEdges(ctx, W, H, night) {
+    let m = FEVER_EDGES.get(ctx); if (!m) { m = new Map(); FEVER_EDGES.set(ctx, m); }
+    const b = Math.round(Math.min(W, H) * 0.11);
+    const key = (night ? 'n' : 'd') + ':' + Math.round(W) + 'x' + Math.round(H);
+    let e = m.get(key);
+    if (!e) {
+      const col = night ? '255,214,120' : '255,175,45', c1 = `rgba(${col},1)`, c0 = `rgba(${col},0)`;
+      const mk = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, c1); g.addColorStop(1, c0); return g; };
+      e = { b, top: mk(0, 0, 0, b), bot: mk(0, H, 0, H - b), left: mk(0, 0, b, 0), right: mk(W, 0, W - b, 0) };
+      if (m.size > 8) m.clear();
+      m.set(key, e);
+    }
+    return e;
+  }
+
+  // Blit pre-anti-aliased high-res world strips with nearest-neighbor sampling (skips 15M-pixel bilinear filter on 6-8MP
+  // fullscreen canvases while preserving smooth vector anti-aliased edges baked into the offscreen strip)
+  function tileStrip(ctx, st, x0, y0, twPx, thPx, W) {
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const iy = Math.floor(y0), ih = Math.ceil(thPx);
+    for (let x = x0; x < W; x += twPx) ctx.drawImage(st.cv, Math.floor(x), iy, Math.ceil(twPx) + 1, ih);
+    ctx.imageSmoothingEnabled = prev;
+  }
+
+  function backdrop(ctx, v, th, t) {
+    const { W, H, k, camX } = v, camY = v.camY, B = stripsOf(th);
+    // Only fill sky down to where the opaque far ridge fully covers the bottom (cuts wasted sky fill over hills/ground)
+    const skyH = B ? Math.min(H, Math.ceil((B.far.yBot - (camY * 0.12 + (-200) * 0.88)) * k) + 3) : H;
+    if (B) {
+      if (skyH > 0) {
+        const prev = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
+        // Crop source strip proportionally to skyH/H so the gradient matches the full viewport height identically
+        const srcH = Math.max(1, Math.min(B.sky.height, Math.ceil(B.sky.height * (skyH / Math.max(1, H)))));
+        ctx.drawImage(B.sky, 0, 0, 1, srcH, 0, 0, W, skyH);
+        ctx.imageSmoothingEnabled = prev;
+      }
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, th.sky[0]); g.addColorStop(0.55, th.sky[1]); g.addColorStop(1, th.sky[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    // sun or moon, barely moving
+    const ks = Math.max(0.6, k), sx = W * 0.74 - (camX * 0.01) % W, sy = Math.max(H * 0.12, v.Y(-40) * 0.5 + H * 0.1);
+    ctx.fillStyle = th.sunGlow; ctx.beginPath(); ctx.arc(sx, sy, 90 * ks, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(sx, sy, 38 * ks, 0, Math.PI * 2); ctx.fill();
+    if (th.night) {
+      ctx.fillStyle = th.sky[0]; ctx.beginPath(); ctx.arc(sx + 14 * ks, sy - 8 * ks, 32 * ks, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 40; i++) { const x = (hsh(i) * W * 1.3 - camX * 0.02 * k) % W, y = hsh(i + 99) * H * 0.55; ctx.globalAlpha = 0.25 + 0.5 * hsh(i + 7) * (0.6 + 0.4 * Math.sin(t / 700 + i)); ctx.fillRect((x + W) % W, y, 1.6, 1.6); }
+      ctx.globalAlpha = 1;
+    }
+    // parallax silhouettes: 3 seamless offscreen strips + trimmed solid fills (eliminates ~900 trig vertices & >60% overdraw)
+    if (B) {
+      const drawP = (st, p, nextTopY) => {
+        const baseOff = camY * p + (-200) * (1 - p);
+        const y0 = (st.yTop - baseOff) * k, thPx = st.thW * k, yBot = y0 + thPx;
+        if (y0 > H + 4) return;
+        const twPx = st.tw * k, ox = -(((camX * p) % st.tw + st.tw) % st.tw) * k;
+        tileStrip(ctx, st, ox, y0, twPx, thPx, W);
+        const fillEnd = nextTopY != null ? Math.min(H, nextTopY + 3) : H;
+        if (yBot < fillEnd) { ctx.fillStyle = st.col; ctx.fillRect(0, yBot - 1, W, fillEnd - yBot + 2); }
+      };
+      const midTop = (B.mid.yBot - (camY * 0.3 + (-200) * 0.7)) * k;
+      const nearTop = (B.near.yBot - (camY * 0.55 + (-200) * 0.45)) * k;
+      const floorTop = v.Y(V.FLOOR) + 10 * k;
+      drawP(B.far, 0.12, midTop);
+      drawP(B.mid, 0.3, nearTop);
+      drawP(B.near, 0.55, Math.min(H, floorTop));
+    } else {
+      const layer = (p, base, amp, freq, col, kind) => {
+        const Yl = y => (y - (camY * p + (-200) * (1 - p))) * k;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+        const wx0 = camX * p;
+        for (let sx2 = -8; sx2 <= W + 8; sx2 += 6) {
+          const wx = wx0 + sx2 / k; let y;
+          if (kind === 'ridge') y = base - amp * (0.6 * n1(wx * freq) + 0.4 * n1(wx * freq * 2.7 + 9));
+          else { const c0 = wx * freq, ci = Math.floor(c0), f = c0 - ci, bump = Math.sqrt(Math.max(0, 1 - (2 * f - 1) * (2 * f - 1))); y = base - amp * (0.45 + 0.55 * hsh(ci + (kind === 'trees' ? 3 : 17))) * bump; }
+          ctx.lineTo(sx2, Yl(y));
+        }
+        ctx.lineTo(W + 8, H); ctx.closePath(); ctx.fill();
+      };
+      layer(0.12, 470, 260, 0.0022, th.far, 'ridge');
+      layer(0.3, 600, 170, 0.011, th.mid, 'trees');
+      layer(0.55, 690, 90, 0.02, th.near, 'bush');
+    }
+    // drifting motes (pollen by day batched in 1 path; glowing fireflies at night)
+    ctx.fillStyle = th.mote;
+    if (th.night) {
+      for (let i = 0; i < 26; i++) { const sp = 0.4 + hsh(i + 3) * 0.5, x = ((hsh(i) * 2400 - camX * sp * 0.6 + t * 0.012 * (0.5 + hsh(i + 5))) % 2400 + 2400) % 2400 * W / 2400, y = H * (0.15 + 0.75 * hsh(i + 11)) + Math.sin(t / 900 + i * 2) * 14;
+        ctx.globalAlpha = 0.35 + 0.6 * Math.max(0, Math.sin(t / 500 + i * 1.7)); ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = 0.5; ctx.beginPath();
+      for (let i = 0; i < 14; i++) { const sp = 0.4 + hsh(i + 3) * 0.5, x = ((hsh(i) * 2400 - camX * sp * 0.6 + t * 0.012 * (0.5 + hsh(i + 5))) % 2400 + 2400) % 2400 * W / 2400, y = H * (0.15 + 0.75 * hsh(i + 11)) + Math.sin(t / 900 + i * 2) * 14;
+        ctx.moveTo(x + 1.6, y); ctx.arc(x, y, 1.6, 0, Math.PI * 2); }
+      ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+  // the forest canopy everything hangs from
   function canopy(ctx, v, th) {
-    const { W, k, camX } = v; if (v.Y(CANOPY + 60) < -10) return;
+    const { W, k, camX } = v, B = stripsOf(th);
+    if (v.Y(CANOPY + 105) < -10) return;
+    if (B) {
+      const st = B.can, y0 = v.Y(st.yTop), thPx = st.thW * k, twPx = st.tw * k;
+      if (y0 > 0) { ctx.fillStyle = th.canopy[0]; ctx.fillRect(0, 0, W, y0 + 2); }
+      const ox = -(((camX % st.tw) + st.tw) % st.tw) * k;
+      tileStrip(ctx, st, ox, y0, twPx, thPx, W);
+      return;
+    }
     th.canopy.forEach((col, li) => {
       const off = li * 16; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-8, -8);
       for (let sx = -8; sx <= W + 8; sx += 5) { const wx = camX + sx / k, bump = Math.sqrt(Math.max(0, 1 - Math.pow(((wx + li * 23) / 46 % 1 + 1) % 1 * 2 - 1, 2))); ctx.lineTo(sx, v.Y(canopyY(wx) - off - 10 + bump * (18 - li * 4))); }
       ctx.lineTo(W + 8, -8); ctx.closePath(); ctx.fill();
     });
-    // a few hanging leaf tips
     ctx.fillStyle = th.canopy[2]; const st = 70 * k, o = ((camX * k) % st + st) % st;
     for (let x = -o; x < W + st; x += st) { const wi = Math.round((x + camX * k) / st), wx = camX + x / k, y0 = v.Y(canopyY(wx) + 4), L = (10 + 22 * hsh(wi)) * k; ctx.beginPath(); ctx.ellipse(x + 6 * k, y0 + L, 5 * k, 9 * k, 0.3, 0, Math.PI * 2); ctx.fill(); }
   }
@@ -79,28 +252,46 @@
   function ground(ctx, v, th) {
     const { W, H, k, camX } = v, y0 = v.Y(V.FLOOR); if (y0 > H + 40) return;
     ctx.fillStyle = th.groundDk; ctx.fillRect(0, y0 + 6 * k, W, H - y0);
+    const B = stripsOf(th);
+    if (B) {
+      const st = B.gnd, sy = v.Y(st.yTop), thPx = st.thW * k, twPx = st.tw * k;
+      const ox = -(((camX % st.tw) + st.tw) % st.tw) * k;
+      tileStrip(ctx, st, ox, sy, twPx, thPx, W);
+      return;
+    }
     const step = 34 * k, o = (camX * k) % step;
-    ctx.fillStyle = th.ground; for (let x = -o - step; x < W + step; x += step) { const wi = Math.round((x + camX * k) / step); ctx.beginPath(); ctx.arc(x, y0 + 10 * k, (16 + 6 * hsh(wi)) * k, Math.PI, 0); ctx.fill(); }
+    ctx.fillStyle = th.ground; ctx.beginPath();
+    for (let x = -o - step; x < W + step; x += step) { const wi = Math.round((x + camX * k) / step), rr0 = (16 + 6 * hsh(wi)) * k; ctx.moveTo(x - rr0, y0 + 10 * k); ctx.arc(x, y0 + 10 * k, rr0, Math.PI, 0); }
+    ctx.fill();
     ctx.fillStyle = th.thorn; const st2 = 15 * k, o2 = (camX * k) % st2;
-    for (let x = -o2 - st2; x < W + st2; x += st2) { const wi = Math.round((x + camX * k) / st2), hgt = (9 + 7 * hsh(wi + 5)) * k, lean = (hsh(wi + 9) - 0.5) * 6 * k; ctx.beginPath(); ctx.moveTo(x - 3.5 * k, y0 + 2 * k); ctx.lineTo(x + lean, y0 - hgt); ctx.lineTo(x + 3.5 * k, y0 + 2 * k); ctx.fill(); }
+    ctx.beginPath();
+    for (let x = -o2 - st2; x < W + st2; x += st2) { const wi = Math.round((x + camX * k) / st2), hgt = (9 + 7 * hsh(wi + 5)) * k, lean = (hsh(wi + 9) - 0.5) * 6 * k; ctx.moveTo(x - 3.5 * k, y0 + 2 * k); ctx.lineTo(x + lean, y0 - hgt); ctx.lineTo(x + 3.5 * k, y0 + 2 * k); ctx.closePath(); }
+    ctx.fill();
   }
-  function thornSides(ctx, x, w, y0, y1, k, col) {
-    ctx.fillStyle = col;
-    for (let yy = y0 + 10 * k; yy < y1; yy += 22 * k) { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - 8 * k, yy + 5 * k); ctx.lineTo(x, yy + 10 * k); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + w, yy + 8 * k); ctx.lineTo(x + w + 8 * k, yy + 13 * k); ctx.lineTo(x + w, yy + 18 * k); ctx.fill(); }
+  // Batched pillar/hang thorns: 1 path per pillar instead of 25-40 individual fills
+  function addThornSides(ctx, x, w, y0, y1, k) {
+    for (let yy = y0 + 10 * k; yy < y1; yy += 22 * k) {
+      ctx.moveTo(x, yy); ctx.lineTo(x - 8 * k, yy + 5 * k); ctx.lineTo(x, yy + 10 * k); ctx.closePath();
+      ctx.moveTo(x + w, yy + 8 * k); ctx.lineTo(x + w + 8 * k, yy + 13 * k); ctx.lineTo(x + w, yy + 18 * k); ctx.closePath();
+    }
   }
   function pillar(ctx, v, p, th) {
     const x = v.X(p.x), w = V.PW * v.k, y = v.Y(p.y), k = v.k; if (x > v.W + 40 || x + w < -40) return;
     ctx.fillStyle = th.groundDk; rr(ctx, x, y, w, v.H - y + 20, 16 * k); ctx.fill();
     ctx.fillStyle = th.ground; rr(ctx, x + 5 * k, y + 4 * k, w - 10 * k, v.H - y, 13 * k); ctx.fill();
-    thornSides(ctx, x, w, y, v.H, k, th.thorn);
-    ctx.fillStyle = th.thorn; for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.beginPath(); ctx.moveTo(xx, y + 2); ctx.lineTo(xx + 5 * k, y - 10 * k); ctx.lineTo(xx + 10 * k, y + 2); ctx.fill(); }
+    ctx.fillStyle = th.thorn; ctx.beginPath();
+    addThornSides(ctx, x, w, y, v.H, k);
+    for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.moveTo(xx, y + 2); ctx.lineTo(xx + 5 * k, y - 10 * k); ctx.lineTo(xx + 10 * k, y + 2); ctx.closePath(); }
+    ctx.fill();
   }
   function hang(ctx, v, p, th) {
     const x = v.X(p.x), w = V.PW * v.k, y = v.Y(p.y), k = v.k; if (x > v.W + 40 || x + w < -40) return;
     ctx.fillStyle = th.groundDk; rr(ctx, x, -20, w, y + 20, 16 * k); ctx.fill();
     ctx.fillStyle = th.ground; rr(ctx, x + 5 * k, -20, w - 10 * k, y + 16 - 3 * k, 13 * k); ctx.fill();
-    thornSides(ctx, x, w, -20, y - 10 * k, k, th.thorn);
-    ctx.fillStyle = th.thorn; for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.beginPath(); ctx.moveTo(xx, y - 2); ctx.lineTo(xx + 5 * k, y + 10 * k); ctx.lineTo(xx + 10 * k, y - 2); ctx.fill(); }
+    ctx.fillStyle = th.thorn; ctx.beginPath();
+    addThornSides(ctx, x, w, -20, y - 10 * k, k);
+    for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.moveTo(xx, y - 2); ctx.lineTo(xx + 5 * k, y + 10 * k); ctx.lineTo(xx + 10 * k, y - 2); ctx.closePath(); }
+    ctx.fill();
   }
   function mushroom(ctx, v, m, sq) {
     const k = v.k, x = v.X(m.x), y = v.Y(V.FLOOR); sq = sq || 0; if (x < -80 || x > v.W + 80) return;
@@ -156,7 +347,7 @@
     // a tall arch of flowers you swing through
     ctx.fillStyle = '#8a5a36'; ctx.fillRect(x - 7 * k, top, 14 * k, bot - top); ctx.fillRect(x + 93 * k, top, 14 * k, bot - top);
     ctx.strokeStyle = '#3f8a42'; ctx.lineWidth = 6 * k; ctx.beginPath(); for (let yy = top; yy < bot; yy += 26 * k) { ctx.moveTo(x - 7 * k, yy); ctx.quadraticCurveTo(x + 2 * k, yy + 13 * k, x - 7 * k, yy + 26 * k); ctx.moveTo(x + 107 * k, yy + 9 * k); ctx.quadraticCurveTo(x + 98 * k, yy + 22 * k, x + 107 * k, yy + 35 * k); } ctx.stroke();
-    ctx.fillStyle = '#f4b6c2'; for (let yy = top + 12 * k; yy < bot; yy += 52 * k) { ctx.beginPath(); ctx.arc(x, yy, 6 * k, 0, Math.PI * 2); ctx.arc(x + 100 * k, yy + 26 * k, 6 * k, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#f4b6c2'; ctx.beginPath(); for (let yy = top + 12 * k; yy < bot; yy += 52 * k) { ctx.moveTo(x + 6 * k, yy); ctx.arc(x, yy, 6 * k, 0, Math.PI * 2); ctx.moveTo(x + 106 * k, yy + 26 * k); ctx.arc(x + 100 * k, yy + 26 * k, 6 * k, 0, Math.PI * 2); } ctx.fill();
     ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 7 * k, top, 86 * k, bot - top);
     if (!(th && th._crossed)) { ctx.strokeStyle = '#d4412f'; ctx.lineWidth = Math.max(2, 4 * k); ctx.setLineDash([10 * k, 8 * k]); ctx.beginPath(); ctx.moveTo(x + 50 * k, top); ctx.lineTo(x + 50 * k, bot); ctx.stroke(); ctx.setLineDash([]); }
   }
@@ -214,27 +405,39 @@
     }
     ctx.restore();
   }
-  // Canopy Fever (flow 5 only; the run screen never calls this below it): subtle warm sunbeams slanting down from the sun
-  // (lvl 0..1) and edges that glow softly on the beat (fever 0..1). Night skies get pale moonbeams, kept low so the HUD stays crisp.
+  // Canopy Fever (flow 5 only): batched 2-tier flat sunbeam shafts + 4-edge perimeter glow (0 rotated textures, 0 center overdraw)
   function flowRays(ctx, v, t, lvl, fever, th, beat) {
     if (!(lvl > 0.01) && !(fever > 0.01)) return;
     const { W, H } = v, sx = W * 0.74, col = th.night ? '214,226,255' : '255,214,120';
-    ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.05 + 0.035 * hsh(i + 61)) * (1 + 0.25 * fever);
-      const L = Math.hypot(W, H) * 1.25, a = (th.night ? 0.05 : 0.085) * lvl * (0.65 + 0.35 * Math.sin(t / 900 + i * 2.1)) + (th.night ? 0.03 : 0.05) * fever;
-      const g = ctx.createLinearGradient(sx, -40, sx + Math.cos(ang) * L, -40 + Math.sin(ang) * L);
-      g.addColorStop(0, `rgba(${col},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx, -40);
-      ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L); ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L); ctx.closePath(); ctx.fill();
+    const L1 = Math.hypot(W, H) * 0.92, L2 = L1 * 0.5;
+    const baseA = (th.night ? 0.045 : 0.075) * lvl + (th.night ? 0.025 : 0.04) * fever;
+    if (baseA > 0.003) {
+      ctx.fillStyle = `rgb(${col})`;
+      // Tier 1: long soft shafts; Tier 2: shorter brighter upper shafts (gives natural top-to-bottom fade in 2 fast flat fills)
+      const drawTier = (L, alpha) => {
+        ctx.globalAlpha = alpha; ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.042 + 0.028 * hsh(i + 61)) * (1 + 0.2 * fever);
+          ctx.moveTo(sx, -40);
+          ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L);
+          ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L);
+          ctx.closePath();
+        }
+        ctx.fill();
+      };
+      drawTier(L1, baseA * 0.45);
+      drawTier(L2, baseA * 0.55);
     }
-    if (fever > 0.01) { // a warm frame that breathes with the beat
-      const b = beat == null ? 0.5 : beat, a = (th.night ? 0.16 : 0.22) * fever * (0.65 + 0.35 * b);
-      const g = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.38, W / 2, H * 0.5, Math.hypot(W, H) * 0.62);
-      g.addColorStop(0, `rgba(${th.night ? '255,214,120' : '255,190,70'},0)`); g.addColorStop(1, `rgba(${th.night ? '255,214,120' : '255,170,40'},${a.toFixed(3)})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (fever > 0.01) {
+      const b = beat == null ? 0.5 : beat, a = (th.night ? 0.18 : 0.24) * fever * (0.65 + 0.35 * b);
+      const e = feverEdges(ctx, W, H, th.night), bw = e.b;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = e.top; ctx.fillRect(0, 0, W, bw);
+      ctx.fillStyle = e.bot; ctx.fillRect(0, H - bw, W, bw);
+      ctx.fillStyle = e.left; ctx.fillRect(0, 0, bw, H);
+      ctx.fillStyle = e.right; ctx.fillRect(W - bw, 0, bw, H);
     }
-    ctx.restore();
+    ctx.globalAlpha = 1;
   }
   // Release telegraph: the stretch of your CURRENT swing where letting go is a Perfect, drawn on your real future path
   // (pts = world x,y pairs from the engine's own prediction). near 0..1 = how soon you get there, inside = you're in it.

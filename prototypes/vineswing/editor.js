@@ -36,7 +36,7 @@
         ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> to move · drag empty space to scroll. Vines wrap around <b>knots</b> and whip you.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
       <div class="pal" id="pal">${V.PIECES.map(p => { const ok = unlocked.includes(p.t); return `<button data-p="${p.t}" class="${ok ? '' : 'lock'}"><canvas width="80" height="80"></canvas>${p.name}${ok ? '' : `<span class="lk">Lv ${p.lvl}</span>`}</button>`; }).join('')}</div></div>`);
     A.push(el, () => { alive = false; d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh(); });
-    const cv = $('#cv', el), ctx = cv.getContext('2d'), fld = $('#fld', el), bub = $('#bub', el);
+    const cv = $('#cv', el), ctx = cv.getContext('2d', { alpha: false }), fld = $('#fld', el), bub = $('#bub', el);
     el.querySelectorAll('#pal button').forEach(b => R.icon(b.querySelector('canvas').getContext('2d'), b.dataset.p, 80));
     // the palette scrolls sideways: fade its right edge until you reach the end
     { const pal = $('#pal', el), f = () => pal.classList.toggle('end', pal.scrollLeft + pal.clientWidth >= pal.scrollWidth - 4); pal.addEventListener('scroll', f, { passive: true }); setTimeout(f, 50); }
@@ -69,7 +69,7 @@
     $('#test', el).onclick = () => { SFX.tap(); runTest(); };
     $('#here', el).onclick = () => { SFX.tap(); runTest(true); };
 
-    function resize() { const r = fld.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
+    function resize() { const r = fld.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); const pw = Math.round(W * dpr), ph = Math.round(H * dpr); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; } }
     new ResizeObserver(resize).observe(fld);
     const toWorld = e => { const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top; return { sx, sy, x: sx / v.k + camX, y: (sy - (H - R.VH * v.k)) / v.k + R.TOP }; };
 

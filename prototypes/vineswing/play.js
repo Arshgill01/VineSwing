@@ -34,7 +34,7 @@
       if (!finished && s.started && B.H && B.H.journey) B.H.journey.end(false);
       opts.onClose && opts.onClose();
     });
-    const cv = $('#cv', el), ctx = cv.getContext('2d');
+    const cv = $('#cv', el), ctx = cv.getContext('2d', { alpha: false });
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
     // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
@@ -96,7 +96,14 @@
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c.id];
     function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
-    function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
+    let dprScale = 1, slowFrames = 0;
+    function resize() {
+      const r = el.getBoundingClientRect(); W = r.width; H = r.height;
+      const baseDpr = Math.min(2, root.devicePixelRatio || 1);
+      dpr = Math.max(Math.min(baseDpr, 1.25), +(baseDpr * dprScale).toFixed(2));
+      const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    }
     new ResizeObserver(resize).observe(el);
 
     // input: press and hold anywhere (snappy 60ms retry after thorns).
@@ -152,20 +159,26 @@
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const clk = $('#clk', el), flowEl = $('#flow', el), splitEl = $('#split', el), hintEl = $('#hint', el);
-    let lastFlow = -1;
+    const clk = $('#clk', el), clkBox = $('.clock', el), flowEl = $('#flow', el), flowPips = [...flowEl.querySelectorAll('i')], splitEl = $('#split', el), hintEl = $('#hint', el);
+    let lastFlow = -1, lastClk = '';
     // Trackmania-style split pill: green when you're ahead of the reference run, amber when behind, with who it is
     function setSplit(d) { if (d == null) { splitEl.className = 'split'; return; } splitEl.innerHTML = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}${refName ? ` <small>${esc(refName)}</small>` : ''}`; splitEl.className = 'split on ' + (d < 0 ? 'ahead' : 'behind'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', 1500); }
     function hint(text) { if (hintEl.dataset.t === (text || '')) return; hintEl.dataset.t = text || ''; hintEl.innerHTML = text || ''; hintEl.classList.toggle('on', !!text); }
     const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
-      clk.textContent = s.t.toFixed(2);
+      const tStr = s.t.toFixed(2);
+      if (tStr !== lastClk) { lastClk = tStr; clk.textContent = tStr; }
       if (ruleEl && co && co.rule && s.started) {
         const L = B.ruleLive(co.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip });
         const txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${co.t.toFixed(2)}s`;
         if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; }
       }
-      if (s.flow !== lastFlow) { lastFlow = s.flow; SFX.setFlow && SFX.setFlow(s.flow); flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); flowEl.classList.toggle('fever', s.flow >= V.FLOWMAX); }
+      if (s.flow !== lastFlow) {
+        lastFlow = s.flow; SFX.setFlow && SFX.setFlow(s.flow);
+        for (let i = 0; i < flowPips.length; i++) flowPips[i].classList.toggle('on', i < s.flow);
+        flowEl.classList.toggle('hot', s.flow >= 3);
+        const fv = s.flow >= V.FLOWMAX; flowEl.classList.toggle('fever', fv); clkBox && clkBox.classList.toggle('fever', fv);
+      }
       if (coachT > 0 && !finished && !s.dead) hint(coachMsg);
       else if (!s.started && !finished && deadT === 0) {
         if (tut) hint(desk ? '<b>Hold</b> mouse or Space to grab the vine' : '<b>Hold</b> anywhere to grab the vine');
@@ -521,6 +534,12 @@
       const pf0 = performance.now(), mark = {};
       const rdt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
+      // Adaptive DPR safeguard: stays at 100% native Retina DPR on fast GPUs; only steps down gently if a huge (>3.6MP)
+      // fullscreen canvas sustains <38fps while actively swinging, so constrained WebViews/5K monitors stay buttery smooth
+      if (s.started && !finished && !deadT && !document.hidden && dprScale > 0.72 && cv.width * cv.height > 3_600_000) {
+        if (rdt > 0.026) { if (++slowFrames >= 28) { slowFrames = 0; dprScale = dprScale > 0.9 ? 0.85 : 0.72; resize(); } }
+        else if (slowFrames > 0) slowFrames--;
+      }
       // tutorial: time eases down to 40% inside the Perfect window on the first swings, so a new player can see it and nail it
       if (finAt) { const u = Math.max(0, Math.min(1, (now - finAt) / 1100)); slow = 0.18 + 0.82 * u * u * (3 - 2 * u); }
       const want = tut && !finished && s.hook >= 0 && s.x < 900 && V.grade(s.vx, s.vy) === 2 ? 0.4 : 1; tslow += (want - tslow) * Math.min(1, rdt * 14);
@@ -614,12 +633,12 @@
       // each flow pip pulls the camera back a touch (more canopy ahead of you). No beat-synced zoom: the canopy stays calm
       const spd = Math.hypot(s.vx, s.vy), kBase = Math.min(H / 860, W / 540), flowZoom = 0.011 * s.flow;
       const kWant = sw ? kBase * 0.62 : kBase * (1 - 0.23 * Math.min(1, spd / 1600) - flowZoom) * (finished ? 1.1 : 1);
-      k += (kWant - k) * Math.min(1, rdt * 2.5);
+      k += (kWant - k) * (1 - Math.exp(-rdt * 2.5));
       const VWk = W / k, VHk = H / k, lead = Math.max(-40, Math.min(VWk * (0.14 + 0.012 * s.flow), s.vx * 0.12));
       const wantX = Math.max(-30, fx - VWk * 0.3 + (sw ? 120 : lead));
       const floorCam = sw ? V.FLOOR + 30 - VHk * 0.5 : V.FLOOR + 70 - VHk, wantY = Math.min(floorCam, fy - VHk * (sw ? 0.12 : 0.32));
       if (snapCam || (sw && !swarm.snapped)) { k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
-      camX += (wantX - camX) * Math.min(1, rdt * 5); camY += (wantY - camY) * Math.min(1, rdt * 3.5);
+      camX += (wantX - camX) * (1 - Math.exp(-rdt * 5)); camY += (wantY - camY) * (1 - Math.exp(-rdt * 3.5));
       // camera punch: a quick zoom kick centred on the hedgehog (Perfects, whips, fever, the finish)
       punch *= Math.exp(-rdt * 8); if (punch < 0.0005 || calm) punch = 0; if (calm) flash = Math.min(flash, 0.3);
       const kk = k * (1 + punch), pcx = sw ? fx : rx, pcy = sw ? fy : ry;
@@ -675,10 +694,19 @@
         if (near && s.started && Math.abs(q.x - s.x) > 30 && tagged.every(o => Math.abs(o.x - tx) > 110 || Math.abs(o.y - ty) > 22)) { R.tag(ctx, g.label.split(' · ')[0], tx, ty, g.col, 0.75); tagged.push({ x: tx, y: ty }); }
       }
       mark.ghosts = performance.now() - pf0;
-      // trail ribbon (gold when you're in flow)
+      // trail ribbon (gold when you're in flow; batched into 5 smooth stepped buckets instead of 25 individual strokes)
       if (trail.length > 2) {
-        const hot = s.flow >= 3, col = hot ? '255,206,84' : th.night ? '255,240,200' : '255,255,255';
-        for (let i = 1; i < trail.length; i++) { const a = i / trail.length; ctx.strokeStyle = `rgba(${col},${a * (hot ? 0.75 : 0.5)})`; ctx.lineWidth = V.R * Math.max(0.62, k) * a * (hot ? 1.3 : 0.9); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(v.X(trail[i - 1].x), v.Y(trail[i - 1].y)); ctx.lineTo(v.X(trail[i].x), v.Y(trail[i].y)); ctx.stroke(); }
+        const hot = s.flow >= 3, rk = V.R * Math.max(0.62, k) * (hot ? 1.3 : 0.9), maxA = hot ? 0.75 : 0.5, L = trail.length - 1;
+        ctx.strokeStyle = hot ? '#ffce54' : th.night ? '#fff0c8' : '#ffffff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const B = 5;
+        for (let b = 0; b < B; b++) {
+          const i0 = Math.floor(b * L / B), i1 = Math.floor((b + 1) * L / B); if (i1 <= i0) continue;
+          const a = (b + 0.8) / B; ctx.globalAlpha = a * maxA; ctx.lineWidth = rk * a;
+          ctx.beginPath(); ctx.moveTo(v.X(trail[i0].x), v.Y(trail[i0].y));
+          for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(v.X(trail[i].x), v.Y(trail[i].y));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
       }
       if (sw) { drawSwarm(now, v); }
       // you
@@ -716,10 +744,12 @@
       ctx.globalAlpha = 1; for (let i = rings.length - 1; i >= 0; i--) if (rings[i].t > rings[i].d) rings.splice(i, 1);
       if (parts.length > 420) parts.splice(0, parts.length - 420);
       for (const q of parts) { q.t += dt;
-        if (q.fl) { // paper confetti: air drag, a side-to-side flutter, and a flip that flashes its edge
+        if (q.fl) { // paper confetti: manual rotated quad (zero ctx.save/restore per particle across 200 confetti pieces)
           const dr = Math.exp(-dt * 2.4); q.vx *= dr; q.vy = q.vy * dr + 520 * dt; q.x += (q.vx + Math.sin(q.t * 6 + q.ph) * 70) * dt; q.y += q.vy * dt; q.rot += q.spin * dt;
-          const kq = Math.max(0.62, k), w = q.r * 2.2 * kq, hh = Math.max(0.8, q.r * 1.3 * kq * Math.abs(Math.cos(q.t * 9 + q.ph)));
-          ctx.globalAlpha = Math.max(0, Math.min(1, (q.d - q.t) / 0.6)); ctx.fillStyle = q.col; ctx.save(); ctx.translate(v.X(q.x), v.Y(q.y)); ctx.rotate(q.rot); ctx.fillRect(-w / 2, -hh / 2, w, hh); ctx.restore(); continue; }
+          const kq = Math.max(0.62, k), hw = q.r * 1.1 * kq, hh = Math.max(0.4, q.r * 0.65 * kq * Math.abs(Math.cos(q.t * 9 + q.ph)));
+          const cx = v.X(q.x), cy = v.Y(q.y), cs = Math.cos(q.rot), sn = Math.sin(q.rot), dx1 = cs * hw, dy1 = sn * hw, dx2 = -sn * hh, dy2 = cs * hh;
+          ctx.globalAlpha = Math.max(0, Math.min(1, (q.d - q.t) / 0.6)); ctx.fillStyle = q.col;
+          ctx.beginPath(); ctx.moveTo(cx - dx1 - dx2, cy - dy1 - dy2); ctx.lineTo(cx + dx1 - dx2, cy + dy1 - dy2); ctx.lineTo(cx + dx1 + dx2, cy + dy1 + dy2); ctx.lineTo(cx - dx1 + dx2, cy - dy1 + dy2); ctx.closePath(); ctx.fill(); continue; }
         q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1100 * dt; ctx.globalAlpha = Math.max(0, 1 - q.t / q.d); ctx.fillStyle = q.col; ctx.beginPath(); if (q.leaf) ctx.ellipse(v.X(q.x), v.Y(q.y), q.r * 1.6 * Math.max(0.62, k), q.r * 0.8 * Math.max(0.62, k), q.t * 8, 0, Math.PI * 2); else ctx.arc(v.X(q.x), v.Y(q.y), q.r * Math.max(0.62, k), 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1; for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].d) parts.splice(i, 1);
       const placed = [];

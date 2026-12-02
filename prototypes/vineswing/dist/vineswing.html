@@ -27,6 +27,8 @@
     .layer:not(.run):not(.ed) { border-left:1px solid #2c3d30; border-right:1px solid #2c3d30; box-shadow:0 0 80px #00000080; }
   }
   .layer { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; background:var(--bg); padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  /* covered layers underneath a full-bleed run/editor stay out of paint & compositing while preserving scroll position */
+  .layer.covered { visibility:hidden; pointer-events:none; contain:strict; }
   /* menus stay calm and readable on wide desktop screens; runs and editor expand full-width for panoramic sightlines */
   .layer:not(.run):not(.ed) { left:50%; right:auto; width:min(100%, 560px); transform:translateX(-50%); box-shadow:0 0 50px #0001; }
   .layer:not(.run):not(.ed).slide { animation:slideinC .26s cubic-bezier(.2,.8,.2,1); }
@@ -38,6 +40,8 @@
   /* layers whose own bottom bar already pads for the home indicator: don't count the inset twice */
   .layer:has(> #tabs), .layer:has(> .pal), .layer:has(.pal:last-child) { padding-bottom:0; }
   .layer.slide { animation:slidein .26s cubic-bezier(.2,.8,.2,1); }
+  /* full-bleed run/editor canvases handle their own smooth canvas fade — animating CSS opacity/transform on a 6-8MP canvas causes launch stutter */
+  .layer.run.slide, .layer.ed.slide { animation:none; }
   .layer.out { animation:slideout .18s ease-in forwards; }
   @keyframes slidein { from { transform:translateY(14px); opacity:0; } to { transform:none; opacity:1; } }
   @keyframes slideout { to { transform:translateY(14px); opacity:0; } }
@@ -162,7 +166,7 @@
   /* the run: full bleed */
   .run { background:#cfe3d8; touch-action:none; }
   .run > canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  .run-top { position:absolute; left:0; right:0; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:flex-start; justify-content:space-between; padding:0 12px; z-index:5; pointer-events:none; } /* above the finish card's shade, so back/restart keep working */
+  .run-top { position:absolute; left:0; right:0; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:flex-start; justify-content:space-between; padding:0 12px; z-index:5; pointer-events:none; contain:layout style; } /* above the finish card's shade, so back/restart keep working */
   .rb { pointer-events:auto; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; background:#ffffffcc; color:#1f2b22; box-shadow:0 2px 8px #00000018; }
   .run.dark .rb { background:#132038cc; color:#f3efe0; box-shadow:0 2px 8px #00000040; }
   .rcol { display:flex; flex-direction:column; gap:8px; }
@@ -170,7 +174,7 @@
   .rb.gh.off { opacity:.55; } .rb.gh.off::after { content:''; position:absolute; width:22px; height:2px; background:currentColor; transform:rotate(-45deg); border-radius:2px; }
   .rb.gh { position:relative; }
   .set .sw span small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; }
-  .clock { text-align:center; padding:4px 14px 6px; border-radius:18px; background:#ffffffcc; box-shadow:0 2px 8px #00000014; }
+  .clock { text-align:center; padding:4px 14px 6px; border-radius:18px; background:#ffffffcc; box-shadow:0 2px 8px #00000014; contain:layout style; }
   .run.dark .clock { background:#132038cc; box-shadow:0 2px 8px #00000040; }
   .clock .t { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.5px; color:#1f2b22; text-shadow:0 1px 0 #ffffff80; }
   .run.dark .clock .t { color:#f3efe0; text-shadow:none; }
@@ -179,11 +183,10 @@
   .run.dark .flow i { background:#ffffff2a; }
   .flow i.on { background:#fff; transform:scale(1.15); box-shadow:0 0 0 1px #0000001a; }
   .flow.hot i.on { background:#ffce54; box-shadow:0 0 8px #ffce54; }
-  /* Canopy Fever (flow 5): pips throb on the beat and the clock gets a gold rim. Gold sits on the clock's own white or
-     navy plate, so it stays high-contrast in both light and dark skies */
+  /* Canopy Fever (flow 5): pips throb on the beat and the clock gets a gold rim. Direct .clock.fever avoids :has() invalidation */
   .flow.fever i.on { background:#ffc83a; box-shadow:0 0 0 1px #8a5c0080, 0 0 9px #ffb800; animation:fever .5s ease-in-out infinite alternate; }
-  .clock:has(.flow.fever) { box-shadow:0 0 0 2px #e8a91c, 0 2px 14px #ffb80055; }
-  .run.dark .clock:has(.flow.fever) { box-shadow:0 0 0 2px #ffd45e, 0 2px 14px #ffd45e44; }
+  .clock.fever { box-shadow:0 0 0 2px #e8a91c, 0 2px 14px #ffb80055; }
+  .run.dark .clock.fever { box-shadow:0 0 0 2px #ffd45e, 0 2px 14px #ffd45e44; }
   @keyframes fever { from { transform:scale(1.1); } to { transform:scale(1.42); } }
   @media (prefers-reduced-motion: reduce) { .flow.fever i.on { animation:none; transform:scale(1.25); } }
   .clock { position:relative; }
@@ -1100,49 +1103,222 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // smooth value noise for silhouettes (render only; physics never sees it)
   const hsh = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const n1 = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hsh(i) * (1 - u) + hsh(i + 1) * u; };
-
-  function backdrop(ctx, v, th, t) {
-    const { W, H, k, camX } = v, camY = v.camY;
-    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, th.sky[0]); g.addColorStop(0.55, th.sky[1]); g.addColorStop(1, th.sky[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // sun or moon, barely moving
-    const sx = W * 0.74 - camX * 0.01 % W, sy = Math.max(H * 0.12, v.Y(-40) * 0.5 + H * 0.1);
-    ctx.fillStyle = th.sunGlow; ctx.beginPath(); ctx.arc(sx, sy, 90 * Math.max(0.6, k), 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(sx, sy, 38 * Math.max(0.6, k), 0, Math.PI * 2); ctx.fill();
-    if (th.night) { ctx.fillStyle = th.sky[0]; ctx.beginPath(); ctx.arc(sx + 14 * Math.max(0.6, k), sy - 8 * Math.max(0.6, k), 32 * Math.max(0.6, k), 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff'; for (let i = 0; i < 40; i++) { const x = (hsh(i) * W * 1.3 - camX * 0.02 * k) % W, y = hsh(i + 99) * H * 0.55; ctx.globalAlpha = 0.25 + 0.5 * hsh(i + 7) * (0.6 + 0.4 * Math.sin(t / 700 + i)); ctx.fillRect((x + W) % W, y, 1.6, 1.6); } ctx.globalAlpha = 1; }
-    // parallax silhouettes. p = horizontal parallax; vertical follows the camera at the same rate
-    const layer = (p, base, amp, freq, col, kind) => {
-      const off = camY * p - 0 * (1 - p), Yl = y => (y - (camY * p + (-200) * (1 - p))) * k;
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
-      const wx0 = camX * p;
-      for (let sx2 = -8; sx2 <= W + 8; sx2 += 6) {
-        const wx = wx0 + sx2 / k; let y;
-        if (kind === 'ridge') y = base - amp * (0.6 * n1(wx * freq) + 0.4 * n1(wx * freq * 2.7 + 9));
-        else { const c0 = wx * freq, ci = Math.floor(c0), f = c0 - ci, bump = Math.sqrt(Math.max(0, 1 - (2 * f - 1) * (2 * f - 1))); y = base - amp * (0.45 + 0.55 * hsh(ci + (kind === 'trees' ? 3 : 17))) * bump; }
-        ctx.lineTo(sx2, Yl(y));
-      }
-      ctx.lineTo(W + 8, H); ctx.closePath(); ctx.fill(); void off;
-    };
-    layer(0.12, 470, 260, 0.0022, th.far, 'ridge');
-    layer(0.3, 600, 170, 0.011, th.mid, 'trees');
-    layer(0.55, 690, 90, 0.02, th.near, 'bush');
-    // drifting motes (pollen by day, fireflies at night)
-    const n = th.night ? 26 : 14; ctx.fillStyle = th.mote;
-    for (let i = 0; i < n; i++) { const sp = 0.4 + hsh(i + 3) * 0.5, x = ((hsh(i) * 2400 - camX * sp * 0.6 + t * 0.012 * (0.5 + hsh(i + 5))) % 2400 + 2400) % 2400 * W / 2400, y = H * (0.15 + 0.75 * hsh(i + 11)) + Math.sin(t / 900 + i * 2) * 14;
-      ctx.globalAlpha = th.night ? 0.35 + 0.6 * Math.max(0, Math.sin(t / 500 + i * 1.7)) : 0.5; ctx.beginPath(); ctx.arc(x, y, th.night ? 2.2 : 1.6, 0, Math.PI * 2); ctx.fill(); }
-    ctx.globalAlpha = 1;
-  }
-  // the forest canopy everything hangs from
+  // periodic smooth value noise (wraps cleanly modulo period P so offscreen parallax/canopy strips tile with zero seam)
+  const pn1 = (x, P, off) => {
+    const o = off || 0, i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+    const i0 = ((i % P) + P) % P, i1 = (i0 + 1) % P;
+    return hsh(i0 + o) * (1 - u) + hsh(i1 + o) * u;
+  };
   const CANOPY = V.CEIL + 30;
   function canopyY(wx) { return CANOPY + 26 * n1(wx * 0.012) + 18 * n1(wx * 0.05 + 4); }
+  function mkCv(w, h) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c;
+  }
+  // Pre-baked per-theme seamless world-space strips (sky gradient, 3 parallax silhouettes, canopy foliage, bramble ground).
+  // Baked ONCE per theme so fullscreen desktop (6-8MP) renders background/canopy/floor via ~12 GPU blits instead of
+  // ~2,000 trig/noise vertices + 6 fullscreen vector polygons + ~180 individual thorn/bump draw calls every frame.
+  const STRIPS = new WeakMap();
+  function stripsOf(th) {
+    let B = STRIPS.get(th); if (B !== undefined) return B;
+    if (typeof document === 'undefined') { STRIPS.set(th, null); return null; }
+    // 1. Sky vertical gradient strip (1x512, blitted via nearest-neighbor row-copy — faster than 6MP LinearGradient fill!)
+    const sky = mkCv(1, 512), sc = sky.getContext('2d');
+    const sg = sc.createLinearGradient(0, 0, 0, 512);
+    sg.addColorStop(0, th.sky[0]); sg.addColorStop(0.55, th.sky[1]); sg.addColorStop(1, th.sky[2]);
+    sc.fillStyle = sg; sc.fillRect(0, 0, 1, 512);
+
+    // 2. Seamless parallax silhouette strips (baked in world coordinates at 1.25px/unit)
+    const bakePara = (tw, base, amp, col, kind, S) => {
+      const yTop = base - amp - 8, yBot = base + 8, thW = yBot - yTop;
+      const cv = mkCv(tw * S, thW * S), g = cv.getContext('2d');
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, cv.height);
+      const step = 3; // 3 world units = smooth crisp curve
+      for (let wx = 0; wx <= tw; wx += step) {
+        let y;
+        if (kind === 'ridge') {
+          y = base - amp * (0.6 * pn1(wx / tw * 4, 4, 0) + 0.4 * pn1(wx / tw * 11, 11, 9));
+        } else {
+          const N = kind === 'trees' ? 16 : 24, c0 = (wx / tw) * N, ci = Math.floor(c0) % N, f = c0 - Math.floor(c0);
+          const bump = Math.sqrt(Math.max(0, 1 - (2 * f - 1) * (2 * f - 1)));
+          y = base - amp * (0.45 + 0.55 * hsh(ci + (kind === 'trees' ? 3 : 17))) * bump;
+        }
+        g.lineTo(wx * S, (y - yTop) * S);
+      }
+      g.lineTo(cv.width, cv.height); g.closePath(); g.fill();
+      return { cv, tw, yTop, yBot, thW, col };
+    };
+    const far = bakePara(1800, 470, 260, th.far, 'ridge', 1.5);
+    const mid = bakePara(1440, 600, 170, th.mid, 'trees', 1.5);
+    const near = bakePara(1200, 690, 90, th.near, 'bush', 1.5);
+
+    // 3. Seamless 3-layer canopy strip + hanging leaf tips (baked at 1.75px/unit)
+    const can = (() => {
+      const tw = 1380, yTop = CANOPY - 64, yBot = CANOPY + 104, thW = yBot - yTop, S = 1.75;
+      const cv = mkCv(tw * S, thW * S), g = cv.getContext('2d');
+      const cy = wx => CANOPY + 26 * pn1(wx / tw * 16, 16, 0) + 18 * pn1(wx / tw * 69, 69, 4);
+      th.canopy.forEach((col, li) => {
+        const off = li * 16; g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
+        for (let wx = 0; wx <= tw; wx += 3) {
+          const u = (((wx + li * 23) / 46) % 1 + 1) % 1, bump = Math.sqrt(Math.max(0, 1 - (u * 2 - 1) * (u * 2 - 1)));
+          g.lineTo(wx * S, (cy(wx) - off - 10 + bump * (18 - li * 4) - yTop) * S);
+        }
+        g.lineTo(cv.width, 0); g.closePath(); g.fill();
+      });
+      // Hanging leaf tips (batched into 1 path, wrapped at edges so tiling is seamless)
+      g.fillStyle = th.canopy[2]; const nL = 20, st = tw / nL;
+      g.beginPath();
+      for (let i = 0; i < nL; i++) {
+        const wx = i * st + 14, y0 = cy(wx) + 4, L = 10 + 22 * hsh(i + 31);
+        const drawLeaf = ox => { g.moveTo((wx + ox + 6 + 5) * S, (y0 + L - yTop) * S); g.ellipse((wx + ox + 6) * S, (y0 + L - yTop) * S, 5 * S, 9 * S, 0.3, 0, Math.PI * 2); };
+        drawLeaf(0); if (wx < 24) drawLeaf(tw); if (wx > tw - 24) drawLeaf(-tw);
+      }
+      g.fill();
+      return { cv, tw, yTop, yBot, thW };
+    })();
+
+    // 4. Seamless bramble floor + thorns strip (baked at 2.0px/unit so thorns stay razor-sharp even zoomed in)
+    const gnd = (() => {
+      const tw = 1020, yTop = V.FLOOR - 24, yBot = V.FLOOR + 18, thW = yBot - yTop, S = 2;
+      const cv = mkCv(tw * S, thW * S), g = cv.getContext('2d');
+      // Bramble hedge bumps (30 exact 34-unit cycles, wrapped at edges)
+      g.fillStyle = th.ground; g.beginPath();
+      for (let i = 0; i < 30; i++) {
+        const wx = i * 34, r = 16 + 6 * hsh(i + 101);
+        const addArc = ox => { const cx = (wx + ox) * S, cy = (V.FLOOR + 10 - yTop) * S; g.moveTo(cx - r * S, cy); g.arc(cx, cy, r * S, Math.PI, 0); };
+        addArc(0); if (i === 0) addArc(tw); if (i === 29) addArc(-tw);
+      }
+      g.fill();
+      // Thorns (68 exact 15-unit cycles, single batched path, wrapped at edges)
+      g.fillStyle = th.thorn; g.beginPath();
+      for (let i = 0; i < 68; i++) {
+        const wx = i * 15, hgt = 9 + 7 * hsh(i + 5), lean = (hsh(i + 9) - 0.5) * 6;
+        const addT = ox => { const x = (wx + ox) * S, y0 = (V.FLOOR + 2 - yTop) * S; g.moveTo(x - 3.5 * S, y0); g.lineTo(x + lean * S, (V.FLOOR - hgt - yTop) * S); g.lineTo(x + 3.5 * S, y0); g.closePath(); };
+        addT(0); if (i === 0) addT(tw); if (i === 67) addT(-tw);
+      }
+      g.fill();
+      return { cv, tw, yTop, yBot, thW };
+    })();
+
+    B = { sky, far, mid, near, can, gnd }; STRIPS.set(th, B); return B;
+  }
+
+  // Cached 1D edge-glow gradients for Canopy Fever (only paints the thin 4-edge perimeter — touches ZERO center pixels!)
+  const FEVER_EDGES = new WeakMap();
+  function feverEdges(ctx, W, H, night) {
+    let m = FEVER_EDGES.get(ctx); if (!m) { m = new Map(); FEVER_EDGES.set(ctx, m); }
+    const b = Math.round(Math.min(W, H) * 0.11);
+    const key = (night ? 'n' : 'd') + ':' + Math.round(W) + 'x' + Math.round(H);
+    let e = m.get(key);
+    if (!e) {
+      const col = night ? '255,214,120' : '255,175,45', c1 = `rgba(${col},1)`, c0 = `rgba(${col},0)`;
+      const mk = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, c1); g.addColorStop(1, c0); return g; };
+      e = { b, top: mk(0, 0, 0, b), bot: mk(0, H, 0, H - b), left: mk(0, 0, b, 0), right: mk(W, 0, W - b, 0) };
+      if (m.size > 8) m.clear();
+      m.set(key, e);
+    }
+    return e;
+  }
+
+  // Blit pre-anti-aliased high-res world strips with nearest-neighbor sampling (skips 15M-pixel bilinear filter on 6-8MP
+  // fullscreen canvases while preserving smooth vector anti-aliased edges baked into the offscreen strip)
+  function tileStrip(ctx, st, x0, y0, twPx, thPx, W) {
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const iy = Math.floor(y0), ih = Math.ceil(thPx);
+    for (let x = x0; x < W; x += twPx) ctx.drawImage(st.cv, Math.floor(x), iy, Math.ceil(twPx) + 1, ih);
+    ctx.imageSmoothingEnabled = prev;
+  }
+
+  function backdrop(ctx, v, th, t) {
+    const { W, H, k, camX } = v, camY = v.camY, B = stripsOf(th);
+    // Only fill sky down to where the opaque far ridge fully covers the bottom (cuts wasted sky fill over hills/ground)
+    const skyH = B ? Math.min(H, Math.ceil((B.far.yBot - (camY * 0.12 + (-200) * 0.88)) * k) + 3) : H;
+    if (B) {
+      if (skyH > 0) {
+        const prev = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
+        // Crop source strip proportionally to skyH/H so the gradient matches the full viewport height identically
+        const srcH = Math.max(1, Math.min(B.sky.height, Math.ceil(B.sky.height * (skyH / Math.max(1, H)))));
+        ctx.drawImage(B.sky, 0, 0, 1, srcH, 0, 0, W, skyH);
+        ctx.imageSmoothingEnabled = prev;
+      }
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, th.sky[0]); g.addColorStop(0.55, th.sky[1]); g.addColorStop(1, th.sky[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    // sun or moon, barely moving
+    const ks = Math.max(0.6, k), sx = W * 0.74 - (camX * 0.01) % W, sy = Math.max(H * 0.12, v.Y(-40) * 0.5 + H * 0.1);
+    ctx.fillStyle = th.sunGlow; ctx.beginPath(); ctx.arc(sx, sy, 90 * ks, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(sx, sy, 38 * ks, 0, Math.PI * 2); ctx.fill();
+    if (th.night) {
+      ctx.fillStyle = th.sky[0]; ctx.beginPath(); ctx.arc(sx + 14 * ks, sy - 8 * ks, 32 * ks, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 40; i++) { const x = (hsh(i) * W * 1.3 - camX * 0.02 * k) % W, y = hsh(i + 99) * H * 0.55; ctx.globalAlpha = 0.25 + 0.5 * hsh(i + 7) * (0.6 + 0.4 * Math.sin(t / 700 + i)); ctx.fillRect((x + W) % W, y, 1.6, 1.6); }
+      ctx.globalAlpha = 1;
+    }
+    // parallax silhouettes: 3 seamless offscreen strips + trimmed solid fills (eliminates ~900 trig vertices & >60% overdraw)
+    if (B) {
+      const drawP = (st, p, nextTopY) => {
+        const baseOff = camY * p + (-200) * (1 - p);
+        const y0 = (st.yTop - baseOff) * k, thPx = st.thW * k, yBot = y0 + thPx;
+        if (y0 > H + 4) return;
+        const twPx = st.tw * k, ox = -(((camX * p) % st.tw + st.tw) % st.tw) * k;
+        tileStrip(ctx, st, ox, y0, twPx, thPx, W);
+        const fillEnd = nextTopY != null ? Math.min(H, nextTopY + 3) : H;
+        if (yBot < fillEnd) { ctx.fillStyle = st.col; ctx.fillRect(0, yBot - 1, W, fillEnd - yBot + 2); }
+      };
+      const midTop = (B.mid.yBot - (camY * 0.3 + (-200) * 0.7)) * k;
+      const nearTop = (B.near.yBot - (camY * 0.55 + (-200) * 0.45)) * k;
+      const floorTop = v.Y(V.FLOOR) + 10 * k;
+      drawP(B.far, 0.12, midTop);
+      drawP(B.mid, 0.3, nearTop);
+      drawP(B.near, 0.55, Math.min(H, floorTop));
+    } else {
+      const layer = (p, base, amp, freq, col, kind) => {
+        const Yl = y => (y - (camY * p + (-200) * (1 - p))) * k;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+        const wx0 = camX * p;
+        for (let sx2 = -8; sx2 <= W + 8; sx2 += 6) {
+          const wx = wx0 + sx2 / k; let y;
+          if (kind === 'ridge') y = base - amp * (0.6 * n1(wx * freq) + 0.4 * n1(wx * freq * 2.7 + 9));
+          else { const c0 = wx * freq, ci = Math.floor(c0), f = c0 - ci, bump = Math.sqrt(Math.max(0, 1 - (2 * f - 1) * (2 * f - 1))); y = base - amp * (0.45 + 0.55 * hsh(ci + (kind === 'trees' ? 3 : 17))) * bump; }
+          ctx.lineTo(sx2, Yl(y));
+        }
+        ctx.lineTo(W + 8, H); ctx.closePath(); ctx.fill();
+      };
+      layer(0.12, 470, 260, 0.0022, th.far, 'ridge');
+      layer(0.3, 600, 170, 0.011, th.mid, 'trees');
+      layer(0.55, 690, 90, 0.02, th.near, 'bush');
+    }
+    // drifting motes (pollen by day batched in 1 path; glowing fireflies at night)
+    ctx.fillStyle = th.mote;
+    if (th.night) {
+      for (let i = 0; i < 26; i++) { const sp = 0.4 + hsh(i + 3) * 0.5, x = ((hsh(i) * 2400 - camX * sp * 0.6 + t * 0.012 * (0.5 + hsh(i + 5))) % 2400 + 2400) % 2400 * W / 2400, y = H * (0.15 + 0.75 * hsh(i + 11)) + Math.sin(t / 900 + i * 2) * 14;
+        ctx.globalAlpha = 0.35 + 0.6 * Math.max(0, Math.sin(t / 500 + i * 1.7)); ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = 0.5; ctx.beginPath();
+      for (let i = 0; i < 14; i++) { const sp = 0.4 + hsh(i + 3) * 0.5, x = ((hsh(i) * 2400 - camX * sp * 0.6 + t * 0.012 * (0.5 + hsh(i + 5))) % 2400 + 2400) % 2400 * W / 2400, y = H * (0.15 + 0.75 * hsh(i + 11)) + Math.sin(t / 900 + i * 2) * 14;
+        ctx.moveTo(x + 1.6, y); ctx.arc(x, y, 1.6, 0, Math.PI * 2); }
+      ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+  // the forest canopy everything hangs from
   function canopy(ctx, v, th) {
-    const { W, k, camX } = v; if (v.Y(CANOPY + 60) < -10) return;
+    const { W, k, camX } = v, B = stripsOf(th);
+    if (v.Y(CANOPY + 105) < -10) return;
+    if (B) {
+      const st = B.can, y0 = v.Y(st.yTop), thPx = st.thW * k, twPx = st.tw * k;
+      if (y0 > 0) { ctx.fillStyle = th.canopy[0]; ctx.fillRect(0, 0, W, y0 + 2); }
+      const ox = -(((camX % st.tw) + st.tw) % st.tw) * k;
+      tileStrip(ctx, st, ox, y0, twPx, thPx, W);
+      return;
+    }
     th.canopy.forEach((col, li) => {
       const off = li * 16; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-8, -8);
       for (let sx = -8; sx <= W + 8; sx += 5) { const wx = camX + sx / k, bump = Math.sqrt(Math.max(0, 1 - Math.pow(((wx + li * 23) / 46 % 1 + 1) % 1 * 2 - 1, 2))); ctx.lineTo(sx, v.Y(canopyY(wx) - off - 10 + bump * (18 - li * 4))); }
       ctx.lineTo(W + 8, -8); ctx.closePath(); ctx.fill();
     });
-    // a few hanging leaf tips
     ctx.fillStyle = th.canopy[2]; const st = 70 * k, o = ((camX * k) % st + st) % st;
     for (let x = -o; x < W + st; x += st) { const wi = Math.round((x + camX * k) / st), wx = camX + x / k, y0 = v.Y(canopyY(wx) + 4), L = (10 + 22 * hsh(wi)) * k; ctx.beginPath(); ctx.ellipse(x + 6 * k, y0 + L, 5 * k, 9 * k, 0.3, 0, Math.PI * 2); ctx.fill(); }
   }
@@ -1150,28 +1326,46 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function ground(ctx, v, th) {
     const { W, H, k, camX } = v, y0 = v.Y(V.FLOOR); if (y0 > H + 40) return;
     ctx.fillStyle = th.groundDk; ctx.fillRect(0, y0 + 6 * k, W, H - y0);
+    const B = stripsOf(th);
+    if (B) {
+      const st = B.gnd, sy = v.Y(st.yTop), thPx = st.thW * k, twPx = st.tw * k;
+      const ox = -(((camX % st.tw) + st.tw) % st.tw) * k;
+      tileStrip(ctx, st, ox, sy, twPx, thPx, W);
+      return;
+    }
     const step = 34 * k, o = (camX * k) % step;
-    ctx.fillStyle = th.ground; for (let x = -o - step; x < W + step; x += step) { const wi = Math.round((x + camX * k) / step); ctx.beginPath(); ctx.arc(x, y0 + 10 * k, (16 + 6 * hsh(wi)) * k, Math.PI, 0); ctx.fill(); }
+    ctx.fillStyle = th.ground; ctx.beginPath();
+    for (let x = -o - step; x < W + step; x += step) { const wi = Math.round((x + camX * k) / step), rr0 = (16 + 6 * hsh(wi)) * k; ctx.moveTo(x - rr0, y0 + 10 * k); ctx.arc(x, y0 + 10 * k, rr0, Math.PI, 0); }
+    ctx.fill();
     ctx.fillStyle = th.thorn; const st2 = 15 * k, o2 = (camX * k) % st2;
-    for (let x = -o2 - st2; x < W + st2; x += st2) { const wi = Math.round((x + camX * k) / st2), hgt = (9 + 7 * hsh(wi + 5)) * k, lean = (hsh(wi + 9) - 0.5) * 6 * k; ctx.beginPath(); ctx.moveTo(x - 3.5 * k, y0 + 2 * k); ctx.lineTo(x + lean, y0 - hgt); ctx.lineTo(x + 3.5 * k, y0 + 2 * k); ctx.fill(); }
+    ctx.beginPath();
+    for (let x = -o2 - st2; x < W + st2; x += st2) { const wi = Math.round((x + camX * k) / st2), hgt = (9 + 7 * hsh(wi + 5)) * k, lean = (hsh(wi + 9) - 0.5) * 6 * k; ctx.moveTo(x - 3.5 * k, y0 + 2 * k); ctx.lineTo(x + lean, y0 - hgt); ctx.lineTo(x + 3.5 * k, y0 + 2 * k); ctx.closePath(); }
+    ctx.fill();
   }
-  function thornSides(ctx, x, w, y0, y1, k, col) {
-    ctx.fillStyle = col;
-    for (let yy = y0 + 10 * k; yy < y1; yy += 22 * k) { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - 8 * k, yy + 5 * k); ctx.lineTo(x, yy + 10 * k); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + w, yy + 8 * k); ctx.lineTo(x + w + 8 * k, yy + 13 * k); ctx.lineTo(x + w, yy + 18 * k); ctx.fill(); }
+  // Batched pillar/hang thorns: 1 path per pillar instead of 25-40 individual fills
+  function addThornSides(ctx, x, w, y0, y1, k) {
+    for (let yy = y0 + 10 * k; yy < y1; yy += 22 * k) {
+      ctx.moveTo(x, yy); ctx.lineTo(x - 8 * k, yy + 5 * k); ctx.lineTo(x, yy + 10 * k); ctx.closePath();
+      ctx.moveTo(x + w, yy + 8 * k); ctx.lineTo(x + w + 8 * k, yy + 13 * k); ctx.lineTo(x + w, yy + 18 * k); ctx.closePath();
+    }
   }
   function pillar(ctx, v, p, th) {
     const x = v.X(p.x), w = V.PW * v.k, y = v.Y(p.y), k = v.k; if (x > v.W + 40 || x + w < -40) return;
     ctx.fillStyle = th.groundDk; rr(ctx, x, y, w, v.H - y + 20, 16 * k); ctx.fill();
     ctx.fillStyle = th.ground; rr(ctx, x + 5 * k, y + 4 * k, w - 10 * k, v.H - y, 13 * k); ctx.fill();
-    thornSides(ctx, x, w, y, v.H, k, th.thorn);
-    ctx.fillStyle = th.thorn; for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.beginPath(); ctx.moveTo(xx, y + 2); ctx.lineTo(xx + 5 * k, y - 10 * k); ctx.lineTo(xx + 10 * k, y + 2); ctx.fill(); }
+    ctx.fillStyle = th.thorn; ctx.beginPath();
+    addThornSides(ctx, x, w, y, v.H, k);
+    for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.moveTo(xx, y + 2); ctx.lineTo(xx + 5 * k, y - 10 * k); ctx.lineTo(xx + 10 * k, y + 2); ctx.closePath(); }
+    ctx.fill();
   }
   function hang(ctx, v, p, th) {
     const x = v.X(p.x), w = V.PW * v.k, y = v.Y(p.y), k = v.k; if (x > v.W + 40 || x + w < -40) return;
     ctx.fillStyle = th.groundDk; rr(ctx, x, -20, w, y + 20, 16 * k); ctx.fill();
     ctx.fillStyle = th.ground; rr(ctx, x + 5 * k, -20, w - 10 * k, y + 16 - 3 * k, 13 * k); ctx.fill();
-    thornSides(ctx, x, w, -20, y - 10 * k, k, th.thorn);
-    ctx.fillStyle = th.thorn; for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.beginPath(); ctx.moveTo(xx, y - 2); ctx.lineTo(xx + 5 * k, y + 10 * k); ctx.lineTo(xx + 10 * k, y - 2); ctx.fill(); }
+    ctx.fillStyle = th.thorn; ctx.beginPath();
+    addThornSides(ctx, x, w, -20, y - 10 * k, k);
+    for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.moveTo(xx, y - 2); ctx.lineTo(xx + 5 * k, y + 10 * k); ctx.lineTo(xx + 10 * k, y - 2); ctx.closePath(); }
+    ctx.fill();
   }
   function mushroom(ctx, v, m, sq) {
     const k = v.k, x = v.X(m.x), y = v.Y(V.FLOOR); sq = sq || 0; if (x < -80 || x > v.W + 80) return;
@@ -1227,7 +1421,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     // a tall arch of flowers you swing through
     ctx.fillStyle = '#8a5a36'; ctx.fillRect(x - 7 * k, top, 14 * k, bot - top); ctx.fillRect(x + 93 * k, top, 14 * k, bot - top);
     ctx.strokeStyle = '#3f8a42'; ctx.lineWidth = 6 * k; ctx.beginPath(); for (let yy = top; yy < bot; yy += 26 * k) { ctx.moveTo(x - 7 * k, yy); ctx.quadraticCurveTo(x + 2 * k, yy + 13 * k, x - 7 * k, yy + 26 * k); ctx.moveTo(x + 107 * k, yy + 9 * k); ctx.quadraticCurveTo(x + 98 * k, yy + 22 * k, x + 107 * k, yy + 35 * k); } ctx.stroke();
-    ctx.fillStyle = '#f4b6c2'; for (let yy = top + 12 * k; yy < bot; yy += 52 * k) { ctx.beginPath(); ctx.arc(x, yy, 6 * k, 0, Math.PI * 2); ctx.arc(x + 100 * k, yy + 26 * k, 6 * k, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#f4b6c2'; ctx.beginPath(); for (let yy = top + 12 * k; yy < bot; yy += 52 * k) { ctx.moveTo(x + 6 * k, yy); ctx.arc(x, yy, 6 * k, 0, Math.PI * 2); ctx.moveTo(x + 106 * k, yy + 26 * k); ctx.arc(x + 100 * k, yy + 26 * k, 6 * k, 0, Math.PI * 2); } ctx.fill();
     ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 7 * k, top, 86 * k, bot - top);
     if (!(th && th._crossed)) { ctx.strokeStyle = '#d4412f'; ctx.lineWidth = Math.max(2, 4 * k); ctx.setLineDash([10 * k, 8 * k]); ctx.beginPath(); ctx.moveTo(x + 50 * k, top); ctx.lineTo(x + 50 * k, bot); ctx.stroke(); ctx.setLineDash([]); }
   }
@@ -1285,27 +1479,39 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     ctx.restore();
   }
-  // Canopy Fever (flow 5 only; the run screen never calls this below it): subtle warm sunbeams slanting down from the sun
-  // (lvl 0..1) and edges that glow softly on the beat (fever 0..1). Night skies get pale moonbeams, kept low so the HUD stays crisp.
+  // Canopy Fever (flow 5 only): batched 2-tier flat sunbeam shafts + 4-edge perimeter glow (0 rotated textures, 0 center overdraw)
   function flowRays(ctx, v, t, lvl, fever, th, beat) {
     if (!(lvl > 0.01) && !(fever > 0.01)) return;
     const { W, H } = v, sx = W * 0.74, col = th.night ? '214,226,255' : '255,214,120';
-    ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.05 + 0.035 * hsh(i + 61)) * (1 + 0.25 * fever);
-      const L = Math.hypot(W, H) * 1.25, a = (th.night ? 0.05 : 0.085) * lvl * (0.65 + 0.35 * Math.sin(t / 900 + i * 2.1)) + (th.night ? 0.03 : 0.05) * fever;
-      const g = ctx.createLinearGradient(sx, -40, sx + Math.cos(ang) * L, -40 + Math.sin(ang) * L);
-      g.addColorStop(0, `rgba(${col},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx, -40);
-      ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L); ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L); ctx.closePath(); ctx.fill();
+    const L1 = Math.hypot(W, H) * 0.92, L2 = L1 * 0.5;
+    const baseA = (th.night ? 0.045 : 0.075) * lvl + (th.night ? 0.025 : 0.04) * fever;
+    if (baseA > 0.003) {
+      ctx.fillStyle = `rgb(${col})`;
+      // Tier 1: long soft shafts; Tier 2: shorter brighter upper shafts (gives natural top-to-bottom fade in 2 fast flat fills)
+      const drawTier = (L, alpha) => {
+        ctx.globalAlpha = alpha; ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.042 + 0.028 * hsh(i + 61)) * (1 + 0.2 * fever);
+          ctx.moveTo(sx, -40);
+          ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L);
+          ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L);
+          ctx.closePath();
+        }
+        ctx.fill();
+      };
+      drawTier(L1, baseA * 0.45);
+      drawTier(L2, baseA * 0.55);
     }
-    if (fever > 0.01) { // a warm frame that breathes with the beat
-      const b = beat == null ? 0.5 : beat, a = (th.night ? 0.16 : 0.22) * fever * (0.65 + 0.35 * b);
-      const g = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.38, W / 2, H * 0.5, Math.hypot(W, H) * 0.62);
-      g.addColorStop(0, `rgba(${th.night ? '255,214,120' : '255,190,70'},0)`); g.addColorStop(1, `rgba(${th.night ? '255,214,120' : '255,170,40'},${a.toFixed(3)})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (fever > 0.01) {
+      const b = beat == null ? 0.5 : beat, a = (th.night ? 0.18 : 0.24) * fever * (0.65 + 0.35 * b);
+      const e = feverEdges(ctx, W, H, th.night), bw = e.b;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = e.top; ctx.fillRect(0, 0, W, bw);
+      ctx.fillStyle = e.bot; ctx.fillRect(0, H - bw, W, bw);
+      ctx.fillStyle = e.left; ctx.fillRect(0, 0, bw, H);
+      ctx.fillStyle = e.right; ctx.fillRect(W - bw, 0, bw, H);
     }
-    ctx.restore();
+    ctx.globalAlpha = 1;
   }
   // Release telegraph: the stretch of your CURRENT swing where letting go is a Perfect, drawn on your real future path
   // (pts = world x,y pairs from the engine's own prediction). near 0..1 = how soon you get there, inside = you're in it.
@@ -2316,11 +2522,21 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
 
   // ---------- layers ----------
   const app = $('#app'); const stack = [];
-  function push(el, onClose) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose }); return el; }
+  // Keep covered layers out of GPU compositing & background rAF while full-bleed runs/editors are on top
+  function syncLayers() {
+    const top = stack.length ? stack[stack.length - 1].el : null;
+    const opaqueTop = !!(top && (top.classList.contains('run') || top.classList.contains('ed')));
+    const home = $('#home');
+    if (home) home.classList.toggle('covered', opaqueTop);
+    for (let i = 0; i < stack.length; i++) {
+      stack[i].el.classList.toggle('covered', opaqueTop && i < stack.length - 1);
+    }
+  }
+  function push(el, onClose) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose }); syncLayers(); return el; }
   let queuedToast = null;
   function flushToast() { if (queuedToast && !document.querySelector('.modal') && !document.querySelector('.shade')) { const q = queuedToast; queuedToast = null; toast(q[0], q[1], q[2]); } }
-  function pop() { const L = stack.pop(); if (!L) return; L.onClose && L.onClose(); L.el.classList.add('out'); setTimeout(() => { L.el.remove(); flushToast(); }, 180); refresh(); }
-  function popAll() { while (stack.length) { const L = stack.pop(); L.onClose && L.onClose(); L.el.remove(); } refresh(); setTimeout(flushToast, 180); }
+  function pop() { const L = stack.pop(); if (!L) return; L.onClose && L.onClose(); syncLayers(); L.el.classList.add('out'); setTimeout(() => { L.el.remove(); flushToast(); }, 180); refresh(); }
+  function popAll() { while (stack.length) { const L = stack.pop(); L.onClose && L.onClose(); L.el.remove(); } syncLayers(); refresh(); setTimeout(flushToast, 180); }
   const h = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
 
   // ghost runners: off while you're still learning (until your first finish), then on; a switch overrides either way
@@ -2367,23 +2583,33 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
     const lead = crowd.find(g => g.lead) || crowd[0] || null; crowd.forEach((g, i) => { g.delay = g === lead ? 0 : 0.08 + (i % 9) * 0.07; });
     let nem = null; try { nem = B.nemesis(c); } catch (e) { }
-    const P0 = { cv, c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null };
+    const P0 = { cv, ctx: cv.getContext('2d', { alpha: false }), c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null, w: 0, h: 0 };
+    const measure = () => { const r = cv.getBoundingClientRect(); P0.w = r.width; P0.h = r.height; };
+    measure();
+    if (typeof ResizeObserver === 'function') { P0.ro = new ResizeObserver(measure); P0.ro.observe(cv); }
     previews.add(P0); return P0;
   }
   function drawPreviews(now) {
-    for (const P0 of previews) {
-      if (!P0.cv.isConnected) { previews.delete(P0); continue; }
-      const r = P0.cv.getBoundingClientRect(); if (!r.width || !r.height) continue;
-      const dpr = Math.min(2, root.devicePixelRatio || 1); if (P0.cv.width !== Math.round(r.width * dpr)) { P0.cv.width = Math.round(r.width * dpr); P0.cv.height = Math.round(r.height * dpr); }
-      const ctx = P0.cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Only draw previews belonging to the topmost visible layer (NEVER behind a fullscreen run/editor or hidden tab!)
+    const topEl = stack.length ? stack[stack.length - 1].el : ($('#home') || app);
+    const paused = document.hidden || (topEl && (topEl.classList.contains('run') || topEl.classList.contains('ed')));
+    if (!paused) for (const P0 of previews) {
+      if (!P0.cv.isConnected) { P0.ro && P0.ro.disconnect(); previews.delete(P0); continue; }
+      if (topEl && !topEl.contains(P0.cv)) continue;
+      let w = P0.w, h0 = P0.h;
+      if (!w || !h0) { const r = P0.cv.getBoundingClientRect(); w = P0.w = r.width; h0 = P0.h = r.height; }
+      if (!w || !h0) continue;
+      const dpr = Math.min(2, root.devicePixelRatio || 1), pw = Math.round(w * dpr), ph = Math.round(h0 * dpr);
+      if (P0.cv.width !== pw || P0.cv.height !== ph) { P0.cv.width = pw; P0.cv.height = ph; }
+      const ctx = P0.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const g = P0.lead, dur = g ? g.path.length / 3 / 30 + 0.8 : 8, t = ((now - P0.t0) / 1000) % (dur + 1.6), tt = Math.min(t, dur);
       const at = (q, tt) => R.pathAt(q.path, tt - (q.delay || 0));
       const p = g ? at(g, tt) : { x: V.START.x, y: V.START.y, hk: -1 };
-      const k = Math.min(r.height / 700, r.width / 560), vw = r.width / k, vh = r.height / k;
+      const k = Math.min(h0 / 700, w / 560), vw = w / k, vh = h0 / k;
       const wantX = Math.max(-40, p.x - vw * 0.42), wantY = Math.min(V.FLOOR + 50 - vh, p.y - vh * 0.38);
       if (t < 0.05 || P0.camY == null) { P0.camX = wantX; P0.camY = wantY; }
       P0.camX += (wantX - P0.camX) * 0.08; P0.camY += (wantY - P0.camY) * 0.06;
-      const v = R.view2(r.width, r.height, P0.camX, P0.camY, k);
+      const v = R.view2(w, h0, P0.camX, P0.camY, k);
       R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls, nemesis: P0.nem && GHOSTS.on ? P0.nem : null });
       for (const q of P0.crowd) {
         if (q === g) continue; const a = at(q, tt);
@@ -2843,7 +3069,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (!finished && s.started && B.H && B.H.journey) B.H.journey.end(false);
       opts.onClose && opts.onClose();
     });
-    const cv = $('#cv', el), ctx = cv.getContext('2d');
+    const cv = $('#cv', el), ctx = cv.getContext('2d', { alpha: false });
     let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
     // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
@@ -2905,7 +3131,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c.id];
     function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
-    function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
+    let dprScale = 1, slowFrames = 0;
+    function resize() {
+      const r = el.getBoundingClientRect(); W = r.width; H = r.height;
+      const baseDpr = Math.min(2, root.devicePixelRatio || 1);
+      dpr = Math.max(Math.min(baseDpr, 1.25), +(baseDpr * dprScale).toFixed(2));
+      const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    }
     new ResizeObserver(resize).observe(el);
 
     // input: press and hold anywhere (snappy 60ms retry after thorns).
@@ -2961,20 +3194,26 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const clk = $('#clk', el), flowEl = $('#flow', el), splitEl = $('#split', el), hintEl = $('#hint', el);
-    let lastFlow = -1;
+    const clk = $('#clk', el), clkBox = $('.clock', el), flowEl = $('#flow', el), flowPips = [...flowEl.querySelectorAll('i')], splitEl = $('#split', el), hintEl = $('#hint', el);
+    let lastFlow = -1, lastClk = '';
     // Trackmania-style split pill: green when you're ahead of the reference run, amber when behind, with who it is
     function setSplit(d) { if (d == null) { splitEl.className = 'split'; return; } splitEl.innerHTML = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}${refName ? ` <small>${esc(refName)}</small>` : ''}`; splitEl.className = 'split on ' + (d < 0 ? 'ahead' : 'behind'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', 1500); }
     function hint(text) { if (hintEl.dataset.t === (text || '')) return; hintEl.dataset.t = text || ''; hintEl.innerHTML = text || ''; hintEl.classList.toggle('on', !!text); }
     const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
-      clk.textContent = s.t.toFixed(2);
+      const tStr = s.t.toFixed(2);
+      if (tStr !== lastClk) { lastClk = tStr; clk.textContent = tStr; }
       if (ruleEl && co && co.rule && s.started) {
         const L = B.ruleLive(co.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip });
         const txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${co.t.toFixed(2)}s`;
         if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; }
       }
-      if (s.flow !== lastFlow) { lastFlow = s.flow; SFX.setFlow && SFX.setFlow(s.flow); flowEl.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', i < s.flow)); flowEl.classList.toggle('hot', s.flow >= 3); flowEl.classList.toggle('fever', s.flow >= V.FLOWMAX); }
+      if (s.flow !== lastFlow) {
+        lastFlow = s.flow; SFX.setFlow && SFX.setFlow(s.flow);
+        for (let i = 0; i < flowPips.length; i++) flowPips[i].classList.toggle('on', i < s.flow);
+        flowEl.classList.toggle('hot', s.flow >= 3);
+        const fv = s.flow >= V.FLOWMAX; flowEl.classList.toggle('fever', fv); clkBox && clkBox.classList.toggle('fever', fv);
+      }
       if (coachT > 0 && !finished && !s.dead) hint(coachMsg);
       else if (!s.started && !finished && deadT === 0) {
         if (tut) hint(desk ? '<b>Hold</b> mouse or Space to grab the vine' : '<b>Hold</b> anywhere to grab the vine');
@@ -3330,6 +3569,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const pf0 = performance.now(), mark = {};
       const rdt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
+      // Adaptive DPR safeguard: stays at 100% native Retina DPR on fast GPUs; only steps down gently if a huge (>3.6MP)
+      // fullscreen canvas sustains <38fps while actively swinging, so constrained WebViews/5K monitors stay buttery smooth
+      if (s.started && !finished && !deadT && !document.hidden && dprScale > 0.72 && cv.width * cv.height > 3_600_000) {
+        if (rdt > 0.026) { if (++slowFrames >= 28) { slowFrames = 0; dprScale = dprScale > 0.9 ? 0.85 : 0.72; resize(); } }
+        else if (slowFrames > 0) slowFrames--;
+      }
       // tutorial: time eases down to 40% inside the Perfect window on the first swings, so a new player can see it and nail it
       if (finAt) { const u = Math.max(0, Math.min(1, (now - finAt) / 1100)); slow = 0.18 + 0.82 * u * u * (3 - 2 * u); }
       const want = tut && !finished && s.hook >= 0 && s.x < 900 && V.grade(s.vx, s.vy) === 2 ? 0.4 : 1; tslow += (want - tslow) * Math.min(1, rdt * 14);
@@ -3423,12 +3668,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       // each flow pip pulls the camera back a touch (more canopy ahead of you). No beat-synced zoom: the canopy stays calm
       const spd = Math.hypot(s.vx, s.vy), kBase = Math.min(H / 860, W / 540), flowZoom = 0.011 * s.flow;
       const kWant = sw ? kBase * 0.62 : kBase * (1 - 0.23 * Math.min(1, spd / 1600) - flowZoom) * (finished ? 1.1 : 1);
-      k += (kWant - k) * Math.min(1, rdt * 2.5);
+      k += (kWant - k) * (1 - Math.exp(-rdt * 2.5));
       const VWk = W / k, VHk = H / k, lead = Math.max(-40, Math.min(VWk * (0.14 + 0.012 * s.flow), s.vx * 0.12));
       const wantX = Math.max(-30, fx - VWk * 0.3 + (sw ? 120 : lead));
       const floorCam = sw ? V.FLOOR + 30 - VHk * 0.5 : V.FLOOR + 70 - VHk, wantY = Math.min(floorCam, fy - VHk * (sw ? 0.12 : 0.32));
       if (snapCam || (sw && !swarm.snapped)) { k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
-      camX += (wantX - camX) * Math.min(1, rdt * 5); camY += (wantY - camY) * Math.min(1, rdt * 3.5);
+      camX += (wantX - camX) * (1 - Math.exp(-rdt * 5)); camY += (wantY - camY) * (1 - Math.exp(-rdt * 3.5));
       // camera punch: a quick zoom kick centred on the hedgehog (Perfects, whips, fever, the finish)
       punch *= Math.exp(-rdt * 8); if (punch < 0.0005 || calm) punch = 0; if (calm) flash = Math.min(flash, 0.3);
       const kk = k * (1 + punch), pcx = sw ? fx : rx, pcy = sw ? fy : ry;
@@ -3484,10 +3729,19 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         if (near && s.started && Math.abs(q.x - s.x) > 30 && tagged.every(o => Math.abs(o.x - tx) > 110 || Math.abs(o.y - ty) > 22)) { R.tag(ctx, g.label.split(' · ')[0], tx, ty, g.col, 0.75); tagged.push({ x: tx, y: ty }); }
       }
       mark.ghosts = performance.now() - pf0;
-      // trail ribbon (gold when you're in flow)
+      // trail ribbon (gold when you're in flow; batched into 5 smooth stepped buckets instead of 25 individual strokes)
       if (trail.length > 2) {
-        const hot = s.flow >= 3, col = hot ? '255,206,84' : th.night ? '255,240,200' : '255,255,255';
-        for (let i = 1; i < trail.length; i++) { const a = i / trail.length; ctx.strokeStyle = `rgba(${col},${a * (hot ? 0.75 : 0.5)})`; ctx.lineWidth = V.R * Math.max(0.62, k) * a * (hot ? 1.3 : 0.9); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(v.X(trail[i - 1].x), v.Y(trail[i - 1].y)); ctx.lineTo(v.X(trail[i].x), v.Y(trail[i].y)); ctx.stroke(); }
+        const hot = s.flow >= 3, rk = V.R * Math.max(0.62, k) * (hot ? 1.3 : 0.9), maxA = hot ? 0.75 : 0.5, L = trail.length - 1;
+        ctx.strokeStyle = hot ? '#ffce54' : th.night ? '#fff0c8' : '#ffffff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const B = 5;
+        for (let b = 0; b < B; b++) {
+          const i0 = Math.floor(b * L / B), i1 = Math.floor((b + 1) * L / B); if (i1 <= i0) continue;
+          const a = (b + 0.8) / B; ctx.globalAlpha = a * maxA; ctx.lineWidth = rk * a;
+          ctx.beginPath(); ctx.moveTo(v.X(trail[i0].x), v.Y(trail[i0].y));
+          for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(v.X(trail[i].x), v.Y(trail[i].y));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
       }
       if (sw) { drawSwarm(now, v); }
       // you
@@ -3525,10 +3779,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       ctx.globalAlpha = 1; for (let i = rings.length - 1; i >= 0; i--) if (rings[i].t > rings[i].d) rings.splice(i, 1);
       if (parts.length > 420) parts.splice(0, parts.length - 420);
       for (const q of parts) { q.t += dt;
-        if (q.fl) { // paper confetti: air drag, a side-to-side flutter, and a flip that flashes its edge
+        if (q.fl) { // paper confetti: manual rotated quad (zero ctx.save/restore per particle across 200 confetti pieces)
           const dr = Math.exp(-dt * 2.4); q.vx *= dr; q.vy = q.vy * dr + 520 * dt; q.x += (q.vx + Math.sin(q.t * 6 + q.ph) * 70) * dt; q.y += q.vy * dt; q.rot += q.spin * dt;
-          const kq = Math.max(0.62, k), w = q.r * 2.2 * kq, hh = Math.max(0.8, q.r * 1.3 * kq * Math.abs(Math.cos(q.t * 9 + q.ph)));
-          ctx.globalAlpha = Math.max(0, Math.min(1, (q.d - q.t) / 0.6)); ctx.fillStyle = q.col; ctx.save(); ctx.translate(v.X(q.x), v.Y(q.y)); ctx.rotate(q.rot); ctx.fillRect(-w / 2, -hh / 2, w, hh); ctx.restore(); continue; }
+          const kq = Math.max(0.62, k), hw = q.r * 1.1 * kq, hh = Math.max(0.4, q.r * 0.65 * kq * Math.abs(Math.cos(q.t * 9 + q.ph)));
+          const cx = v.X(q.x), cy = v.Y(q.y), cs = Math.cos(q.rot), sn = Math.sin(q.rot), dx1 = cs * hw, dy1 = sn * hw, dx2 = -sn * hh, dy2 = cs * hh;
+          ctx.globalAlpha = Math.max(0, Math.min(1, (q.d - q.t) / 0.6)); ctx.fillStyle = q.col;
+          ctx.beginPath(); ctx.moveTo(cx - dx1 - dx2, cy - dy1 - dy2); ctx.lineTo(cx + dx1 - dx2, cy + dy1 - dy2); ctx.lineTo(cx + dx1 + dx2, cy + dy1 + dy2); ctx.lineTo(cx - dx1 + dx2, cy - dy1 + dy2); ctx.closePath(); ctx.fill(); continue; }
         q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1100 * dt; ctx.globalAlpha = Math.max(0, 1 - q.t / q.d); ctx.fillStyle = q.col; ctx.beginPath(); if (q.leaf) ctx.ellipse(v.X(q.x), v.Y(q.y), q.r * 1.6 * Math.max(0.62, k), q.r * 0.8 * Math.max(0.62, k), q.t * 8, 0, Math.PI * 2); else ctx.arc(v.X(q.x), v.Y(q.y), q.r * Math.max(0.62, k), 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1; for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].d) parts.splice(i, 1);
       const placed = [];
@@ -3604,7 +3860,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> to move · drag empty space to scroll. Vines wrap around <b>knots</b> and whip you.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
       <div class="pal" id="pal">${V.PIECES.map(p => { const ok = unlocked.includes(p.t); return `<button data-p="${p.t}" class="${ok ? '' : 'lock'}"><canvas width="80" height="80"></canvas>${p.name}${ok ? '' : `<span class="lk">Lv ${p.lvl}</span>`}</button>`; }).join('')}</div></div>`);
     A.push(el, () => { alive = false; d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh(); });
-    const cv = $('#cv', el), ctx = cv.getContext('2d'), fld = $('#fld', el), bub = $('#bub', el);
+    const cv = $('#cv', el), ctx = cv.getContext('2d', { alpha: false }), fld = $('#fld', el), bub = $('#bub', el);
     el.querySelectorAll('#pal button').forEach(b => R.icon(b.querySelector('canvas').getContext('2d'), b.dataset.p, 80));
     // the palette scrolls sideways: fade its right edge until you reach the end
     { const pal = $('#pal', el), f = () => pal.classList.toggle('end', pal.scrollLeft + pal.clientWidth >= pal.scrollWidth - 4); pal.addEventListener('scroll', f, { passive: true }); setTimeout(f, 50); }
@@ -3637,7 +3893,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     $('#test', el).onclick = () => { SFX.tap(); runTest(); };
     $('#here', el).onclick = () => { SFX.tap(); runTest(true); };
 
-    function resize() { const r = fld.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
+    function resize() { const r = fld.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); const pw = Math.round(W * dpr), ph = Math.round(H * dpr); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; } }
     new ResizeObserver(resize).observe(fld);
     const toWorld = e => { const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top; return { sx, sy, x: sx / v.k + camX, y: (sy - (H - R.VH * v.k)) / v.k + R.TOP }; };
 

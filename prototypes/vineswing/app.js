@@ -200,11 +200,21 @@
 
   // ---------- layers ----------
   const app = $('#app'); const stack = [];
-  function push(el, onClose) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose }); return el; }
+  // Keep covered layers out of GPU compositing & background rAF while full-bleed runs/editors are on top
+  function syncLayers() {
+    const top = stack.length ? stack[stack.length - 1].el : null;
+    const opaqueTop = !!(top && (top.classList.contains('run') || top.classList.contains('ed')));
+    const home = $('#home');
+    if (home) home.classList.toggle('covered', opaqueTop);
+    for (let i = 0; i < stack.length; i++) {
+      stack[i].el.classList.toggle('covered', opaqueTop && i < stack.length - 1);
+    }
+  }
+  function push(el, onClose) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose }); syncLayers(); return el; }
   let queuedToast = null;
   function flushToast() { if (queuedToast && !document.querySelector('.modal') && !document.querySelector('.shade')) { const q = queuedToast; queuedToast = null; toast(q[0], q[1], q[2]); } }
-  function pop() { const L = stack.pop(); if (!L) return; L.onClose && L.onClose(); L.el.classList.add('out'); setTimeout(() => { L.el.remove(); flushToast(); }, 180); refresh(); }
-  function popAll() { while (stack.length) { const L = stack.pop(); L.onClose && L.onClose(); L.el.remove(); } refresh(); setTimeout(flushToast, 180); }
+  function pop() { const L = stack.pop(); if (!L) return; L.onClose && L.onClose(); syncLayers(); L.el.classList.add('out'); setTimeout(() => { L.el.remove(); flushToast(); }, 180); refresh(); }
+  function popAll() { while (stack.length) { const L = stack.pop(); L.onClose && L.onClose(); L.el.remove(); } syncLayers(); refresh(); setTimeout(flushToast, 180); }
   const h = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
 
   // ghost runners: off while you're still learning (until your first finish), then on; a switch overrides either way
@@ -251,23 +261,33 @@
     try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
     const lead = crowd.find(g => g.lead) || crowd[0] || null; crowd.forEach((g, i) => { g.delay = g === lead ? 0 : 0.08 + (i % 9) * 0.07; });
     let nem = null; try { nem = B.nemesis(c); } catch (e) { }
-    const P0 = { cv, c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null };
+    const P0 = { cv, ctx: cv.getContext('2d', { alpha: false }), c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null, w: 0, h: 0 };
+    const measure = () => { const r = cv.getBoundingClientRect(); P0.w = r.width; P0.h = r.height; };
+    measure();
+    if (typeof ResizeObserver === 'function') { P0.ro = new ResizeObserver(measure); P0.ro.observe(cv); }
     previews.add(P0); return P0;
   }
   function drawPreviews(now) {
-    for (const P0 of previews) {
-      if (!P0.cv.isConnected) { previews.delete(P0); continue; }
-      const r = P0.cv.getBoundingClientRect(); if (!r.width || !r.height) continue;
-      const dpr = Math.min(2, root.devicePixelRatio || 1); if (P0.cv.width !== Math.round(r.width * dpr)) { P0.cv.width = Math.round(r.width * dpr); P0.cv.height = Math.round(r.height * dpr); }
-      const ctx = P0.cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Only draw previews belonging to the topmost visible layer (NEVER behind a fullscreen run/editor or hidden tab!)
+    const topEl = stack.length ? stack[stack.length - 1].el : ($('#home') || app);
+    const paused = document.hidden || (topEl && (topEl.classList.contains('run') || topEl.classList.contains('ed')));
+    if (!paused) for (const P0 of previews) {
+      if (!P0.cv.isConnected) { P0.ro && P0.ro.disconnect(); previews.delete(P0); continue; }
+      if (topEl && !topEl.contains(P0.cv)) continue;
+      let w = P0.w, h0 = P0.h;
+      if (!w || !h0) { const r = P0.cv.getBoundingClientRect(); w = P0.w = r.width; h0 = P0.h = r.height; }
+      if (!w || !h0) continue;
+      const dpr = Math.min(2, root.devicePixelRatio || 1), pw = Math.round(w * dpr), ph = Math.round(h0 * dpr);
+      if (P0.cv.width !== pw || P0.cv.height !== ph) { P0.cv.width = pw; P0.cv.height = ph; }
+      const ctx = P0.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const g = P0.lead, dur = g ? g.path.length / 3 / 30 + 0.8 : 8, t = ((now - P0.t0) / 1000) % (dur + 1.6), tt = Math.min(t, dur);
       const at = (q, tt) => R.pathAt(q.path, tt - (q.delay || 0));
       const p = g ? at(g, tt) : { x: V.START.x, y: V.START.y, hk: -1 };
-      const k = Math.min(r.height / 700, r.width / 560), vw = r.width / k, vh = r.height / k;
+      const k = Math.min(h0 / 700, w / 560), vw = w / k, vh = h0 / k;
       const wantX = Math.max(-40, p.x - vw * 0.42), wantY = Math.min(V.FLOOR + 50 - vh, p.y - vh * 0.38);
       if (t < 0.05 || P0.camY == null) { P0.camX = wantX; P0.camY = wantY; }
       P0.camX += (wantX - P0.camX) * 0.08; P0.camY += (wantY - P0.camY) * 0.06;
-      const v = R.view2(r.width, r.height, P0.camX, P0.camY, k);
+      const v = R.view2(w, h0, P0.camX, P0.camY, k);
       R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls, nemesis: P0.nem && GHOSTS.on ? P0.nem : null });
       for (const q of P0.crowd) {
         if (q === g) continue; const a = at(q, tt);
