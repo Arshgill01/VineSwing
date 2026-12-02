@@ -6,18 +6,6 @@
     --font: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#131a15; --card:#1c261f; --ink:#f0ece1; --ink2:#c0cbc0; --ink3:#9eb09c; --line:#2a372d; --soft:#222e25; --leaf:#2b7836; --leaf-d:#1e5926; --leaf-t:#79d684; --gold:#e6ab2e; --red:#e05a44; --blue:#5eb3dc; }
-    .card { box-shadow:0 1px 2px #00000040, 0 0 0 1px #ffffff0d; }
-    .btn.red { background:#44231e; color:#f4a99d; }
-    .tg { background:#354438; }
-    .coach { background:#1c261ff2; color:var(--ink2); box-shadow:0 3px 14px #0006; }
-    .ed-tools .tb { background:#1c261fe6; color:var(--ink); }
-    .ed-tools .tb.on { background:var(--ink); color:var(--bg); }
-    .busy { background:#131a15ee; }
-    .tag { color:#8be093; background:#4ca45624; }
-    .tag.mine { color:#7fc5e8; background:#4ea0c824; }
-    .toast { background:#27352b; color:#f0ece1; box-shadow:0 6px 24px #0008; }
-    .modal { background:#00000088; }
-    .shade { background:linear-gradient(to top, #00000070, #00000000 60%); }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }
@@ -126,6 +114,7 @@
   .dot.new { background:var(--red); }
   .tag { font-size:11px; font-weight:800; color:var(--leaf-d); background:#3d8a4614; border-radius:6px; padding:2px 6px; }
   .tag.mine { color:var(--blue); background:#2f7fa614; }
+  .tag.relay { color:#7a5230; background:#e9d2a466; }
   .seg { display:flex; gap:4px; margin:6px 18px 6px; background:var(--soft); border-radius:12px; padding:3px; }
   .seg button { flex:1; padding:8px 0; border-radius:10px; font-weight:700; font-size:13.5px; color:var(--ink2); }
   .seg button.on { background:var(--card); color:var(--ink); box-shadow:0 1px 2px #0000001a; }
@@ -159,7 +148,7 @@
   .cm .x { margin-top:2px; font-weight:600; line-height:1.4; }
   .cm .up { display:flex; gap:12px; font-size:12px; font-weight:700; color:var(--ink3); margin-top:5px; align-items:center; }
   .cm.ch { background:#d99a1e0d; }
-  .cm .race { margin-left:auto; background:var(--ink); color:#fff; border-radius:9px; padding:5px 11px; font-weight:800; font-size:12.5px; }
+  .cm .race { margin-left:auto; background:var(--ink); color:var(--bg); border-radius:9px; padding:5px 11px; font-weight:800; font-size:12.5px; }
   .cm .rp { margin:8px 0 0 10px; padding-left:10px; border-left:2px solid var(--line); }
   .rule { margin-top:6px; display:inline-block; font-size:12.5px; font-weight:800; padding:3px 9px; border-radius:999px; background:#1f2b22b3; color:#ffe28a; }
   .rule.ok { background:#3d8a46; color:#fff; } .rule.broken { background:#c8452f; color:#fff; text-decoration:line-through; }
@@ -266,14 +255,14 @@
   .pal button canvas { width:38px; height:38px; }
   .pal button.on { background:var(--card); color:var(--ink); box-shadow:0 0 0 2px var(--leaf); }
   .pal button.lock { opacity:.5; }
-  .pal button .lk { position:absolute; top:4px; right:5px; font-size:10px; background:var(--ink); color:#fff; border-radius:6px; padding:1px 4px; }
+  .pal button .lk { position:absolute; top:4px; right:5px; font-size:10px; background:var(--ink); color:var(--bg); border-radius:6px; padding:1px 4px; }
   .skies { display:flex; gap:8px; margin-top:12px; }
   .skies button { flex:1; height:44px; border-radius:12px; font-size:12px; font-weight:800; color:#fff; text-shadow:0 1px 2px #0005; box-shadow:inset 0 0 0 2px transparent; }
   .skies button.on { box-shadow:inset 0 0 0 3px var(--ink); }
-  .bubble { position:absolute; z-index:3; display:flex; gap:2px; transform:translate(-50%, -100%); background:var(--ink); border-radius:12px; padding:4px; box-shadow:0 4px 14px #0004; }
-  .bubble button { color:#fff; font-size:13px; font-weight:700; padding:7px 9px; border-radius:9px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
+  .bubble { position:absolute; z-index:3; display:flex; gap:2px; transform:translate(-50%, -100%); background:#1f2b22; border-radius:12px; padding:4px; box-shadow:0 4px 14px #0005, 0 0 0 1px #ffffff24; }
+  .bubble button { color:#f6f2e8; font-size:13px; font-weight:700; padding:7px 9px; border-radius:9px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
   .bubble button:active { background:#ffffff22; }
-  .bubble:after { content:''; position:absolute; left:50%; bottom:-6px; margin-left:-6px; border:6px solid transparent; border-bottom:0; border-top-color:var(--ink); }
+  .bubble:after { content:''; position:absolute; left:50%; bottom:-6px; margin-left:-6px; border:6px solid transparent; border-bottom:0; border-top-color:#1f2b22; }
   .coach { position:absolute; left:12px; right:12px; bottom:12px; z-index:2; background:#fffdf7f2; border-radius:14px; padding:10px 12px; font-size:13px; font-weight:600; color:var(--ink2); box-shadow:0 3px 12px #0002; display:flex; gap:8px; align-items:center; }
   .coach b { color:var(--ink); }
   .coach button { margin-left:auto; color:var(--ink3); font-weight:900; }
@@ -305,7 +294,7 @@
   .note { display:flex; gap:12px; padding:13px 16px; border-top:1px solid var(--line); align-items:flex-start; width:100%; text-align:left; }
   .note:first-child { border-top:0; }
   .note .ic { width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex:none; background:#3d8a4614; color:var(--leaf-t); }
-  .note .ic.rival { background:#2f7fa614; color:var(--blue); } .note .ic.featured { background:#d99a1e24; color:#9a6c10; } .note .ic.quit { background:#c8452f14; color:var(--red); }
+  .note .ic.rival { background:#2f7fa614; color:var(--blue); } .note .ic.featured { background:#d99a1e24; color:var(--gold); } .note .ic.quit { background:#c8452f14; color:var(--red); }
   .note .tx { flex:1; font-size:14px; font-weight:600; line-height:1.4; color:var(--ink2); }
   .note .tx small { display:block; color:var(--ink3); font-size:11.5px; margin-top:2px; }
   .note.unread .tx { color:var(--ink); } .note.unread { background:#3d8a460a; }
@@ -426,7 +415,24 @@
   .co-err b { color:var(--red); }
   .co-err small { display:block; margin-top:2px; font-size:11.5px; font-weight:600; color:var(--ink3); }
   @keyframes hotpulse { 50% { box-shadow:0 2px 0 #a8740f, 0 0 0 6px #d99a1e40; } }
+  /* ALL dark-mode component overrides live at the bottom of the stylesheet so no base rule can accidentally clobber them */
   @media (prefers-color-scheme: dark) {
+    .card { box-shadow:0 1px 2px #00000040, 0 0 0 1px #ffffff0d; }
+    .btn.red { background:#44231e; color:#f4a99d; }
+    .tg { background:#354438; }
+    .coach { background:#1c261ff2; color:var(--ink2); box-shadow:0 3px 14px #0007, inset 0 0 0 1px #ffffff1f; }
+    .coach b { color:var(--ink); }
+    .coach button { color:var(--ink2); }
+    .ed-tools .tb { background:#1c261feb; color:#f0ece1; box-shadow:0 2px 10px #0006, inset 0 0 0 1px #ffffff24; }
+    .ed-tools .tb.on { background:var(--ink); color:var(--bg); }
+    .busy { background:#131a15ee; }
+    .tag { color:#8be093; background:#4ca45624; }
+    .tag.mine { color:#7fc5e8; background:#4ea0c824; }
+    .tag.relay { color:#f0cf8e; background:#e9d2a424; }
+    .toast { background:#27352b; color:#f0ece1; box-shadow:0 6px 24px #0008; }
+    .modal { background:#00000088; }
+    .shade { background:linear-gradient(to top, #00000070, #00000000 60%); }
+    .ib:active, .fin-links button:active, .lb .r[data-rival]:active { background:#ffffff14; }
     .folk .nem { color:#f0a08f; }
     .co-badge.king { color:#f3c25a; } .co-row.king .tm { color:#f3c25a; }
     .spot.crown > b { color:#f3c25a; } .spot.take { background:#e05a441f; box-shadow:inset 0 0 0 1.5px #e05a4466; } .co-err { background:#e05a441f; }
@@ -2175,14 +2181,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     let prefetch = null;
     function prefetchAll() {
       if (prefetch || INLINE) return prefetch; const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return null;
-      prefetch = fetch(base + 'manifest.json').then(r => r.json()).then(M => {
+      prefetch = fetch(base + 'manifest.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(M => {
         Object.assign(A0, M); // per-clip volumes live in the manifest
-        const ks = Object.keys(M).filter(k => M[k] && M[k].file), get = k => fetch(base + M[k].file).then(r => r.arrayBuffer()).catch(() => null);
+        const ks = Object.keys(M).filter(k => M[k] && M[k].file), get = k => fetch(base + M[k].file).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
         const fx = ks.filter(k => !k.startsWith('music')).map(k => [k, get(k)]);
         // music is big: it waits until the effects are in
         const mus = Promise.all(fx.map(x => x[1])).then(() => ks.filter(k => k.startsWith('music')).map(k => [k, get(k)]));
         return { fx, mus };
-      }).catch(() => null);
+      }).catch(() => { prefetch = null; return null; });
       return prefetch;
     }
     prefetchAll();
@@ -2396,7 +2402,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function untilMidnight() { const d = new Date(), next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1), s = Math.max(0, (next - d.getTime()) / 1000); return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`; }
   function listItem(c, extra) {
     const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), ti = B.tierOf(c);
-    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : '';
+    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag relay">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : '';
     const sub = extra ? extra : B.HOSTED
       ? [B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b>` : '', ti ? ti.name : '', st.plays ? `${st.plays} ${st.plays === 1 ? 'redditor' : 'redditors'}` : esc(B.author(c))].filter(Boolean).join(' · ')
       : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}${esc(B.author(c))} · ${pct(st.rate)} finish`;
@@ -3767,7 +3773,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         else if (it.t === 'mush') ctx.ellipse(v.X(it.x), v.Y(V.FLOOR - 30), 70 * v.k, 44 * v.k, 0, 0, Math.PI * 2);
         else ctx.arc(v.X(it.x), v.Y(it.y), 30 * v.k, 0, Math.PI * 2);
         ctx.stroke(); };
-      if (sel) outline(sel, '#23402a');
+      if (sel) outline(sel, R.themeOf(d).night ? '#ffe28a' : '#23402a');
       if (flash) { flash.t += dt; ctx.globalAlpha = Math.max(0, 1 - flash.t / 0.4); outline(flash.it, '#e0a425'); ctx.globalAlpha = 1; if (flash.t > 0.4) flash = null; }
       // finish handle
       { const fx = v.X(d.len + 48), fy = v.Y(170); ctx.fillStyle = '#23402a'; R.rr(ctx, fx - 34, fy - 13, 68, 26, 13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `800 12px ${R.FONT}`; ctx.textAlign = 'center'; ctx.fillText('⟷ drag', fx, fy + 4); }

@@ -65,14 +65,14 @@
     let prefetch = null;
     function prefetchAll() {
       if (prefetch || INLINE) return prefetch; const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return null;
-      prefetch = fetch(base + 'manifest.json').then(r => r.json()).then(M => {
+      prefetch = fetch(base + 'manifest.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(M => {
         Object.assign(A0, M); // per-clip volumes live in the manifest
-        const ks = Object.keys(M).filter(k => M[k] && M[k].file), get = k => fetch(base + M[k].file).then(r => r.arrayBuffer()).catch(() => null);
+        const ks = Object.keys(M).filter(k => M[k] && M[k].file), get = k => fetch(base + M[k].file).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
         const fx = ks.filter(k => !k.startsWith('music')).map(k => [k, get(k)]);
         // music is big: it waits until the effects are in
         const mus = Promise.all(fx.map(x => x[1])).then(() => ks.filter(k => k.startsWith('music')).map(k => [k, get(k)]));
         return { fx, mus };
-      }).catch(() => null);
+      }).catch(() => { prefetch = null; return null; });
       return prefetch;
     }
     prefetchAll();
@@ -286,7 +286,7 @@
   function untilMidnight() { const d = new Date(), next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1), s = Math.max(0, (next - d.getTime()) / 1000); return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`; }
   function listItem(c, extra) {
     const st = B.stats(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), ti = B.tierOf(c);
-    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag" style="color:#7a5230;background:#e9d2a466">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : '';
+    const tag = isDaily ? `<span class="tag">Today</span>` : c.relay ? `<span class="tag relay">Part ${c.relay.part}</span>` : c.mine ? `<span class="tag mine">Yours</span>` : '';
     const sub = extra ? extra : B.HOSTED
       ? [B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b>` : '', ti ? ti.name : '', st.plays ? `${st.plays} ${st.plays === 1 ? 'redditor' : 'redditors'}` : esc(B.author(c))].filter(Boolean).join(' · ')
       : `${B.kindOf(c) ? `<b class="kd">${B.kindOf(c).name}</b> · ` : ''}${esc(B.author(c))} · ${pct(st.rate)} finish`;

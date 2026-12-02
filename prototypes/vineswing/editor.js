@@ -205,7 +205,7 @@
         else if (it.t === 'mush') ctx.ellipse(v.X(it.x), v.Y(V.FLOOR - 30), 70 * v.k, 44 * v.k, 0, 0, Math.PI * 2);
         else ctx.arc(v.X(it.x), v.Y(it.y), 30 * v.k, 0, Math.PI * 2);
         ctx.stroke(); };
-      if (sel) outline(sel, '#23402a');
+      if (sel) outline(sel, R.themeOf(d).night ? '#ffe28a' : '#23402a');
       if (flash) { flash.t += dt; ctx.globalAlpha = Math.max(0, 1 - flash.t / 0.4); outline(flash.it, '#e0a425'); ctx.globalAlpha = 1; if (flash.t > 0.4) flash = null; }
       // finish handle
       { const fx = v.X(d.len + 48), fy = v.Y(170); ctx.fillStyle = '#23402a'; R.rr(ctx, fx - 34, fy - 13, 68, 26, 13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `800 12px ${R.FONT}`; ctx.textAlign = 'center'; ctx.fillText('⟷ drag', fx, fy + 4); }
