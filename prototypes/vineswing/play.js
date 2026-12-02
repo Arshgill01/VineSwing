@@ -9,7 +9,7 @@
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const VER = 'v1.1.3';
+  const VER = 'v1.1.4';
   let sessionDprScale = 1, perfHudOn = false;
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -23,13 +23,12 @@
       <canvas id="cv"></canvas>
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
-        <div class="clock"><div class="t" id="clk">0.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${co ? `<div class="rule" id="rule">${esc(coBanner)}</div>` : ''}<div class="split" id="split"></div></div>
+        <div class="clock cv-hud"><div class="t" id="clk">00.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${co ? `<div class="rule" id="rule">${esc(coBanner)}</div>` : ''}<div class="split" id="split"></div></div>
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
       <div class="perf-hud" id="perf" hidden></div>
     </div>`);
-    if (IS_IOS) el.style.background = `linear-gradient(to bottom, ${th.sky[0]} 0%, ${th.sky[1]} 55%, ${th.sky[2]} 100%)`;
     A.push(el, () => {
       alive = false; ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       el.removeEventListener('lostpointercapture', up);
@@ -101,7 +100,7 @@
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c.id];
     function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camFu = 1; spdS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
-    let dprScale = sessionDprScale;
+    let dprScale = sessionDprScale, clkRect = null;
     const WIN_N = 90, winDt = new Float32Array(WIN_N), winJs = new Float32Array(WIN_N);
     let winI = 0, winCount = 0, winDrops = 0, runFrames = 0;
     function resize() {
@@ -110,9 +109,12 @@
       if (!nw || !nh) return;
       W = nw; H = nh;
       const baseDpr = Math.min(2, root.devicePixelRatio || 1);
-      dpr = Math.max(Math.min(baseDpr, 1.25), +(baseDpr * dprScale).toFixed(2));
+      // Floor at 1.5x on HiDPI displays so Retina phones stay crisp even if DPR steps down once
+      dpr = Math.max(Math.min(baseDpr, 1.5), +(baseDpr * dprScale).toFixed(2));
       const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+      const cb = $('.clock', el);
+      if (cb) { const cr = cb.getBoundingClientRect(); if (cr.width > 0) clkRect = { x: cr.left - r.left, y: cr.top - r.top, w: cr.width, h: cr.height }; }
     }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
     if (ro) ro.observe(el);
@@ -190,8 +192,7 @@
     function hint(text) { if (hintEl.dataset.t === (text || '')) return; hintEl.dataset.t = text || ''; hintEl.innerHTML = text || ''; hintEl.classList.toggle('on', !!text); }
     const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
-      const tStr = s.t.toFixed(2);
-      if (tStr !== lastClk) { lastClk = tStr; clk.textContent = tStr; }
+      // Live clock & flow pips are drawn on <canvas> in drawClockHud() so active gameplay performs ZERO per-frame DOM mutations!
       if (ruleEl && co && co.rule && s.started) {
         const L = B.ruleLive(co.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip });
         const txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${co.t.toFixed(2)}s`;
@@ -199,9 +200,6 @@
       }
       if (s.flow !== lastFlow) {
         lastFlow = s.flow; SFX.setFlow && SFX.setFlow(s.flow);
-        for (let i = 0; i < flowPips.length; i++) flowPips[i].classList.toggle('on', i < s.flow);
-        flowEl.classList.toggle('hot', s.flow >= 3);
-        const fv = s.flow >= V.FLOWMAX; flowEl.classList.toggle('fever', fv); clkBox && clkBox.classList.toggle('fever', fv);
       }
       if (coachT > 0 && !finished && !s.dead) hint(coachMsg);
       else if (!s.started && !finished && deadT === 0) {
@@ -556,22 +554,27 @@
     function frame(now) {
       if (!alive) return;
       const pf0 = performance.now(), mark = {};
-      const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+      const rawRdt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+      // Snap 1ms-quantized iOS rAF timestamps to clean vsync periods so 60Hz runs exactly 2x V.DT (and 120Hz runs 1x)
+      // with zero 1-tick/3-tick phase oscillation!
+      const rdt = (rawRdt > 0.0145 && rawRdt < 0.0190) ? (1 / 60)
+        : (rawRdt > 0.0070 && rawRdt < 0.0098) ? (1 / 120)
+        : (rawRdt > 0.0310 && rawRdt < 0.0360) ? (1 / 30)
+        : rawRdt;
       if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
-      // Rolling-window adaptive DPR guard (works on both phones & 4K/5K desktops): stays at 100% native Retina DPR on
-      // smooth devices; only steps down once (2x -> 1.5x -> 1.25x floor, never back up mid-run) if >12% of the last 90
-      // active frames miss 60Hz (>20.5ms).
+      // Rolling-window adaptive DPR guard (honest raw frame intervals): stays at 100% native 2x DPR on smooth devices;
+      // only steps down once (2x -> 1.5x crisp floor, never back up mid-run) if >18% of the last 90 active frames miss 60Hz (>21ms).
       if (s.started && !finished && !deadT && !document.hidden) {
         runFrames++;
         if (runFrames > 20) {
-          const dtMs = rdt * 1000;
-          if (winCount === WIN_N && winDt[winI] > 20.5) winDrops--;
+          const dtMs = rawRdt * 1000;
+          if (winCount === WIN_N && winDt[winI] > 21) winDrops--;
           winDt[winI] = dtMs;
-          if (dtMs > 20.5) winDrops++;
+          if (dtMs > 21) winDrops++;
           if (winCount < WIN_N) winCount++;
           winI = (winI + 1) % WIN_N;
-          if (dprScale > 0.63 && winCount === WIN_N && winDrops / WIN_N > 0.12) {
-            dprScale = dprScale > 0.8 ? 0.75 : 0.625;
+          if (dprScale > 0.8 && winCount === WIN_N && winDrops / WIN_N > 0.18) {
+            dprScale = 0.75;
             sessionDprScale = dprScale;
             winCount = 0; winDrops = 0; winI = 0;
             resize();
@@ -720,7 +723,7 @@
       const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
       if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, cssSky: IS_IOS, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, nemesis: ghostsOn ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, nemesis: ghostsOn ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
       if (fever > 0.01) R.flowRays(ctx, v, now, fever, fever, th, beat);
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
@@ -825,6 +828,30 @@
         for (const g of GH) { const q = ghostAt(g, gt); ctx.fillStyle = g.col; ctx.fillRect(px(q.x) - 1, 0, 2, 6); } }
       if (fade > 0) { ctx.fillStyle = th.night ? `rgba(18,29,51,${fade * 0.6})` : `rgba(255,250,240,${fade * 0.6})`; ctx.fillRect(0, 0, W, H); }
       if (flash > 0) { ctx.fillStyle = th.night ? `rgba(255,236,190,${flash * 0.28})` : `rgba(255,252,238,${flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
+      // Canvas-rendered clock pill + 5 flow pips (pixel-identical to .clock, ZERO per-frame DOM mutations!)
+      if (clkRect) {
+        const cx = clkRect.x, cy = clkRect.y, cw = clkRect.w, ch = clkRect.h, fv = s.flow >= V.FLOWMAX && !finished;
+        ctx.fillStyle = th.night ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.07)';
+        R.rr(ctx, cx, cy + 2, cw, ch, 18); ctx.fill();
+        ctx.fillStyle = th.night ? 'rgba(19,32,56,0.82)' : 'rgba(255,255,255,0.82)';
+        R.rr(ctx, cx, cy, cw, ch, 18); ctx.fill();
+        if (fv) {
+          ctx.strokeStyle = th.night ? '#ffd45e' : '#e8a91c'; ctx.lineWidth = 2;
+          R.rr(ctx, cx, cy, cw, ch, 18); ctx.stroke();
+        }
+        ctx.font = `900 24px ${R.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = th.night ? '#f3efe0' : '#1f2b22';
+        ctx.fillText(s.t.toFixed(2), cx + cw / 2, cy + 21);
+        ctx.textBaseline = 'alphabetic';
+        const py = cy + 40, sp = 10, x0 = cx + cw / 2 - (V.FLOWMAX - 1) * sp / 2;
+        const onCol = s.flow >= 3 ? '#e8a91c' : (th.night ? '#79d684' : '#327c3b');
+        const offCol = th.night ? 'rgba(255,255,255,0.22)' : 'rgba(31,43,34,0.16)';
+        const pr = fv ? 3.2 + 0.7 * beat : 3.2;
+        for (let i = 0; i < V.FLOWMAX; i++) {
+          ctx.fillStyle = i < s.flow ? onCol : offCol;
+          ctx.beginPath(); ctx.arc(x0 + i * sp, py, i < s.flow ? pr : 2.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
       mark.draw = performance.now() - pf0;
       hud();
       mark.total = performance.now() - pf0; mark.at = now; mark.rx = rx; mark.sx = s.x; if (PERF.frames.length < 4000) PERF.frames.push(mark);

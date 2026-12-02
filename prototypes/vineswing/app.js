@@ -201,6 +201,13 @@
   // ---------- layers ----------
   const app = $('#app'); const stack = [];
   // Keep covered layers out of GPU compositing & background rAF while full-bleed runs/editors are on top
+  let pvRaf = 0;
+  function wakePreviews() {
+    if (pvRaf || document.hidden || !previews.size) return;
+    const topEl = stack.length ? stack[stack.length - 1].el : ($('#home') || app);
+    if (topEl && (topEl.classList.contains('run') || topEl.classList.contains('ed'))) return;
+    pvRaf = requestAnimationFrame(drawPreviews);
+  }
   function syncLayers() {
     const top = stack.length ? stack[stack.length - 1].el : null;
     const opaqueTop = !!(top && (top.classList.contains('run') || top.classList.contains('ed')));
@@ -209,6 +216,8 @@
     for (let i = 0; i < stack.length; i++) {
       stack[i].el.classList.toggle('covered', opaqueTop && i < stack.length - 1);
     }
+    if (opaqueTop && pvRaf) { cancelAnimationFrame(pvRaf); pvRaf = 0; }
+    else if (!opaqueTop) wakePreviews();
   }
   function push(el, onClose) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose }); syncLayers(); return el; }
   let queuedToast = null;
@@ -266,13 +275,14 @@
     const measure = () => { const r = cv.getBoundingClientRect(); P0.w = r.width; P0.h = r.height; };
     measure();
     if (typeof ResizeObserver === 'function') { P0.ro = new ResizeObserver(measure); P0.ro.observe(cv); }
-    previews.add(P0); return P0;
+    previews.add(P0); wakePreviews(); return P0;
   }
   function drawPreviews(now) {
-    // Only draw previews belonging to the topmost visible layer (NEVER behind a fullscreen run/editor or hidden tab!)
+    pvRaf = 0;
+    // Truly pause the preview rAF loop whenever a full-bleed run/editor is on top or the tab is hidden (only 1 active rAF!)
     const topEl = stack.length ? stack[stack.length - 1].el : ($('#home') || app);
-    const paused = document.hidden || (topEl && (topEl.classList.contains('run') || topEl.classList.contains('ed')));
-    if (!paused) for (const P0 of previews) {
+    if (document.hidden || (topEl && (topEl.classList.contains('run') || topEl.classList.contains('ed')))) return;
+    for (const P0 of previews) {
       if (!P0.cv.isConnected) { P0.ro && P0.ro.disconnect(); previews.delete(P0); continue; }
       if (topEl && !topEl.contains(P0.cv)) continue;
       let w = P0.w, h0 = P0.h;
@@ -298,9 +308,9 @@
       }
       if (g) { if (p.hk >= 0 && P0.C.hooks[p.hk]) { const [px, py] = V.hookPos(P0.C.hooks[p.hk], tt); R.vine(ctx, v, px, py, p.x, p.y, 1); } R.hedgehog(ctx, v, p.x, p.y, p.x / V.R, 1, 1, { hat: g.hat }); }
     }
-    requestAnimationFrame(drawPreviews);
+    if (previews.size) pvRaf = requestAnimationFrame(drawPreviews);
   }
-  requestAnimationFrame(drawPreviews);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakePreviews(); });
 
   // ---------- shared bits ----------
   // Exact countdown to 00:00 UTC (matches the server's daily course rotation)

@@ -416,8 +416,8 @@
     const k = Math.max(0.55, v.k), y0 = v.Y(V.FLOOR) + 4, postH = 84 * k;
     ctx.fillStyle = '#7a5230'; ctx.fillRect(sx - 3 * k, y0 - postH, 6 * k, postH);
     ctx.font = `800 10.5px ${FONT}`;
-    const hiTxt = '↑ ' + (fk.hi || 'High Road'), loTxt = '↓ ' + (fk.lo || 'Low Road');
-    const w = Math.max(ctx.measureText(hiTxt).width, ctx.measureText(loTxt).width) + 20;
+    const hiTxt = fk._hi || (fk._hi = '↑ ' + (fk.hi || 'High Road')), loTxt = fk._lo || (fk._lo = '↓ ' + (fk.lo || 'Low Road'));
+    const w = fk._w || (fk._w = Math.max(ctx.measureText(hiTxt).width, ctx.measureText(loTxt).width) + 20);
     const yy = y0 - postH - 36;
     ctx.fillStyle = th.night ? '#2c3d59ee' : '#fffdf7ee'; rr(ctx, sx - w / 2, yy, w, 38, 8); ctx.fill();
     ctx.strokeStyle = '#d99a1e'; ctx.lineWidth = 1.4; ctx.stroke();
