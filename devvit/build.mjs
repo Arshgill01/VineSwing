@@ -13,8 +13,8 @@ const PUB = path.join(HERE, 'public')
 fs.rmSync(PUB, {recursive: true, force: true})
 for (const d of ['js', 'audio', 'fonts']) fs.mkdirSync(path.join(PUB, d), {recursive: true})
 
-const GAME = ['sim.js', 'kinds.js', 'data.js', 'render.js', 'backend.js', 'app.js', 'play.js', 'editor.js']
-const INLINE = ['sim.js', 'kinds.js', 'data-splash.js', 'render.js', 'backend.js', 'app.js']
+const GAME = ['sim.js', 'social.js', 'kinds.js', 'data.js', 'render.js', 'backend.js', 'app.js', 'play.js', 'editor.js']
+const INLINE = ['sim.js', 'social.js', 'kinds.js', 'data-splash.js', 'render.js', 'backend.js', 'app.js']
 for (const f of GAME) fs.copyFileSync(path.join(G, f), path.join(PUB, 'js', f))
 fs.copyFileSync(path.join(HERE, 'src/client/boot.js'), path.join(PUB, 'boot.js'))
 fs.copyFileSync(path.join(HERE, 'src/client/fonts/nunito-latin.woff2'), path.join(PUB, 'fonts/nunito-latin.woff2'))

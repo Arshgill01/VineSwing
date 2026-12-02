@@ -4,7 +4,7 @@
 // mode 'play' = a posted course; 'test' = clearing your own draft before you can post it; 'tutorial' = first launch.
 (function (root) {
   'use strict';
-  const V = root.VS, R = root.VR, B = root.VB, A = root.VA;
+  const V = root.VS, R = root.VR, B = root.VB, A = root.VA, SOC = root.VSOC;
   const { $, h, esc, fmt, num, I, medal, MEDAL_NAME, SFX } = A;
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
@@ -53,6 +53,9 @@
     let relayKill = null;
     if (live && c.relay) { const fa = B.fallsAll(c), tot = fa.reduce((q, f) => q + f.n, 0) || 1, sg = c.relay.segs; relayKill = sg.map((g, i) => Math.round(100 * fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((q, f) => q + f.n, 0) / tot)); }
     const falls = live ? B.falls(c) : [];
+    // today's real Nemesis Vine (social cue: shown only while ghost runners are on, so learners get a clean canopy)
+    const nem = live ? B.nemesis(c) : null, nemHook = nem && C.hooks[nem.hk] ? C.hooks[nem.hk] : null;
+    let nemCleared = false, heldHk = -1;
     const ghostAt = (g, t) => R.pathAt(g.path, t);
     // ghost runners can be switched off (and are off while you're still learning); explicit duels force the 1 rival ghost on
     const learning0 = live && !duelMode && A.GHOSTS.pref == null && A.GHOSTS.learning;
@@ -79,7 +82,7 @@
     let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     let sweetFired = false, ghostWasBehind = false, ghostPassedAt = -1, postedCoId = null;
     const myRun = live && B.S.runs[c.id];
-    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
+    function reset() { if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; nemCleared = false; heldHk = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
     function resize() { const r = el.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
     new ResizeObserver(resize).observe(el);
 
@@ -174,7 +177,11 @@
       const wonCallout = !!(co && beat && beat.won);
       const callTarget = beat && beat.won ? beat.target : null;
       const callDiff = callTarget ? Math.max(0.01, callTarget.t - res.t).toFixed(2) : '';
-      const headline = wonCallout ? `Beat u/${co.by}! · −${callDiff}s` : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
+      // where this run lands in today's REAL thread: crown, rivalry round (same helper the server formats the comment with)
+      const duelT = callTarget || co || null;
+      const meta = B.canCallout(c) || co ? B.duelMeta(c, res.t, callTarget) : null;
+      const dethrone = meta && meta.dethroned;
+      const headline = wonCallout ? (dethrone && dethrone.n === co.by ? `Dethroned u/${co.by} by ${callDiff}s!` : `You beat u/${co.by} by ${callDiff}s!`) : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       const fk = B.forkStats(c);
       const fkNote = fk && res.fork ? (res.fork === 1 ? fk.hiLabel : fk.loLabel) : '';
       const subBits = [
@@ -187,7 +194,7 @@
       let rivalHtml = '';
       if (co && beat) {
         if (wonCallout) {
-          rivalHtml = '';
+          rivalHtml = duelBits(meta, co);
         } else if (!beat.okRule) {
           rivalHtml = `<div class="fin-chase">${I('skull')} Rule broken: <b>${esc(B.ruleText(co.rule))}</b>. Try again.</div>`;
         } else {
@@ -200,19 +207,20 @@
       } else {
         rivalHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
       }
+      if (!co && callTarget) rivalHtml = duelBits(meta, callTarget) || rivalHtml;
 
       // Block 4: ONE unmistakable Call-out CTA (daily Course of the Day only — keeps today's thread focused)
       const canCallout = B.canCallout(c);
       const calloutHtml = canCallout ? `<div class="fin-callout">
-        <button class="btn gold" id="b-co">${callTarget ? `⚔ Call out u/${esc(callTarget.by)}${wonCallout ? '' : ` (−${callDiff}s)`}` : `${I('comment')} Post ghost to today's thread`}</button>
-        <div class="co-sub">${callTarget ? `Reply to their comment with your verified ghost` : `Drop your verified run in today's thread for redditors to race`}</div>
+        <button class="btn gold${callTarget ? ' hot' : ''}" id="b-co">${callTarget ? `${dethrone ? '👑' : '⚔'} Reply with your ghost` : `${I('comment')} Post ghost to today's thread`}</button>
+        <div class="co-sub">${callTarget ? `Lands under u/${esc(callTarget.by)}'s comment · −${callDiff}s${meta && meta.rally >= 2 ? ` · round ${meta.rally}` : ''}` : meta && meta.first ? `Be the first ghost in today's thread` : `Drop your verified run in today's thread for redditors to race`}</div>
       </div>` : (B.HOSTED && !B.LOGGED_IN && c.id === B.dailyId() ? `<div class="fin-callout"><div class="co-sub">Log in on Reddit to drop your verified ghost in today's thread.</div></div>` : '');
 
       const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${esc(headline)}</div><div class="fin-sub">${esc(subBits)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
         ${rivalHtml}
-        ${stripHtml(res.log)}
+        ${duelT && duelT.log ? duelHtml(res, duelT) : stripHtml(res.log)}
         ${calloutHtml}
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} Retry</button>${c.relay ? `<button class="btn alt" id="ext-rl">${I('plus')} Add Part ${c.relay.part + 1}</button>` : next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
         <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="cp">${I('copy')} Share</button></div>`);
@@ -232,24 +240,42 @@
       };
     }
 
+    // head-to-head: your swings vs theirs, square by square (both straight from verified input logs)
+    function duelHtml(res, tg) {
+      const mine = V.runStrip(C, res.log), theirs = V.runStrip(C, tg.log), won = Math.round(res.t * 100) < Math.round(tg.t * 100);
+      const row = (who, keys, t, me, win) => `<div class="dr${me ? ' me' : ''}${win ? ' win' : ''}"><b>${who}</b><span class="ds">${SOC.stripRow(keys, 24)}</span><span class="dt">${t.toFixed(2)}</span></div>`;
+      return `<div class="duel" title="Green: perfect release · yellow: good · white: loose">${row('You', mine, res.t, true, won)}${row('u/' + esc(tg.by), theirs, tg.t, false, !won)}</div>`;
+    }
+    function duelBits(meta, tg) {
+      if (!meta || !tg) return '';
+      const d = meta.dethroned, bits = [];
+      if (d && d.n !== tg.by) bits.push(`👑 And you take #1 from <b>u/${esc(d.n)}</b>`);
+      else if (d) bits.push(`👑 <b>New #1</b> in today's thread`);
+      if (meta.rally >= 2) bits.push(`🔁 Round <b>${meta.rally}</b> vs u/${esc(tg.by)}`);
+      return bits.length ? `<div class="fin-chase duel-note">${bits.join(' · ')}</div>` : '';
+    }
     function calloutPreview(c, C, res, target, rule) {
       const m = B.medalFor(c, res.t), medalE = ['', '🌿', '🥈', '🥇'][m] || '🌿';
       const fk = B.forkStats(c);
-      const fkTag = fk && res.fork ? ` · ${res.fork === 1 ? fk.hiLabel : fk.loLabel}` : '';
+      const lbl = fk && res.fork ? (res.fork === 1 ? fk.hiLabel : fk.loLabel) : '';
+      const route = lbl ? (fk.total >= 2 ? `${lbl} (${res.fork === 1 ? fk.hiPct : fk.loPct}%)` : lbl) : '';
       const effRule = target && target.rule ? target.rule : rule;
-      const rTag = effRule ? ` · ${B.ruleText(effRule)}` : '';
-      const diff = target ? Math.max(0.01, target.t - res.t).toFixed(2) : '';
-      const head = target
-        ? `⚔️ ${res.t.toFixed(2)}s on ${c.title}${fkTag} — beat u/${target.by} by ${diff}s${rTag}`
-        : `${medalE} ${res.t.toFixed(2)}s on ${c.title}${fkTag}${rTag}`;
-      return [head, strip(res.log), 'Beat my ghost in the game above to reply.'].filter(Boolean).join('\n');
+      return SOC.calloutText({
+        t: Math.round(res.t * 1000) / 1000, title: c.title, medal: medalE, me: B.S.me.name, meta: B.duelMeta(c, res.t, target), now: Date.now(),
+        target: target ? { by: target.by, t: target.t } : null, mine: V.runStrip(C, res.log), theirs: target && target.log ? V.runStrip(C, target.log) : null,
+        route, acorns: C.acorns.length ? { got: V.bits(res.acornMask || 0), total: C.acorns.length } : null, perfects: res.perfects || 0,
+        rule: effRule ? B.ruleText(effRule) : '', nemesis: B.nemesis(c),
+      });
     }
+    // the comment as Reddit will render it: **bold**, *italic*, line and paragraph breaks
+    const mdLite = t => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>').replace(/ {2}\n/g, '<br>').replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
 
     function calloutSheet(c, C, res, target, triggerBtn) {
       const earned = (!target || !target.rule) ? B.rulesFor(c, res.stats).slice(0, 2) : [];
       let picked = target && target.rule ? target.rule : null;
       const md = h(`<div class="modal"><div class="sheet">
-        <h2>${target ? `⚔ Call out u/${esc(target.by)}` : `Post ghost to thread`}</h2>
+        <h2>${target ? `⚔ Reply to u/${esc(target.by)}` : `Post ghost to thread`}</h2>
+        <div class="tiny mt2">Preview of your Reddit comment</div>
         <div class="share-pv" id="co-pv"></div>
         ${earned.length ? `<div class="tiny mt2">Optional style tag for anyone racing you:</div>
           <div class="chips" id="co-chips"><button data-ci="-1" class="on">None</button>${earned.map((r0, i) => `<button data-ci="${i}">${esc(B.ruleText(r0))}</button>`).join('')}</div>` : ''}
@@ -257,7 +283,7 @@
         <div class="tiny mt2" style="text-align:center">${B.HOSTED ? `Posted from u/${esc(B.S.me.name)} · verified ghost` : 'Offline mode: adds your ghost to Today\'s Thread locally'}</div>
       </div></div>`);
       el.appendChild(md);
-      const paintPv = () => { $('#co-pv', md).innerHTML = esc(calloutPreview(c, C, res, target, picked)).replace(/\n/g, '<br>'); };
+      const paintPv = () => { $('#co-pv', md).innerHTML = mdLite(calloutPreview(c, C, res, target, picked)); };
       paintPv();
       md.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => {
         SFX.pick();
@@ -276,8 +302,9 @@
             SFX.place();
             if (r2.entry && r2.entry.id) postedCoId = r2.entry.id;
             if (B.H && B.H.journey) B.H.journey.interact('callout');
-            if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.style.opacity = 0.55; triggerBtn.innerHTML = `${I('check')} ${target ? `Called out u/${esc(target.by)}` : 'Posted in thread'}`; }
-            A.toast(target ? `⚔ Called out u/${esc(target.by)} in the thread!` : `${I('check')} Your ghost is live in Today's Thread`, 'lv', 3000);
+            if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.style.opacity = 0.55; triggerBtn.innerHTML = `${I('check')} ${target ? `Replied to u/${esc(target.by)}` : 'Posted in thread'}`; }
+            const de = r2 && r2.entry && r2.entry.dethroned;
+            A.toast(de ? `👑 You took #1 from u/${esc(de.n)}!` : target ? `⚔ Replied to u/${esc(target.by)} with your ghost!` : `${I('check')} Your ghost is live in Today's Thread`, 'lv', 3000);
           } else {
             A.toast(r2 && r2.error ? `Not posted: ${esc(r2.error)}` : "Couldn't reach Reddit. Try again", '', 3000);
           }
@@ -286,7 +313,7 @@
     }
 
     // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
-    const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀' };
+    const STRIP = SOC.STRIP;
     function strip(log) { if (!log || !V.runStrip) return ''; const a = V.runStrip(C, log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
     function stripHtml(log) { const t = strip(log); return t ? `<div class="fin-strip" title="Green: perfect release · yellow: good · white: loose">${t.replace('\n', '<br>')}</div>` : ''; }
     function shareText(c, C, r) {
@@ -355,7 +382,10 @@
         pvx = s.x; pvy = s.y; const hk0 = s.hook, ev = V.step(C, s, hold); n++;
         if (n % 4 === 0) routeArr.push(Math.round(s.x), Math.round(s.y));
         if (auto) auto.after(ev);
-        if (ev === 'hook') { SFX.hook(); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; sweetFired = false; buzz(6); }
+        if (ev === 'hook') {
+          SFX.hook(); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; sweetFired = false; buzz(6); heldHk = s.hook;
+          if (nemHook && ghostsOn && !nemCleared && C.hooks[s.hook] && C.hooks[s.hook].x > nemHook.x) { nemCleared = true; pops.push({ x: s.x, y: s.y - 50, text: `☠ Beat Vine #${nem.vine}!`, col: '#8e2f3a', t: 0, small: true }); }
+        }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
         else if (ev === 'whip') { SFX.whip(s.flow); hitstop = Math.max(hitstop, 0.022); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; }
         else if (ev === 'superbounce') { SFX.superbounce(); hitstop = Math.max(hitstop, 0.026); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
@@ -387,7 +417,8 @@
             if (killer) pops.push({ x: s.x, y: s.y - 50, text: `Stopped by ${B.relaySegAuthor(killer)}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
           } else {
             const near = falls.find(f => Math.abs(f.x - s.x) < 60);
-            if (near && near.n >= 2) {
+            if (nemHook && ghostsOn && heldHk === nem.hk) pops.push({ x: s.x, y: s.y - 50, text: `☠ Vine #${nem.vine} strikes again · ${nem.pct}%`, col: '#a3392b', t: 0, small: true });
+            else if (near && near.n >= 2) {
               const victim = near.last && near.last !== B.S.me.name ? ` · last: u/${near.last}` : '';
               pops.push({ x: s.x, y: s.y - 50, text: `☠ ${num(near.n + 1)} fell${victim}`, col: '#a3392b', t: 0, small: true });
             }
@@ -441,7 +472,7 @@
       const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
       if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
-      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      R.world(ctx, v, c, C, { t: now, simT: s.t, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, nemesis: ghostsOn ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
       const gt = s.started ? s.t - (1 - al) * V.DT : 0;

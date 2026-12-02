@@ -247,8 +247,18 @@
       }
       if (o.hook === i && o.hookFlash) { ctx.strokeStyle = `rgba(255,255,255,${o.hookFlash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (16 + (1 - o.hookFlash) * 22) * Math.max(0.7, k), 0, Math.PI * 2); ctx.stroke(); }
     });
+    if (o.nemesis && cc.hooks[o.nemesis.hk]) nemesisMark(ctx, v, cc.hooks[o.nemesis.hk], o.nemesis, simT, th);
     cc.acorns.forEach((A, i) => { if (!(o.acornsGot & (1 << i))) acorn(ctx, v, A, t); });
     finish(ctx, v, cc.len, o.crossed ? { _crossed: true } : null); ground(ctx, v, th);
+  }
+  // Today's Nemesis Vine: a small warm tally tag on the pod that claimed the most real runners today
+  function nemesisMark(ctx, v, h, nem, simT, th) {
+    const [px, py] = V.hookPos(h, simT), x = v.X(px), y = v.Y(py), k = Math.max(0.7, v.k); if (x < -90 || x > v.W + 90) return;
+    const text = `☠ ${nem.pct}%`; ctx.font = `800 ${Math.round(10.5 * Math.min(1.25, k))}px ${FONT}`;
+    const w = ctx.measureText(text).width + 12 * k, hh = 17 * k, bx = x + 14 * k, by = y - 34 * k;
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = th.night ? '#e9b8b099' : '#8e2f3a88'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 6 * k, y - 8 * k); ctx.lineTo(bx + 4 * k, by + hh); ctx.stroke();
+    ctx.fillStyle = th.night ? '#c8452f' : '#8e2f3a'; rr(ctx, bx, by, w, hh, hh / 2); ctx.fill();
+    ctx.fillStyle = '#fff3e0'; ctx.textAlign = 'left'; ctx.fillText(text, bx + 6 * k, by + hh * 0.72); ctx.globalAlpha = 1;
   }
   // the vine: a shoot animation (u 0..1), a little slack wobble, and a coil wound around the pod as you reel in
   function vine(ctx, v, px, py, x, y, alpha, col, o) {
@@ -351,5 +361,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh };
+  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark };
 })(this);

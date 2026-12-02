@@ -1,7 +1,7 @@
 // Vineswing app shell: sound, icons, layers, tabs (Today / Courses / Build / You), course posts, notifications.
 (function (root) {
   'use strict';
-  const V = root.VS, R = root.VR, B = root.VB;
+  const V = root.VS, R = root.VR, B = root.VB, SOC = root.VSOC;
   const $ = (sel, el) => (el || document).querySelector(sel);
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const fmt = t => t == null ? '—' : t.toFixed(2) + 's';
@@ -228,7 +228,8 @@
     const C = B.cc(c); let crowd = [];
     try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
     const lead = crowd.find(g => g.lead) || crowd[0] || null; crowd.forEach((g, i) => { g.delay = g === lead ? 0 : 0.08 + (i % 9) * 0.07; });
-    const P0 = { cv, c, C, crowd, lead, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null };
+    let nem = null; try { nem = B.nemesis(c); } catch (e) { }
+    const P0 = { cv, c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null };
     previews.add(P0); return P0;
   }
   function drawPreviews(now) {
@@ -245,7 +246,7 @@
       if (t < 0.05 || P0.camY == null) { P0.camX = wantX; P0.camY = wantY; }
       P0.camX += (wantX - P0.camX) * 0.08; P0.camY += (wantY - P0.camY) * 0.06;
       const v = R.view2(r.width, r.height, P0.camX, P0.camY, k);
-      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls });
+      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls, nemesis: P0.nem && GHOSTS.on ? P0.nem : null });
       for (const q of P0.crowd) {
         if (q === g) continue; const a = at(q, tt);
         if (a.end) { if (!q.done && tt * 30 - q.path.length / 3 < 20) { ctx.globalAlpha = 0.6; ctx.fillStyle = '#c8452f'; ctx.beginPath(); ctx.arc(v.X(a.x), v.Y(a.y), 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } continue; }
@@ -274,21 +275,25 @@
   function wireOpen(el) { el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (!b.dataset.open) return; SFX.tap(); openCourse(B.byId(b.dataset.open)); }); }
 
   // Render a Call-out thread row (every comment IS a verified ghost you can race & call out)
-  function calloutRow(e, pickId, rank, isChild) {
-    const isPick = pickId && e.id === pickId, isMe = e.by === B.S.me.name;
+  function calloutRow(e, pickId, rank, depth, throneId) {
+    const isPick = pickId && e.id === pickId, isMe = e.by === B.S.me.name, isKing = throneId ? e.id === throneId : rank === 1;
+    // one badge only, so a reply's name never gets squeezed out at phone width: Thread's Pick, then the crown, then the rule
     const badges = [
-      isPick ? `<span class="co-badge">🔥 Pick</span>` : rank === 1 ? `<span class="co-badge">#1</span>` : '',
+      isPick ? `<span class="co-badge pick">▲ Thread's Pick</span>` : '',
+      isKing ? `<span class="co-badge king">👑 #1</span>` : '',
       e.rule ? `<span class="co-badge rule">${esc(B.ruleText(e.rule))}</span>` : '',
-    ].filter(Boolean).join('');
+    ].filter(Boolean).slice(0, 1).join('');
     const subBits = [
-      e.beatUser ? `↳ beat u/${esc(e.beatUser)} by ${Number(e.beatBy || 0.01).toFixed(2)}s` : '',
+      e.rally >= 2 ? `<b class="rnd">🔁 Round ${e.rally}</b>` : '',
+      e.dethroned && e.dethroned.n ? `👑 took #1 from u/${esc(e.dethroned.n)}` : e.beatUser ? `↳ beat u/${esc(e.beatUser)} by ${Number(e.beatBy || 0.01).toFixed(2)}s` : '',
       e.replies ? `${e.replies} ${e.replies === 1 ? 'call-out' : 'call-outs'}` : '',
       e.score > 1 ? `▲ ${e.score}` : '',
     ].filter(Boolean).join(' · ') || 'Posted in today\'s thread';
-    return `<button class="co-row${isPick ? ' pick' : ''}${isMe ? ' me' : ''}${isChild ? ' reply' : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
+    const dd = Math.min(3, depth || 0);
+    return `<button class="co-row${isPick ? ' pick' : ''}${isKing ? ' king' : ''}${isMe ? ' me' : ''}${dd ? ` reply d${dd}` : ''}" data-co="${esc(e.id)}" data-coc="${esc(e.cid)}">
       <canvas class="av" data-av="${esc(e.h || 'none')}"></canvas>
       <div class="tx"><div class="t1"><span class="nm">${isMe ? 'You' : 'u/' + esc(e.by)}</span>${badges}</div><div class="t2">${subBits}</div></div>
-      <span class="tm">${fmt(e.t)}</span>
+      <span class="tm">${isKing && isPick ? '👑 ' : ''}${fmt(e.t)}</span>
       ${isMe ? '' : `<span class="go">Race</span>`}
     </button>`;
   }
@@ -312,18 +317,18 @@
     const ordered = [], visited = new Set();
     const walk = (node, depth) => {
       if (visited.has(node.id)) return; visited.add(node.id);
-      ordered.push({ e: node, rank: rankOf.get(node.id) || 0, isChild: depth > 0 });
+      ordered.push({ e: node, rank: rankOf.get(node.id) || 0, depth });
       const ch = (kids.get(node.id) || []).slice().sort((a, b) => a.t - b.t || a.at - b.at);
       for (const k of ch) walk(k, depth + 1);
     };
     for (const r of roots) walk(r, 0);
-    for (const e of entries) if (!visited.has(e.id)) ordered.push({ e, rank: rankOf.get(e.id) || 0, isChild: false });
+    for (const e of entries) if (!visited.has(e.id)) ordered.push({ e, rank: rankOf.get(e.id) || 0, depth: 0 });
     return ordered;
   }
   function renderThreadCard(c, th, limit) {
     const list = th.entries.slice(0, limit);
     const ordered = orderThreadTree(list);
-    const rows = ordered.map(x => calloutRow(x.e, th.pickId, x.rank, x.isChild));
+    const rows = ordered.map(x => calloutRow(x.e, th.pickId, x.rank, x.depth, th.throneId));
     const bench = list.length < 2 && c && c.builderT
       ? `<button class="co-row gold-bench" data-gold-bench="${esc(c.id)}">
           <canvas class="av" data-av="sprig"></canvas>
@@ -333,6 +338,13 @@
         </button>` : '';
     if (!rows.length && !bench) return `<div class="card thread-list"><div class="co-empty">No ghosts in today's thread yet.<br>Finish today's course and drop the first run for redditors to race.</div></div>`;
     return `<div class="card thread-list">${rows.join('')}${bench}</div>`;
+  }
+  // Today's thread folklore, one quiet line: the real Nemesis Vine and the hottest rivalry (both hidden when empty)
+  function folkLine(c, th) {
+    const nem = B.nemesis(c), rv = SOC.rivalries(th.entries)[0], bits = [];
+    if (nem) bits.push(`<span class="nem">☠ ${esc(SOC.nemesisLine(nem))}</span>`);
+    if (rv) bits.push(`<span>🔁 u/${esc(rv.a)} vs u/${esc(rv.b)} · round ${rv.rally}</span>`);
+    return bits.length ? `<div class="folk">${bits.join('')}</div>` : '';
   }
   function wireCallouts(el, courseFallback) {
     el.querySelectorAll('[data-co]').forEach(b => b.onclick = () => {
@@ -389,7 +401,7 @@
       ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b>${B.rankText(c) ? ' · ' + B.rankText(c) : ''}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
       <div class="sec">Today's Thread <small>every comment is a ghost</small></div>
-      ${threadHtml}
+      ${folkLine(c, th)}${threadHtml}
       ${yesterday()}
       <div class="sec">More courses <button id="b-all">See all</button></div>
       <div class="list">${more.map(x => listItem(x)).join('')}</div>
@@ -509,7 +521,7 @@
       const rows = bd.rows.slice(0, 12).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
       if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 12).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 13); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
       const boardHtml = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">No redditor has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>`;
-      const threadHtml = `${renderThreadCard(c, th, 20)}<div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`;
+      const threadHtml = `${folkLine(c, th)}${renderThreadCard(c, th, 20)}<div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`;
       const body = isDaily && postTab === 'thread' ? threadHtml : boardHtml;
       const meta = B.HOSTED
         ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : ''}<span>gold <b>${fmt(c.builderT)}</b></span>${C.acorns.length ? `<span><b>${C.acorns.length}</b> ${C.acorns.length === 1 ? 'acorn' : 'acorns'}</span>` : ''}`
@@ -576,31 +588,32 @@
   root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
 
   // Inline feed card: powered by ultra-fast /api/splash + lightweight data-splash.js (zero fake counts, zero scroll)
-  function inlineHolder(c, r) {
-    const H0 = B.H || {};
+  // The feed card's one-line daily hook, from real data only: today's #1 Call-out to beat, or an honest empty state
+  function inlineHolder(c) {
+    const H0 = B.H || {}, nem = B.nemesis(c), folk = nem ? `<div class="folk in"><span class="nem">☠ ${esc(SOC.nemesisLine(nem))}</span></div>` : '';
+    const wrap = (big, small) => `<div class="flb"><div class="holder">${big}<small>${small}</small></div>${folk}</div>`;
     if (B.HOSTED && H0.holder) {
       const ld = H0.holder, isMe = B.LOGGED_IN && ld.n === B.S.me.name;
-      const n = ld.fromThread ? (H0.threadCount || 1) : (H0.dailyCount || 1);
-      const sub = ld.fromThread
-        ? `Beat ${isMe ? 'your' : 'their'} ghost to call ${isMe ? 'yourself' : 'them'} out in the comments`
-        : `${n} ${n === 1 ? 'redditor' : 'redditors'} on today's board · beat ${fmt(ld.t)}`;
-      return `<div class="flb"><div class="holder"><b>${isMe ? 'You hold' : 'u/' + esc(ld.n) + ' holds'}</b> today at <b>${fmt(ld.t)}</b><small>${sub}</small></div></div>`;
+      const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0;
+      if (isMe) return wrap(`You hold today at <b>${fmt(ld.t)}</b>`, ld.fromThread ? `${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · defend your crown` : `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board`);
+      return ld.fromThread
+        ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b> Call-out`, `👑 #1 of ${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · reply to dethrone`)
+        : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board · the thread is still open`);
     }
-    if (B.HOSTED) {
-      return `<div class="flb empty">Gold under ${fmt(c.builderT)} · be first to drop a ghost in today's thread.</div>`;
-    }
+    if (B.HOSTED) return wrap(`Set the first time for <b>${esc(VB.SUB)}</b>`, `Gold under ${fmt(c.builderT)} · your ghost opens today's thread`);
     const th = B.thread(c), lead = th.entries[0];
     if (lead) {
       const isMe = lead.by === B.S.me.name;
-      return `<div class="flb"><div class="holder"><b>${isMe ? 'You hold' : 'u/' + esc(lead.by) + ' holds'}</b> today at <b>${fmt(lead.t)}</b><small>Beat their ghost to call them out in the comments</small></div></div>`;
+      return isMe ? wrap(`You hold today at <b>${fmt(lead.t)}</b>`, 'Defend your crown in the comments')
+        : wrap(`Beat <b>u/${esc(lead.by)}</b>'s <b>${fmt(lead.t)}</b> Call-out`, `👑 #1 of ${th.entries.length} ghosts in today's thread · reply to dethrone`);
     }
-    return `<div class="flb empty">Be first to set today's ghost in the thread.</div>`;
+    return wrap(`Set the first time for <b>${esc(VB.SUB)}</b>`, `Gold under ${fmt(c.builderT)} · your ghost opens today's thread`);
   }
   if (root.VS_INLINE) {
     const c = B.daily(), r = B.S.runs[c.id], di = B.dayInfo();
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
-        <div class="over"><div class="kick">Vineswing · Course of the Day</div><h1>${esc(c.title)}</h1><div class="by">Gold under ${fmt(c.builderT)} · race ghosts in the comments</div></div></div>
-      ${inlineHolder(c, r)}
+        <div class="over"><div class="kick">Today's Canopy · Vineswing</div><h1>${esc(c.title)}</h1><div class="by">Every comment below is a ghost you can race</div></div></div>
+      ${inlineHolder(c)}
       <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go to fly</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
     if (B.H && B.H.journey) B.H.journey.ready();

@@ -319,9 +319,26 @@
     const tr = rng(sp.seed * 31 + tryIdx * 7 + 1);
     return runPlan(cc, basePlan, { jitter: () => gauss(tr) * sigma, path: true, maxTicks: 120 * 40 });
   }
+  // Thread folklore: the vine (compiled hook index) a run last held before it fell, -1 if it never grabbed one.
+  // Replays the verified input log exactly like runLog, so a fall position can't be spoofed.
+  function lastVine(cc, log) {
+    const s = newState(); let hold = false, li = 0, last = -1;
+    for (let n = 0; n < 120 * 90 && !s.dead && !s.done; n++) {
+      while (li < log.length && log[li] <= n) { hold = !hold; li++; }
+      step(cc, s, hold);
+      if (s.hook >= 0) last = s.hook;
+    }
+    return last;
+  }
+  // a vine's public number: counted left to right as you meet them (1-based), stable for every player
+  function vineNo(cc, hk) {
+    const h = cc && cc.hooks && cc.hooks[hk]; if (!h) return 0;
+    let n = 1; for (let i = 0; i < cc.hooks.length; i++) { const o = cc.hooks[i]; if (o.x < h.x || (o.x === h.x && i < hk)) n++; }
+    return n;
+  }
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
-    rng, compile, segOf, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
+    rng, compile, segOf, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, lastVine, vineNo, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);
