@@ -362,7 +362,9 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   assert.deepStrictEqual([b1.entry.depth, b1.entry.rally], [1, 1])
   assert.deepStrictEqual(b1.entry.dethroned, {n: 'ann', by: m1})
   assert(b1.text.startsWith(`👑 **${b1.entry.t.toFixed(2)}s** on **Bramble Run** — dethroned u/ann by **${m1.toFixed(2)}s**`), b1.text)
-  assert(b1.text.includes(`**me** ${SOC.stripRow(VS.runStrip(C1, lMid.log))} ${b1.entry.t.toFixed(2)}s  \n**them** ${SOC.stripRow(VS.runStrip(C1, lSlow.log))} ${a1.entry.t.toFixed(2)}s`), 'Head-to-head strip rows')
+  assert(b1.text.includes(`**me** ${SOC.stripRow(VS.runStrip(C1, lMid.log), 12)} ${b1.entry.t.toFixed(2)}s  \n**vs** ${SOC.stripRow(VS.runStrip(C1, lSlow.log), 12)} ${a1.entry.t.toFixed(2)}s`), 'Head-to-head 12-symbol aligned strip rows')
+  assert.strictEqual(SOC.held(1_000_000, 1_000_000 + 3_600_000), '1h', 'exact hours omit 0m')
+  assert.strictEqual(SOC.held(1_000_000, 1_000_000 + 3_660_000), '1h 1m')
   // the dethroned redditor is named once (the headline); the reign length still gets told, name-free
   assert(b1.text.includes('👑 Their crown stood for 2h 14m.'), b1.text)
   assert(!b1.text.includes('held it for'), 'no second "New #1 ... u/ann held it" line: ' + b1.text)
@@ -413,13 +415,46 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   const ini8 = await api3.init()
   assert(!ini8.thread.some(e => e.id === 't1_late'), 'the reply is outside the visible 20')
   assert.deepStrictEqual(ini8.calledOut.map(e => e.id), ['t1_late'], 'calledOut is computed from ALL entries')
+  assert.strictEqual(ini8.threadCount, 35, 'init threadCount reports full count, not capped at 20')
+  const spl8 = await api3.splash()
+  assert.strictEqual(spl8.threadCount, 35, 'splash threadCount reports full count, not capped at 20')
+  assert.strictEqual(spl8.calledOut && spl8.calledOut.id, 't1_late', 'splash surfaces "Take it back" on the feed card')
   // answering it clears the banner; a logged-out viewer always gets an empty list
   as('u_ann', 'ann'); const ans = await api3.postCallout({id: 'c1', log: lFast.log, h: 'sprig', targetId: slowBeat.entry.id})
   assert.strictEqual(ans.ok, true); assert.deepStrictEqual(ans.calledOut, [], 'answering the call-out clears it (returned with the post)')
+  assert.strictEqual(ans.threadCount, 36, 'postCallout returns updated full threadCount')
   assert.deepStrictEqual((await api3.init()).calledOut, [])
+  assert.strictEqual((await api3.splash()).calledOut, null, 'splash clears calledOut once answered')
   const apiAnon = makeApi(db3, async () => null, () => 'Vineswing', acts3, () => now3)
   assert.deepStrictEqual((await apiAnon.init()).calledOut, [], 'logged out: empty calledOut')
-  console.log('PASS 8: "Take it back" calledOut from ALL entries (beyond the visible 20), answered replies drop out, logged-out empty')
+  assert.strictEqual((await apiAnon.splash()).calledOut, null, 'logged out: null splash calledOut')
+  console.log('PASS 8: "Take it back" on Today + feed splash, full threadCount (35+), answered replies drop out, logged-out empty')
+
+  // 10. Ancestor inclusion (fast reply whose parent is outside top 20) & hundredth-second throne/sort parity
+  {
+    const db10 = makeRedis(), d10 = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000)
+    const api10 = makeApi(db10, async () => ({id: 'u10', name: 'viewer'}), () => 'Vineswing', {postId: () => 't3_anc', async reply() { return 't1_r' }, async flair() {}, async scores() { return {} }}, () => Date.UTC(2026, 11, 9, 12))
+    await api10.bindPostDay('t3_anc', d10)
+    // 25 top-level entries: t1_slow is #25 (9.90s), and t1_fast_reply (4.90s) is a reply directly to t1_slow!
+    // Plus two tied-at-hundredths leaders: t1_early (5.104s at t=100) vs t1_later (5.101s at t=200) -> both 5.10s, t1_early wins!
+    await db10.hSet(`co:t3_anc:${d10}`, {
+      t1_early: JSON.stringify({id: 't1_early', cid: 'c1', by: 'early', t: 5.104, log: lFast.log, h: 'none', day: d10, at: 100, parentId: null, score: 1}),
+      t1_later: JSON.stringify({id: 't1_later', cid: 'c1', by: 'later', t: 5.101, log: lFast.log, h: 'none', day: d10, at: 200, parentId: null, score: 1}),
+      t1_slow: JSON.stringify({id: 't1_slow', cid: 'c1', by: 'slowp', t: 9.9, log: lSlow.log, h: 'none', day: d10, at: 300, parentId: null, score: 1}),
+      t1_fast_reply: JSON.stringify({id: 't1_fast_reply', cid: 'c1', by: 'speedy', t: 5.12, log: lFast.log, h: 'none', day: d10, at: 400, parentId: 't1_slow', beatUser: 'slowp', beatBy: 4.78, score: 1}),
+    })
+    for (let i = 0; i < 22; i++) {
+      await db10.hSet(`co:t3_anc:${d10}`, {['t1_m' + i]: JSON.stringify({id: 't1_m' + i, cid: 'c1', by: 'm' + i, t: 6 + i / 20, log: lMid.log, h: 'none', day: d10, at: 500 + i, parentId: null, score: 1})})
+    }
+    const ini10 = await api10.init(), spl10 = await api10.splash()
+    assert.strictEqual(ini10.throneId, 't1_early', 'throne ties at hundredths go to earlier poster')
+    assert.strictEqual(ini10.thread[0].id, 't1_early', 'row #1 matches throneId at hundredths')
+    assert.strictEqual(spl10.holder.id, 't1_early', 'splash holder matches throneId')
+    assert(ini10.thread.some(e => e.id === 't1_fast_reply'), 'fast reply is visible')
+    assert(ini10.thread.some(e => e.id === 't1_slow'), 'slow parent outside top 20 is pulled in as ancestor so reply is never orphaned')
+    assert.strictEqual(ini10.threadCount, 26, 'full threadCount includes all 26 entries')
+    console.log('PASS 10: Ancestor inclusion beyond top 20 + hundredth-second throne/sort parity')
+  }
 }
 
 // 9. Nemesis Vine is O(1): reading it touches a fixed handful of keys, however many redditors fell today
@@ -448,4 +483,4 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   assert(!big.keys.some(k => /fldu|fldv|rnr:/.test(k)), 'never scans per-player hashes')
   console.log(`PASS 9: Nemesis Vine reads ${big.keys.length} counter keys at 5 and at 400 fallers (O(1)), one replay per verified fall`)
 }
-console.log('ALL v1.0.0-rc1 SERVER LOGIC TESTS PASSED!')
+console.log('ALL v1.0.0 SERVER LOGIC TESTS PASSED!')

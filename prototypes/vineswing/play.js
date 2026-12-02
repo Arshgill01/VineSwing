@@ -27,6 +27,7 @@
     </div>`);
     A.push(el, () => {
       alive = false; SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
+      el.removeEventListener('lostpointercapture', up);
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', liftAll); document.removeEventListener('visibilitychange', vis);
       if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit });
@@ -112,23 +113,37 @@
     function lift(id) { holds.delete(id); hold = holds.size > 0; }
     function liftAll() { holds.clear(); hold = false; }
     const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault(); };
-    const up = e => { if (e && e.pointerId != null) lift('p' + e.pointerId); else liftAll(); };
+    const up = e => {
+      if (e && e.pointerId != null) {
+        lift('p' + e.pointerId);
+        // drop any stray pointer ids if the browser reports no buttons left down (e.g. second mouse button edge case)
+        if (e.pointerType === 'mouse' && e.buttons === 0) { for (const k0 of [...holds]) if (k0[0] === 'p') holds.delete(k0); hold = holds.size > 0; }
+      } else liftAll();
+    };
     const vis = () => { if (document.hidden) liftAll(); };
     const desk = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
-    // Space never steals a key from a text field. On the finish card Space is "Retry", but only once the card has been up
-    // for 450ms, so a player still tapping in swing rhythm can't skip past their result
+    // Space never steals a key from a text field. On the finish card Space triggers the card's primary action (#go on the
+    // tutorial card so desktop players advance into today's course; Retry on regular cards), armed 450ms after it opens
     const typing = e => { const t = e.target; return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')); };
     const kd = e => {
       if (e.code === 'Space') {
         if (typing(e)) return;
         e.preventDefault(); if (e.repeat) return;
-        if (finished) { const d = el.querySelector('.shade'); if (d && cardAt && performance.now() - cardAt >= 450 && !el.querySelector('.modal')) { SFX.tap(); again(d); } return; }
+        if (finished) {
+          const d = el.querySelector('.shade');
+          if (d && cardAt && performance.now() - cardAt >= 450 && !el.querySelector('.modal')) {
+            const goBtn = tut ? d.querySelector('#go') : null;
+            if (goBtn) goBtn.click();
+            else { SFX.tap(); again(d); }
+          }
+          return;
+        }
         if (!el.querySelector('.modal')) press('key');
       }
       if (e.code === 'KeyR' && !e.repeat && !typing(e)) restart();
     };
     const ku = e => { if (e.code === 'Space') { if (typing(e)) return; e.preventDefault(); lift('key'); } };
-    el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', liftAll); document.addEventListener('visibilitychange', vis);
+    el.addEventListener('pointerdown', down); el.addEventListener('lostpointercapture', up); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', liftAll); document.addEventListener('visibilitychange', vis);
     el.addEventListener('contextmenu', e => e.preventDefault());
     function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); restart(); };
@@ -439,7 +454,8 @@
     function predictSweet() {
       if (s.hook < 0 || s.dead || s.done || finished) return null;
       const h0 = C.hooks[s.hook], K = sweetCache;
-      const key = s.hook + ':' + (s.wraps ? s.wraps.length : 0) + ':' + (h0 && h0.a ? Math.floor(s.t / (V.BOBP / 8)) : 0);
+      // include s.nHooks so a quick re-grab of the exact same pod always recomputes a fresh telegraph
+      const key = s.nHooks + ':' + s.hook + ':' + (s.wraps ? s.wraps.length : 0) + ':' + (h0 && h0.a ? Math.floor(s.t / (V.BOBP / 8)) : 0);
       if (K.key !== key || n > K.until) {
         K.key = key; K.n0 = n; K.a = -1; K.b = -1; K.pts = [];
         const q = V.clone(s); let i = 1, ended = false;

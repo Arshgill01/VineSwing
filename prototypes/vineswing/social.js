@@ -47,7 +47,10 @@
   function held(since, now) {
     if (!since || !now || now <= since) return '';
     const m = Math.floor((now - since) / 60000);
-    return m < 1 ? 'under a minute' : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+    if (m < 1) return 'under a minute';
+    if (m < 60) return `${m}m`;
+    const hr = Math.floor(m / 60), rm = m % 60;
+    return rm ? `${hr}h ${rm}m` : `${hr}h`;
   }
   function nemesisLine(nem) {
     if (!nem || !nem.vine) return '';
@@ -57,8 +60,8 @@
   // The Reddit comment for a Call-out (o.target = null) or a reply that beat someone's ghost.
   // o: { t, title, medal, me, target: {by, t, rule?}, meta: duelMeta(), mine: strip keys, theirs: strip keys,
   //      route, acorns: {got, total}, perfects, rule, now }
-  // Every redditor is named at most once: whoever the headline calls out is "them" in the strip rows, the commenter is
-  // "me", and a context line never repeats a name the headline already used.
+  // Every redditor is named at most once (and at most one u/ mention per comment so replies never double-ping).
+  // Duel strip rows cap at 12 symbols with equal-width labels (**me** / **vs**) so nested mobile replies stay single-line.
   function calloutText(o) {
     const T = o.t.toFixed(2), title = o.title || 'Course of the Day', tg = o.target, m = o.meta || {}, d = m.dethroned;
     const diff = tg ? Math.max(0.01, tg.t - o.t).toFixed(2) : '';
@@ -68,7 +71,7 @@
       : tg ? `⚔️ **${T}s** on **${title}** — beat u/${tg.by} by **${diff}s**`
         : `${o.medal || '🌿'} **${T}s** on **${title}**`;
     const strips = tg && o.theirs
-      ? `**me** ${stripRow(o.mine)} ${T}s  \n**them** ${stripRow(o.theirs)} ${tg.t.toFixed(2)}s`
+      ? `**me** ${stripRow(o.mine, 12)} ${T}s  \n**vs** ${stripRow(o.theirs, 12)} ${tg.t.toFixed(2)}s`
       : stripRow(o.mine, 24);
     const stats = [
       o.route || '',
@@ -79,7 +82,7 @@
     const h = d ? held(d.since, o.now) : '';
     let ctx = '';
     if (m.rally >= 2 && tg) ctx = `🔁 Round ${m.rally} of this rivalry.`;
-    else if (d && !headNamesCrown) ctx = `👑 New #1 in today's thread${h ? ` — u/${d.n} held it for ${h}` : ''}.`;
+    else if (d && !headNamesCrown) ctx = `👑 New #1 in today's thread${h ? ` — ${d.n} held it for ${h}` : ''}.`;
     else if (d && h) ctx = `👑 Their crown stood for ${h}.`;
     else if (tg && +diff < 0.05) ctx = '📸 Photo finish.';
     else if (m.first) ctx = "🌿 First ghost in today's thread. Come get me.";

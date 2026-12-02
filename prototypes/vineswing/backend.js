@@ -287,10 +287,11 @@
     if (HOSTED) {
       const list0 = (H.thread || []).filter(e => !c || e.cid === c.id);
       const k = SOC.throneOf(list0);
-      return { entries: list0, pickId: H.pickId || null, throneId: k ? k.id : null };
+      const total = (!c || c.id === dailyId()) && typeof H.threadCount === 'number' ? Math.max(H.threadCount, list0.length) : list0.length;
+      return { entries: list0, total, pickId: H.pickId || null, throneId: k ? k.id : null };
     }
     const th = offlineThread(c || daily()), k = SOC.throneOf(th.entries);
-    th.throneId = k ? k.id : null;
+    th.throneId = k ? k.id : null; th.total = th.entries.length;
     return th;
   }
   // "Take it back": replies in today's thread that beat one of your ghosts and that you haven't answered yet (newest first).
@@ -326,7 +327,7 @@
       H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
         .then(r => {
           if (r && r.ok) {
-            H.thread = r.thread || H.thread; H.pickId = r.pickId ?? H.pickId; if ('throneId' in r) H.throneId = r.throneId;
+            H.thread = r.thread || H.thread; if (typeof r.threadCount === 'number') H.threadCount = r.threadCount; H.pickId = r.pickId ?? H.pickId; if ('throneId' in r) H.throneId = r.throneId;
             if (Array.isArray(r.calledOut)) H.calledOut = r.calledOut; else if (target) H.calledOut = (H.calledOut || []).filter(e => e.id !== target.id);
             emit({ kind: 'me' });
           }

@@ -260,13 +260,25 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       e.replies = replyCounts[e.id] || 0
       if (e.score > bestScore) { bestScore = e.score; pickId = e.id }
     }
-    entries.sort((a, b) => a.t - b.t || a.at - b.at)
+    // Sort by hundredths then post time to match SOC.throneOf exactly (so #1 and the crown never disagree)
+    entries.sort((a, b) => r2(a.t) - r2(b.t) || (a.at || 0) - (b.at || 0))
     const visible = entries.slice(0, 20)
     // Guarantee Thread's Pick is always visible in the returned list even if outside the fastest 20!
     if (pickId && !visible.some(e => e.id === pickId)) {
       const pick = entries.find(e => e.id === pickId)
       if (pick) visible[visible.length - 1] = pick
     }
+    // Include any missing ancestors of visible replies (up to 30 rows) so replies never arrive orphaned
+    const visIds = new Set(visible.map(e => e.id))
+    for (let i = 0; i < visible.length && visible.length < 30; i++) {
+      let pId = visible[i].parentId
+      while (pId && !visIds.has(pId) && visible.length < 30) {
+        const anc = byId.get(pId)
+        if (!anc) break
+        visible.push(anc); visIds.add(anc.id); pId = anc.parentId
+      }
+    }
+    visible.sort((a, b) => r2(a.t) - r2(b.t) || (a.at || 0) - (b.at || 0))
     const throne = SOC.throneOf(entries)
     return {entries: visible, all: entries, pickId, stickyId, throneId: throne ? throne.id : null}
   }
@@ -307,8 +319,8 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {
       username: u ? u.name : null, sub: sub(), utcDay: d, dailyId: dId, isArchive,
       todayTitle: isArchive && todayCourse ? todayCourse.title : null,
-      dailyCount, threadCount: th.entries.length, holder, pickId: th.pickId, canComment: !!acts,
-      nemesis: await nemesisFor(d, dId),
+      dailyCount, threadCount: th.all.length, holder, pickId: th.pickId, canComment: !!acts,
+      nemesis: await nemesisFor(d, dId), calledOut: calledOutFor(u, th.all)[0] || null,
     }
   }
 
@@ -352,7 +364,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       utcDay: d, dailyId: dId, yesterdayId: yId, yesterdayWinner, isArchive,
       todayTitle: isArchive && todayCourse ? todayCourse.title : null,
       streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
-      thread: thread.entries, pickId: thread.pickId, throneId: thread.throneId, stickyId: thread.stickyId, canComment: !!acts, flairOptIn,
+      thread: thread.entries, threadCount: thread.all.length, pickId: thread.pickId, throneId: thread.throneId, stickyId: thread.stickyId, canComment: !!acts, flairOptIn,
       nemesis: await nemesisFor(d, dId), calledOut: calledOutFor(u, thread.all),
     }
   }
@@ -502,7 +514,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     await db.expire(`co:${pk}:${d}`, 7_776_000)
     await db.hSet('co:map', {[commentId]: `${pk}:${d}`})
     const th = await threadList(d, false)
-    return {ok: true, entry, text, thread: th.entries, pickId: th.pickId, throneId: th.throneId, calledOut: calledOutFor(u, th.all)}
+    return {ok: true, entry, text, thread: th.entries, threadCount: th.all.length, pickId: th.pickId, throneId: th.throneId, calledOut: calledOutFor(u, th.all)}
   }
 
   // Record a verified fall by replaying the input log (cannot spoof coordinates; atomic hIncrBy)

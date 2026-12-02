@@ -234,8 +234,8 @@
   .fin-near b { font-weight:900; color:#a0660a; }
   .fin-near span { flex:1; min-width:0; }
   .fin-near small { font-size:11.5px; font-weight:800; color:var(--ink3); text-transform:uppercase; letter-spacing:.4px; }
-  @media (prefers-color-scheme: dark) { .fin-near { background:#ffce5424; } .fin-near b { color:#ffce54; } @keyframes nearpulse { 50% { background:#ffce543d; } } }
   @keyframes nearpulse { 50% { background:#ffce5455; } }
+  @media (prefers-color-scheme: dark) { .fin-near { background:#ffce5424; } .fin-near b { color:#ffce54; } @keyframes nearpulse { 50% { background:#ffce543d; } } }
   @media (prefers-reduced-motion: reduce) { .fin-near { animation:none; } }
   .fin-strip { margin-top:8px; font-size:15px; line-height:1.25; letter-spacing:1px; }
   .fin-stats { display:flex; gap:14px; margin-top:6px; font-size:12.5px; font-weight:600; color:var(--ink3); }
@@ -866,7 +866,10 @@
   function held(since, now) {
     if (!since || !now || now <= since) return '';
     const m = Math.floor((now - since) / 60000);
-    return m < 1 ? 'under a minute' : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+    if (m < 1) return 'under a minute';
+    if (m < 60) return `${m}m`;
+    const hr = Math.floor(m / 60), rm = m % 60;
+    return rm ? `${hr}h ${rm}m` : `${hr}h`;
   }
   function nemesisLine(nem) {
     if (!nem || !nem.vine) return '';
@@ -876,8 +879,8 @@
   // The Reddit comment for a Call-out (o.target = null) or a reply that beat someone's ghost.
   // o: { t, title, medal, me, target: {by, t, rule?}, meta: duelMeta(), mine: strip keys, theirs: strip keys,
   //      route, acorns: {got, total}, perfects, rule, now }
-  // Every redditor is named at most once: whoever the headline calls out is "them" in the strip rows, the commenter is
-  // "me", and a context line never repeats a name the headline already used.
+  // Every redditor is named at most once (and at most one u/ mention per comment so replies never double-ping).
+  // Duel strip rows cap at 12 symbols with equal-width labels (**me** / **vs**) so nested mobile replies stay single-line.
   function calloutText(o) {
     const T = o.t.toFixed(2), title = o.title || 'Course of the Day', tg = o.target, m = o.meta || {}, d = m.dethroned;
     const diff = tg ? Math.max(0.01, tg.t - o.t).toFixed(2) : '';
@@ -887,7 +890,7 @@
       : tg ? `⚔️ **${T}s** on **${title}** — beat u/${tg.by} by **${diff}s**`
         : `${o.medal || '🌿'} **${T}s** on **${title}**`;
     const strips = tg && o.theirs
-      ? `**me** ${stripRow(o.mine)} ${T}s  \n**them** ${stripRow(o.theirs)} ${tg.t.toFixed(2)}s`
+      ? `**me** ${stripRow(o.mine, 12)} ${T}s  \n**vs** ${stripRow(o.theirs, 12)} ${tg.t.toFixed(2)}s`
       : stripRow(o.mine, 24);
     const stats = [
       o.route || '',
@@ -898,7 +901,7 @@
     const h = d ? held(d.since, o.now) : '';
     let ctx = '';
     if (m.rally >= 2 && tg) ctx = `🔁 Round ${m.rally} of this rivalry.`;
-    else if (d && !headNamesCrown) ctx = `👑 New #1 in today's thread${h ? ` — u/${d.n} held it for ${h}` : ''}.`;
+    else if (d && !headNamesCrown) ctx = `👑 New #1 in today's thread${h ? ` — ${d.n} held it for ${h}` : ''}.`;
     else if (d && h) ctx = `👑 Their crown stood for ${h}.`;
     else if (tg && +diff < 0.05) ctx = '📸 Photo finish.';
     else if (m.first) ctx = "🌿 First ghost in today's thread. Come get me.";
@@ -1791,10 +1794,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (HOSTED) {
       const list0 = (H.thread || []).filter(e => !c || e.cid === c.id);
       const k = SOC.throneOf(list0);
-      return { entries: list0, pickId: H.pickId || null, throneId: k ? k.id : null };
+      const total = (!c || c.id === dailyId()) && typeof H.threadCount === 'number' ? Math.max(H.threadCount, list0.length) : list0.length;
+      return { entries: list0, total, pickId: H.pickId || null, throneId: k ? k.id : null };
     }
     const th = offlineThread(c || daily()), k = SOC.throneOf(th.entries);
-    th.throneId = k ? k.id : null;
+    th.throneId = k ? k.id : null; th.total = th.entries.length;
     return th;
   }
   // "Take it back": replies in today's thread that beat one of your ghosts and that you haven't answered yet (newest first).
@@ -1830,7 +1834,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
         .then(r => {
           if (r && r.ok) {
-            H.thread = r.thread || H.thread; H.pickId = r.pickId ?? H.pickId; if ('throneId' in r) H.throneId = r.throneId;
+            H.thread = r.thread || H.thread; if (typeof r.threadCount === 'number') H.threadCount = r.threadCount; H.pickId = r.pickId ?? H.pickId; if ('throneId' in r) H.throneId = r.throneId;
             if (Array.isArray(r.calledOut)) H.calledOut = r.calledOut; else if (target) H.calledOut = (H.calledOut || []).filter(e => e.id !== target.id);
             emit({ kind: 'me' });
           }
@@ -2418,9 +2422,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       isKing ? `<span class="co-badge king">👑 #1</span>` : '',
       e.rule ? `<span class="co-badge rule">${esc(B.ruleText(e.rule))}</span>` : '',
     ].filter(Boolean).slice(0, 1).join('');
+    const heldTxt = isKing && e.at ? SOC.held(e.at, Date.now()) : '';
     const subBits = [
       e.rally >= 2 ? `<b class="rnd">🔁 Round ${e.rally}</b>` : '',
       e.dethroned && e.dethroned.n ? `👑 took #1 from u/${esc(e.dethroned.n)}` : e.beatUser ? `↳ beat u/${esc(e.beatUser)} by ${Number(e.beatBy || 0.01).toFixed(2)}s` : '',
+      heldTxt ? `held ${heldTxt}` : '',
       e.replies ? `${e.replies} ${e.replies === 1 ? 'call-out' : 'call-outs'}` : '',
       e.score > 1 ? `▲ ${e.score}` : '',
     ].filter(Boolean).join(' · ') || 'Posted in today\'s thread';
@@ -2488,17 +2494,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     return bits.length ? `<div class="folk">${bits.join('')}</div>` : '';
   }
   // Today's ONE spotlight line (never stacks banners). Priority: "Take it back" (a redditor just beat your ghost and you
-  // haven't answered) > who holds today's crown > the thread's folklore (real Nemesis Vine / hottest rivalry)
+  // haven't answered) > the thread's real folklore (Nemesis Vine / hottest rivalry). No redundant crown banner since 👑 #1
+  // already sits at the top of Today's Thread right underneath.
   function spotlight(c, th) {
     const tb = B.calledOut(c)[0];
     if (tb) return `<button class="spot take" data-take="${esc(tb.id)}"><span class="ic">⚔</span><span class="tx">u/${esc(tb.by)} beat your ${tb.myT != null ? fmt(tb.myT) : 'ghost'} by ${Number(tb.beatBy || 0.01).toFixed(2)}s</span><b>Take it back</b></button>`;
-    const king = th.throneId ? th.entries.find(e => e.id === th.throneId) : null;
-    if (king) {
-      const isMe = king.by === B.S.me.name, hd = SOC.held(king.at, Date.now());
-      return isMe
-        ? `<div class="spot crown mine"><span class="ic">👑</span><span class="tx">You hold today's crown at <b class="t">${fmt(king.t)}</b>${hd ? `<small>for ${hd} so far</small>` : ''}</span></div>`
-        : `<button class="spot crown" data-co="${esc(king.id)}" data-coc="${esc(king.cid)}"><span class="ic">👑</span><span class="tx">u/${esc(king.by)} holds today's crown at <b class="t">${fmt(king.t)}</b>${hd ? `<small>for ${hd} so far</small>` : ''}</span><b>Dethrone</b></button>`;
-    }
     return folkLine(c, th);
   }
   function wireTake(el, c) {
@@ -2546,8 +2546,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
     const th = B.thread(c);
     const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
+    const thTotal = th.total != null ? th.total : th.entries.length;
     const meta = B.HOSTED
-      ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${th.entries.length ? `<span><b>${th.entries.length}</b> ${th.entries.length === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
+      ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${thTotal ? `<span><b>${num(thTotal)}</b> ${thTotal === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
       : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
     const threadHtml = renderThreadCard(c, th, 8, 4);
     const archiveBanner = B.HOSTED && B.H && B.H.isArchive
@@ -2749,10 +2750,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
 
   // Inline feed card: powered by ultra-fast /api/splash + lightweight data-splash.js (zero fake counts, zero scroll)
-  // The feed card's one-line daily hook, from real data only: today's #1 Call-out to beat, or an honest empty state
+  // The feed card's one-line daily hook, from real data only: "Take it back" if someone beat you, then today's #1 Call-out, or an honest empty state
   function inlineHolder(c) {
     const H0 = B.H || {}, nem = B.nemesis(c), folk = nem ? `<div class="folk in"><span class="nem">☠ ${esc(SOC.nemesisLine(nem))}</span></div>` : '';
     const wrap = (big, small) => `<div class="flb"><div class="holder">${big}<small>${small}</small></div>${folk}</div>`;
+    if (B.HOSTED && H0.calledOut && B.LOGGED_IN && H0.calledOut.by && H0.calledOut.by !== B.S.me.name) {
+      const tb = H0.calledOut;
+      return wrap(`⚔ <b>u/${esc(tb.by)}</b> beat your <b>${tb.myT != null ? fmt(tb.myT) : 'ghost'}</b> by <b>${Number(tb.beatBy || 0.01).toFixed(2)}s</b>`, `Take it back · beat ${fmt(tb.t)} to reply in today's thread`);
+    }
     if (B.HOSTED && H0.holder) {
       const ld = H0.holder, isMe = B.LOGGED_IN && ld.n === B.S.me.name;
       const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0;
@@ -2824,6 +2829,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     </div>`);
     A.push(el, () => {
       alive = false; SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
+      el.removeEventListener('lostpointercapture', up);
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', liftAll); document.removeEventListener('visibilitychange', vis);
       if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit });
@@ -2909,23 +2915,37 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function lift(id) { holds.delete(id); hold = holds.size > 0; }
     function liftAll() { holds.clear(); hold = false; }
     const down = e => { if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault(); };
-    const up = e => { if (e && e.pointerId != null) lift('p' + e.pointerId); else liftAll(); };
+    const up = e => {
+      if (e && e.pointerId != null) {
+        lift('p' + e.pointerId);
+        // drop any stray pointer ids if the browser reports no buttons left down (e.g. second mouse button edge case)
+        if (e.pointerType === 'mouse' && e.buttons === 0) { for (const k0 of [...holds]) if (k0[0] === 'p') holds.delete(k0); hold = holds.size > 0; }
+      } else liftAll();
+    };
     const vis = () => { if (document.hidden) liftAll(); };
     const desk = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
-    // Space never steals a key from a text field. On the finish card Space is "Retry", but only once the card has been up
-    // for 450ms, so a player still tapping in swing rhythm can't skip past their result
+    // Space never steals a key from a text field. On the finish card Space triggers the card's primary action (#go on the
+    // tutorial card so desktop players advance into today's course; Retry on regular cards), armed 450ms after it opens
     const typing = e => { const t = e.target; return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')); };
     const kd = e => {
       if (e.code === 'Space') {
         if (typing(e)) return;
         e.preventDefault(); if (e.repeat) return;
-        if (finished) { const d = el.querySelector('.shade'); if (d && cardAt && performance.now() - cardAt >= 450 && !el.querySelector('.modal')) { SFX.tap(); again(d); } return; }
+        if (finished) {
+          const d = el.querySelector('.shade');
+          if (d && cardAt && performance.now() - cardAt >= 450 && !el.querySelector('.modal')) {
+            const goBtn = tut ? d.querySelector('#go') : null;
+            if (goBtn) goBtn.click();
+            else { SFX.tap(); again(d); }
+          }
+          return;
+        }
         if (!el.querySelector('.modal')) press('key');
       }
       if (e.code === 'KeyR' && !e.repeat && !typing(e)) restart();
     };
     const ku = e => { if (e.code === 'Space') { if (typing(e)) return; e.preventDefault(); lift('key'); } };
-    el.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', liftAll); document.addEventListener('visibilitychange', vis);
+    el.addEventListener('pointerdown', down); el.addEventListener('lostpointercapture', up); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', liftAll); document.addEventListener('visibilitychange', vis);
     el.addEventListener('contextmenu', e => e.preventDefault());
     function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); restart(); };
@@ -3236,7 +3256,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function predictSweet() {
       if (s.hook < 0 || s.dead || s.done || finished) return null;
       const h0 = C.hooks[s.hook], K = sweetCache;
-      const key = s.hook + ':' + (s.wraps ? s.wraps.length : 0) + ':' + (h0 && h0.a ? Math.floor(s.t / (V.BOBP / 8)) : 0);
+      // include s.nHooks so a quick re-grab of the exact same pod always recomputes a fresh telegraph
+      const key = s.nHooks + ':' + s.hook + ':' + (s.wraps ? s.wraps.length : 0) + ':' + (h0 && h0.a ? Math.floor(s.t / (V.BOBP / 8)) : 0);
       if (K.key !== key || n > K.until) {
         K.key = key; K.n0 = n; K.a = -1; K.b = -1; K.pts = [];
         const q = V.clone(s); let i = 1, ended = false;

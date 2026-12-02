@@ -305,9 +305,11 @@
       isKing ? `<span class="co-badge king">👑 #1</span>` : '',
       e.rule ? `<span class="co-badge rule">${esc(B.ruleText(e.rule))}</span>` : '',
     ].filter(Boolean).slice(0, 1).join('');
+    const heldTxt = isKing && e.at ? SOC.held(e.at, Date.now()) : '';
     const subBits = [
       e.rally >= 2 ? `<b class="rnd">🔁 Round ${e.rally}</b>` : '',
       e.dethroned && e.dethroned.n ? `👑 took #1 from u/${esc(e.dethroned.n)}` : e.beatUser ? `↳ beat u/${esc(e.beatUser)} by ${Number(e.beatBy || 0.01).toFixed(2)}s` : '',
+      heldTxt ? `held ${heldTxt}` : '',
       e.replies ? `${e.replies} ${e.replies === 1 ? 'call-out' : 'call-outs'}` : '',
       e.score > 1 ? `▲ ${e.score}` : '',
     ].filter(Boolean).join(' · ') || 'Posted in today\'s thread';
@@ -375,17 +377,11 @@
     return bits.length ? `<div class="folk">${bits.join('')}</div>` : '';
   }
   // Today's ONE spotlight line (never stacks banners). Priority: "Take it back" (a redditor just beat your ghost and you
-  // haven't answered) > who holds today's crown > the thread's folklore (real Nemesis Vine / hottest rivalry)
+  // haven't answered) > the thread's real folklore (Nemesis Vine / hottest rivalry). No redundant crown banner since 👑 #1
+  // already sits at the top of Today's Thread right underneath.
   function spotlight(c, th) {
     const tb = B.calledOut(c)[0];
     if (tb) return `<button class="spot take" data-take="${esc(tb.id)}"><span class="ic">⚔</span><span class="tx">u/${esc(tb.by)} beat your ${tb.myT != null ? fmt(tb.myT) : 'ghost'} by ${Number(tb.beatBy || 0.01).toFixed(2)}s</span><b>Take it back</b></button>`;
-    const king = th.throneId ? th.entries.find(e => e.id === th.throneId) : null;
-    if (king) {
-      const isMe = king.by === B.S.me.name, hd = SOC.held(king.at, Date.now());
-      return isMe
-        ? `<div class="spot crown mine"><span class="ic">👑</span><span class="tx">You hold today's crown at <b class="t">${fmt(king.t)}</b>${hd ? `<small>for ${hd} so far</small>` : ''}</span></div>`
-        : `<button class="spot crown" data-co="${esc(king.id)}" data-coc="${esc(king.cid)}"><span class="ic">👑</span><span class="tx">u/${esc(king.by)} holds today's crown at <b class="t">${fmt(king.t)}</b>${hd ? `<small>for ${hd} so far</small>` : ''}</span><b>Dethrone</b></button>`;
-    }
     return folkLine(c, th);
   }
   function wireTake(el, c) {
@@ -433,8 +429,9 @@
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
     const th = B.thread(c);
     const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
+    const thTotal = th.total != null ? th.total : th.entries.length;
     const meta = B.HOSTED
-      ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${th.entries.length ? `<span><b>${th.entries.length}</b> ${th.entries.length === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
+      ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${thTotal ? `<span><b>${num(thTotal)}</b> ${thTotal === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
       : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
     const threadHtml = renderThreadCard(c, th, 8, 4);
     const archiveBanner = B.HOSTED && B.H && B.H.isArchive
@@ -636,10 +633,14 @@
   root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
 
   // Inline feed card: powered by ultra-fast /api/splash + lightweight data-splash.js (zero fake counts, zero scroll)
-  // The feed card's one-line daily hook, from real data only: today's #1 Call-out to beat, or an honest empty state
+  // The feed card's one-line daily hook, from real data only: "Take it back" if someone beat you, then today's #1 Call-out, or an honest empty state
   function inlineHolder(c) {
     const H0 = B.H || {}, nem = B.nemesis(c), folk = nem ? `<div class="folk in"><span class="nem">☠ ${esc(SOC.nemesisLine(nem))}</span></div>` : '';
     const wrap = (big, small) => `<div class="flb"><div class="holder">${big}<small>${small}</small></div>${folk}</div>`;
+    if (B.HOSTED && H0.calledOut && B.LOGGED_IN && H0.calledOut.by && H0.calledOut.by !== B.S.me.name) {
+      const tb = H0.calledOut;
+      return wrap(`⚔ <b>u/${esc(tb.by)}</b> beat your <b>${tb.myT != null ? fmt(tb.myT) : 'ghost'}</b> by <b>${Number(tb.beatBy || 0.01).toFixed(2)}s</b>`, `Take it back · beat ${fmt(tb.t)} to reply in today's thread`);
+    }
     if (B.HOSTED && H0.holder) {
       const ld = H0.holder, isMe = B.LOGGED_IN && ld.n === B.S.me.name;
       const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0;
