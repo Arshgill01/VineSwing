@@ -9,7 +9,7 @@
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const VER = 'v1.2.2';
+  const VER = 'v1.2.3';
   let sessionDprScale = 1, perfHudOn = false;
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -23,7 +23,7 @@
       <canvas id="cv"></canvas>
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
-        <div class="clock cv-hud"><div class="t" id="clk">00.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${co ? `<div class="rule" id="rule">${esc(coBanner)}</div>` : ''}</div>
+        <div class="clock cv-hud"><div class="t" id="clk">00.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${co ? `<div class="rule" id="rule">${esc(coBanner)}</div>` : ''}<div class="split" id="split"></div></div>
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
@@ -86,7 +86,7 @@
 
     let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
-    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, camFu = 1, spdS = 0, vxS = 0, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, camOff = 0, leadK = 0.12, spdS = 0, vxS = 0, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     let sweetFired = false, ghostWasBehind = false, ghostPassedAt = -1, postedCoId = null, skipTipUntil = -1;
     // feel state (presentation only: none of this ever reaches the engine or the log)
     // ss/ssv: a squash-stretch spring (jelly overshoot on grabs, releases, bounces). punch/punchTgt: eased camera breath. face/faceT: the
@@ -99,8 +99,8 @@
     const kick = (v0) => { ssv += v0; };
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c.id];
-    function reset() { el.classList.remove('fin-open'); if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camFu = 1; spdS = 0; vxS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; punchTgt = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
-    let dprScale = sessionDprScale, clkRect = null, clkHit = null, splitHud = null;
+    function reset() { el.classList.remove('fin-open'); if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camOff = 0; leadK = 0.12; spdS = 0; vxS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; punchTgt = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
+    let dprScale = sessionDprScale, clkRect = null, clkHit = null;
     const WIN_N = 90, winDt = new Float32Array(WIN_N), winJs = new Float32Array(WIN_N);
     let winI = 0, winCount = 0, winDrops = 0, runFrames = 0;
     function resize() {
@@ -186,21 +186,12 @@
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const hintEl = $('#hint', el), perfEl = $('#perf', el);
+    const splitEl = $('#split', el), hintEl = $('#hint', el), perfEl = $('#perf', el);
     if (perfEl) perfEl.hidden = !perfHudOn;
     let lastPerfDraw = 0;
     let lastFlow = -1, lastHint = '';
-    // Trackmania-style split pill rendered directly on <canvas> (zero DOM mutations mid-run)
-    function setSplit(d) {
-      if (d == null) { splitHud = null; return; }
-      const val = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
-      ctx.font = `800 13.5px ${R.FONT}`;
-      const vw = ctx.measureText(val).width;
-      let nw = 0;
-      if (refName) { ctx.font = `800 10.5px ${R.FONT}`; nw = ctx.measureText(refName).width; }
-      const gap = refName ? 4 : 0, tw = vw + gap + nw;
-      splitHud = { val, name: refName, ahead: d < 0, at: performance.now(), vw, gap, tw, pw: Math.max(80, Math.ceil(tw + 20)) };
-    }
+    // Trackmania-style split pill: lightweight GPU-promoted DOM pill (fires only 3x/run; avoids extra CoreText font-switches on canvas)
+    function setSplit(d) { if (!splitEl) return; if (d == null) { splitEl.className = 'split'; return; } splitEl.innerHTML = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}${refName ? ` <small>${esc(refName)}</small>` : ''}`; splitEl.className = 'split on ' + (d < 0 ? 'ahead' : 'behind'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', 1500); }
     function hint(text) { const t = text || ''; if (lastHint === t) return; lastHint = t; hintEl.innerHTML = t; hintEl.classList.toggle('on', !!t); }
     const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
@@ -567,11 +558,11 @@
       if (!alive) return;
       const pf0 = performance.now(), mark = {};
       const rawRdt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-      // Snap 1ms-quantized iOS rAF timestamps to clean vsync periods so 60Hz runs exactly 2x V.DT (and 120Hz runs 1x)
-      // with zero 1-tick/3-tick phase oscillation!
-      const rdt = (rawRdt > 0.0145 && rawRdt < 0.0190) ? (1 / 60)
-        : (rawRdt > 0.0070 && rawRdt < 0.0098) ? (1 / 120)
-        : (rawRdt > 0.0310 && rawRdt < 0.0360) ? (1 / 30)
+      // Snap 1ms-quantized iOS/WebKit rAF timestamps (including 14ms and 19ms jitter frames) to clean vsync periods
+      // so 60Hz runs exactly 2x V.DT (and 120Hz runs 1x) with zero 1-tick/3-tick phase oscillation!
+      const rdt = (rawRdt >= 0.0125 && rawRdt <= 0.0215) ? (1 / 60)
+        : (rawRdt >= 0.0065 && rawRdt <= 0.0102) ? (1 / 120)
+        : (rawRdt >= 0.0300 && rawRdt <= 0.0370) ? (1 / 30)
         : rawRdt;
       if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
       // Rolling-window adaptive DPR guard (honest raw frame intervals): stays at 100% native 2x DPR on smooth devices;
@@ -687,25 +678,28 @@
       const hooked = !sw && s.hook >= 0 && !s.dead && !finished;
       const spd = Math.hypot(s.vx, s.vy);
       spdS += (spd - spdS) * (1 - Math.exp(-rdt * (narrow ? 1.5 : 3.2)));
-      vxS += (s.vx - vxS) * (1 - Math.exp(-rdt * 4.5));
-      const fuWant = narrow && hooked ? 0.35 : 1;
-      camFu += (fuWant - camFu) * (1 - Math.exp(-rdt * 4));
-      let fx = sw ? sw.x : rx, fy = sw ? sw.y : ry;
-      if (narrow && hooked && C.hooks[s.hook]) {
+      vxS += (s.vx - vxS) * (1 - Math.exp(-rdt * (narrow ? 4.5 : 6.0)));
+      const lkWant = narrow && hooked ? 0.06 : 0.12;
+      leadK += (lkWant - leadK) * (1 - Math.exp(-rdt * 5));
+      let offWant = 0;
+      if (narrow && !sw && hooked && C.hooks[s.hook]) {
         const wLast = s.wraps && s.wraps.length ? s.wraps[s.wraps.length - 1] : null;
         const hx = wLast ? wLast[0] : V.hookPos(C.hooks[s.hook], gt)[0];
-        fx = hx + (rx - hx) * camFu;
+        offWant = (hx - rx) * 0.65;
       }
+      camOff += (offWant - camOff) * (1 - Math.exp(-rdt * 4.5));
+      const fx = (sw ? sw.x : rx) + (sw ? 0 : camOff), fy = sw ? sw.y : ry;
       // each flow pip pulls the camera back a touch (more canopy ahead of you). Smooth speed & horizontal velocity on BOTH
       // desktop and mobile so Perfect/Acorn/Boost velocity jumps never snap zoom or lead in a single frame.
       const kBase = Math.min(H / 860, W / 540), flowZoom = 0.011 * s.flow;
       const kWant = sw ? kBase * 0.62 : kBase * (1 - 0.23 * Math.min(1, spdS / 1600) - flowZoom) * (finished ? 1.1 : 1);
       k += (kWant - k) * (1 - Math.exp(-rdt * 2.5));
       const VWk = W / k, VHk = H / k;
-      const lead = Math.max(narrow && hooked ? 0 : -40, Math.min(VWk * (0.14 + 0.012 * s.flow), vxS * (narrow && hooked ? 0.06 : 0.12)));
+      const leadFloor = -40 * Math.max(0, Math.min(1, (leadK - 0.06) / 0.06));
+      const lead = Math.max(leadFloor, Math.min(VWk * (0.14 + 0.012 * s.flow), vxS * leadK));
       const wantX = Math.max(-30, fx - VWk * 0.3 + (sw ? 120 : lead));
       const floorCam = sw ? V.FLOOR + 30 - VHk * 0.5 : V.FLOOR + 70 - VHk, wantY = Math.min(floorCam, fy - VHk * (sw ? 0.12 : 0.32));
-      if (snapCam || (sw && !swarm.snapped)) { spdS = spd; vxS = s.vx; camFu = narrow && hooked ? 0.35 : 1; k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
+      if (snapCam || (sw && !swarm.snapped)) { spdS = spd; vxS = s.vx; camOff = offWant; leadK = narrow && hooked ? 0.06 : 0.12; k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
       camX += (wantX - camX) * (1 - Math.exp(-rdt * 5)); camY += (wantY - camY) * (1 - Math.exp(-rdt * 3.5));
       // camera punch: smoothly eased zoom breath centred on the hedgehog (zero 1-frame snap at high speed)
       punchTgt *= Math.exp(-rdt * 10); if (punchTgt < 0.0005 || calm) punchTgt = 0;
@@ -875,31 +869,6 @@
           ctx.fillStyle = offCol; ctx.beginPath();
           for (let i = Math.max(0, s.flow); i < V.FLOWMAX; i++) { const px = x0 + i * sp; ctx.moveTo(px + 2.8, py); ctx.arc(px, py, 2.8, 0, Math.PI * 2); }
           ctx.fill();
-        }
-        // Canvas-rendered Trackmania-style split pill (zero DOM mutations at checkpoints!)
-        if (splitHud) {
-          const age = Math.max(0, now - splitHud.at);
-          if (age >= 1650) splitHud = null;
-          else {
-            const u = age < 150 ? age / 150 : age > 1500 ? Math.max(0, (1650 - age) / 150) : 1;
-            const sy = (co ? clkRect.y + clkRect.h : cy + ch) + 6 - (1 - u) * 4;
-            const sh = 24, sx = cx + cw / 2 - splitHud.pw / 2;
-            ctx.save();
-            ctx.globalAlpha = u;
-            ctx.fillStyle = splitHud.ahead ? '#3d8a46' : '#e0a12a';
-            R.rr(ctx, sx, sy, splitHud.pw, sh, 12); ctx.fill();
-            const tx = cx + cw / 2 - splitHud.tw / 2, ty = sy + sh / 2 + 0.5;
-            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-            ctx.fillStyle = splitHud.ahead ? '#ffffff' : '#2b1d05';
-            ctx.font = `800 13.5px ${R.FONT}`;
-            ctx.fillText(splitHud.val, tx, ty);
-            if (splitHud.name) {
-              ctx.globalAlpha = u * 0.85;
-              ctx.font = `800 10.5px ${R.FONT}`;
-              ctx.fillText(splitHud.name, tx + splitHud.vw + splitHud.gap, ty + 0.5);
-            }
-            ctx.restore();
-          }
         }
       }
       mark.draw = performance.now() - pf0;

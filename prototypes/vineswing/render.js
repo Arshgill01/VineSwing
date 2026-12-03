@@ -438,28 +438,54 @@
     }
     ctx.restore();
   }
-  // Canopy Fever (flow 5 only): batched 2-tier flat sunbeam shafts + 4-edge perimeter glow (0 rotated textures, 0 center overdraw)
+  // Pre-baked 64x256 soft sunbeam shaft sprite (64 KB, baked once per light/night mode) so desktop browsers
+  // (especially Firefox DrawTargetWebgl) render swaying Canopy Fever beams as pure GPU textured quads with ZERO path-cache uploads!
+  const RAY_SPR = {};
+  function raySprite(night) {
+    const key = night ? 'n' : 'd';
+    if (RAY_SPR[key] !== undefined) return RAY_SPR[key];
+    const cv = mkCv(64, 256); if (!cv) { RAY_SPR[key] = null; return null; }
+    const g = cv.getContext('2d'), col = night ? '214,226,255' : '255,214,120';
+    const gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, `rgba(${col},1)`);
+    gr.addColorStop(0.5, `rgba(${col},0.55)`);
+    gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(32, 0); g.lineTo(62, 256); g.lineTo(2, 256); g.closePath(); g.fill();
+    RAY_SPR[key] = cv; return cv;
+  }
+  // Canopy Fever (flow 5 only): GPU-quad sunbeam shafts on desktop (0 path-cache fallback) + 4-edge perimeter glow
   function flowRays(ctx, v, t, lvl, fever, th, beat) {
     if (!(lvl > 0.01) && !(fever > 0.01)) return;
     const { W, H } = v, sx = W * 0.74, col = th.night ? '214,226,255' : '255,214,120';
     const L1 = Math.hypot(W, H) * 0.92, L2 = L1 * 0.5;
     const baseA = (th.night ? 0.045 : 0.075) * lvl + (th.night ? 0.025 : 0.04) * fever;
     if (baseA > 0.003) {
-      ctx.fillStyle = `rgb(${col})`;
-      // Tier 1: long soft shafts; Tier 2: shorter brighter upper shafts (gives natural top-to-bottom fade in 2 fast flat fills)
-      const drawTier = (L, alpha) => {
-        ctx.globalAlpha = alpha; ctx.beginPath();
+      const sp = useStrips(W) ? raySprite(th.night) : null;
+      if (sp) {
+        ctx.save(); ctx.globalAlpha = baseA; ctx.translate(sx, -40);
         for (let i = 0; i < 6; i++) {
           const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.042 + 0.028 * hsh(i + 61)) * (1 + 0.2 * fever);
-          ctx.moveTo(sx, -40);
-          ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L);
-          ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L);
-          ctx.closePath();
+          const bw = 2 * L1 * Math.tan(wd);
+          ctx.save(); ctx.rotate(ang - Math.PI / 2); ctx.drawImage(sp, -bw * 0.5, 0, bw, L1); ctx.restore();
         }
-        ctx.fill();
-      };
-      drawTier(L1, baseA * 0.45);
-      drawTier(L2, baseA * 0.55);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = `rgb(${col})`;
+        const drawTier = (L, alpha) => {
+          ctx.globalAlpha = alpha; ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.042 + 0.028 * hsh(i + 61)) * (1 + 0.2 * fever);
+            ctx.moveTo(sx, -40);
+            ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L);
+            ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L);
+            ctx.closePath();
+          }
+          ctx.fill();
+        };
+        drawTier(L1, baseA * 0.45);
+        drawTier(L2, baseA * 0.55);
+      }
     }
     if (fever > 0.01) {
       const b = beat == null ? 0.5 : beat, a = (th.night ? 0.18 : 0.24) * fever * (0.65 + 0.35 * b);
