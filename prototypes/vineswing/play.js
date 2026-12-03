@@ -9,7 +9,7 @@
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const VER = 'v1.2.1';
+  const VER = 'v1.2.2';
   let sessionDprScale = 1, perfHudOn = false;
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -27,6 +27,7 @@
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
+      <div class="perf-hud" id="perf" hidden></div>
     </div>`);
     A.push(el, () => {
       alive = false; ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
@@ -85,12 +86,12 @@
 
     let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
-    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, camFu = 1, spdS = 0, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, camFu = 1, spdS = 0, vxS = 0, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
     let sweetFired = false, ghostWasBehind = false, ghostPassedAt = -1, postedCoId = null, skipTipUntil = -1;
     // feel state (presentation only: none of this ever reaches the engine or the log)
-    // ss/ssv: a squash-stretch spring (jelly overshoot on grabs, releases, bounces). punch: camera kick. face/faceT: the
+    // ss/ssv: a squash-stretch spring (jelly overshoot on grabs, releases, bounces). punch/punchTgt: eased camera breath. face/faceT: the
     // hedgehog's expression. fever: Canopy Fever (flow 5) glow.
-    let ss = 0, ssv = 0, punch = 0, face = null, faceT = 0, fever = 0, feverOn = false, flash = 0, finAt = 0, ribbon = null, sweet = null, nearSeen = {}, acornChain = 0, acornAt = -9, quickRel = 0, coachT = 0, coachMsg = '', coast = null, popGate = 0, cardAt = 0;
+    let ss = 0, ssv = 0, punch = 0, punchTgt = 0, face = null, faceT = 0, fever = 0, feverOn = false, flash = 0, finAt = 0, ribbon = null, sweet = null, nearSeen = {}, acornChain = 0, acornAt = -9, quickRel = 0, coachT = 0, coachMsg = '', coast = null, popGate = 0, cardAt = 0;
     // the release telegraph (the gold stretch of your swing) is a learning aid: on in the tutorial and until you have 5
     // clears, then completely off so a veteran's canopy stays calm
     const telegraph = tut || (live && B.clears() < 5);
@@ -98,7 +99,7 @@
     const kick = (v0) => { ssv += v0; };
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c.id];
-    function reset() { el.classList.remove('fin-open'); if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camFu = 1; spdS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
+    function reset() { el.classList.remove('fin-open'); if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camFu = 1; spdS = 0; vxS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; punchTgt = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
     let dprScale = sessionDprScale, clkRect = null, clkHit = null, splitHud = null;
     const WIN_N = 90, winDt = new Float32Array(WIN_N), winJs = new Float32Array(WIN_N);
     let winI = 0, winCount = 0, winDrops = 0, runFrames = 0;
@@ -142,7 +143,7 @@
       if (clkHit && e.clientY <= clkHit.b && e.clientY >= clkHit.t && e.clientX >= clkHit.l && e.clientX <= clkHit.r) {
         const t0 = performance.now(); clkTaps.push(t0);
         while (clkTaps.length && t0 - clkTaps[0] > 1200) clkTaps.shift();
-        if (clkTaps.length >= 5) { clkTaps.length = 0; perfHudOn = !perfHudOn; lastPerfDraw = 0; }
+        if (clkTaps.length >= 5) { clkTaps.length = 0; perfHudOn = !perfHudOn; lastPerfDraw = 0; if (perfEl) perfEl.hidden = !perfHudOn; }
       }
       if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault();
     };
@@ -185,8 +186,9 @@
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const hintEl = $('#hint', el);
-    let lastPerfDraw = 0, perfL1 = '', perfL2 = '', perfW = 0;
+    const hintEl = $('#hint', el), perfEl = $('#perf', el);
+    if (perfEl) perfEl.hidden = !perfHudOn;
+    let lastPerfDraw = 0;
     let lastFlow = -1, lastHint = '';
     // Trackmania-style split pill rendered directly on <canvas> (zero DOM mutations mid-run)
     function setSplit(d) {
@@ -488,7 +490,7 @@
     // stereo position of a world x on screen, -0.45..0.45 (subtle: it should feel placed, not ping-pong)
     function panOf(x) { return W ? Math.max(-1, Math.min(1, ((x - camX) * k / W) * 2 - 1)) * 0.45 : 0; }
     function feverStart() {
-      feverOn = true; SFX.fever && SFX.fever(); buzz(18); punch = Math.max(punch, 0.05); kick(5);
+      feverOn = true; SFX.fever && SFX.fever(); buzz(18); punchTgt = Math.max(punchTgt, 0.045); kick(5);
       rings.push({ x: s.x, y: s.y, t: 0, d: 0.7, col: '#ffd45e', r0: 20, r1: 130 });
       pops.push({ x: s.x, y: s.y - 62, text: 'Canopy Fever!', col: '#b07b00', t: 0, small: true });
     }
@@ -529,7 +531,7 @@
     // heading, then fluttering), confetti, a flash and a
     // slow-mo flourish. All of it starts AFTER the engine has stopped the clock, so the recorded time is untouched.
     function photoFinish() {
-      finAt = performance.now(); flash = 1; coast = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }; punch = Math.max(punch, 0.07); kick(6); setFace('joy', 99);
+      finAt = performance.now(); flash = 1; coast = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }; punchTgt = Math.max(punchTgt, 0.065); kick(6); setFace('joy', 99);
       const gold = tut || (live && B.medalFor(c, s.t) === 3), cy = Math.max(0, Math.min(V.FLOOR - 120, s.y));
       SFX.cross && SFX.cross(gold);
       // each half is a bit longer than post-to-middle, so it buckles and flaps instead of hanging dead straight
@@ -618,14 +620,14 @@
         if (auto) auto.after(ev);
         if (ev === 'hook') { const hp = V.hookPos(C.hooks[s.hook], s.t); SFX.hook(s.len, panOf(hp[0])); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; kick(-3.2); sweetFired = false; buzz(6); heldHk = s.hook; }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
-        else if (ev === 'whip') { SFX.whip(s.flow); hitstop = Math.max(hitstop, 0.022); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; kick(4); punch = Math.max(punch, 0.03); setFace('focus', 0.5); if (s.flow >= V.FLOWMAX && fl0 < V.FLOWMAX) feverStart(); }
-        else if (ev === 'superbounce') { SFX.superbounce(); hitstop = Math.max(hitstop, 0.026); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 6; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); kick(6); punch = Math.max(punch, 0.035); setFace('joy', 0.6); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
+        else if (ev === 'whip') { SFX.whip(s.flow); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; kick(4); punchTgt = Math.max(punchTgt, 0.028); setFace('focus', 0.5); if (s.flow >= V.FLOWMAX && fl0 < V.FLOWMAX) feverStart(); }
+        else if (ev === 'superbounce') { SFX.superbounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 3.5; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); kick(6); punchTgt = Math.max(punchTgt, 0.032); setFace('joy', 0.6); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
         else if (ev === 'release') {
           const sp = Math.min(1, Math.hypot(s.vx, s.vy) / 1400);
           // a grab you let go of almost instantly is a click, not a swing: after two of those, coach once
           if (hkT0 < 0.1 && s.grade < 2) { quickRel++; if (quickRel === 2 && !finished && (tut || (telegraph && attempts <= 4))) { coachMsg = '<b>Keep holding</b> to swing · let go on the <b>gold stretch</b>'; coachT = 2.6; } }
           if (s.grade === 2) {
-            SFX.perfect(s.flow, panOf(s.x)); buzz(12); kick(4.5); punch = Math.max(punch, 0.022 + 0.006 * s.flow); setFace('joy', 0.45);
+            SFX.perfect(s.flow, panOf(s.x)); buzz(12); kick(4.5); punchTgt = Math.max(punchTgt, 0.02 + 0.005 * s.flow); setFace('joy', 0.45);
             if (s.flow >= V.FLOWMAX && fl0 < V.FLOWMAX) feverStart();
             rings.push({ x: s.x, y: s.y, t: 0, d: 0.5, col: s.flow >= 3 ? '#ffd45e' : '#ffffff', r0: 14, r1: 70 });
             for (let i = 0; i < 10; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 260 - s.vx * 0.15, vy: (Math.random() - 0.5) * 260 - s.vy * 0.15, t: 0, d: 0.55, col: i % 2 ? '#ffd45e' : '#9ee07f', r: 2.5 + Math.random() * 2, leaf: true });
@@ -639,8 +641,8 @@
           for (let i = 0; i < 5; i++) parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.1 + (Math.random() - 0.5) * 80, vy: -s.vy * 0.1 + (Math.random() - 0.5) * 80, t: 0, d: 0.4, col: '#7fbf5a', r: 2.5 });
         }
         else if (ev === 'snap') { SFX.snap(); buzz(20); const hk = C.hooks[hk0]; if (hk) for (let i = 0; i < 8; i++) parts.push({ x: hk.x, y: hk.y, vx: (Math.random() - 0.5) * 200, vy: -Math.random() * 150, t: 0, d: 0.9, col: '#c8a77a', r: 3 }); pops.push({ x: s.x, y: s.y - 40, text: 'snap!', col: '#8a5a36', t: 0, small: true }); setFace('startle', 0.6); kick(-2.5); }
-        else if (ev === 'bounce') { SFX.bounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1; }); shake = 3; stretch = 0.25; kick(5); setFace('joy', 0.4); }
-        else if (ev === 'boost') { SFX.boost(); shake = 4; kick(5); punch = Math.max(punch, 0.03); setFace('startle', 0.35); for (let i = 0; i < 16; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 300 - s.vx * 0.2, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.6, col: '#8fd27e', r: 3 + Math.random() * 3 }); }
+        else if (ev === 'bounce') { SFX.bounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1; }); shake = 2; stretch = 0.25; kick(5); setFace('joy', 0.4); }
+        else if (ev === 'boost') { SFX.boost(); shake = 2.5; kick(5); punchTgt = Math.max(punchTgt, 0.026); setFace('startle', 0.35); for (let i = 0; i < 16; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 300 - s.vx * 0.2, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.6, col: '#8fd27e', r: 3 + Math.random() * 3 }); }
         else if (ev === 'acorn') { acornChain = s.t - acornAt < 2.2 ? acornChain + 1 : 0; acornAt = s.t; SFX.acorn(acornChain, panOf(s.x)); kick(3); if (s.flow >= V.FLOWMAX && fl0 < V.FLOWMAX) feverStart(); info({ x: s.x, y: s.y - 40, text: '+flow', col: '#9a6c10', t: 0, small: true }); for (let i = 0; i < 12; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 360, vy: -Math.random() * 360, t: 0, d: 0.6, col: i % 2 ? '#e0a425' : '#f3c25a', r: 3 }); }
         else if (ev === 'thorns') {
           SFX.splat(); SFX.muffle && SFX.muffle(); shake = 9; deadT = 0.0001; hitstop = 0.09; buzz(40); flash = 0; tries.push(V.runLog(C, log.slice(), { path: true })); if (tries.length > 18) tries.shift();
@@ -684,7 +686,8 @@
       const narrow = W / 540 <= H / 860;
       const hooked = !sw && s.hook >= 0 && !s.dead && !finished;
       const spd = Math.hypot(s.vx, s.vy);
-      spdS += (spd - spdS) * (1 - Math.exp(-rdt * 1.5));
+      spdS += (spd - spdS) * (1 - Math.exp(-rdt * (narrow ? 1.5 : 3.2)));
+      vxS += (s.vx - vxS) * (1 - Math.exp(-rdt * 4.5));
       const fuWant = narrow && hooked ? 0.35 : 1;
       camFu += (fuWant - camFu) * (1 - Math.exp(-rdt * 4));
       let fx = sw ? sw.x : rx, fy = sw ? sw.y : ry;
@@ -693,20 +696,22 @@
         const hx = wLast ? wLast[0] : V.hookPos(C.hooks[s.hook], gt)[0];
         fx = hx + (rx - hx) * camFu;
       }
-      // each flow pip pulls the camera back a touch (more canopy ahead of you). On narrow portrait screens use smoothed
-      // speed & pivot-anchored tracking so single-vine swings stay rock-steady instead of whipping the whole world left-right.
-      const kBase = Math.min(H / 860, W / 540), flowZoom = 0.011 * s.flow, zSpd = narrow ? spdS : spd;
-      const kWant = sw ? kBase * 0.62 : kBase * (1 - 0.23 * Math.min(1, zSpd / 1600) - flowZoom) * (finished ? 1.1 : 1);
+      // each flow pip pulls the camera back a touch (more canopy ahead of you). Smooth speed & horizontal velocity on BOTH
+      // desktop and mobile so Perfect/Acorn/Boost velocity jumps never snap zoom or lead in a single frame.
+      const kBase = Math.min(H / 860, W / 540), flowZoom = 0.011 * s.flow;
+      const kWant = sw ? kBase * 0.62 : kBase * (1 - 0.23 * Math.min(1, spdS / 1600) - flowZoom) * (finished ? 1.1 : 1);
       k += (kWant - k) * (1 - Math.exp(-rdt * 2.5));
       const VWk = W / k, VHk = H / k;
-      const lead = Math.max(narrow && hooked ? 0 : -40, Math.min(VWk * (0.14 + 0.012 * s.flow), s.vx * (narrow && hooked ? 0.06 : 0.12)));
+      const lead = Math.max(narrow && hooked ? 0 : -40, Math.min(VWk * (0.14 + 0.012 * s.flow), vxS * (narrow && hooked ? 0.06 : 0.12)));
       const wantX = Math.max(-30, fx - VWk * 0.3 + (sw ? 120 : lead));
       const floorCam = sw ? V.FLOOR + 30 - VHk * 0.5 : V.FLOOR + 70 - VHk, wantY = Math.min(floorCam, fy - VHk * (sw ? 0.12 : 0.32));
-      if (snapCam || (sw && !swarm.snapped)) { spdS = spd; camFu = narrow && hooked ? 0.35 : 1; k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
+      if (snapCam || (sw && !swarm.snapped)) { spdS = spd; vxS = s.vx; camFu = narrow && hooked ? 0.35 : 1; k = kWant; camX = Math.max(-30, fx - W / k * 0.3 + (sw ? 120 : 0)); camY = Math.min(sw ? V.FLOOR + 30 - H / k * 0.5 : V.FLOOR + 70 - H / k, fy - H / k * (sw ? 0.12 : 0.32)); snapCam = false; if (sw) swarm.snapped = true; }
       camX += (wantX - camX) * (1 - Math.exp(-rdt * 5)); camY += (wantY - camY) * (1 - Math.exp(-rdt * 3.5));
-      // camera punch: a quick zoom kick centred on the hedgehog (Perfects, whips, fever, the finish)
-      punch *= Math.exp(-rdt * 8); if (punch < 0.0005 || calm) punch = 0; if (calm) flash = Math.min(flash, 0.3);
-      const pAmt = narrow ? punch * 0.5 : punch;
+      // camera punch: smoothly eased zoom breath centred on the hedgehog (zero 1-frame snap at high speed)
+      punchTgt *= Math.exp(-rdt * 10); if (punchTgt < 0.0005 || calm) punchTgt = 0;
+      punch += (punchTgt - punch) * (1 - Math.exp(-rdt * 18)); if (punch < 0.0005 || calm) punch = 0;
+      if (calm) flash = Math.min(flash, 0.3);
+      const pAmt = narrow ? punch * 0.45 : punch * 0.65;
       const kk = k * (1 + pAmt), pcx = sw ? fx : rx, pcy = sw ? fy : ry;
       const v = pAmt ? R.view2(W, H, pcx - (pcx - camX) * k / kk, pcy - (pcy - camY) * k / kk, kk) : R.view2(W, H, camX, camY, k);
 
@@ -897,34 +902,21 @@
           }
         }
       }
-      // Canvas-rendered 5-tap perf HUD (zero DOM mutations even while inspecting metrics!)
-      if (perfHudOn) {
-        const pf = W < 360 ? '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace' : '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-        if (now - lastPerfDraw > 250 || !perfL1) {
-          lastPerfDraw = now;
-          const cnt = Math.max(1, winCount);
-          const dts = Array.from(winDt.subarray(0, cnt)).sort((a, b) => a - b);
-          const jss = Array.from(winJs.subarray(0, cnt)).sort((a, b) => a - b);
-          const p50 = dts[Math.floor(cnt * 0.5)] || 0, p95 = dts[Math.floor(cnt * 0.95)] || 0, js95 = jss[Math.floor(cnt * 0.95)] || 0;
-          const fps = p50 > 0 ? Math.round(1000 / p50) : 0, dropPct = Math.round(100 * winDrops / cnt);
-          const stOn = R.usesStrips ? (R.usesStrips(W) ? 1 : 0) : 0;
-          perfL1 = `${VER} · ${fps}fps p50:${p50.toFixed(1)} p95:${p95.toFixed(1)}ms (${dropPct}%>20)`;
-          perfL2 = `js95:${js95.toFixed(1)}ms · ${cv.width}x${cv.height}@${dpr}x ios:${IS_IOS ? 1 : 0} str:${stOn} ${narrow ? 'calm' : 'wide'}`;
-          ctx.font = pf;
-          perfW = Math.min(W - 20, Math.ceil(Math.max(ctx.measureText(perfL1).width, ctx.measureText(perfL2).width)) + 18);
-        }
-        const ph = 38, px = 10, py = H - ph - 10;
-        ctx.fillStyle = 'rgba(16,24,18,0.8)';
-        R.rr(ctx, px, py, perfW, ph, 9); ctx.fill();
-        ctx.font = pf;
-        ctx.fillStyle = '#dff5df'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        ctx.fillText(perfL1, px + 9, py + 15);
-        ctx.fillText(perfL2, px + 9, py + 29);
-      }
       mark.draw = performance.now() - pf0;
       hud();
       mark.total = performance.now() - pf0; mark.at = now; mark.rx = rx; mark.sx = s.x; if (PERF.frames.length < 4000) PERF.frames.push(mark);
       if (winCount > 0) winJs[(winI + WIN_N - 1) % WIN_N] = mark.total;
+      // Debug 5-tap perf HUD stays in lightweight DOM (updates 4x/sec only when toggled on; avoids 60Hz CoreText font-switch stalls on iOS canvas)
+      if (perfHudOn && perfEl && now - lastPerfDraw > 250) {
+        lastPerfDraw = now;
+        const cnt = Math.max(1, winCount);
+        const dts = Array.from(winDt.subarray(0, cnt)).sort((a, b) => a - b);
+        const jss = Array.from(winJs.subarray(0, cnt)).sort((a, b) => a - b);
+        const p50 = dts[Math.floor(cnt * 0.5)] || 0, p95 = dts[Math.floor(cnt * 0.95)] || 0, js95 = jss[Math.floor(cnt * 0.95)] || 0;
+        const fps = p50 > 0 ? Math.round(1000 / p50) : 0, dropPct = Math.round(100 * winDrops / cnt);
+        const stOn = R.usesStrips ? (R.usesStrips(W) ? 1 : 0) : 0;
+        perfEl.textContent = `${VER} · ${fps}fps p50:${p50.toFixed(1)} p95:${p95.toFixed(1)}ms (${dropPct}%>20)\njs95:${js95.toFixed(1)}ms · ${cv.width}x${cv.height}@${dpr}x ios:${IS_IOS ? 1 : 0} str:${stOn} ${narrow ? 'calm' : 'wide'}`;
+      }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

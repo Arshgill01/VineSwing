@@ -167,10 +167,8 @@
     return g;
   }
 
-  // Viewport-cropped, sub-pixel-smooth strip tiling (zero off-screen over-blit, zero Math.floor/ceil snapping jitter)
+  // Viewport-cropped, bilinear-filtered sub-pixel-smooth strip tiling (zero off-screen over-blit, zero nearest-neighbor shimmer at high speed)
   function tileStrip(ctx, st, x0, y0, twPx, thPx, W) {
-    const prev = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = false;
     const cw = st.cv.width, ch = st.cv.height;
     for (let x = x0; x < W; x += twPx) {
       const dx0 = Math.max(0, x), dx1 = Math.min(W, x + twPx + 0.75);
@@ -180,7 +178,6 @@
       if (sw <= 0.01) continue;
       ctx.drawImage(st.cv, sx, 0, sw, ch, dx0, y0, dw, thPx);
     }
-    ctx.imageSmoothingEnabled = prev;
   }
 
   function backdrop(ctx, v, th, t, cssSky) {
