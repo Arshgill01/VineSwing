@@ -75,7 +75,9 @@
       }).catch(() => { prefetch = null; return null; });
       return prefetch;
     }
-    prefetchAll();
+    // Defer audio prefetch past initial paint so 17 SFX fetches never compete with cold load or first-frame layout
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(prefetchAll, 120));
+    else setTimeout(prefetchAll, 120);
     function load() {
       if (INLINE) return Promise.all(Object.keys(A0).map(k => decode(k, b64(A0[k].data))));
       const P = prefetchAll(); if (!P) return Promise.resolve();

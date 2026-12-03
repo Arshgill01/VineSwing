@@ -74,9 +74,9 @@
       g.lineTo(cv.width, cv.height); g.closePath(); g.fill();
       return { cv, tw, yTop, yBot, thW, col };
     };
-    const far = bakePara(1800, 470, 260, th.far, 'ridge', 1.5);
-    const mid = bakePara(1440, 600, 170, th.mid, 'trees', 1.5);
-    const near = bakePara(1200, 690, 90, th.near, 'bush', 1.5);
+    const far = bakePara(1800, 470, 260, th.far, 'ridge', 2.0);
+    const mid = bakePara(1440, 600, 170, th.mid, 'trees', 2.0);
+    const near = bakePara(1200, 690, 90, th.near, 'bush', 2.0);
 
     // 3. Seamless 3-layer canopy strip + hanging leaf tips (baked at 1.75px/unit)
     const can = (() => {
@@ -533,8 +533,10 @@
   // public number (#N), so it reads as the same "Vine #N" the thread and the fall line talk about. One tag, never more.
   function nemesisMark(ctx, v, h, nem, simT, th) {
     const [px, py] = V.hookPos(h, simT), x = v.X(px), y = v.Y(py), k = Math.max(0.7, v.k); if (x < -90 || x > v.W + 90) return;
-    const text = `☠ #${nem.vine} ${nem.pct}%`; ctx.font = `800 ${Math.round(10.5 * Math.min(1.25, k))}px ${FONT}`;
-    const w = ctx.measureText(text).width + 12 * k, hh = 17 * k, bx = x + 14 * k, by = y - 34 * k;
+    const text = nem._tx || (nem._tx = `☠ #${nem.vine} ${nem.pct}%`), fs = Math.round(10.5 * Math.min(1.25, k));
+    ctx.font = `800 ${fs}px ${FONT}`;
+    if (nem._fs !== fs) { nem._fs = fs; nem._tw = ctx.measureText(text).width; }
+    const w = nem._tw + 12 * k, hh = 17 * k, bx = x + 14 * k, by = y - 34 * k;
     ctx.globalAlpha = 0.9; ctx.strokeStyle = th.night ? '#e9b8b099' : '#8e2f3a88'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 6 * k, y - 8 * k); ctx.lineTo(bx + 4 * k, by + hh); ctx.stroke();
     ctx.fillStyle = th.night ? '#c8452f' : '#8e2f3a'; rr(ctx, bx, by, w, hh, hh / 2); ctx.fill();
     ctx.fillStyle = '#fff3e0'; ctx.textAlign = 'left'; ctx.fillText(text, bx + 6 * k, by + hh * 0.72); ctx.globalAlpha = 1;
