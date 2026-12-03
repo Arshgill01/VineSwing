@@ -3179,7 +3179,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const VER = 'v1.2.0';
+  const VER = 'v1.2.1';
   let sessionDprScale = 1, perfHudOn = false;
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -3193,11 +3193,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       <canvas id="cv"></canvas>
       <div class="run-top">
         <button class="rb" id="x" aria-label="Close">${I(test || tut ? 'close' : 'back')}</button>
-        <div class="clock cv-hud"><div class="t" id="clk">00.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${co ? `<div class="rule" id="rule">${esc(coBanner)}</div>` : ''}<div class="split" id="split"></div></div>
+        <div class="clock cv-hud"><div class="t" id="clk">00.00</div><div class="flow" id="flow">${'<i></i>'.repeat(V.FLOWMAX)}</div>${co ? `<div class="rule" id="rule">${esc(coBanner)}</div>` : ''}</div>
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
-      <div class="perf-hud" id="perf" hidden></div>
     </div>`);
     A.push(el, () => {
       alive = false; ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
@@ -3270,7 +3269,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c.id];
     function reset() { el.classList.remove('fin-open'); if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camFu = 1; spdS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
-    let dprScale = sessionDprScale, clkRect = null;
+    let dprScale = sessionDprScale, clkRect = null, clkHit = null, splitHud = null;
     const WIN_N = 90, winDt = new Float32Array(WIN_N), winJs = new Float32Array(WIN_N);
     let winI = 0, winCount = 0, winDrops = 0, runFrames = 0;
     function resize() {
@@ -3284,7 +3283,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
       const cb = $('.clock', el);
-      if (cb) { const cr = cb.getBoundingClientRect(); if (cr.width > 0) clkRect = { x: cr.left - r.left, y: cr.top - r.top, w: cr.width, h: cr.height }; }
+      if (cb) {
+        const cr = cb.getBoundingClientRect();
+        if (cr.width > 0) {
+          clkRect = { x: cr.left - r.left, y: cr.top - r.top, w: cr.width, h: cr.height };
+          clkHit = { l: cr.left, r: cr.right, t: cr.top, b: cr.bottom };
+        }
+      }
     }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
     if (ro) ro.observe(el);
@@ -3304,13 +3309,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function liftAll() { holds.clear(); hold = false; }
     const clkTaps = [];
     const down = e => {
-      if (clkBox) {
-        const cr = clkBox.getBoundingClientRect();
-        if (e.clientX >= cr.left && e.clientX <= cr.right && e.clientY >= cr.top && e.clientY <= cr.bottom) {
-          const t0 = performance.now(); clkTaps.push(t0);
-          while (clkTaps.length && t0 - clkTaps[0] > 1200) clkTaps.shift();
-          if (clkTaps.length >= 5) { clkTaps.length = 0; perfHudOn = !perfHudOn; if (perfEl) perfEl.hidden = !perfHudOn; }
-        }
+      if (clkHit && e.clientY <= clkHit.b && e.clientY >= clkHit.t && e.clientX >= clkHit.l && e.clientX <= clkHit.r) {
+        const t0 = performance.now(); clkTaps.push(t0);
+        while (clkTaps.length && t0 - clkTaps[0] > 1200) clkTaps.shift();
+        if (clkTaps.length >= 5) { clkTaps.length = 0; perfHudOn = !perfHudOn; lastPerfDraw = 0; }
       }
       if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault();
     };
@@ -3353,13 +3355,21 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const clk = $('#clk', el), clkBox = $('.clock', el), flowEl = $('#flow', el), flowPips = [...flowEl.querySelectorAll('i')], splitEl = $('#split', el), hintEl = $('#hint', el), perfEl = $('#perf', el);
-    if (perfEl) perfEl.hidden = !perfHudOn;
-    let lastPerfDraw = 0;
-    let lastFlow = -1, lastClk = '';
-    // Trackmania-style split pill: green when you're ahead of the reference run, amber when behind, with who it is
-    function setSplit(d) { if (d == null) { splitEl.className = 'split'; return; } splitEl.innerHTML = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}${refName ? ` <small>${esc(refName)}</small>` : ''}`; splitEl.className = 'split on ' + (d < 0 ? 'ahead' : 'behind'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', 1500); }
-    function hint(text) { if (hintEl.dataset.t === (text || '')) return; hintEl.dataset.t = text || ''; hintEl.innerHTML = text || ''; hintEl.classList.toggle('on', !!text); }
+    const hintEl = $('#hint', el);
+    let lastPerfDraw = 0, perfL1 = '', perfL2 = '', perfW = 0;
+    let lastFlow = -1, lastHint = '';
+    // Trackmania-style split pill rendered directly on <canvas> (zero DOM mutations mid-run)
+    function setSplit(d) {
+      if (d == null) { splitHud = null; return; }
+      const val = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
+      ctx.font = `800 13.5px ${R.FONT}`;
+      const vw = ctx.measureText(val).width;
+      let nw = 0;
+      if (refName) { ctx.font = `800 10.5px ${R.FONT}`; nw = ctx.measureText(refName).width; }
+      const gap = refName ? 4 : 0, tw = vw + gap + nw;
+      splitHud = { val, name: refName, ahead: d < 0, at: performance.now(), vw, gap, tw, pw: Math.max(80, Math.ceil(tw + 20)) };
+    }
+    function hint(text) { const t = text || ''; if (lastHint === t) return; lastHint = t; hintEl.innerHTML = t; hintEl.classList.toggle('on', !!t); }
     const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
       // Live clock & flow pips are drawn on <canvas> in drawClockHud() so active gameplay performs ZERO per-frame DOM mutations!
@@ -3397,7 +3407,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
 
     function onFinish() {
-      finished = true; liftAll(); flowEl.classList.remove('fever'); // the fever throb stops once the clock has stopped
+      finished = true; liftAll();
       const plan = opts.practice ? null : V.planFromLog(C, log), check = opts.practice ? null : V.runLog(C, log);
       if (check && (!check.done || Math.abs(check.t - s.t) > 1e-6)) console.warn('replay mismatch', check.t, s.t);
       const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip } };
@@ -4031,21 +4041,60 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           for (let i = Math.max(0, s.flow); i < V.FLOWMAX; i++) { const px = x0 + i * sp; ctx.moveTo(px + 2.8, py); ctx.arc(px, py, 2.8, 0, Math.PI * 2); }
           ctx.fill();
         }
+        // Canvas-rendered Trackmania-style split pill (zero DOM mutations at checkpoints!)
+        if (splitHud) {
+          const age = Math.max(0, now - splitHud.at);
+          if (age >= 1650) splitHud = null;
+          else {
+            const u = age < 150 ? age / 150 : age > 1500 ? Math.max(0, (1650 - age) / 150) : 1;
+            const sy = (co ? clkRect.y + clkRect.h : cy + ch) + 6 - (1 - u) * 4;
+            const sh = 24, sx = cx + cw / 2 - splitHud.pw / 2;
+            ctx.save();
+            ctx.globalAlpha = u;
+            ctx.fillStyle = splitHud.ahead ? '#3d8a46' : '#e0a12a';
+            R.rr(ctx, sx, sy, splitHud.pw, sh, 12); ctx.fill();
+            const tx = cx + cw / 2 - splitHud.tw / 2, ty = sy + sh / 2 + 0.5;
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = splitHud.ahead ? '#ffffff' : '#2b1d05';
+            ctx.font = `800 13.5px ${R.FONT}`;
+            ctx.fillText(splitHud.val, tx, ty);
+            if (splitHud.name) {
+              ctx.globalAlpha = u * 0.85;
+              ctx.font = `800 10.5px ${R.FONT}`;
+              ctx.fillText(splitHud.name, tx + splitHud.vw + splitHud.gap, ty + 0.5);
+            }
+            ctx.restore();
+          }
+        }
+      }
+      // Canvas-rendered 5-tap perf HUD (zero DOM mutations even while inspecting metrics!)
+      if (perfHudOn) {
+        const pf = W < 360 ? '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace' : '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        if (now - lastPerfDraw > 250 || !perfL1) {
+          lastPerfDraw = now;
+          const cnt = Math.max(1, winCount);
+          const dts = Array.from(winDt.subarray(0, cnt)).sort((a, b) => a - b);
+          const jss = Array.from(winJs.subarray(0, cnt)).sort((a, b) => a - b);
+          const p50 = dts[Math.floor(cnt * 0.5)] || 0, p95 = dts[Math.floor(cnt * 0.95)] || 0, js95 = jss[Math.floor(cnt * 0.95)] || 0;
+          const fps = p50 > 0 ? Math.round(1000 / p50) : 0, dropPct = Math.round(100 * winDrops / cnt);
+          const stOn = R.usesStrips ? (R.usesStrips(W) ? 1 : 0) : 0;
+          perfL1 = `${VER} · ${fps}fps p50:${p50.toFixed(1)} p95:${p95.toFixed(1)}ms (${dropPct}%>20)`;
+          perfL2 = `js95:${js95.toFixed(1)}ms · ${cv.width}x${cv.height}@${dpr}x ios:${IS_IOS ? 1 : 0} str:${stOn} ${narrow ? 'calm' : 'wide'}`;
+          ctx.font = pf;
+          perfW = Math.min(W - 20, Math.ceil(Math.max(ctx.measureText(perfL1).width, ctx.measureText(perfL2).width)) + 18);
+        }
+        const ph = 38, px = 10, py = H - ph - 10;
+        ctx.fillStyle = 'rgba(16,24,18,0.8)';
+        R.rr(ctx, px, py, perfW, ph, 9); ctx.fill();
+        ctx.font = pf;
+        ctx.fillStyle = '#dff5df'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText(perfL1, px + 9, py + 15);
+        ctx.fillText(perfL2, px + 9, py + 29);
       }
       mark.draw = performance.now() - pf0;
       hud();
       mark.total = performance.now() - pf0; mark.at = now; mark.rx = rx; mark.sx = s.x; if (PERF.frames.length < 4000) PERF.frames.push(mark);
       if (winCount > 0) winJs[(winI + WIN_N - 1) % WIN_N] = mark.total;
-      if (perfHudOn && perfEl && now - lastPerfDraw > 250) {
-        lastPerfDraw = now;
-        const cnt = Math.max(1, winCount);
-        const dts = Array.from(winDt.subarray(0, cnt)).sort((a, b) => a - b);
-        const jss = Array.from(winJs.subarray(0, cnt)).sort((a, b) => a - b);
-        const p50 = dts[Math.floor(cnt * 0.5)] || 0, p95 = dts[Math.floor(cnt * 0.95)] || 0, js95 = jss[Math.floor(cnt * 0.95)] || 0;
-        const fps = p50 > 0 ? Math.round(1000 / p50) : 0, dropPct = Math.round(100 * winDrops / cnt);
-        const stOn = R.usesStrips ? (R.usesStrips(W) ? 1 : 0) : 0;
-        perfEl.textContent = `${VER} · ${fps}fps p50:${p50.toFixed(1)} p95:${p95.toFixed(1)}ms (${dropPct}%>20)\njs95:${js95.toFixed(1)}ms · ${cv.width}x${cv.height}@${dpr}x ios:${IS_IOS ? 1 : 0} str:${stOn} ${narrow ? 'calm' : 'wide'}`;
-      }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
