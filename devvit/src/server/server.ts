@@ -26,7 +26,7 @@ function dailyTitle(d = utcDay()): {title: string; courseTitle: string; dateLabe
   const dateLabel = new Date(d * 86_400_000).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})
   return {title: `Vineswing · ${dateLabel} — ${courseTitle} (Course of the Day)`, courseTitle, dateLabel}
 }
-const FALLBACK = {text: 'Vineswing is a daily vine-swinging game where every run comment is a ghost you can race and call out. Open this post in the Reddit app or on new Reddit to play.'}
+const FALLBACK = {text: 'Vineswing: The Dive — swing through today\'s post into yesterday\'s. Build momentum to shatter the wall and dive through past daily posts. Open this post in the Reddit app or on new Reddit to play.'}
 
 async function createDailyStickyFor(postId: string, d = utcDay()): Promise<{created: boolean; commentId: string | null; title: string}> {
   const {courseTitle, dateLabel} = dailyTitle(d)
@@ -37,14 +37,14 @@ async function createDailyStickyFor(postId: string, d = utcDay()): Promise<{crea
   try { const f = await api.folklore(d - 1); if (f && f.line) recap = `\n\n*Yesterday on the canopy: ${f.line}.*` } catch { }
   const cmt = await reddit.submitComment({
     id: postId as T3,
-    text: `🌿 **Today's Thread (${dateLabel}) — ${courseTitle}**\n\nFinish today's Course of the Day above to drop your verified ghost here. Beat someone's ghost to reply and call them out — the fastest run wears the 👑 and the most-upvoted run becomes today's **Thread's Pick**!${recap}`,
+    text: `🌿 **Today's Thread (${dateLabel}) — ${courseTitle}**\n\nSwing through today's course above to shatter the wall into yesterday's post — or drop your verified ghost here and beat someone else's to call them out!${recap}`,
   })
   try { await cmt.distinguish(true) } catch { }
   await api.setDailySticky(cmt.id, d, postId)
   return {created: true, commentId: cmt.id, title: courseTitle}
 }
 
-// Reddit actions: always user-triggered (runAs: USER) for replies; cached read-only scores for Thread's Pick
+// Reddit actions: strictly user-triggered (runAs: USER) — never re-post failed/blocked user comments as the app account
 const acts = {
   postId: () => context.postId || null,
   async reply(parentId: string, text: string): Promise<string | null> {
@@ -55,6 +55,11 @@ const acts = {
     const subredditName = context.subredditName
     if (!subredditName) return
     await reddit.setUserFlair({subredditName, username, text, backgroundColor: '#2b7836', textColor: 'light'})
+  },
+  async setPostFlair(postId: string, text: string, backgroundColor = '#2b7836'): Promise<void> {
+    const subredditName = context.subredditName
+    if (!subredditName || !/^t3_/.test(postId)) return
+    await reddit.setPostFlair({subredditName, postId: postId as T3, text, backgroundColor, textColor: 'light'})
   },
   async ensureSticky(postId: string, d: number): Promise<string | null> {
     const res = await createDailyStickyFor(postId, d)
@@ -101,9 +106,12 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
     case '/api/board': return api.courseData(await body(req))
     case '/api/save': return api.saveGame(await body(req))
     case '/api/run': return api.submitRun(await body(req))
+    case '/api/dive': return api.submitDive(await body(req))
+    case '/api/dive-comment': return api.postDiveComment(await body(req))
     case '/api/callout': return api.postCallout(await body(req))
     case '/api/fall': return api.recordFall(await body(req))
     case '/api/course': return api.postCourse(await body(req))
+    case '/api/report': return api.reportUgc(await body(req))
     case '/api/flair': return api.setFlairOptIn(await body(req))
     // Devvit Journeys telemetry endpoints (standard client basePath: /api/telemetry)
     case '/api/telemetry/journey/app-ready': return telemetry.appReady().catch(() => ({ok: false}))
@@ -124,29 +132,29 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
     case '/internal/menu/daily-thread': return menuDailyThread()
     case '/internal/menu/remove-course': return menuRemoveCourse()
     case '/internal/form/remove-course': return formRemoveCourse(await body(req))
+    case '/internal/menu/review-reports': return menuReviewReports()
+    case '/internal/form/review-reports': return formReviewReports(await body(req))
     default: return {error: 'not found', status: 404}
   }
 }
 
-// Create today's dated Course of the Day post + stickied Call-out thread (atomic lock prevents double-posting!)
+// Create a dated Course of the Day post + stickied Call-out thread (atomic lock prevents double-posting!)
 async function ensureDailyPost(d = utcDay()): Promise<{postId: string; created: boolean; url?: string}> {
-  const existing = await redis.get(`post:day:${d}`)
-  if (existing) {
-    try { await createDailyStickyFor(existing, d) } catch { }
-    return {postId: existing, created: false}
+  const existing = await api.dayPost(d)
+  if (existing && existing.postId) {
+    try { await createDailyStickyFor(existing.postId, d) } catch { }
+    return {postId: existing.postId, created: false, url: existing.url || undefined}
   }
   const lockKey = `post:lock:${d}`
   const locked = await redis.incrBy(lockKey, 1)
   await redis.expire(lockKey, 120)
   if (locked > 1) {
-    const raced = await redis.get(`post:day:${d}`)
-    return {postId: raced || '', created: false}
+    const raced = await api.dayPost(d)
+    return {postId: (raced && raced.postId) || '', created: false, url: (raced && raced.url) || undefined}
   }
   const {title} = dailyTitle(d)
   const post = await reddit.submitCustomPost({title, textFallback: FALLBACK})
-  await redis.set(`post:day:${d}`, post.id)
-  await redis.expire(`post:day:${d}`, 7_776_000)
-  await api.bindPostDay(post.id, d)
+  await api.bindDayPost(d, post.id, post.url)
   await redis.set('post:created', post.id)
   try { await createDailyStickyFor(post.id, d) } catch (e) { console.error(`daily sticky failed; ${e}`) }
   return {postId: post.id, created: true, url: post.url}
@@ -170,10 +178,10 @@ async function menuNewPost(): Promise<Json> {
   const d = utcDay()
   const {title} = dailyTitle(d)
   const post = await reddit.submitCustomPost({title, textFallback: FALLBACK})
-  await api.bindPostDay(post.id, d)
+  await api.bindDayPost(d, post.id, post.url)
   await redis.set('post:created', post.id)
   try { await createDailyStickyFor(post.id, d) } catch { }
-  return {showToast: {text: 'New Vineswing post created with its own Call-out thread', appearance: 'success'}, navigateTo: post.url}
+  return {showToast: {text: 'New Vineswing Dive post created with its own thread', appearance: 'success'}, navigateTo: post.url}
 }
 
 async function menuDailyThread(): Promise<Json> {
@@ -218,6 +226,50 @@ async function formRemoveCourse(b: Json): Promise<Json> {
   if (!id) return {showToast: {text: 'No course selected', appearance: 'neutral'}}
   const out = await api.removeCourse(id)
   return {showToast: {text: out.ok ? 'Player course removed' : (out.error || 'Could not remove course'), appearance: out.ok ? 'success' : 'neutral'}}
+}
+
+async function menuReviewReports(): Promise<Json> {
+  const list = await api.listReports()
+  if (!list.length) return {showToast: {text: 'No reported courses waiting for review', appearance: 'neutral'}}
+  return {
+    showForm: {
+      name: 'reviewReportsForm',
+      form: {
+        title: 'Review reported UGC',
+        description: 'Remove a reported course or dismiss its reports.',
+        acceptLabel: 'Apply',
+        fields: [
+          {
+            type: 'select',
+            name: 'courseId',
+            label: 'Reported course',
+            required: true,
+            options: list.map(r => ({label: `${r.title} (${r.count}× · ${r.reason})`, value: r.id})),
+          },
+          {
+            type: 'select',
+            name: 'decision',
+            label: 'Action',
+            required: true,
+            options: [
+              {label: 'Remove course permanently', value: 'remove'},
+              {label: 'Dismiss reports & restore', value: 'dismiss'},
+            ],
+          },
+        ],
+      },
+    },
+  }
+}
+
+async function formReviewReports(b: Json): Promise<Json> {
+  const rawId = b && (b.courseId || (b.values && b.values.courseId))
+  const rawAct = b && (b.decision || (b.values && b.values.decision))
+  const id = Array.isArray(rawId) ? String(rawId[0] || '') : String(rawId || '')
+  const act = (Array.isArray(rawAct) ? String(rawAct[0] || '') : String(rawAct || '')) === 'remove' ? 'remove' : 'dismiss'
+  if (!id) return {showToast: {text: 'No course selected', appearance: 'neutral'}}
+  const out = await api.resolveReport(id, act)
+  return {showToast: {text: out.ok ? (act === 'remove' ? 'Course removed' : 'Reports dismissed') : (out.error || 'Failed'), appearance: out.ok ? 'success' : 'neutral'}}
 }
 
 async function onPostDelete(b: Json): Promise<Json> {

@@ -173,6 +173,8 @@
       fever: () => { clip('perfect', { rate: Math.pow(2, 9 / 12), vol: 0.55 }); clip('ping', { vol: 0.45, delay: 0.05 }); [0, 4, 9].forEach((st, i) => clip('acorn', { rate: Math.pow(2, st / 12), vol: 0.3, delay: 0.1 + i * 0.06 })); pump(1.9); },
       // crossing the line: the ribbon snaps, a gust, and an acorn arpeggio (the jingle follows on the card)
       cross: gold => { clip('snap', { rate: 1.18, vol: 0.9 }); clip('boost', { rate: 1.1, vol: 0.55 }); [0, 4, 7].forEach((st, i) => clip('acorn', { rate: Math.pow(2, st / 12) * (gold ? 1 : 0.94), vol: 0.42, delay: 0.09 + i * 0.075 })); pump(1.8); },
+      shatter: depth => { clip('snap', { rate: 0.72, vol: 1.0 }); clip('boost', { rate: 1.12 + Math.min(3, depth || 1) * 0.08, vol: 0.92 }); clip('whip', { rate: 0.85, vol: 0.72, delay: 0.025 }); clip('acorn', { rate: Math.pow(2, LADDER[Math.min(4, depth || 1)] / 12), vol: 0.58, delay: 0.065 }); pump(1.95); },
+      crack: () => { clip('snap', { rate: 0.92, vol: 0.85 }); clip('fall', { rate: 1.28, vol: 0.48, delay: 0.02 }); },
       finish: () => { duck(); clip('finish'); },
       gold: () => { duck(); clip(buf.gold ? 'gold' : 'finish'); },
       ping: () => clip('ping'),
@@ -273,7 +275,16 @@
     try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
     const lead = crowd.find(g => g.lead) || crowd[0] || null; crowd.forEach((g, i) => { g.delay = g === lead ? 0 : 0.08 + (i % 9) * 0.07; });
     let nem = null; try { nem = B.nemesis(c); } catch (e) { }
-    const P0 = { cv, ctx: IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false }), c, C, crowd, lead, nem, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null, w: 0, h: 0 };
+    let wallTex = null;
+    if (c && c.id === B.dailyId() && R.bakeWall) {
+      const dv0 = B.diveInfo(), sp0 = dv0 && dv0.spine && dv0.spine[0], sp1 = dv0 && dv0.spine && dv0.spine[1];
+      wallTex = R.bakeWall({
+        key: c.id + ':pv', sub: B.SUB, dateStr: sp0 ? sp0.dateStr : B.dayInfo().dateStr,
+        nextDate: sp1 ? sp1.dateStr : B.dayInfo(B.curDay() - 1).dateStr,
+        title: c.title, breaches: (dv0 && dv0.breaches) || 0, cracks: (dv0 && dv0.cracks) || 0, bedrock: false,
+      }, R.themeOf(c), Math.min(2, root.devicePixelRatio || 1));
+    }
+    const P0 = { cv, ctx: IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false }), c, C, crowd, lead, nem, wallTex, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null, w: 0, h: 0 };
     const measure = () => { const r = cv.getBoundingClientRect(); P0.w = r.width; P0.h = r.height; };
     measure();
     if (typeof ResizeObserver === 'function') { P0.ro = new ResizeObserver(measure); P0.ro.observe(cv); }
@@ -301,7 +312,7 @@
       if (t < 0.05 || P0.camY == null) { P0.camX = wantX; P0.camY = wantY; }
       P0.camX += (wantX - P0.camX) * 0.08; P0.camY += (wantY - P0.camY) * 0.06;
       const v = R.view2(w, h0, P0.camX, P0.camY, k);
-      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls, nemesis: P0.nem && GHOSTS.on ? P0.nem : null });
+      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls, nemesis: P0.nem && GHOSTS.on ? P0.nem : null, wallTex: P0.wallTex, wallGlow: P0.wallTex && p.x > P0.C.len - 650 ? 0.72 : 0 });
       for (const q of P0.crowd) {
         if (q === g) continue; const a = at(q, tt);
         if (a.end) { if (!q.done && tt * 30 - q.path.length / 3 < 20) { ctx.globalAlpha = 0.6; ctx.fillStyle = '#c8452f'; ctx.beginPath(); ctx.arc(v.X(a.x), v.Y(a.y), 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } continue; }
@@ -479,29 +490,52 @@
   }
   function viewToday() {
     const c = B.daily(), st = B.stats(c), r = B.S.runs[c.id], me = B.S.me, di = B.dayInfo();
-    const th = B.thread(c);
+    const th = B.thread(c), dv = B.diveInfo();
     const more = B.list('hot').filter(x => x.id !== c.id).slice(0, 3);
     const thTotal = th.total != null ? th.total : th.entries.length;
+    const prevSp = dv.spine && dv.spine[1];
     const meta = B.HOSTED
-      ? `${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${thTotal ? `<span><b>${num(thTotal)}</b> ${thTotal === 1 ? 'ghost' : 'ghosts'} in thread</span>` : ''}`
-      : `<span><b>${num(st.plays)}</b> runners</span><span><b>${pct(st.rate)}</b> finish</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
+      ? `${dv.breaches ? `<span><b>💥 ${num(dv.breaches)}</b> breached</span>` : ''}${st.plays ? `<span><b>${num(st.plays)}</b> ${st.plays === 1 ? 'redditor' : 'redditors'}</span>` : `<span><b>New today</b></span>`}<span>gold <b>${fmt(c.builderT)}</b></span>${thTotal ? `<span><b>${num(thTotal)}</b> ${thTotal === 1 ? 'ghost' : 'ghosts'}</span>` : ''}`
+      : `${dv.breaches ? `<span><b>💥 ${num(dv.breaches)}</b> breached</span>` : ''}<span><b>${num(st.plays)}</b> runners</span><span>gold <b>${fmt(c.builderT)}</b></span>`;
+    const spineHtml = dv.spine && dv.spine.length ? `<div class="dive-spine">${dv.spine.map((sp, i) => {
+      const done = dv.myBest && dv.myBest.depth >= i + 1;
+      const reached = dv.myBest && dv.myBest.depth >= i && i > 0;
+      const linked = !!(sp.postId || sp.url);
+      return `<button class="ds-node${i === 0 ? ' now' : ''}${sp.bedrock ? ' bed' : ''}${done || reached ? ' hit' : ''}" data-sp-idx="${i}" ${linked ? `data-sp-pid="${esc(sp.postId || '')}" data-sp-url="${esc(sp.url || '')}"` : ''}>
+        <span class="ds-d">${sp.bedrock ? '🪨 ' : i === 0 ? '🌿 ' : ''}${esc(sp.dateStr)}</span>
+        <span class="ds-t">${esc(sp.title)}</span>
+        <span class="ds-s">${i === 0 ? (dv.cracks ? `Crack ${dv.cracks}/2` : (dv.breaches ? `💥 ×${dv.breaches}` : 'Today')) : sp.bedrock ? 'Bedrock' : (linked ? '↗ Post' : `Depth ${i}`)}</span>
+      </button>`;
+    }).join('')}</div>` : '';
+    const diveLbRows = (dv.board || []).slice(0, 6).map((x, i) => `<div class="r real${x.n === me.name ? ' me' : ''}"><span class="k">${i + 1}</span><canvas class="av" data-av="${esc(x.h || 'none')}"></canvas><span class="n">${x.n === me.name ? 'You' : 'u/' + esc(x.n)}</span><span class="dv-pill">${x.bedrock ? '🪨 Bedrock' : `D${x.depth}`}${x.clean ? ' ⚡' : ''}</span><span class="tm">${fmt(x.t)}</span></div>`);
+    const diveBoardSec = diveLbRows.length ? `<div class="sec">Deepest Dives <small>${esc(di.dateStr)} → ${esc(dv.spine[dv.spine.length - 1].dateStr)}</small></div><div class="card lb" style="margin:0 14px">${diveLbRows.join('')}</div>` : '';
+    const arrRows = (dv.arrivals || []).slice(0, 5).map(x => `<div class="r real"><span class="k">🕳</span><canvas class="av" data-av="${esc(x.h || 'none')}"></canvas><span class="n">u/${esc(x.n)}</span><span class="dv-pill">from ${esc(x.fromDate)}</span><span class="tm">${fmt(x.t)}</span></div>`);
+    const arrSec = arrRows.length ? `<div class="sec">Crashed Into This Post <small>from newer days</small></div><div class="card lb" style="margin:0 14px">${arrRows.join('')}</div>` : '';
     const threadHtml = renderThreadCard(c, th, 8, 4);
     const lb = renderBoardCard(c, 8);
     const boardSec = lb.rows.length
-      ? `<div class="sec">Leaderboard <button id="b-lb">See all${st.finishes ? ` · ${num(st.finishes)}` : ''}</button></div>
+      ? `<div class="sec">Fastest on Today's Canopy <button id="b-lb">See all${st.finishes ? ` · ${num(st.finishes)}` : ''}</button></div>
         <div class="card lb" style="margin:0 14px">${lb.rows.join('')}</div>
         <div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>` : '';
     const archiveBanner = B.HOSTED && B.H && B.H.isArchive
-      ? `<div class="blurb" style="margin-top:8px"><b>${di.dateStr} archive.</b>${B.H.todayTitle ? ` Today's course (${esc(B.H.todayTitle)}) is in the newest post on ${VB.SUB}.` : ` Check ${VB.SUB} for today's newest daily post.`}</div>` : '';
+      ? `<div class="blurb" style="margin-top:8px"><b>${di.dateStr} archive.</b>${dv.inBreaches ? ` 🕳 <b>${num(dv.inBreaches)}</b> ${dv.inBreaches === 1 ? 'redditor' : 'redditors'} shattered into this post from the next day.` : ''}${B.H.todayTitle ? ` Today's Dive (${esc(B.H.todayTitle)}) is in the newest post on ${VB.SUB}.` : ''}</div>` : '';
     const offlineBanner = B.HOSTED && B.H && B.H.offline
       ? `<div class="blurb" style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px"><span>Couldn't reach Reddit right now.</span><button class="link" id="b-reconn">Retry</button></div>` : '';
+    const ctaTxt = dv.myBest && dv.myBest.depth >= 1
+      ? (dv.myBest.bedrock ? `Dive again · 🪨 Bedrock (${fmt(dv.myBest.totalT)})` : `Dive deeper · Depth ${dv.myBest.depth}`)
+      : dv.cracks >= 2 ? `Shatter into ${prevSp ? prevSp.dateStr : 'yesterday'}!`
+      : dv.cracks === 1 ? `Play · Wall cracked 1/2`
+      : `Play Today's Dive`;
     return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
         <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${di.wd}${di.tier ? ' · ' + di.tier.name : ''}</span><span class="chip r">${B.HOSTED && B.H && B.H.isArchive ? di.dateStr : `${I('clock')} ${untilMidnight()}`}</span>
-        <div class="over"><div class="kick">Course of the Day · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">by ${esc(B.author(c))}</div></div></div>
+        <div class="over"><div class="kick">The Dive · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">Swing through today's post into ${prevSp ? esc(prevSp.dateStr) + '\'s' : 'yesterday\'s'}</div></div></div>
       ${archiveBanner}${offlineBanner}
       <div class="play-row"><div class="meta">${meta}</div></div>
-      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Your best <b>${fmt(r.best)}</b>${B.rankText(c) ? ' · ' + B.rankText(c) : ''}</span></div>` : ''}
-      <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${r && r.best ? 'Race again' : 'Play'}</button></div>
+      ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Today best <b>${fmt(r.best)}</b>${dv.myBest ? ` · Best Dive <b>${dv.myBest.bedrock ? '🪨 Bedrock' : 'Depth ' + dv.myBest.depth}</b>` : ''}</span></div>` : ''}
+      <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${esc(ctaTxt)}</button></div>
+      ${spineHtml}
+      ${arrSec}
+      ${diveBoardSec}
       <div class="sec">Today's Thread <small>every comment is a ghost</small></div>
       ${spotlight(c, th)}${threadHtml}
       ${boardSec}
@@ -541,8 +575,14 @@
     today(v) {
       const c = B.daily();
       const hc = $('#hero-cv', v); if (hc) preview(hc, c);
-      $('#hero', v).onclick = () => { SFX.tap(); openCourse(c); };
+      $('#hero', v).onclick = () => { SFX.tap(); startRun(c); };
       $('#b-daily', v).onclick = () => { SFX.tap(); startRun(c); };
+      v.querySelectorAll('[data-sp-idx]').forEach(b => b.onclick = () => {
+        SFX.tap();
+        const pid = b.dataset.spPid, url = b.dataset.spUrl;
+        if ((pid || url) && +b.dataset.spIdx > 0 && B.openPost(pid, url)) return;
+        startRun(c);
+      });
       const rc = $('#b-reconn', v); if (rc) rc.onclick = () => location.reload();
       wireCallouts(v, c); wireTake(v, c);
       const lbBtn = $('#b-lb', v); if (lbBtn) lbBtn.onclick = () => { SFX.tap(); openCourse(c, { focus: 'board' }); };
@@ -641,12 +681,25 @@
           ${c.relay ? relayBlock(c, r) : ''}
           ${isDaily ? `<div class="seg mt">${[['thread', `Thread · ${th.total != null ? th.total : th.entries.length}`], ['board', `Board · ${st.finishes}`]].map(([k, n]) => `<button data-pt="${k}" class="${postTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : `<div class="sec">Leaderboard</div>`}
           <div style="margin-top:10px">${body}</div>
-          <div style="padding:22px 18px 28px;text-align:center"><button class="link" id="rmx2">${I('remix')} Remix this course</button></div></div>`;
+          <div style="padding:22px 18px 28px;text-align:center;display:flex;justify-content:center;gap:18px"><button class="link" id="rmx2">${I('remix')} Remix this course</button>${c.hosted && !c.mine ? `<button class="link" id="rep2" style="color:var(--ink3)">${I('flag')} Report</button>` : ''}</div></div>`;
       hydrate(el);
       preview($('#pv', el), c);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#go', el).onclick = () => { SFX.tap(); startRun(c); };
       $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
+      const repBtn = $('#rep2', el);
+      if (repBtn) repBtn.onclick = () => {
+        SFX.tap();
+        const md = h(`<div class="modal"><div class="sheet"><h2>Report course</h2><div class="muted mt2">Why should moderators review “${esc(c.title)}”?</div>
+          <div class="sh-btns mt">${SOC.REPORT_REASONS.map(rs => `<button class="btn alt" data-rr="${esc(rs)}">${esc(rs)}</button>`).join('')}
+          <button class="btn alt" id="rcn" style="opacity:.7">Cancel</button></div></div></div>`);
+        app.appendChild(md);
+        md.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => {
+          SFX.tap(); md.remove();
+          B.reportUgc(c, b.dataset.rr, r2 => toast(r2 && r2.ok ? 'Report sent to moderators' : esc((r2 && r2.error) || 'Could not send report'), '', 2400));
+        });
+        $('#rcn', md).onclick = () => md.remove(); md.onclick = e => { if (e.target === md) md.remove(); };
+      };
       el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
       wireCallouts(el, c);
       el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); startRun(c, { rival: b.dataset.rival }); });
@@ -698,35 +751,37 @@
   function inlineHolder(c) {
     const H0 = B.H || {}, nem = B.nemesis(c), folk = nem ? `<div class="folk in"><span class="nem">☠ ${esc(SOC.nemesisLine(nem))}</span></div>` : '';
     const wrap = (big, small) => `<div class="flb"><div class="holder">${big}<small>${small}</small></div>${folk}</div>`;
+    const dv = H0.dive || null;
     if (B.HOSTED && H0.calledOut && B.LOGGED_IN && H0.calledOut.by && H0.calledOut.by !== B.S.me.name) {
       const tb = H0.calledOut;
       return wrap(`⚔ <b>u/${esc(tb.by)}</b> beat your <b>${tb.myT != null ? fmt(tb.myT) : 'ghost'}</b> by <b>${Number(tb.beatBy || 0.01).toFixed(2)}s</b>`, `Take it back · beat ${fmt(tb.t)} to reply in today's thread`);
     }
+    if (B.HOSTED && H0.isArchive && dv && dv.inBreaches > 0) {
+      return wrap(`🕳 <b>${num(dv.inBreaches)}</b> ${dv.inBreaches === 1 ? 'redditor' : 'redditors'} crashed into this post`, `Broken through from the next day's Dive`);
+    }
+    if (B.HOSTED && dv && dv.breaches > 0) {
+      const ld = dv.leader;
+      const sub = ld ? `Deepest: u/${esc(ld.n)} · ${ld.bedrock ? '🪨 Bedrock' : 'Depth ' + ld.depth} (${fmt(ld.t)})` : `Build momentum to shatter into ${esc(dv.prevDateStr || 'yesterday')}'s post`;
+      return wrap(`💥 <b>${num(dv.breaches)}</b> ${dv.breaches === 1 ? 'redditor' : 'redditors'} shattered into <b>${esc(dv.prevDateStr || 'yesterday')}</b>`, sub);
+    }
     if (B.HOSTED && H0.holder) {
       const ld = H0.holder, isMe = B.LOGGED_IN && ld.n === B.S.me.name;
       const nTh = H0.threadCount || 0, nB = H0.dailyCount || 0, nAll = H0.allTimeCount || nB;
-      if (isMe) return wrap(`You hold ${ld.allTime ? 'the record' : 'today'} at <b>${fmt(ld.t)}</b>`, ld.fromThread ? `${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · defend your crown` : ld.allTime ? `${nAll} ${nAll === 1 ? 'redditor' : 'redditors'} on this course · open today's thread` : `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board`);
+      if (isMe) return wrap(`You hold ${ld.allTime ? 'the record' : 'today'} at <b>${fmt(ld.t)}</b>`, ld.fromThread ? `${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · defend your crown` : `Swing fast to shatter into ${esc((dv && dv.prevDateStr) || 'yesterday')}'s post`);
       return ld.fromThread
-        ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b> Call-out`, `👑 #1 of ${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} in today's thread · reply to dethrone`)
-        : ld.allTime
-          ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nAll} ${nAll === 1 ? 'redditor' : 'redditors'} on this course · open today's thread`)
-          : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nB} ${nB === 1 ? 'redditor' : 'redditors'} on today's board · the thread is still open`);
+        ? wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b> Call-out`, `👑 #1 of ${nTh} ${nTh === 1 ? 'ghost' : 'ghosts'} · or shatter the wall into ${esc((dv && dv.prevDateStr) || 'yesterday')}`)
+        : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nAll || nB} ${(nAll || nB) === 1 ? 'redditor' : 'redditors'} played · shatter the wall into ${esc((dv && dv.prevDateStr) || 'yesterday')}`);
     }
-    if (B.HOSTED) return wrap(`Set the first time for <b>${esc(VB.SUB)}</b>`, `Gold under ${fmt(c.builderT)} · your ghost opens today's thread`);
-    const th = B.thread(c), lead = th.entries[0];
-    if (lead) {
-      const isMe = lead.by === B.S.me.name;
-      return isMe ? wrap(`You hold today at <b>${fmt(lead.t)}</b>`, 'Defend your crown in the comments')
-        : wrap(`Beat <b>u/${esc(lead.by)}</b>'s <b>${fmt(lead.t)}</b> Call-out`, `👑 #1 of ${th.entries.length} ghosts in today's thread · reply to dethrone`);
-    }
-    return wrap(`Set the first time for <b>${esc(VB.SUB)}</b>`, `Gold under ${fmt(c.builderT)} · your ghost opens today's thread`);
+    const prevDate = (dv && dv.prevDateStr) || B.dayInfo(B.curDay() - 1).dateStr;
+    return wrap(`Shatter today's wall into <b>${esc(prevDate)}'s post</b>`, `Hold to swing · build momentum to break through`);
   }
   if (root.VS_INLINE) {
-    const c = B.daily(), r = B.S.runs[c.id], di = B.dayInfo();
+    const c = B.daily(), r = B.S.runs[c.id], di = B.dayInfo(), dv = (B.H && B.H.dive) || null;
+    const prevDate = (dv && dv.prevDateStr) || B.dayInfo(B.curDay() - 1).dateStr;
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
-        <div class="over"><div class="kick">Today's Canopy · Vineswing</div><h1>${esc(c.title)}</h1><div class="by">Every comment below is a ghost you can race</div></div></div>
+        <div class="over"><div class="kick">The Dive · Vineswing</div><h1>${esc(c.title)}</h1><div class="by">Swing through today's post into ${esc(prevDate)}'s</div></div></div>
       ${inlineHolder(c)}
-      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Race again · best ${fmt(r.best)}` : 'Play'}</button><div class="tiny hint">Hold to swing · let go to fly</div></div></div>`);
+      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Dive again · best ${fmt(r.best)}` : 'Play Today\'s Dive'}</button><div class="tiny hint">Hold to swing · let go to fly · hit the wall fast</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
     if (B.H && B.H.journey) B.H.journey.ready();
     const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };

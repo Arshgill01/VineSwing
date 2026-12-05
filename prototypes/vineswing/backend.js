@@ -638,6 +638,128 @@
     crowdCache.set(key, out); return out;
   }
 
+  // ---------- THE DIVE: 4-post archive spine, chained submission, arrival comments & UGC reports ----------
+  function diveCourses() {
+    const d = curDay(), out = [];
+    for (let k = 0; k < V.DIVE_MAX_LAYERS; k++) {
+      const c0 = byId(dailyId(d - k)) || COMMUNITY[k % COMMUNITY.length];
+      out.push(c0);
+    }
+    return out;
+  }
+  function diveInfo() {
+    const d = curDay();
+    if (HOSTED && H && H.dive) return H.dive;
+    const dl = (S.diveLocal || (S.diveLocal = {}))[d] || { cracks: 0, breaches: 0, inBreaches: 0, board: [], myBest: null, scars: {} };
+    const cs = diveCourses();
+    const spine = cs.map((c0, k) => {
+      const day = d - k, di = dayInfo(day);
+      return {
+        layer: k, day, id: c0.id, title: c0.title, sky: c0.sky || 'day', dateStr: di.dateStr,
+        bedrock: k === V.DIVE_MAX_LAYERS - 1, wallWv: V.wallThreshold(c0, cc(c0)),
+        postId: null, url: null, breaches: k === 0 ? (dl.breaches || 0) : 0,
+        inBreaches: k === 1 ? (dl.breaches || 0) : 0, scars: (dl.scars && dl.scars[day]) || [],
+      };
+    });
+    return {
+      day: d, cracks: Math.min(2, dl.cracks || 0), breaches: dl.breaches || 0, inBreaches: dl.inBreaches || 0,
+      scars: spine[0].scars, spine, board: dl.board || [], myBest: dl.myBest || null,
+    };
+  }
+  function submitDive(legs, res0, cb) {
+    const d = curDay(), courses = diveCourses(), info = diveInfo();
+    const cracks0 = Math.min(2, info.cracks || 0);
+    const ver = V.verifyDive(courses, legs, cracks0);
+    // Update local Layer 0 clear stats immediately (without firing duplicate /api/run when hosted — /api/dive records both!)
+    const c0 = courses[0];
+    let runOut = { newBest: false, prev: null, medal: 0, prevMedal: 0, newHat: null, daily: false, firstClear: false, beatBuilder: false, overtook: null };
+    if (res0 && res0.done) {
+      const savedLoggedIn = HOSTED && LOGGED_IN;
+      if (!savedLoggedIn) runOut = submitRun(c0, res0);
+      else {
+        const r = S.runs[c0.id] || (S.runs[c0.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: d });
+        r.tries += res0.tries || 1;
+        S.me.clears = (S.me.clears || 0) + 1;
+        runOut.prev = r.best; runOut.prevMedal = r.medal;
+        if (!r.best) { runOut.firstClear = true; gainXP(35, runOut); }
+        if (!r.best || res0.t < r.best) { runOut.newBest = !!r.best; r.best = res0.t; r.plan = res0.plan; r.log = res0.log || null; if (res0.fork) r.fork = res0.fork; }
+        const newMask = r.mask | (res0.acornMask || 0), gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
+        if (gained > 0) gainXP(10 * gained, runOut);
+        const m = medalFor(c0, r.best); runOut.medal = m;
+        if (m > r.medal) { if (m >= 2 && r.medal < 2) gainXP(15, runOut); if (m >= 3 && r.medal < 3) { gainXP(25, runOut); runOut.beatBuilder = true; } r.medal = m; }
+        if (S.me.lastDaily !== d) { runOut.daily = true; S.me.lastDaily = d; gainXP(40, runOut); }
+        save(); emit({ kind: 'me' });
+      }
+    }
+    if (HOSTED && LOGGED_IN) {
+      H.post('/api/dive', { legs, h: S.me.hat }).then(r2 => {
+        if (r2 && r2.ok) {
+          if (!H.dive) H.dive = info;
+          H.dive.cracks = typeof r2.cracks === 'number' ? r2.cracks : H.dive.cracks;
+          if (r2.spine) { H.dive.spine = r2.spine; H.dive.breaches = r2.spine[0] ? r2.spine[0].breaches : H.dive.breaches; }
+          if (r2.diveBoard) H.dive.board = r2.diveBoard;
+          if (r2.depth >= 1 && (r2.isPb || !H.dive.myBest)) {
+            H.dive.myBest = { depth: r2.depth, bedrock: !!r2.bedrock, cleanCount: r2.cleanCount, totalT: r2.totalT, deepestDay: r2.deepestDay };
+          }
+          if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
+          emit({ kind: 'me' });
+        }
+        cb && cb(r2 || ver, runOut);
+      }).catch(() => cb && cb(ver, runOut));
+      return { ver, runOut };
+    }
+    // Offline local Dive persistence (for standalone testing & Mac perf runs)
+    const dlAll = S.diveLocal || (S.diveLocal = {});
+    const dl = dlAll[d] || (dlAll[d] = { cracks: 0, breaches: 0, inBreaches: 0, board: [], myBest: null, scars: {} });
+    if (ver.ok && ver.depth === 0 && ver.cracked) {
+      dl.cracks = Math.min(2, (dl.cracks || 0) + 1);
+    } else if (ver.ok && ver.depth >= 1) {
+      dl.breaches = Math.max(dl.breaches || 0, 1);
+      const boundaries = Math.min(ver.depth, V.DIVE_MAX_LAYERS - 1);
+      for (let k = 0; k < boundaries; k++) {
+        const toDay = d - k - 1, legK = ver.legs[k];
+        if (!dl.scars[toDay]) dl.scars[toDay] = new Array(16).fill(0);
+        const yClamped = Math.max(260, Math.min(480, Math.round((legK && legK.y) || 360)));
+        const bin = Math.max(0, Math.min(15, Math.floor((yClamped - 240) / 16)));
+        dl.scars[toDay][bin] = (dl.scars[toDay][bin] || 0) + 1;
+      }
+      const prevB = dl.myBest;
+      const better = !prevB || ver.depth > prevB.depth || (ver.depth === prevB.depth && ver.cleanCount > prevB.cleanCount) || (ver.depth === prevB.depth && ver.cleanCount === prevB.cleanCount && ver.totalT < prevB.totalT);
+      if (better) {
+        dl.myBest = { depth: ver.depth, bedrock: ver.bedrock, cleanCount: ver.cleanCount, totalT: ver.totalT, deepestDay: d - boundaries };
+        const row = { n: S.me.name, depth: ver.depth, bedrock: ver.bedrock, clean: ver.cleanCount, t: ver.totalT, h: S.me.hat, deepestDay: d - boundaries, real: 1 };
+        dl.board = [row].concat((dl.board || []).filter(x => x.n !== S.me.name)).sort((a, b) => (b.depth - a.depth) || (b.clean - a.clean) || (a.t - b.t));
+      }
+    }
+    save(); emit({ kind: 'me' });
+    const localOut = Object.assign({}, ver, { cracks: dl.cracks, spine: diveInfo().spine, diveBoard: dl.board, deepestDay: d - Math.min(ver.depth || 0, V.DIVE_MAX_LAYERS - 1) });
+    if (cb) setTimeout(() => cb(localOut, runOut), 0);
+    return { ver: localOut, runOut };
+  }
+  function postDiveComment(cb) {
+    if (HOSTED) {
+      if (!LOGGED_IN || !H || !H.canComment) { cb && cb({ error: 'Log in on Reddit to drop an arrival comment' }); return; }
+      H.post('/api/dive-comment', {}).then(r => cb && cb(r || {})).catch(() => cb && cb({ error: 'network error' }));
+      return;
+    }
+    const info = diveInfo(), best = info.myBest;
+    if (!best || !(best.depth >= 1)) { cb && cb({ error: 'Shatter a wall first' }); return; }
+    const off = Math.min(best.depth, V.DIVE_MAX_LAYERS - 1);
+    const dates = info.spine.slice(0, off + 1).map(s => s.dateStr);
+    const text = SOC.diveCommentText({ dates, bedrock: !!best.bedrock, depth: best.depth, totalT: best.totalT, clean: best.cleanCount >= off });
+    cb && cb({ ok: true, text, targetDate: dates[dates.length - 1], inArchive: false });
+  }
+  function reportUgc(c, reason, cb) {
+    if (HOSTED && !LOGGED_IN) { cb && cb({ error: 'Log in on Reddit to report a course' }); return; }
+    if (!HOSTED) { cb && cb({ ok: true }); return; }
+    H.post('/api/report', { id: c.id, reason }).then(r => cb && cb(r || {})).catch(() => cb && cb({ error: 'network error' }));
+  }
+  function openPost(postId, url) {
+    if (H && H.navigatePost && (postId || url)) { H.navigatePost(postId || '', url || ''); return true; }
+    if (H && H.navigate && url) { H.navigate(url); return true; }
+    return false;
+  }
+
   // Offline-only prototype controls (never exposed on Reddit)
   function nextDay() { if (HOSTED) return; S.dayOff = (S.dayOff || 0) + 1; save(); emit({ kind: 'day' }); }
   function reset() { if (HOSTED) return; S = fresh(); ccCache.clear(); save(); emit({ kind: 'reset' }); }
@@ -646,6 +768,7 @@
     who, author, relaySegAuthor, rankText, HOSTED, LOGGED_IN, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
     real, realRank, ensureCourse, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT,
     cc, all, byId, players, stats, ageText, list, daily, dailyId, yesterdayId, yesterdayInfo,
+    diveInfo, diveCourses, submitDive, postDiveComment, reportUgc, openPost,
     board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, setFlairOptIn, markTip,
     forkStats, rivalFor, recordFall, fallsAll, falls, nemesis, duelMeta, rivalries,
     thread, calledOut, clears, canCallout, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,

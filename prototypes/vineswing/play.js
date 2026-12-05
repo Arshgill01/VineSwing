@@ -9,16 +9,32 @@
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const VER = 'v1.2.3';
+  const VER = 'v2.0.0';
   let sessionDprScale = 1, perfHudOn = false;
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
-  function open(c, opts) {
+  function open(c0, opts) {
     opts = opts || {};
     const test = opts.mode === 'test', tut = opts.mode === 'tutorial', live = !test && !tut;
     const co = opts.callout || null;
     const coBanner = co ? `⚔ Beat u/${co.by} · ${co.t.toFixed(2)}s${co.rule ? ` · ${B.ruleText(co.rule)}` : ''}` : '';
-    const C = live ? B.cc(c) : V.compile(c), th = R.themeOf(c);
+    const goldOnly = !!opts.goldOnly;
+    const duelMode = !!(opts.rival || co || goldOnly);
+    const diveOn = live && !duelMode && opts.dive !== false && c0.id === B.dailyId();
+    const diveInfo0 = diveOn ? B.diveInfo() : null;
+    const diveRaw = diveOn ? B.diveCourses() : null;
+    const diveLayers = diveOn ? diveRaw.map((rc, i) => i === 0 ? rc : V.diveCourse(rc)) : null;
+    const diveCompiled = diveOn ? diveLayers.map((lc, i) => i === 0 ? B.cc(lc) : V.compile(lc)) : null;
+    const diveBaseWv = diveOn ? diveRaw.map((rc, i) => V.wallThreshold(rc, i === 0 ? diveCompiled[0] : B.cc(rc))) : null;
+    const diveSpine = diveOn ? diveInfo0.spine : null;
+    const diveScars = diveOn ? diveSpine.map(sp => (sp.scars || []).map((n, bi) => n > 0 ? { y: 248 + bi * 16, n } : null).filter(Boolean)) : null;
+    let diveCracks = diveOn ? Math.min(2, diveInfo0.cracks || 0) : 0;
+    let layerIdx = 0, diveLegs = [], diveLegStats = [], diveTotalT = 0, diveClean = 0, diveBedrock = false;
+    let diveWalls = [], shards = [], shardTex = null, yOffset = 0, warmedW = 0, gpuWarmed = false, wallDirty = false, shatterFlash = 0;
+
+    let c = diveOn ? diveLayers[0] : c0;
+    let C = diveOn ? diveCompiled[0] : (live ? B.cc(c0) : V.compile(c0));
+    let th = R.themeOf(c);
     const el = h(`<div class="run${th.night ? ' dark' : ''}">
       <canvas id="cv"></canvas>
       <div class="run-top">
@@ -29,12 +45,24 @@
       <div class="run-hint" id="hint"></div>
       <div class="perf-hud" id="perf" hidden></div>
     </div>`);
+    function flushPartialDive() {
+      if (!diveOn || finished || layerIdx < 1 || !diveLegs.length) return false;
+      const leg0 = diveLegStats[0];
+      const res0 = leg0 ? {
+        done: true, t: leg0.t, plan: V.planFromLog(diveCompiled[0], leg0.log), log: leg0.log,
+        acornMask: leg0.acorns || 0, fork: leg0.fork || 0, tries: attemptsSinceSubmit,
+        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats,
+      } : null;
+      attemptsSinceSubmit = 0;
+      B.submitDive(diveLegs.slice(), res0);
+      return true;
+    }
     A.push(el, () => {
       alive = false; ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       el.removeEventListener('lostpointercapture', up);
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', liftAll); document.removeEventListener('visibilitychange', vis);
-      if (live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c, { done: false, tries: attemptsSinceSubmit });
+      if (!flushPartialDive() && live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c0, { done: false, tries: attemptsSinceSubmit });
       if (!finished && s.started && B.H && B.H.journey) B.H.journey.end(false);
       opts.onClose && opts.onClose();
     });
@@ -43,8 +71,6 @@
 
     // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
     let GH = [];
-    const goldOnly = !!opts.goldOnly;
-    const duelMode = !!(opts.rival || co || goldOnly);
     if (live) {
       try {
         const all = B.ghosts(c, opts.rival, co);
@@ -83,6 +109,17 @@
         else if (phase === 'air' && since >= g) { this.hold = true; phase = 'press'; }
       } };
     }
+    function autoplayLogs(legLogs) {
+      auto = {
+        get hold() {
+          const lg = legLogs[layerIdx]; if (!lg) return false;
+          let h0 = false;
+          for (let i = 0; i < lg.length && lg[i] <= n; i++) h0 = !h0;
+          return h0;
+        },
+        after() { },
+      };
+    }
 
     let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
@@ -98,8 +135,49 @@
     const sweetCache = { key: '', n0: -1, a: -1, b: -1, pts: null, until: -1 };
     const kick = (v0) => { ssv += v0; };
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
-    const myRun = live && B.S.runs[c.id];
-    function reset() { el.classList.remove('fin-open'); if (live && !duelMode) ghostsOn = A.GHOSTS.on; s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; } hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camOff = 0; leadK = 0.12; spdS = 0; vxS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; punchTgt = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0; if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; } }
+    const myRun = live && B.S.runs[c0.id];
+    function bakeDiveWalls(curDpr) {
+      if (!diveOn) return;
+      // Keep iOS WKWebView offscreen wall surfaces lean (1x = ~1.2MB total across 3 walls) per PERF Invariant 4
+      const wDpr = IS_IOS ? 1 : curDpr;
+      diveWalls = diveRaw.map((rc, i) => i === diveRaw.length - 1 ? null : R.bakeWall({
+        key: rc.id + ':' + (i === 0 ? diveCracks : 0), sub: B.SUB,
+        dateStr: diveSpine[i].dateStr, nextDate: diveSpine[i + 1].dateStr,
+        title: rc.title, breaches: diveSpine[i].breaches || 0,
+        cracks: i === 0 ? diveCracks : 0, bedrock: i === diveRaw.length - 2,
+      }, R.themeOf(diveLayers[i]), wDpr));
+      gpuWarmed = false;
+    }
+    function spawnWallShards(oldWallTex, impactY) {
+      shards = []; shardTex = oldWallTex;
+      if (!oldWallTex) return;
+      const cols = 3, rows = 4, sw = oldWallTex.w / cols, sh = oldWallTex.h / rows;
+      for (let r0 = 0; r0 < rows; r0++) for (let c1 = 0; c1 < cols; c1++) {
+        const wy = (V.FLOOR - oldWallTex.h) + (r0 + 0.5) * sh;
+        const dy = wy - impactY;
+        shards.push({
+          ox: c1 * sw, oy: r0 * sh, sw, sh,
+          x: 64 + c1 * 28, y: wy,
+          vx: 520 + (2 - c1) * 180 + Math.random() * 340,
+          vy: dy * 1.15 - 120 + (Math.random() - 0.5) * 260,
+          rot: (Math.random() - 0.5) * 0.4, spin: (Math.random() - 0.5) * 11,
+          t: 0, d: 0.72 + Math.random() * 0.25,
+        });
+      }
+    }
+    function reset() {
+      el.classList.remove('fin-open');
+      if (diveOn) {
+        layerIdx = 0; diveLegs = []; diveLegStats = []; diveTotalT = 0; diveClean = 0; diveBedrock = false;
+        shards = []; shardTex = null; yOffset = 0; shatterFlash = 0;
+        c = diveLayers[0]; C = diveCompiled[0]; th = R.themeOf(c);
+        if (wallDirty) { wallDirty = false; bakeDiveWalls(dpr); }
+      }
+      if (live && !duelMode) ghostsOn = A.GHOSTS.on;
+      s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
+      hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camOff = 0; leadK = 0.12; spdS = 0; vxS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; punchTgt = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0;
+      if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; }
+    }
     let dprScale = sessionDprScale, clkRect = null, clkHit = null;
     const WIN_N = 90, winDt = new Float32Array(WIN_N), winJs = new Float32Array(WIN_N);
     let winI = 0, winCount = 0, winDrops = 0, runFrames = 0;
@@ -113,6 +191,10 @@
       dpr = Math.max(Math.min(baseDpr, 1.5), +(baseDpr * dprScale).toFixed(2));
       const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+      if (diveOn) {
+        if (!diveWalls.length) bakeDiveWalls(dpr);
+        if (W !== warmedW) { warmedW = W; R.warmThemes && R.warmThemes(diveLayers, W); }
+      }
       const cb = $('.clock', el);
       if (cb) {
         const cr = cb.getBoundingClientRect();
@@ -121,6 +203,9 @@
           clkHit = { l: cr.left, r: cr.right, t: cr.top, b: cr.bottom };
         }
       }
+    }
+    if (diveOn && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { if (alive && !s.started) bakeDiveWalls(dpr); }).catch(() => { });
     }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
     if (ro) ro.observe(el);
@@ -179,7 +264,7 @@
     const ku = e => { if (e.code === 'Space') { if (typing(e)) return; e.preventDefault(); lift('key'); } };
     el.addEventListener('pointerdown', down); el.addEventListener('lostpointercapture', up); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', liftAll); document.addEventListener('visibilitychange', vis);
     el.addEventListener('contextmenu', e => e.preventDefault());
-    function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
+    function restart() { if (finished) { const d = el.querySelector('.shade'); if (d) again(d); return; } flushPartialDive(); if (s.started) { attempts++; attemptsSinceSubmit++; } reset(); }
     $('#rs', el).onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); restart(); };
     $('#x', el).onclick = e => { e.stopPropagation(); SFX.tap(); A.pop(); };
     el.querySelectorAll('.rb').forEach(b => b.addEventListener('mousedown', e => e.preventDefault())); // clicking a HUD button doesn't take keyboard focus
@@ -192,6 +277,7 @@
     let lastFlow = -1, lastHint = '';
     // Trackmania-style split pill: lightweight GPU-promoted DOM pill (fires only 3x/run; avoids extra CoreText font-switches on canvas)
     function setSplit(d) { if (!splitEl) return; if (d == null) { splitEl.className = 'split'; return; } splitEl.innerHTML = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}${refName ? ` <small>${esc(refName)}</small>` : ''}`; splitEl.className = 'split on ' + (d < 0 ? 'ahead' : 'behind'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', 1500); }
+    function setBanner(html, cls, ms) { if (!splitEl) return; splitEl.innerHTML = html; splitEl.className = 'split on ' + (cls || 'ahead'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', ms || 1900); }
     function hint(text) { const t = text || ''; if (lastHint === t) return; lastHint = t; hintEl.innerHTML = t; hintEl.classList.toggle('on', !!t); }
     const ruleEl = $('#rule', el); let lastRule = '';
     function hud() {
@@ -236,6 +322,28 @@
       const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip } };
       if (!opts.practice) startSwarm(log.slice());
       setTimeout(() => { (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); if (learning0 && !opts.practice && A.GHOSTS.pref == null) setTimeout(() => alive && A.toast(`${I('ghost')} First finish! Rival ghost is on now. Switch it off any time with the ghost button.`, '', 4200), 1200); }, 820);
+    }
+
+    function onDiveFinish(cracked0) {
+      finished = true; liftAll();
+      const leg0 = diveLegStats[0];
+      const res0 = leg0 ? {
+        done: true, t: leg0.t, plan: V.planFromLog(diveCompiled[0], leg0.log), log: leg0.log,
+        acornMask: leg0.acorns || 0, fork: leg0.fork || 0, tries: attemptsSinceSubmit,
+        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats,
+      } : null;
+      const depth = diveBedrock ? diveLayers.length : layerIdx;
+      const snap = {
+        legs: diveLegs.slice(), stats: diveLegStats.slice(), depth, bedrock: diveBedrock,
+        cleanCount: diveClean, totalT: Math.round(diveTotalT * 1000) / 1000,
+        cracked: !!cracked0, res0,
+      };
+      const delay = depth > 0 && leg0 && diveLegStats[diveLegStats.length - 1].dead ? 460 : 720;
+      setTimeout(() => {
+        if (!alive) return;
+        diveCard(snap);
+        if (learning0 && A.GHOSTS.pref == null) setTimeout(() => alive && A.toast(`${I('ghost')} First finish! Rival ghost is on now. Switch it off any time with the ghost button.`, '', 4200), 1200);
+      }, delay);
     }
 
     // ---------- the swarm: every attempt you made, replayed at once (Super Meat Boy style) ----------
@@ -327,6 +435,120 @@
         if (B.H && B.H.share) { B.H.share({ title: `Beat my ${fmt(r.best)} on ${c.title}`, text: txt, data: JSON.stringify(sharePayload) }).catch(() => { }); return; }
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied!`)).catch(() => A.toast('Copy failed'));
       };
+    }
+
+    // ---------- THE DIVE: Stacked Torn-Card Receipt & Momentum Meter (0 dev-speak, sticky bottom SWING AGAIN) ----------
+    function diveCard(snap) {
+      attemptsSinceSubmit = 0;
+      const leg0 = snap.stats[0];
+      const { runOut } = B.submitDive(snap.legs, snap.res0, r2 => {
+        if (!alive || !r2) return;
+        if (typeof r2.cracks === 'number' && r2.cracks !== diveCracks) {
+          diveCracks = r2.cracks;
+          if (!s.started || finished) bakeDiveWalls(dpr);
+          else wallDirty = true;
+        }
+        // Refresh Visit Post button if server resolved a real archive post link
+        if (r2.deepestPost && (r2.deepestPost.postId || r2.deepestPost.url) && dEl && dEl.isConnected) {
+          const vp = $('#dv-visit', dEl);
+          if (vp) { vp.hidden = false; vp.dataset.pid = r2.deepestPost.postId || ''; vp.dataset.url = r2.deepestPost.url || ''; }
+        }
+      });
+      if (B.H && B.H.journey) B.H.journey.end(true, true, Math.round(snap.depth * 2500 + 10000 / Math.max(0.5, snap.totalT)));
+      const m0 = leg0 ? B.medalFor(diveRaw[0], leg0.t) : 1;
+      if (snap.bedrock || snap.depth >= 2 || m0 === 3) SFX.gold(); else SFX.finish();
+
+      // Update local crack wall right away ONLY offline (on Reddit, trust authoritative r2.cracks so client & server never drift!)
+      const nextCracksPreview = snap.depth === 0 && snap.cracked ? Math.min(2, diveCracks + 1) : diveCracks;
+      if (!B.HOSTED && snap.depth === 0 && snap.cracked) {
+        diveCracks = nextCracksPreview;
+        bakeDiveWalls(dpr);
+      }
+      const nextDate = diveSpine[1] ? diveSpine[1].dateStr : 'yesterday';
+      const deepestOffset = Math.min(snap.depth, diveSpine.length - 1);
+      const deepestSp = diveSpine[deepestOffset] || diveSpine[0];
+      const allClean = snap.depth >= 1 && snap.cleanCount >= Math.min(snap.depth, diveSpine.length - 1);
+
+      let bodyHtml = '';
+      if (snap.depth === 0) {
+        const need = Math.max(1, leg0.need || leg0.baseWv || 1200);
+        const pctPow = Math.max(24, Math.min(96, Math.round(100 * (leg0.impact || 0) / need)));
+        const crackTxt = nextCracksPreview >= 2
+          ? `CRACK 2/2 · Wall fractured — <b>any finish shatters into ${esc(nextDate)} next!</b>`
+          : `CRACK 1/2 · <b>One faster swing shatters into ${esc(nextDate)}!</b>`;
+        bodyHtml = `<div class="fin-head">${medal(m0, true)}<div><div class="fin-k">Today Cleared</div><div class="fin-sub">${esc(diveRaw[0].title)} · ${esc(diveSpine[0].dateStr)}</div></div></div>
+          <div class="fin-time">${leg0.t.toFixed(2)}<small>s</small></div>
+          <div class="dive-meter">
+            <div class="dm-top"><span>Wall impact</span><b>${pctPow}% power</b></div>
+            <div class="dm-bar"><i style="width:${pctPow}%"></i><span class="dm-notch" title="Shatter threshold"></span></div>
+            <div class="dm-sub">💥 ${crackTxt}</div>
+          </div>`;
+      } else {
+        const headIcon = snap.bedrock ? '🪨' : '💥';
+        const headTitle = snap.bedrock ? 'Bedrock Cleared!' : `${snap.depth}-Post Dive!`;
+        const subLine = `${allClean ? '⚡ Clean Breach · ' : ''}${snap.depth >= 3 ? 'Deepest archive reached' : `Broke into ${deepestSp.dateStr}'s post`}`;
+        const cards = snap.stats.map((lg, idx) => {
+          const isLast = idx === snap.stats.length - 1;
+          const badge = lg.dead ? '💀' : (snap.bedrock && isLast) ? '🪨🏆' : lg.breached ? (lg.clean ? '💥⚡' : '💥') : '🧱';
+          const cls = lg.dead ? 'torn dead' : (snap.bedrock && isLast) ? 'torn bedrock' : lg.breached ? 'torn breached' : 'torn held';
+          const heldPct = !lg.dead && !lg.breached && lg.need ? ` · ${Math.min(98, Math.round(100 * (lg.impact || 0) / lg.need))}%` : '';
+          return `<div class="${cls}"><span class="td-date">${esc(lg.dateStr)}</span><span class="td-title">${esc(lg.title)}</span><span class="td-t">${lg.dead ? 'fell' : lg.t.toFixed(2) + 's' + heldPct}</span><span class="td-ic">${badge}</span></div>`;
+        }).join('');
+        bodyHtml = `<div class="fin-head"><span class="medal big pop dive-em">${headIcon}</span><div><div class="fin-k">${esc(headTitle)}</div><div class="fin-sub">${esc(subLine)}</div></div></div>
+          <div class="fin-time">${snap.totalT.toFixed(2)}<small>s</small><span class="fin-d good">Depth ${snap.depth}</span></div>
+          <div class="torn-stack">${cards}</div>`;
+      }
+
+      const canCallout0 = snap.res0 && B.canCallout(diveRaw[0]);
+      const canArrival = snap.depth >= 1 && B.canCallout(diveRaw[0]);
+      const hasArchivePost = !!(deepestSp && (deepestSp.postId || deepestSp.url));
+      const dEl = shade(`${bodyHtml}
+        <div class="dive-social">
+          ${canArrival ? `<button class="btn gold sm" id="dv-cmt" style="width:100%">💬 Drop arrival comment in ${esc(deepestSp.dateStr)}'s post</button>` : ''}
+          ${canCallout0 ? `<button class="btn ${canArrival ? 'alt' : 'gold'} sm" id="b-co0" style="width:100%">${I('comment')} Post today's ghost to thread</button>` : (B.HOSTED && !B.LOGGED_IN ? `<div class="tiny" style="text-align:center">Log in on Reddit to drop arrival comments &amp; ghosts.</div>` : '')}
+          <div class="fin-links">
+            ${snap.depth >= 1 ? `<button id="dv-visit" data-pid="${esc(deepestSp.postId || '')}" data-url="${esc(deepestSp.url || '')}" ${hasArchivePost ? '' : 'hidden'}>⬇ Visit ${esc(deepestSp.dateStr)}'s post</button>` : ''}
+            <button id="lb">${I('people')} Board</button>
+            <button id="cp">${I('copy')} Share</button>
+          </div>
+        </div>
+        <div class="fin-btns dive-primary"><button class="btn dive-again" id="ag">${I('restart')} Swing Again</button></div>`);
+
+      const openedAt = performance.now();
+      const guarded = fn => e => { if (performance.now() - openedAt < 300) return; fn(e); };
+      if (runOut && runOut.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
+      $('#ag', dEl).onclick = guarded(() => { SFX.tap(); again(dEl); });
+      $('#lb', dEl).onclick = guarded(() => { SFX.tap(); A.pop(); setTimeout(() => A.openCourse(diveRaw[0], { focus: 'board' }), 180); });
+      if ($('#b-co0', dEl) && snap.res0) $('#b-co0', dEl).onclick = guarded(() => { SFX.tap(); calloutSheet(diveRaw[0], diveCompiled[0], snap.res0, null, $('#b-co0', dEl)); });
+      if ($('#dv-visit', dEl)) $('#dv-visit', dEl).onclick = guarded(e => {
+        const b = e.currentTarget;
+        SFX.tap();
+        if (!B.openPost(b.dataset.pid, b.dataset.url)) A.toast(`Archive post ${deepestSp.dateStr} isn't published on Reddit yet`);
+      });
+      if ($('#dv-cmt', dEl)) $('#dv-cmt', dEl).onclick = guarded(e => {
+        const b = e.currentTarget;
+        SFX.tap(); b.disabled = true; b.textContent = 'Posting…';
+        B.postDiveComment(r2 => {
+          if (r2 && r2.ok) {
+            SFX.place();
+            b.textContent = `✓ Dropped in ${r2.targetDate || deepestSp.dateStr}'s thread`;
+            b.style.opacity = 0.6;
+            if (B.H && B.H.journey) B.H.journey.interact('dive_comment');
+            A.toast(`💬 Arrival comment posted in ${esc(r2.targetDate || deepestSp.dateStr)}'s thread!`, 'lv', 3000);
+          } else {
+            b.disabled = false; b.textContent = `💬 Retry arrival comment`;
+            A.toast(esc((r2 && r2.error) || 'Could not post comment'), '', 2600);
+          }
+        });
+      });
+      $('#cp', dEl).onclick = guarded(() => {
+        const chain = snap.stats.map(x => `${x.dateStr}${x.breached ? '💥' : x.dead ? '💀' : '🧱'}`).join(' → ');
+        const txt = snap.depth >= 1
+          ? `Vineswing · The Dive (${diveSpine[0].dateStr})\n${snap.bedrock ? '🪨 BEDROCK' : `💥 ${snap.depth}-Post Dive`} · ${snap.totalT.toFixed(2)}s${allClean ? ' · ⚡ Clean' : ''}\n${chain}`
+          : `Vineswing · ${diveRaw[0].title} (${diveSpine[0].dateStr})\n🌿 ${leg0.t.toFixed(2)}s · Cracked the wall (${nextCracksPreview}/2)`;
+        if (B.H && B.H.share) { B.H.share({ title: snap.depth >= 1 ? `I dove ${snap.depth} posts deep on Vineswing!` : `Beat my ${leg0.t.toFixed(2)}s on Vineswing`, text: txt, data: JSON.stringify({ c: diveRaw[0].id }) }).catch(() => { }); return; }
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => A.toast(`${I('check')} Copied!`)).catch(() => A.toast('Copy failed'));
+      });
     }
 
     // head-to-head: your swings vs theirs, square by square (both straight from verified input logs). Each row is capped
@@ -470,8 +692,8 @@
       if (B.H && B.H.journey) B.H.journey.end(true, true, 100);
       const d = shade(`<div class="fin-head">${medal(3, true)}<div><div class="fin-k">You've got it</div><div class="fin-sub">${res.perfects} perfect releases</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small></div>
-        <div class="fin-chase">A new Course of the Day every day — beat a ghost in today's thread to call them out.</div>
-        <div class="fin-btns"><button class="btn" id="go">Play today's course ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
+        <div class="fin-chase">Now swing through today's post — hit the wall fast enough to shatter straight into yesterday's!</div>
+        <div class="fin-btns"><button class="btn" id="go">Play Today's Dive ${I('next')}</button><button class="btn alt" id="ag">${I('restart')} Again</button></div>`);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       $('#go', d).onclick = () => { SFX.tap(); A.pop(); opts.onDone && opts.onDone(); };
     }
@@ -521,6 +743,17 @@
     // photo finish: the tape between the arch posts snaps at your height (two halves pinned to the posts, flung along your
     // heading, then fluttering), confetti, a flash and a
     // slow-mo flourish. All of it starts AFTER the engine has stopped the clock, so the recorded time is untouched.
+    // Wall-held physical rebound (when momentum wasn't quite enough to shatter): bounce off the solid post card with crack chips!
+    function wallBounce() {
+      finAt = performance.now();
+      coast = { x: C.len + 6, y: s.y, vx: -Math.max(260, Math.abs(s.vx) * 0.36), vy: -310 };
+      punchTgt = Math.max(punchTgt, 0.04); kick(-5.5); setFace('startle', 0.8);
+      const wx = C.len + 26, wy = s.y;
+      const cols = ['#fbf7ee', '#ff4500', '#ffd45e', '#d9c7a8'];
+      for (let i = 0; i < 24; i++) parts.push({ x: wx, y: wy + (Math.random() - 0.5) * 90, vx: -160 - Math.random() * 440, vy: -180 - Math.random() * 340, t: 0, d: 1.1, col: cols[i % cols.length], r: 3 + Math.random() * 3, fl: true, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 14, ph: Math.random() * 6 });
+      rings.push({ x: wx, y: wy, t: 0, d: 0.45, col: '#ff6b2b', r0: 14, r1: 92 });
+      pops.push({ x: wx - 40, y: wy - 56, text: layerIdx === 0 ? 'CRACK!' : 'WALL HELD!', col: '#c84514', t: 0, big: true });
+    }
     function photoFinish() {
       finAt = performance.now(); flash = 1; coast = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }; punchTgt = Math.max(punchTgt, 0.065); kick(6); setFace('joy', 99);
       const gold = tut || (live && B.medalFor(c, s.t) === 3), cy = Math.max(0, Math.min(V.FLOOR - 120, s.y));
@@ -636,28 +869,84 @@
         else if (ev === 'boost') { SFX.boost(); shake = 2.5; kick(5); punchTgt = Math.max(punchTgt, 0.026); setFace('startle', 0.35); for (let i = 0; i < 16; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 300 - s.vx * 0.2, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.6, col: '#8fd27e', r: 3 + Math.random() * 3 }); }
         else if (ev === 'acorn') { acornChain = s.t - acornAt < 2.2 ? acornChain + 1 : 0; acornAt = s.t; SFX.acorn(acornChain, panOf(s.x)); kick(3); if (s.flow >= V.FLOWMAX && fl0 < V.FLOWMAX) feverStart(); info({ x: s.x, y: s.y - 40, text: '+flow', col: '#9a6c10', t: 0, small: true }); for (let i = 0; i < 12; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 360, vy: -Math.random() * 360, t: 0, d: 0.6, col: i % 2 ? '#e0a425' : '#f3c25a', r: 3 }); }
         else if (ev === 'thorns') {
-          SFX.splat(); SFX.muffle && SFX.muffle(); shake = 9; deadT = 0.0001; hitstop = 0.09; buzz(40); flash = 0; tries.push(V.runLog(C, log.slice(), { path: true })); if (tries.length > 18) tries.shift();
+          SFX.splat(); SFX.muffle && SFX.muffle(); shake = 9; deadT = 0.0001; hitstop = 0.09; buzz(40); flash = 0;
           for (let i = 0; i < 22; i++) parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 520, t: 0, d: 0.7, col: i % 2 ? '#6e4528' : '#ecd1a4', r: 2.5 + Math.random() * 3 });
-          if (live) B.recordFall(c, s.x, log.slice());
-          if (live && c.relay && c.relay.segs) {
-            const seg = V.segOf(c, s.x), killer = c.relay.segs[seg];
-            if (killer) info({ x: s.x, y: s.y - 50, text: `Stopped by ${B.relaySegAuthor(killer)}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
+          if (diveOn && layerIdx >= 1) {
+            // Already breached at least 1 wall! End the Dive cleanly and celebrate their depth instead of wiping progress
+            if (log.length > 0) { diveLegs.push(log.slice()); diveTotalT += s.t; }
+            diveLegStats.push({ layer: layerIdx, id: diveRaw[layerIdx].id, title: diveRaw[layerIdx].title, dateStr: diveSpine[layerIdx].dateStr, t: s.t, dead: true, done: false, breached: false, clean: false });
+            deadT = 0; hitstop = 0; onDiveFinish(false);
           } else {
-            const near = falls.find(f => Math.abs(f.x - s.x) < 60);
-            if (nemHook && ghostsOn && heldHk === nem.hk) info({ x: s.x, y: s.y - 50, text: `☠ Vine #${nem.vine} strikes again · ${nem.pct}%`, col: '#a3392b', t: 0, small: true });
-            else if (near && near.n >= 2) {
-              const victim = near.last && near.last !== B.S.me.name ? ` · last: u/${near.last}` : '';
-              info({ x: s.x, y: s.y - 50, text: `☠ ${num(near.n + 1)} fell${victim}`, col: '#a3392b', t: 0, small: true });
+            tries.push(V.runLog(C, log.slice(), { path: true })); if (tries.length > 18) tries.shift();
+            if (live) B.recordFall(c, s.x, log.slice());
+            if (live && c.relay && c.relay.segs) {
+              const seg = V.segOf(c, s.x), killer = c.relay.segs[seg];
+              if (killer) info({ x: s.x, y: s.y - 50, text: `Stopped by ${B.relaySegAuthor(killer)}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
+            } else {
+              const near = falls.find(f => Math.abs(f.x - s.x) < 60);
+              if (nemHook && ghostsOn && heldHk === nem.hk) info({ x: s.x, y: s.y - 50, text: `☠ Vine #${nem.vine} strikes again · ${nem.pct}%`, col: '#a3392b', t: 0, small: true });
+              else if (near && near.n >= 2) {
+                const victim = near.last && near.last !== B.S.me.name ? ` · last: u/${near.last}` : '';
+                info({ x: s.x, y: s.y - 50, text: `☠ ${num(near.n + 1)} fell${victim}`, col: '#a3392b', t: 0, small: true });
+              }
             }
+            // a fall further than any before it this session: say how far, so a death still feels like progress
+            if (!tut && !opts.practice && s.x > farX + 60 && attempts > 1) { const pc = Math.round(100 * (s.x - V.START.x) / (C.len - V.START.x)); if (pc >= 15 && pc < 100) info({ x: s.x, y: s.y - 78, text: `${pc}% · farthest yet`, col: '#2f6e32', t: 0, small: true }); }
+            farX = Math.max(farX, s.x);
+            opts.onFall && opts.onFall(s.x, routeArr.slice());
           }
-          // a fall further than any before it this session: say how far, so a death still feels like progress
-          if (!tut && !opts.practice && s.x > farX + 60 && attempts > 1) { const pc = Math.round(100 * (s.x - V.START.x) / (C.len - V.START.x)); if (pc >= 15 && pc < 100) info({ x: s.x, y: s.y - 78, text: `${pc}% · farthest yet`, col: '#2f6e32', t: 0, small: true }); }
-          farX = Math.max(farX, s.x);
-          opts.onFall && opts.onFall(s.x, routeArr.slice());
         }
-        else if (ev === 'finish') { photoFinish(); onFinish(); buzz(30); }
+        else if (ev === 'finish') {
+          if (diveOn) {
+            const baseWv = diveBaseWv[layerIdx];
+            const need = V.breachNeeded(baseWv, layerIdx === 0 ? diveCracks : 0, layerIdx);
+            const imp = V.impactOf(s);
+            const breached = (need === 0 || imp >= need);
+            const isClean = imp >= baseWv && (layerIdx > 0 || diveCracks === 0);
+            diveLegs.push(log.slice());
+            diveLegStats.push({
+              layer: layerIdx, id: diveRaw[layerIdx].id, title: diveRaw[layerIdx].title, dateStr: diveSpine[layerIdx].dateStr,
+              t: s.t, impact: imp, baseWv, need, breached, clean: isClean, dead: false, done: true, log: log.slice(),
+              flow: s.flow, y: s.y, acorns: s.acorns, fork: s.fork || 0, perfects: s.perfects, skips: s.nSkip,
+              stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip },
+            });
+            diveTotalT += s.t;
+            if (layerIdx === diveLayers.length - 1) {
+              // Cleared Layer 3 (BEDROCK)!
+              diveBedrock = true; if (isClean) diveClean++;
+              photoFinish(); onDiveFinish(false); buzz(35);
+            } else if (breached) {
+              // ZERO-JANK 120Hz IN-CANVAS WALL SHATTER! Preserves acc, spawns 12 pre-baked card shards, deterministic s0 carry, ZERO DOM writes!
+              if (isClean) diveClean++;
+              const oldWall = diveWalls[layerIdx], prevY = s.y;
+              const s0 = V.deriveCarry(s, hNow);
+              layerIdx++;
+              c = diveLayers[layerIdx]; C = diveCompiled[layerIdx]; th = R.themeOf(c);
+              s = V.newState(s0);
+              pvx = s0.x; pvy = s0.y;
+              yOffset = prevY - s0.y;
+              camX = s0.x - (W / k) * 0.30;
+              trail.length = 0; squash = {}; nearSeen = {}; sweetCache.key = '';
+              log = []; lastHold = false; n = 0;
+              spawnWallShards(oldWall, prevY);
+              SFX.shatter && SFX.shatter(layerIdx);
+              shake = 7; shatterFlash = 0.72; punchTgt = Math.max(punchTgt, 0.055); kick(6); buzz(24);
+              rings.push({ x: s0.x + 20, y: prevY, t: 0, d: 0.55, col: '#ffd45e', r0: 18, r1: 120 });
+              const spNext = diveSpine[layerIdx];
+              setBanner(layerIdx === diveLayers.length - 1
+                ? `🪨 BEDROCK · ${esc(spNext.dateStr)}`
+                : `💥 ${esc(spNext.dateStr)} · DEPTH ${layerIdx}`, 'ahead', 2100);
+            } else {
+              // Wall held (crack on Layer 0, or stopped cleanly on deeper wall): physical rebound — never ghost through the wall!
+              SFX.crack && SFX.crack(); shake = 6; flash = 0.32;
+              wallBounce(); onDiveFinish(layerIdx === 0); buzz(22);
+            }
+          } else {
+            photoFinish(); onFinish(); buzz(30);
+          }
+        }
         // splits (Trackmania-style) + Devvit Journeys progress milestones
-        if (splitI < splitX.length && s.x >= splitX[splitI]) {
+        if ((!diveOn || layerIdx === 0) && splitI < splitX.length && s.x >= splitX[splitI]) {
           if (live && B.H && B.H.journey) B.H.journey.progress(SPLITS[splitI]);
           if (ref) { const rt = refT[splitI]; if (rt != null) { lastSplit = s.t - rt; setSplit(lastSplit); if (lastSplit < 0) SFX.pass(); } }
           splitI++;
@@ -668,7 +957,8 @@
 
       mark.phys = performance.now() - pf0;
       // draw between the last two physics steps, so motion is smooth whatever the display rate
-      const al = s.started && !s.dead && !s.done && !finished ? Math.min(1, acc / V.DT) : 1; let rx = pvx + (s.x - pvx) * al, ry = pvy + (s.y - pvy) * al;
+      if (Math.abs(yOffset) > 0.2) yOffset *= Math.exp(-rdt * 14); else yOffset = 0;
+      const al = s.started && !s.dead && !s.done && !finished ? Math.min(1, acc / V.DT) : 1; let rx = pvx + (s.x - pvx) * al, ry = pvy + (s.y - pvy) * al + yOffset;
       const gt = s.started ? s.t - (1 - al) * V.DT : 0;
       // after the line the hedgehog keeps flying (visual only: the engine has already stopped the clock)
       if (coast) { const cd = rdt * slow; coast.vy += V.G * cd; coast.x += coast.vx * cd; coast.y += coast.vy * cd; if (coast.y > V.FLOOR - V.R - 2) { coast.y = V.FLOOR - V.R - 2; coast.vy *= -0.45; coast.vx *= 0.75; } rx = coast.x; ry = coast.y; }
@@ -720,7 +1010,7 @@
       for (const i in squash) squash[i] = Math.max(0, squash[i] - rdt * 4);
       // squash-stretch spring (underdamped: a grab squashes you, then you jiggle back through a little stretch)
       { const sd = Math.min(rdt, 1 / 30); ssv += (-420 * ss - 15 * ssv) * sd; ss = Math.max(-0.4, Math.min(0.45, ss + ssv * sd)); }
-      faceT -= rdt; flash = Math.max(0, flash - rdt * 2.6); coachT = Math.max(0, coachT - rdt);
+      faceT -= rdt; flash = Math.max(0, flash - rdt * 2.6); shatterFlash = Math.max(0, shatterFlash - rdt * 3.4); coachT = Math.max(0, coachT - rdt);
       if (feverOn && (s.flow < V.FLOWMAX || s.dead)) feverOn = false;
       fever += ((feverOn && !finished ? 1 : 0) - fever) * Math.min(1, rdt * (feverOn ? 6 : 2.5));
       stepRibbon(dt);
@@ -728,17 +1018,36 @@
       SFX.setWind(s.started && !s.dead && !s.done ? Math.min(1, spd / 1500) : 0);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save(); if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      if (diveOn && !gpuWarmed && !s.started) { gpuWarmed = true; R.uploadWarm && R.uploadWarm(ctx, diveLayers, diveWalls, W); }
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
       const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
       if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
-      R.world(ctx, v, c, C, { t: now, simT: gt, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls, nemesis: ghostsOn ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0 });
+      let wallGlow = 0;
+      const curWallTex = diveOn ? diveWalls[layerIdx] : null;
+      if (curWallTex && !finished && !s.dead && s.x > C.len - 680) {
+        const need = V.breachNeeded(diveBaseWv[layerIdx], layerIdx === 0 ? diveCracks : 0, layerIdx);
+        if (need === 0) wallGlow = 0.65 + 0.35 * Math.sin(now / 70);
+        else {
+          const ratio = V.impactOf(s) / need;
+          if (ratio >= 1) wallGlow = 0.65 + 0.35 * Math.sin(now / 70);
+          else if (ratio >= 0.72) wallGlow = ((ratio - 0.72) / 0.28) * 0.52;
+        }
+      }
+      R.world(ctx, v, c, C, { t: now, simT: gt, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls: (!diveOn || layerIdx === 0) ? falls : null, nemesis: ghostsOn && (!diveOn || layerIdx === 0) ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0, wallTex: curWallTex, wallGlow, entryScars: diveOn && layerIdx > 0 ? diveScars[layerIdx] : null });
+      if (shards.length && shardTex) {
+        for (let i = shards.length - 1; i >= 0; i--) {
+          const sh = shards[i]; sh.t += dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.vy += 980 * dt; sh.rot += sh.spin * dt;
+          if (sh.t >= sh.d) shards.splice(i, 1);
+        }
+        R.drawShards(ctx, v, shards, shardTex);
+      }
       if (fever > 0.01) R.flowRays(ctx, v, now, fever, fever, th, beat);
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
       const tagged = [];
-      if (ghostsOn && GH.length) {
+      if (ghostsOn && GH.length && (!diveOn || layerIdx === 0)) {
         const g = GH[0];
         const q = ghostAt(g, gt);
         if (!q.end) {
@@ -801,7 +1110,7 @@
         // and alarm when you're dropping fast toward the hedge
         let fc = faceT > 0 ? face : null;
         if (!fc && s.started) { if (s.hook >= 0 && sweet && sweet.eta < 40) fc = 'focus'; else if (s.hook < 0 && !finished && s.y > V.FLOOR - 150 && s.vy > 450) fc = 'startle'; }
-        o.face = finished ? 'joy' : fc;
+        o.face = finished && !(faceT > 0 && face === 'startle') ? 'joy' : fc;
         if (s.hook >= 0) { let [px, py] = V.hookPos(C.hooks[s.hook], gt); if (s.wraps) { const w = s.wraps[s.wraps.length - 1]; px = w[0]; py = w[1]; } const tgt = Math.atan2(px - rx, -(py - ry)); let dA = tgt - rotD; dA -= Math.round(dA / (2 * Math.PI)) * 2 * Math.PI; rotD += dA * Math.min(1, rdt * 22); o.hang = rotD; }
         else if (s.started) rotD += s.vx * rdt / V.R;
         if (s.curl) { o.curl = true; o.stretch = 0; }
@@ -835,11 +1144,12 @@
       // progress: a hairline at the very top with everyone on it
       { const x0 = 0, x1 = W, L = C.len - V.START.x, px = q => x0 + (x1 - x0) * Math.max(0, Math.min(1, (q - V.START.x) / L));
         ctx.fillStyle = th.night ? '#ffffff22' : '#00000014'; ctx.fillRect(0, 0, W, 3);
-        ctx.fillStyle = s.flow >= 3 ? '#ffce54' : th.night ? '#cfe0c8' : '#3f8a42'; ctx.fillRect(0, 0, px(s.x), 3);
-        if (farX > V.START.x + 60) { const fx = px(farX); ctx.fillStyle = th.night ? '#ffffffb0' : '#1f2a1fa0'; ctx.fillRect(fx - 1, 0, 2, 7); ctx.beginPath(); ctx.moveTo(fx + 1, 1); ctx.lineTo(fx + 7, 3.5); ctx.lineTo(fx + 1, 6); ctx.fill(); }
-        for (const g of GH) { const q = ghostAt(g, gt); ctx.fillStyle = g.col; ctx.fillRect(px(q.x) - 1, 0, 2, 6); } }
+        ctx.fillStyle = (diveOn && layerIdx > 0) ? '#ff7a33' : (s.flow >= 3 ? '#ffce54' : th.night ? '#cfe0c8' : '#3f8a42'); ctx.fillRect(0, 0, px(s.x), 3);
+        if ((!diveOn || layerIdx === 0) && farX > V.START.x + 60) { const fx = px(farX); ctx.fillStyle = th.night ? '#ffffffb0' : '#1f2a1fa0'; ctx.fillRect(fx - 1, 0, 2, 7); ctx.beginPath(); ctx.moveTo(fx + 1, 1); ctx.lineTo(fx + 7, 3.5); ctx.lineTo(fx + 1, 6); ctx.fill(); }
+        if (!diveOn || layerIdx === 0) for (const g of GH) { const q = ghostAt(g, gt); ctx.fillStyle = g.col; ctx.fillRect(px(q.x) - 1, 0, 2, 6); } }
       if (fade > 0) { ctx.fillStyle = th.night ? `rgba(18,29,51,${fade * 0.6})` : `rgba(255,250,240,${fade * 0.6})`; ctx.fillRect(0, 0, W, H); }
       if (flash > 0) { ctx.fillStyle = th.night ? `rgba(255,236,190,${flash * 0.28})` : `rgba(255,252,238,${flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
+      if (shatterFlash > 0) { ctx.fillStyle = `rgba(255,244,208,${shatterFlash * (calm ? 0.32 : 0.62)})`; ctx.fillRect(0, 0, W, H); }
       // Canvas-rendered compact clock pill + 5 flow pips (pixel-identical to .clock, ZERO per-frame DOM mutations!)
       // Always stays compact (88x50) centered at top so Call-out .rule sits cleanly below as its own chip, and hides when finish card opens.
       if (clkRect && !cardAt) {
@@ -854,7 +1164,7 @@
         }
         ctx.font = `900 24px ${R.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = th.night ? '#f3efe0' : '#1f2b22';
-        ctx.fillText(s.t.toFixed(2), cx + cw / 2, cy + 21);
+        ctx.fillText((diveOn ? (finished ? diveTotalT : diveTotalT + s.t) : s.t).toFixed(2), cx + cw / 2, cy + 21);
         ctx.textBaseline = 'alphabetic';
         const py = cy + 40, sp = 10, x0 = cx + cw / 2 - (V.FLOWMAX - 1) * sp / 2;
         const onCol = s.flow >= 3 ? '#e8a91c' : (th.night ? '#79d684' : '#327c3b');
@@ -889,7 +1199,7 @@
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-    root.__vp = { get s() { return s; }, get finished() { return finished; }, C, c, GH, setHold: x => { hold = x; }, autoplay };
+    root.__vp = { get s() { return s; }, get finished() { return finished; }, get layerIdx() { return layerIdx; }, get diveOn() { return diveOn; }, get C() { return C; }, get c() { return c; }, GH, setHold: x => { hold = x; }, autoplay, autoplayLogs };
     return el;
   }
   root.VP = { open };

@@ -422,21 +422,19 @@
     ctx.fillStyle = th.night ? '#ffd45e' : '#9a6c10'; ctx.fillText(hiTxt, sx, yy + 15);
     ctx.fillStyle = th.night ? '#cfe0c8' : '#2c6b35'; ctx.fillText(loTxt, sx, yy + 30);
   }
-  // High-speed wind ribbons during Flow 3-5 / boost breakout
+  // High-speed wind ribbons during Flow 3-5 / boost breakout (pure fillRect — zero WebGL stroke path-mask uploads on Firefox!)
   function windRibbons(ctx, v, t, intensity, th) {
     if (!(intensity > 0.05)) return;
     const { W, H } = v, n = Math.round(4 + intensity * 8);
-    ctx.save(); ctx.strokeStyle = th.night ? `rgba(255,233,138,${0.12 + intensity * 0.22})` : `rgba(255,255,255,${0.18 + intensity * 0.3})`;
-    ctx.lineCap = 'round';
+    ctx.fillStyle = th.night ? `rgba(255,233,138,${0.12 + intensity * 0.22})` : `rgba(255,255,255,${0.18 + intensity * 0.3})`;
     for (let i = 0; i < n; i++) {
       const sp = 900 + hsh(i + 13) * 700;
       const len = (50 + hsh(i + 29) * 90) * (0.6 + intensity * 0.7);
       const x = W - (((t * 0.001 * sp + hsh(i + 7) * 2000) % (W + len + 120)) - 60);
       const y = H * (0.1 + 0.75 * hsh(i + 41));
-      ctx.lineWidth = 1.2 + hsh(i + 53) * 1.4;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+      const lw = 1.2 + hsh(i + 53) * 1.4;
+      ctx.fillRect(x, y - lw * 0.5, len, lw);
     }
-    ctx.restore();
   }
   // Pre-baked 64x256 soft sunbeam shaft sprite (64 KB, baked once per light/night mode) so desktop browsers
   // (especially Firefox DrawTargetWebgl) render swaying Canopy Fever beams as pure GPU textured quads with ZERO path-cache uploads!
@@ -515,11 +513,150 @@
     ctx.beginPath(); ctx.arc(x0, y0, (3.2 + 1.6 * near) * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore(); ctx.globalAlpha = 1;
   }
-  // full course; o = {t (ms), simT (s), target, hook, hookFlash, squash, acornsGot, leavesUsed, snapped, falls, signs, shakeHook}
+  // ---------- THE DIVE: Pre-baked Reddit Post Wall + 12-Shard Sub-Rect Blits (ZERO per-frame fillText / vector polygons!) ----------
+  function warmThemes(courses, W) {
+    if (!useStrips(W) || !Array.isArray(courses)) return;
+    for (const c of courses) if (c) stripsOf(themeOf(c));
+  }
+  // Force Safari/WebKit Metal GPU upload of pre-baked strip & wall IOSurfaces on frame 1 (before first press)
+  // so shattering into a new layer triggers ZERO synchronous VRAM texture uploads mid-flight!
+  function uploadWarm(ctx, courses, walls, W) {
+    if (!ctx) return;
+    if (useStrips(W) && Array.isArray(courses)) {
+      const seen = new Set();
+      for (const c of courses) {
+        if (!c) continue;
+        const th = themeOf(c); if (seen.has(th)) continue; seen.add(th);
+        const st = stripsOf(th);
+        if (!st) continue;
+        for (const k of ['sky', 'far', 'mid', 'near', 'can', 'gnd']) {
+          const item = st[k], img = item && (item.cv || item);
+          if (img && img.width) ctx.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+        }
+      }
+      for (const night of [false, true]) {
+        const sp = raySprite(night);
+        if (sp) ctx.drawImage(sp, 0, 0, 1, 1, 0, 0, 1, 1);
+      }
+    }
+    if (Array.isArray(walls)) {
+      for (const w of walls) if (w && w.cv) ctx.drawImage(w.cv, 0, 0, 1, 1, 0, 0, 1, 1);
+    }
+  }
+  function bakeWall(meta, th, dpr) {
+    if (typeof document === 'undefined' || !meta) return null;
+    const S = Math.min(2, dpr || 1), w = 172, h = 620;
+    const cv = mkCv(w * S, h * S); if (!cv) return null;
+    const g = cv.getContext('2d');
+    g.setTransform(S, 0, 0, S, 0, 0);
+    const dark = !!(th && th.night), cracks = meta.cracks || 0, isBedrock = !!meta.bedrock;
+    g.fillStyle = isBedrock ? '#2b2623' : (dark ? '#182234' : '#fbf7ee');
+    rr(g, 8, 12, w - 16, h - 24, 16); g.fill();
+    g.strokeStyle = isBedrock ? '#b08952' : (cracks >= 2 ? '#e8a91c' : cracks === 1 ? '#e06d3b' : '#ff4500');
+    g.lineWidth = 4; g.stroke();
+    g.fillStyle = isBedrock ? '#b08952' : (cracks >= 2 ? '#ffd45e' : '#ff4500');
+    g.fillRect(8, 28, 7, h - 56);
+    g.fillStyle = '#ff4500';
+    g.beginPath(); g.moveTo(34, 42); g.lineTo(43, 56); g.lineTo(25, 56); g.closePath(); g.fill();
+    g.font = `800 11px ${FONT}`; g.textAlign = 'left';
+    g.fillStyle = dark || isBedrock ? '#b5c2d9' : '#6f6556';
+    g.fillText(String(meta.sub || 'r/Vineswing').slice(0, 18), 49, 53);
+    const badge = isBedrock ? '🪨 BEDROCK' : (meta.dateStr ? `⬇ ${meta.dateStr}` : 'TODAY');
+    g.fillStyle = isBedrock ? '#b08952' : (dark ? '#283956' : '#eee5d2');
+    rr(g, 24, 72, w - 48, 26, 8); g.fill();
+    g.fillStyle = isBedrock ? '#1c1714' : (dark ? '#ffe28a' : '#3b2f25');
+    g.font = `900 12px ${FONT}`; g.textAlign = 'center';
+    g.fillText(badge.slice(0, 18), w / 2, 89);
+    const words = String(meta.title || 'Post Wall').split(' ');
+    const lines = [''];
+    for (const wd of words) {
+      const cur = lines[lines.length - 1];
+      if ((cur + ' ' + wd).trim().length > 13 && lines.length < 2) lines.push(wd);
+      else lines[lines.length - 1] = (cur + ' ' + wd).trim();
+    }
+    g.font = `900 16px ${FONT}`; g.fillStyle = dark || isBedrock ? '#f3efe0' : '#1f2b22';
+    lines.forEach((ln, i) => g.fillText(ln.slice(0, 15), w / 2, 134 + i * 21));
+    const sub2 = isBedrock ? 'FINAL WALL' : (meta.nextDate ? `SHATTER → ${meta.nextDate}` : 'SHATTER WALL');
+    g.font = `800 10.5px ${FONT}`; g.fillStyle = isBedrock ? '#e0b97a' : (dark ? '#ff8a5b' : '#d63b00');
+    g.fillText(sub2.slice(0, 18), w / 2, 188);
+    g.fillStyle = dark || isBedrock ? 'rgba(255,255,255,0.09)' : 'rgba(31,43,34,0.08)';
+    for (let i = 0; i < 6; i++) {
+      const rw = (w - 58) * (0.55 + 0.4 * hsh(i + 7));
+      rr(g, 26, 224 + i * 48, rw, 10, 5); g.fill();
+      rr(g, 26, 240 + i * 48, rw * 0.72, 8, 4); g.fill();
+    }
+    if (meta.breaches > 0) {
+      g.font = `800 11px ${FONT}`; g.fillStyle = dark || isBedrock ? '#ffd45e' : '#8a5e08';
+      g.fillText(`💥 ${meta.breaches} breached`, w / 2, h - 38);
+    }
+    if (cracks >= 1) {
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      const strokeCracks = (col, lw) => {
+        g.strokeStyle = col; g.lineWidth = lw;
+        const drawCrack = (x0, y0, pts) => { g.beginPath(); g.moveTo(x0, y0); for (const [dx, dy] of pts) g.lineTo(x0 + dx, y0 + dy); g.stroke(); };
+        drawCrack(10, 290, [[34, -18], [62, 14], [96, -24], [122, 8]]);
+        drawCrack(10, 340, [[40, 22], [78, 8], [104, 38]]);
+        if (cracks >= 2) {
+          drawCrack(10, 180, [[38, 28], [86, 12], [134, 44]]);
+          drawCrack(10, 445, [[46, -32], [92, -12], [136, -42]]);
+          drawCrack(68, 304, [[22, 62], [-8, 118]]);
+        }
+      };
+      if (cracks >= 2) {
+        // Dark under-stroke + bright gold core ensures >10:1 contrast on BOTH cream light cards and dark night cards!
+        strokeCracks(dark ? '#0d1522' : '#2a170c', 5.6);
+        strokeCracks('#ffd45e', 2.4);
+      } else {
+        strokeCracks(dark ? '#ff9d66' : '#3a2216', 2.8);
+      }
+    }
+    return { cv, w, h, S, cracks, key: meta.key || '' };
+  }
+  function drawWall(ctx, v, cc, wallTex, glowAmt) {
+    if (!wallTex || !wallTex.cv) return;
+    const x = v.X(cc.len + 26), y = v.Y(V.FLOOR - 620), dw = wallTex.w * v.k, dh = wallTex.h * v.k;
+    if (x > v.W + 120 || x + dw < -120) return;
+    if (glowAmt > 0.02) {
+      const ready = glowAmt >= 0.55;
+      ctx.globalAlpha = Math.min(0.88, glowAmt * 0.78);
+      ctx.fillStyle = ready ? '#ffd45e' : '#ff6b2b';
+      ctx.fillRect(x - (ready ? 12 : 8) * v.k, y + 16 * v.k, (ready ? 18 : 12) * v.k, dh - 32 * v.k);
+      ctx.globalAlpha = 1;
+    }
+    ctx.drawImage(wallTex.cv, x, y, dw, dh);
+  }
+  function drawShards(ctx, v, shards, wallTex) {
+    if (!shards || !shards.length || !wallTex || !wallTex.cv) return;
+    const S = wallTex.S;
+    for (const sh of shards) {
+      const a = Math.max(0, 1 - sh.t / sh.d); if (a <= 0.01) continue;
+      const sx = v.X(sh.x), sy = v.Y(sh.y), dw = sh.sw * v.k, dh = sh.sh * v.k;
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(sx, sy); ctx.rotate(sh.rot);
+      ctx.drawImage(wallTex.cv, sh.ox * S, sh.oy * S, sh.sw * S, sh.sh * S, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawEntryScars(ctx, v, scars, th) {
+    const x = v.X(18); if (x < -80 || x > v.W + 80) return;
+    const k = Math.max(0.55, v.k);
+    ctx.fillStyle = th.night ? 'rgba(255,212,94,0.28)' : 'rgba(255,69,0,0.24)';
+    ctx.fillRect(x - 12 * k, v.Y(80), 8 * k, (V.FLOOR - 120) * k);
+    if (scars && scars.length) {
+      ctx.fillStyle = th.night ? 'rgba(255,226,122,0.75)' : 'rgba(255,90,32,0.72)';
+      for (const sc of scars) {
+        const sy = v.Y(sc.y), len = Math.min(44, 12 + Math.sqrt(sc.n || 1) * 7) * k;
+        ctx.fillRect(x - 6 * k, sy - 2.5 * k, len, 5 * k);
+      }
+    }
+  }
+
+  // full course; o = {t (ms), simT (s), target, hook, hookFlash, squash, acornsGot, leavesUsed, snapped, falls, signs, shakeHook, wallTex, wallGlow, entryScars}
   function world(ctx, v, c, cc, o) {
     o = o || {}; const t = o.t || 0, simT = o.simT || 0, k = v.k, th = o.theme || themeOf(c);
     if (!(k > 0.02) || !(v.W > 0)) return; // not laid out yet (a zero scale would never finish the tiling loops)
-    backdrop(ctx, v, th, t, o.cssSky); canopy(ctx, v, th); stump(ctx, v);
+    backdrop(ctx, v, th, t, o.cssSky); canopy(ctx, v, th);
+    if (c && c._diveLayer) drawEntryScars(ctx, v, o.entryScars, th); else stump(ctx, v);
     if (o.wind) windRibbons(ctx, v, t, o.wind, th);
     cc.pillars.forEach(p => pillar(ctx, v, p, th)); cc.hangs.forEach(p => hang(ctx, v, p, th));
     cc.mush.forEach((m, i) => mushroom(ctx, v, m, o.squash && o.squash[i]));
@@ -550,7 +687,8 @@
     });
     if (o.nemesis && cc.hooks[o.nemesis.hk]) nemesisMark(ctx, v, cc.hooks[o.nemesis.hk], o.nemesis, simT, th);
     cc.acorns.forEach((A, i) => { if (!(o.acornsGot & (1 << i))) acorn(ctx, v, A, t); });
-    finish(ctx, v, cc.len, o.crossed ? { _crossed: true } : null); ground(ctx, v, th);
+    if (o.wallTex) drawWall(ctx, v, cc, o.wallTex, o.wallGlow || 0); else finish(ctx, v, cc.len, o.crossed ? { _crossed: true } : null);
+    ground(ctx, v, th);
   }
   // Today's Nemesis Vine: a small warm tally tag on the pod that claimed the most real runners today. It carries the vine's
   // public number (#N), so it reads as the same "Vine #N" the thread and the fall line talk about. One tag, never more.
@@ -692,5 +830,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips };
+  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, view, view2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips, warmThemes, uploadWarm, bakeWall, drawWall, drawShards, drawEntryScars };
 })(this);

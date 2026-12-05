@@ -4,6 +4,16 @@
 (function (root) {
   'use strict';
   const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀', S: '💨' };
+  const REPORT_REASONS = ['Impossible or broken', 'Spam or duplicate', 'Inappropriate'];
+  function diveCommentText(o) {
+    const chain = (o.dates || []).join(' → ');
+    const head = o.bedrock
+      ? `🪨 **REACHED BEDROCK** (${chain}) — **${o.depth}-Post Dive** in **${o.totalT.toFixed(2)}s**${o.clean ? ' · ⚡ Clean Breach' : ''}`
+      : `💥 **Crashed in from ${chain}** — **${o.depth}-Post Dive** in **${o.totalT.toFixed(2)}s**${o.clean ? ' · ⚡ Clean Breach' : ''}`;
+    const stats = o.impact ? `Impact force: **${o.impact}**${o.flow ? ` · Flow ${o.flow}` : ''}` : '';
+    const tail = `*Swing through today's post above to shatter the wall and dive deeper.*`;
+    return [head, stats, tail].filter(Boolean).join('\n\n');
+  }
   // a Nemesis Vine is only named once enough real people have fallen today (never from one or two unlucky runs)
   const NEMESIS_MIN_FALLERS = 3, NEMESIS_MIN_ON_VINE = 2;
   const r2 = t => Math.round(t * 100);
@@ -106,6 +116,6 @@
       .sort((a, b) => (b.at || 0) - (a.at || 0));
   }
 
-  const api = { STRIP, NEMESIS_MIN_FALLERS, NEMESIS_MIN_ON_VINE, stripRow, throneOf, duelMeta, rivalries, nemesisLine, calloutText, calledOut, held };
+  const api = { STRIP, REPORT_REASONS, diveCommentText, NEMESIS_MIN_FALLERS, NEMESIS_MIN_ON_VINE, stripRow, throneOf, duelMeta, rivalries, nemesisLine, calloutText, calledOut, held };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VSOC = api;
 })(this);

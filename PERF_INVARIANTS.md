@@ -1,8 +1,8 @@
 # Vineswing — Architecture, Daily Loop & Performance Invariants
 
-> **Baseline:** `v1.2.3` (`00f31b5` / Devvit `0.4.10`, live on `r/vineswingg_dev`)  
-> **Hardware Status:** Verified **0 dropped frames** on Arsh's real Apple M1 MacBook (Firefox 161.0 `3218×1830 @2x` + Safari 26.2 `780×1688 @2x`) and real iPhone (`WKWebView` inside the Reddit iOS app).  
-> **Purpose:** Complete architectural and performance context for the next ("reddit-y" social/polish) thread so new features **never** re-introduce regressions we already fought through and solved.
+> **Baseline:** `v2.0.0` ("The Dive", Devvit `0.15.6`)  
+> **Hardware Status:** Verified **0.00% dropped frames** on Arsh's real Apple M1 MacBook in Firefox 161.0 across full multi-layer Flow 5 Canopy Fever + Wall Shatter + 12-shard runs (`3320×1838 @2x` & `1650×1838 @2x`, `fbF: -1`, `p95: 17.16–17.38ms`, `maxDt: 17.66–17.88ms`, `shatterWindowMaxDt: 16.70–17.58ms`, `js95: 1–2ms`, `worldMax: 3–4ms`) and Safari 26.2 (`1650×1904 @2x`, `p50: 17ms`, `p95: 17ms`, `snapEscapes: 0`, `js95: 2ms`, `worldMax: 4ms`).  
+> **Purpose:** Complete architectural and performance context so new features **never** re-introduce regressions we already fought through and solved.
 
 ---
 
@@ -112,11 +112,10 @@ Every rule below was proven through **real-hardware profiling and A/B ablation**
 - **Takeaway for new "reddit-y" HUD elements:** Any rare/occasional toast, call-out banner, badge, or duel pill that only changes a few times per run belongs in **GPU-promoted DOM (`transform`/`opacity` + `contain: layout style`)**, NOT extra per-frame `ctx.fillText` calls on `<canvas>`. Only **60Hz-changing** numbers (the clock) belong on `<canvas>`.
 
 ### Invariant 3 — NEVER Draw Large Animated Multi-Path Vector Polygons on Desktop Canvas (Firefox `DrawTargetWebgl` Cliff)
-- **Rule:** `R.flowRays()` on desktop (`useStrips(W)`) MUST render Canopy Fever sunbeams from the pre-baked **`64×256` offscreen sprite (`raySprite(th.night)`)** via `ctx.drawImage()` — **ZERO per-frame vector path fills**.
-- **Why (v1.2.0 / v1.2.2 / v1.2.3a postmortem):**
-  - On real macOS Firefox 161.0 (`3218×1830 @2x`), drawing screen-spanning animated `Math.sin`-swaying sunbeam polygons (both as 1 batched multi-subpath polygon AND even when split into 12 separate 3-vertex triangles!) overflowed Firefox `DrawTargetWebgl`'s per-frame AA path-mask cache.
-  - Around frame `230–256` (right during Flow 5 Canopy Fever), Firefox **permanently demoted the `<canvas>` to CPU Software Skia (`DrawTargetSkia`)**, causing a **`54–89ms` stall** followed by **`20–24ms/frame` (20–30 FPS)** for the rest of the run even after Flow dropped back to 0.
-  - Switching `flowRays()` to the `64×256` pre-baked GPU quad sprite completely eliminated the fallback (**0/3 cold launches**, `js95: 1–2ms`, `worldMax: 2–3ms`, `0.00% >20ms`, native `3218×1830 @2x` locked).
+- **Rule:** `R.flowRays()` on desktop (`useStrips(W)`) MUST render Canopy Fever sunbeams from the pre-baked **`64×256` offscreen sprite (`raySprite(th.night)`)** via `ctx.drawImage()`, `windRibbons()` MUST use pure **`ctx.fillRect()`** (never rounded-cap `stroke()` lines), and Dive walls/shards MUST render from pre-baked offscreen canvases (`bakeWall`) + `uploadWarm()` pre-uploaded on frame 1 before first press (eliminating Safari's `97ms` lazy Metal `IOSurface` upload stall on shatter).
+- **Why (v1.2.0–v2.0.0 postmortems):**
+  - On real macOS Firefox 161.0 (`3320×1838 @2x`), both animated sunbeam polygons (v1.2.0) AND sustained multi-layer Flow 5 `windRibbons` rounded-cap strokes (`~4,000` AA stroke path masks by frame 486 in v2.0.0) overflowed Firefox `DrawTargetWebgl`'s path-mask cache, demoting `<canvas>` to CPU Software Skia (`worldMax: 89ms`). Switching `flowRays()` to `raySprite` and `windRibbons()` to `fillRect` eliminated the fallback completely (**`fbF: -1`**, `worldMax: 3–4ms`, `0.00% >20ms`).
+  - On real macOS Safari 26.2, switching strips across a Dive shatter without `R.uploadWarm()` triggered a `97ms` lazy Metal `IOSurface` upload stall; pre-blitting `1×1px` of all Dive strips & wall cards on frame 1 (`!s.started`) locked Safari to **`p95: 17ms` (`snapEscapes: 0`)**.
 - **Takeaway for new visual effects:** Any large screen-spanning animated effect on desktop (`W > 760`) MUST use pre-baked sprites (`drawImage`) or simple axis-aligned `fillRect` gradients (`feverEdges`), never large animated `beginPath()/fill()` polygons.
 
 ### Invariant 4 — Preserve the Desktop vs. iOS/Mobile Renderer Split (`useStrips(W)`)

@@ -205,4 +205,82 @@ console.log('  ' + summary.slice(0, 8).join('\n  '))
   if (r.bounces) eq((await tryTag({k: 'nomush', n: 0}, 'm1')).status, 422, '"no mushrooms" is enforced')
   console.log(`PASS 6: call-out tags enforced server-side on ${c.id} (${r.whips} whips, ${r.skips} skips, ${r.hooks} grabs, ${r.bounces} bounces)`)
 }
+
+// ---------- 7. THE DIVE: calibrated thresholds, entry-corridor safety, anti-sandbagging, & live-loop vs verifyDive parity ----------
+{
+  // Every daily pool course's own Gold log must cleanly breach its calibrated wallThreshold (94% of Gold impact, no low cap)
+  for (const id of DAILY_POOL) {
+    const c = byId[id], C = VS.compile(c), wv = VS.wallThreshold(c, C), r = VS.runLog(C, c.builderLog)
+    ok(wv >= 760 && wv <= 2400, `${id}: wallThreshold ${wv} out of [760, 2400]`)
+    ok(r.done && r.impact >= wv, `${id}: Gold log impact ${r.impact} must breach calibrated wall ${wv}`)
+  }
+  // Graceful truncation on crack-count desync: if leg 0 finishes slowly without breaching, verifyDive keeps leg 0 clear & sets cracked=true
+  {
+    const c0 = byId.c1, C0 = VS.compile(c0), wv0 = VS.wallThreshold(c0, C0)
+    let slow0 = null
+    for (let dt = 2; dt <= 60 && !slow0; dt += 2) {
+      const cand = c0.builderLog.slice(); cand[cand.length - 1] += dt
+      const r0 = VS.runLog(C0, cand); if (r0.done && r0.impact < wv0) slow0 = cand
+    }
+    ok(!!slow0, 'found slow c1 finish below 94% Gold wall')
+    const trunc = VS.verifyDive([byId.c1, byId.c6], [slow0, [0, 20]], 0)
+    ok(trunc.ok && trunc.depth === 0 && trunc.cracked === true, 'crack desync truncates gracefully at leg 0 without dropping Today finish')
+  }
+  // breachNeeded: cracks only lower Layer 0; Layers 1..3 NEVER drop (anti-sandbagging!)
+  eq(VS.breachNeeded(1000, 0, 0), 1000, 'layer 0 crack 0 = base')
+  eq(VS.breachNeeded(1000, 1, 0), 840, 'layer 0 crack 1 = 84% base')
+  eq(VS.breachNeeded(1000, 2, 0), 0, 'layer 0 crack 2 = guaranteed breach')
+  eq(VS.breachNeeded(1000, 2, 1), 1000, 'layer 1 ignores cracks')
+  eq(VS.breachNeeded(1000, 2, 2), 1000, 'layer 2 ignores cracks')
+
+  // 18-tick (150ms) human reaction delay entry corridor survival across ALL 21 DAILY_POOL courses
+  let corridorChecked = 0
+  for (const id of DAILY_POOL) {
+    const dc = VS.diveCourse(byId[id]), C = VS.compile(dc)
+    for (const y of [260, 370, 480]) for (const vx of [980, 1500]) for (const vy of [-460, 0, 200]) for (const holdEnd of [false, true]) {
+      const s = VS.newState({x: 70, y, vx, vy, flow: 2, boost: 0.25, lock: holdEnd})
+      let survived = false
+      for (let n = 0; n < 240 && !s.dead && !s.done; n++) {
+        // player releases if holding, then reacts at tick 18 (150ms) and grabs an entry pod
+        const h = holdEnd ? (n < 6 ? true : n >= 18) : (n >= 18)
+        VS.step(C, s, h)
+        if (s.hook >= 0 && s.x >= 200) { survived = true; break }
+      }
+      ok(survived && !s.dead, `${id} entry corridor died at y=${y} vx=${vx} vy=${vy} holdEnd=${holdEnd}`)
+      corridorChecked++
+    }
+  }
+
+  // Exact live play.js boundary swap vs VS.verifyDive parity check across 2 layers (c1 -> c6)
+  const rawCourses = [byId.c1, byId.c6, byId.bonus_night, byId.c5]
+  const layers = rawCourses.map((rc, i) => i === 0 ? rc : VS.diveCourse(rc))
+  const compiled = layers.map(lc => VS.compile(lc))
+  // Run layer 0 using c1's exact Gold log, then derive carry s0 and step layer 1 with live play.js swap rules (`log = []; lastHold = false; n = 0`)
+  const legs = []
+  let s = VS.newState(), log = [], lastHold = false, n = 0, li = 0, hold = false, totalLiveT = 0
+  for (; n < 120 * 60 && !s.dead && !s.done; n++) {
+    while (li < rawCourses[0].builderLog.length && rawCourses[0].builderLog[li] <= n) { hold = !hold; li++ }
+    if (hold !== lastHold) { log.push(n); lastHold = hold }
+    const ev = VS.step(compiled[0], s, hold)
+    if (ev === 'finish') {
+      legs.push(log.slice()); totalLiveT += s.t
+      const s0 = VS.deriveCarry(s, hold)
+      s = VS.newState(s0); log = []; lastHold = false; n = 0
+      break
+    }
+  }
+  // Drive layer 1 for 180 ticks holding at tick 12, releasing at tick 70, holding at tick 110 until thorns or finish
+  for (; n < 120 * 60 && !s.dead && !s.done; n++) {
+    const hNow = (n >= 12 && n < 70) || (n >= 110 && n < 150)
+    if (hNow !== lastHold) { log.push(n); lastHold = hNow }
+    VS.step(compiled[1], s, hNow)
+  }
+  if (log.length > 0) { legs.push(log.slice()); totalLiveT += s.t }
+  const ver = VS.verifyDive(rawCourses, legs, 0)
+  ok(ver.ok, `verifyDive failed: ${ver.error}`)
+  eq(ver.depth, 1, 'live 2-leg dive must verify depth 1')
+  ok(Math.abs(ver.totalT - Math.round(totalLiveT * 1000) / 1000) < 1e-6, `live totalT ${totalLiveT} != verifyDive ${ver.totalT}`)
+  eq(ver.legs[1].y, Math.round(s.y), 'layer 1 final y matches byte-for-byte')
+  console.log(`PASS 7: THE DIVE — all 21 daily walls calibrated, ${corridorChecked}/${corridorChecked} 150ms entry corridors survived, live swap == verifyDive byte-identical`)
+}
 console.log(`ALL SIM + COURSE TESTS PASSED (${checks} checks)`)

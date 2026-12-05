@@ -40,13 +40,14 @@
     }
   },
   "forms": {
-    "removeCourseForm": "/internal/form/remove-course"
+    "removeCourseForm": "/internal/form/remove-course",
+    "reviewReportsForm": "/internal/form/review-reports"
   },
   "menu": {
     "items": [
       {
         "label": "New Vineswing post",
-        "description": "Post the Vineswing game in this subreddit.",
+        "description": "Post today's Vineswing Dive course in this subreddit.",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/new-post"
@@ -67,6 +68,16 @@
         ],
         "forUserType": "moderator",
         "endpoint": "/internal/menu/remove-course"
+      },
+      {
+        "label": "Review reported UGC",
+        "description": "Inspect and resolve reported player-created courses.",
+        "location": [
+          "subreddit",
+          "post"
+        ],
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/review-reports"
       }
     ]
   },

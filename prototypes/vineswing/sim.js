@@ -68,7 +68,15 @@
   function bobOff(t, a) { if (!a) return 0; let ph = t / BOBP; ph -= Math.floor(ph); const u = ph < 0.5 ? ph * 2 : 2 - ph * 2, sm = u * u * (3 - 2 * u); return (sm * 2 - 1) * a; }
   function hookPos(h, t) { return h.a ? [h.x, h.y + bobOff(t, h.a)] : [h.x, h.y]; }
 
-  function newState() { return { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, lastHook: -1, skipX: -1e9, nSkip: 0, chain: 0, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null }; }
+  function newState(s0) {
+    const s = { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, lastHook: -1, skipX: -1e9, nSkip: 0, chain: 0, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null };
+    if (s0) {
+      s.started = true;
+      s.x = s0.x; s.y = s0.y; s.vx = s0.vx; s.vy = s0.vy;
+      s.flow = s0.flow || 0; s.boost = s0.boost || 0; s.lock = !!s0.lock;
+    }
+    return s;
+  }
   function clone(s) { return { ...s }; }
   // nearest hook in range, preferring hooks ahead of the player
   function target(cc, s) {
@@ -220,14 +228,14 @@
   // replay a raw human input log (ticks where hold flipped). This is the canonical record of a human run:
   // the server re-simulates it to verify the time, and the same log draws the ghost.
   function runLog(cc, log, opt) {
-    opt = opt || {}; const s = newState(), path = opt.path ? [] : null; let hold = false, li = 0;
+    opt = opt || {}; const s = newState(opt.s0), path = opt.path ? [] : null; let hold = false, li = 0;
     for (let n = 0; n < (opt.maxTicks || 120 * 90) && !s.dead && !s.done; n++) {
       while (li < log.length && log[li] <= n) { hold = !hold; li++; }
       step(cc, s, hold);
       if (path && n % 4 === 0) path.push(Math.round(s.x), Math.round(s.y), s.hook);
     }
     if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
-    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, lastHook: s.lastHook };
+    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, vx: s.vx, vy: s.vy, flow: s.flow, boost: s.boost, holdEnd: hold, impact: impactOf(s), acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, lastHook: s.lastHook };
   }
   // convert a recorded human input log (ticks where hold flipped) into a plan
   function planFromLog(cc, log) {
@@ -367,7 +375,96 @@
     return null;
   }
 
+  // ---------- THE DIVE: deterministic multi-post breach helpers (pure + - * / sqrt) ----------
+  // Shatter the right Reddit-post wall of Today's course to carry your momentum into Yesterday's course (up to 4 layers = Bedrock).
+  const DIVE_SHIFT = 620, DIVE_MAX_LAYERS = 4;
+  function impactOf(s) {
+    if (!s) return 0;
+    return Math.round(Math.sqrt(s.vx * s.vx + s.vy * s.vy) + (s.flow || 0) * 60);
+  }
+  function wallThreshold(c, cc) {
+    if (cc && cc._wv) return cc._wv;
+    let wv = 1320;
+    if (c && Array.isArray(c.builderLog) && c.builderLog.length) {
+      const C0 = cc || compile(c), r = runLog(C0, c.builderLog);
+      // Calibrated to 94% of each course's own Gold impact (no low cap): fast Flow runs shatter cleanly on Try #1,
+      // while slower finishes crack the wall (1/2 -> 2/2 -> guaranteed breach on Try #3).
+      if (r.done) wv = Math.max(760, Math.round(r.impact * 0.94));
+    }
+    if (cc) cc._wv = wv;
+    return wv;
+  }
+  // Personal 3-strike cracks ONLY apply to Today's Layer 0 wall (anti-sandbagging: deeper walls always enforce Clean Breach!)
+  function breachNeeded(baseWv, cracks, layerIdx) {
+    if (layerIdx > 0 || !(cracks > 0)) return baseWv;
+    if (cracks === 1) return Math.round(baseWv * 0.84);
+    return 0; // cracks >= 2: any verified finish shatters Layer 0!
+  }
+  function deriveCarry(s, holdEnd) {
+    const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    const y = Math.max(260, Math.min(480, Math.round(s.y)));
+    const vx = Math.max(980, Math.min(VMAX, Math.round(Math.max(s.vx, sp * 0.88))));
+    const vy = Math.max(-460, Math.min(200, Math.round(s.vy * 0.5)));
+    const flow = Math.max(0, Math.min(FLOWMAX, s.flow || 0));
+    const boost = Math.max(s.boost || 0, 0.25);
+    return { x: 70, y, vx, vy, flow, boost, lock: !!holdEnd };
+  }
+  // Prepend a 620px safe Breach Entry Corridor (2 catch pods + 2 safety bounce mushrooms) and shift all course geometry cleanly.
+  function diveCourse(c) {
+    const shift = DIVE_SHIFT;
+    const entry = [
+      { t: 'peg', x: 280, y: 210 },
+      { t: 'peg', x: 520, y: 220 },
+      { t: 'mush', x: 350 },
+      { t: 'mush', x: 640 },
+    ];
+    const shifted = (c.items || []).map(it => Object.assign({}, it, { x: it.x + shift }));
+    return Object.assign({}, c, {
+      len: c.len + shift,
+      items: entry.concat(shifted),
+      fork: c.fork ? Object.assign({}, c.fork, { x: c.fork.x + shift }) : null,
+      relay: c.relay ? Object.assign({}, c.relay, { segs: (c.relay.segs || []).map(sg => Object.assign({}, sg, { x0: sg.x0 + shift })) }) : null,
+      _diveLayer: true,
+    });
+  }
+  // Shared deterministic chain verifier for client & server: derives every layer's s0 purely from the previous leg's replay!
+  function verifyDive(courses, logs, cracks0) {
+    if (!Array.isArray(courses) || !courses.length || !Array.isArray(logs) || !logs.length || logs.length > courses.length || logs.length > DIVE_MAX_LAYERS) {
+      return { ok: false, error: 'bad dive legs' };
+    }
+    let s0 = null, totalT = 0, cleanCount = 0, depth = 0, bedrock = false, cracked = false;
+    const legs = [];
+    for (let i = 0; i < logs.length; i++) {
+      const rawC = courses[i], layerC = i === 0 ? rawC : diveCourse(rawC), C0 = compile(layerC);
+      const baseWv = wallThreshold(rawC, i === 0 ? C0 : compile(rawC));
+      const need = breachNeeded(baseWv, i === 0 ? (cracks0 || 0) : 0, i);
+      const r = runLog(C0, logs[i], s0 ? { s0 } : undefined);
+      totalT += r.t;
+      const breached = r.done && (need === 0 || r.impact >= need);
+      const isClean = r.done && r.impact >= baseWv && (i > 0 || !(cracks0 > 0));
+      legs.push({ id: rawC.id, done: r.done, dead: r.dead, t: Math.round(r.t * 1000) / 1000, impact: r.impact, baseWv, need, breached, clean: isClean, y: Math.round(r.y), vx: Math.round(r.vx), flow: r.flow });
+      if (i < logs.length - 1) {
+        if (!breached) {
+          // Graceful truncation on crack-count desync: never throw away a verified Layer 0 clear or earlier breaches!
+          if (i === 0 && r.done) cracked = true;
+          break;
+        }
+        depth = i + 1;
+        if (isClean) cleanCount++;
+        s0 = deriveCarry(r, r.holdEnd);
+      } else {
+        if (r.done) {
+          if (i === courses.length - 1) { depth = i + 1; bedrock = true; if (isClean) cleanCount++; }
+          else if (breached) { depth = i + 1; if (isClean) cleanCount++; }
+          else if (i === 0) { cracked = true; }
+        }
+      }
+    }
+    return { ok: true, depth, bedrock, cleanCount, totalT: Math.round(totalT * 1000) / 1000, cracked, legs };
+  }
+
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
+    DIVE_SHIFT, DIVE_MAX_LAYERS, impactOf, wallThreshold, breachNeeded, deriveCarry, diveCourse, verifyDive,
     rng, compile, segOf, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, lastVine, vineNo, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2, pathTimeAt, nearMiss };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);

@@ -534,4 +534,115 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   assert.strictEqual(await api11.folklore(Math.floor(Date.UTC(2026, 11, 1) / 86_400_000)), null)
   console.log('PASS 11: Earlier v0.4.0 all-time finishers (lb:c1) surface cleanly in init/splash/board/submitRun without polluting daily folklore')
 }
-console.log('ALL v1.1.1 SERVER LOGIC TESTS PASSED!')
+
+// 12. THE DIVE: chained verification, Layer-0-only 3-strike cracks, anti-sandbagging, distinct breaches, 16-bin scars,
+//     unified throttled post flair, archive arrival comments, & 2-reporter UGC auto-hide + mod resolution
+{
+  const db12 = makeRedis()
+  const flairsSet = [], diveReplies = []
+  let u12 = {id: 'u_d1', name: 'diver_one'}
+  const day12 = Math.floor(Date.UTC(2026, 11, 10) / 86_400_000) // Dec 10 (c6 today, c1 yesterday!)
+  const api12 = makeApi(db12, async () => u12, () => 'vineswingg_dev', {
+    postId: () => 't3_dec10',
+    async reply(parentId, text) { const id = 't1_d_' + diveReplies.length; diveReplies.push({id, parentId, text}); return id },
+    async flair() {},
+    async setPostFlair(postId, text, bg) { flairsSet.push({postId, text, bg}) },
+    async scores() { return {} },
+  }, () => Date.UTC(2026, 11, 10, 14, 0, 0))
+
+  await api12.bindDayPost(day12, 't3_dec10', 'https://reddit.com/r/vineswingg_dev/comments/dec10')
+  await api12.bindDayPost(day12 - 1, 't3_dec09', 'https://reddit.com/r/vineswingg_dev/comments/dec09')
+  await api12.setDailySticky('t1_sticky_dec09', day12 - 1, 't3_dec09')
+  // Legacy bare-string post:day key compatibility check
+  await db12.set(`post:day:${day12 - 2}`, 't3_legacy_dec08')
+  const legPost = await api12.dayPost(day12 - 2)
+  assert.strictEqual(legPost.postId, 't3_legacy_dec08', 'legacy bare postId string reads cleanly')
+
+  const cToday = coursesMap[api12.dailyIdFor(day12)] // c6
+  const C0 = VS.compile(cToday)
+  const wv0 = VS.wallThreshold(cToday, C0), wvCrack1 = VS.breachNeeded(wv0, 1, 0)
+  // Find a very slow finish (impact < 0.84 * baseWv) so Try #1 -> crack 1, Try #2 -> crack 2, Try #3 -> guaranteed breach!
+  let slowLog = null
+  const base = cToday.builderLog.slice()
+  for (let dt = 2; dt <= 80 && !slowLog; dt += 2) {
+    const cand = base.slice(); cand[cand.length - 1] = cand[cand.length - 1] + dt
+    const chk = VS.runLog(C0, cand)
+    if (chk.done && chk.impact < wvCrack1) slowLog = cand
+  }
+  if (!slowLog) {
+    // Release late on second-to-last swing too to drop flow/speed cleanly below 84%
+    for (let d1 = 4; d1 <= 40 && !slowLog; d1 += 4) for (let d2 = 4; d2 <= 60 && !slowLog; d2 += 4) {
+      const cand = base.slice()
+      if (cand.length >= 3) cand[cand.length - 3] += d1
+      cand[cand.length - 1] += d2
+      const chk = VS.runLog(C0, cand)
+      if (chk.done && chk.impact < wvCrack1) slowLog = cand
+    }
+  }
+  assert(slowLog, 'constructed a slow finishing log below crack-1 threshold')
+  const deathLog = [0, 8]
+  assert.strictEqual(VS.runLog(C0, deathLog).dead, true, 'death log dies')
+
+  // 1. Thorns death returns 422 and NEVER increments cracks!
+  const deadRes = await api12.submitDive({legs: [deathLog]})
+  assert.strictEqual(deadRes.status, 422, 'death on layer 0 rejected')
+  assert.strictEqual((await api12.init()).dive.cracks, 0, 'thorns death must never add a crack')
+
+  // 2. Slow finish #1 cracks wall 0 -> 1; Slow finish #2 cracks wall 1 -> 2; Try #3 GUARANTEES breach even with slowLog!
+  const cr1 = await api12.submitDive({legs: [slowLog], h: 'sprig'})
+  assert.strictEqual(cr1.ok, true); assert.strictEqual(cr1.depth, 0); assert.strictEqual(cr1.cracked, true); assert.strictEqual(cr1.cracks, 1)
+  const cr2 = await api12.submitDive({legs: [slowLog], h: 'sprig'})
+  assert.strictEqual(cr2.ok, true); assert.strictEqual(cr2.depth, 0); assert.strictEqual(cr2.cracks, 2)
+  // Anti-sandbagging check: on Try #3 (cracks === 2), slowLog breaches Layer 0 into Layer 1 (depth 1)!
+  const br3 = await api12.submitDive({legs: [slowLog], h: 'sprig'})
+  assert.strictEqual(br3.ok, true); assert.strictEqual(br3.depth, 1, 'Try #3 guarantees Layer 0 breach')
+  assert.strictEqual(br3.cleanCount, 0, 'cracked breach is not a Clean Breach')
+
+  // 3. Clean fast breach by diver_two -> outranks diver_one (higher cleanCount at same depth, or faster!), updates distinct counter + 16-bin scars + archive flair
+  u12 = {id: 'u_d2', name: 'diver_two'}
+  const fastBr = await api12.submitDive({legs: [cToday.builderLog], h: 'acorn'})
+  assert.strictEqual(fastBr.ok, true); assert.strictEqual(fastBr.depth, 1); assert.strictEqual(fastBr.cleanCount, 1)
+  // Replaying by diver_two must NOT inflate distinct-user breach counter!
+  await api12.submitDive({legs: [cToday.builderLog], h: 'acorn'})
+  const ini12 = await api12.init()
+  assert.strictEqual(ini12.dive.breaches, 2, 'distinct-user breach counter counts diver_one + diver_two once each (2, not 3)')
+  assert.strictEqual(ini12.dive.board[0].n, 'diver_two', 'Clean Breach outranks cracked breach at same depth')
+  assert.strictEqual(ini12.dive.board[1].n, 'diver_one')
+  const scarsYest = ini12.dive.spine[1].scars
+  assert.strictEqual(scarsYest.length, 16, '16-bin altitude scar histogram')
+  assert.strictEqual(scarsYest.reduce((a, b) => a + b, 0), 2, 'scars recorded once per distinct breaching user (no replay inflation!)')
+  assert(flairsSet.some(f => f.postId === 't3_dec10' && !f.text.includes(',') && f.text.length <= 64), 'unified daily post flair set cleanly with no commas <= 64 chars')
+  assert(flairsSet.some(f => f.postId === 't3_dec09' && f.text.includes('broke in')), 'yesterday archive post flair updated with incoming breach count')
+  const flairCountBefore = flairsSet.length
+  await api12.composeDailyFlair(day12)
+  assert.strictEqual(flairsSet.length, flairCountBefore, '5-minute atomic Redis flair throttle prevents repeat Reddit API writes')
+  assert.strictEqual(await db12.get(`fldirty:${day12}`), '1', 'throttled flair marks fldirty so it flushes once window expires')
+  await db12.del('flth:t3_dec10')
+  await api12.init()
+  assert.strictEqual(flairsSet.length, flairCountBefore + 1, 'dirty flair flushed automatically on next init after throttle expiry')
+
+  // 4. Opt-in Arrival Comment lands inside yesterday's REAL archive post sticky (t1_sticky_dec09) & dedupes per user/targetDay!
+  const cmtRes = await api12.postDiveComment({})
+  assert.strictEqual(cmtRes.ok, true)
+  assert.strictEqual(cmtRes.inArchive, true)
+  assert.strictEqual(diveReplies[diveReplies.length - 1].parentId, 't1_sticky_dec09', 'arrival comment posted under yesterday archive sticky')
+  assert(diveReplies[diveReplies.length - 1].text.includes('1-Post Dive'), 'formatted via SOC.diveCommentText')
+  const cmtDup = await api12.postDiveComment({})
+  assert.strictEqual(cmtDup.status, 409, 'duplicate arrival comment on same archive post blocked')
+
+  // 5. Reportable UGC: 2 distinct reporters auto-hide a player course, mod dismiss restores, mod remove deletes
+  const mk2 = await api12.postCourse({course: {id: 'prep02', title: 'Reportable Track', len: coursesMap.c1.len, sky: 'day', items: coursesMap.c1.items, builderLog: coursesMap.c1.builderLog}})
+  assert.strictEqual(mk2.ok, true)
+  u12 = {id: 'u_r1', name: 'rep1'}; const r1 = await api12.reportUgc({id: 'prep02', reason: 'Spam or duplicate'})
+  assert.strictEqual(r1.ok, true); assert.strictEqual(r1.hidden, false)
+  u12 = {id: 'u_r2', name: 'rep2'}; const r2 = await api12.reportUgc({id: 'prep02', reason: 'Spam or duplicate'})
+  assert.strictEqual(r2.ok, true); assert.strictEqual(r2.hidden, true, '2 distinct reporters auto-hide UGC')
+  assert(!(await api12.init()).ucourses.some(c => c.id === 'prep02'), 'hidden UGC filtered from init() feed')
+  assert.strictEqual((await api12.listReports()).length, 1)
+  await api12.resolveReport('prep02', 'dismiss')
+  assert((await api12.init()).ucourses.some(c => c.id === 'prep02'), 'dismissing reports restores UGC')
+  await api12.resolveReport('prep02', 'remove')
+  assert(!(await api12.init()).ucourses.some(c => c.id === 'prep02'), 'removing UGC deletes course permanently')
+  console.log('PASS 12: THE DIVE — chained verify, Layer-0 3-strike cracks, anti-sandbagging, distinct breaches, 16-bin scars, throttled unified flair, archive arrival comments, & UGC reporting')
+}
+console.log('ALL v2.0.0 SERVER LOGIC TESTS PASSED!')
