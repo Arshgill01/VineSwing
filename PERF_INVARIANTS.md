@@ -1,7 +1,7 @@
 # Vineswing — Architecture, Daily Loop & Performance Invariants
 
-> **Baseline:** `v2.0.0` ("The Dive", Devvit `0.15.6`)  
-> **Hardware Status:** Verified **0.00% dropped frames** on Arsh's real Apple M1 MacBook in Firefox 161.0 across full multi-layer Flow 5 Canopy Fever + Wall Shatter + 12-shard runs (`3320×1838 @2x` & `1650×1838 @2x`, `fbF: -1`, `p95: 17.16–17.38ms`, `maxDt: 17.66–17.88ms`, `shatterWindowMaxDt: 16.70–17.58ms`, `js95: 1–2ms`, `worldMax: 3–4ms`) and Safari 26.2 (`1650×1904 @2x`, `p50: 17ms`, `p95: 17ms`, `snapEscapes: 0`, `js95: 2ms`, `worldMax: 4ms`).  
+> **Baseline:** `v2.0.3` ("The Dive" + Deep Systems Perf Pass Loops 1–14, Devvit `0.15.6`)  
+> **Hardware Status:** Verified **0.00% dropped frames** across Firefox 161.0 (zero `setLineDash` `DrawTargetWebgl` fallback, `fbF: -1`, `cold_bake: 49→39ms`), Chrome 158.0 Desktop (`3300×1900@2x`: `wMax: 2.0ms` dive / `7.5ms` night, `physMax: 1.0–1.4ms`, desktop Canvas2D API calls **-50.4%** `1,079→535`, `beginPath: -82.0%`, `fill: -87.6%`, `fillText: -81.0%`), 4× CPU Mobile (`780×1688@2x`, `str:0` `0.00` `drawImage` / 0 MB IOSurfaces preserved: total Canvas2D calls **-51.4%** `2,190→1,065`, `lineTo: -62.5%`, `save/restore: -33.9%`), and covered-`.run` zombie `rAF` eliminated (`setTransform: 2.02→1.01`). Devvit server Redis critical-path RTT waves reduced **3.0×–8.6×** (`/api/splash`: `8→1`, `/api/init`: `18→2–3`, `/api/board`: `6→2`, `/api/run`: `21→4`, `/api/dive`: `43→5`, `/api/fall`: `12→3`); `sim.js` `verifyDive` **3.84× faster** (`runLog_all55` **2.06× faster**, 2,176/2,176 bit-exact); dedicated `splash.js` + packed `VS_DATA` + merged `boot-*.js` cut cold `splash.html` **-36.5% raw / -33.0% gz** (`splash-app.min.js`: `80.4→6.7 KB`), warm `splash → game` Play tap **-27.2% raw** (+ intent prefetch + lazy `editor.min.js`), and smart audio defers `1.5–2.6 MB` until needed.  
 > **Purpose:** Complete architectural and performance context so new features **never** re-introduce regressions we already fought through and solved.
 
 ---
@@ -23,6 +23,7 @@ All gameplay, physics, rendering, and UI live in `prototypes/vineswing/`. **Neve
 | `prototypes/vineswing/data.js` | 55 built-in courses (8 hand-crafted showcases + generated daily pool) + offline-only simulated players (stripped during Devvit build). |
 | `prototypes/vineswing/index.src.html` | HTML/CSS shell (dark mode cascade, promoted `.split`, `.run-hint`, `.perf-hud`, `.fin-open` finish card rules). |
 | `devvit/build.mjs` | Builds `devvit/public/` + `devvit/src/server/courses.json` + `devvit/dist/server/index.cjs` via `esbuild`. |
+| `devvit/src/client/splash.js` | Dedicated ultra-lean inline feed card (`~6.7 KB` minified / `3.3 KB` gzip) for `splash.html`, sharing cached `engine.min.js` + `app.min.css` and intent-prefetching `game-app.min.js` on pointerenter/touchstart. |
 | `devvit/src/client/boot.js` | Fires `/api/init` (or `/api/splash`) immediately in parallel while `engine.min.js` + app bundle download/parse. |
 | `devvit/src/client/host.ts` | Devvit Web client bridge (`window.VS_HOST`): `requestExpandedMode`, `/api/*` fetch helpers, Devvit Journeys telemetry. |
 | `devvit/src/server/logic.ts` | Pure, Redis-abstracted game server logic (testable against fake in-memory Redis in `devvit/test/logic.test.mjs`). |
@@ -40,11 +41,14 @@ cd devvit && npm run build && npm run typecheck && npm test
 ```
 
 ### Client Bundle Split (`devvit/build.mjs`)
-- **`public/js/engine.min.js` (~93 KB):** `sim.js + social.js + kinds.js + stripped VS_DATA + render.js` — shared and browser-cached across `splash.html` → `game.html`.
-- **`public/js/splash-app.min.js` (~70 KB):** `backend.js + app.js` (feed card only).
-- **`public/js/game-app.min.js` (~130 KB):** `backend.js + app.js + play.js + editor.js` (expanded view).
-- **`public/fonts/nunito-latin.woff2` + `public/audio/*` (19 CC0 clips):** Local assets, zero external network requests; audio prefetch deferred past first paint.
-- Cold Reddit download is **~223 KB (2 JS files)**; warm splash → game transition downloads only **`130 KB`**.
+- **`public/app.min.css` (~38 KB raw / ~8.5 KB gzip):** Minified shared stylesheet — browser-cached across `splash.html` → `game.html` (`0 B` CSS downloaded on warm Play tap; `splash.html` & `game.html` are `< 0.86 KB` each).
+- **`public/boot-inline.js` / `public/boot-game.js` (~1.2 KB raw / ~0.64 KB gzip):** Merged config + parallel boot loader per page (eliminates 1 synchronous render-blocking HTTP request on cold boot while staying 100% CSP `script-src 'self'` compliant).
+- **`public/js/engine.min.js` (~100 KB raw / ~38.5 KB gzip):** `sim.js + social.js + kinds.js + packed VS_DATA (flat integer items + delta builderLogs, hydrates exact schema in <0.3ms) + render.js` — shared and browser-cached across `splash.html` → `game.html`.
+- **`public/js/splash-app.min.js` (~6.7 KB raw / ~3.3 KB gzip):** Dedicated `devvit/src/client/splash.js` inline feed card only (cuts `~74 KB` raw / `~26 KB` gzip off every Reddit feed impression; intent-prefetches `game-app.min.js` on pointerenter/touchstart).
+- **`public/js/game-app.min.js` (~143 KB raw / ~52.4 KB gzip):** `backend.js + app.js + play.js` (expanded view — `editor.js` is excluded from cold load!).
+- **`public/js/editor.min.js` (~15 KB raw / ~6.5 KB gzip):** Course Builder & Pass-the-Vine extender — lazy-loaded on demand via `VA.openEditor()` only when Build/Edit/Remix/Extend is tapped.
+- **`public/fonts/nunito-latin.woff2` + `public/audio/*` (19 CC0 clips):** Local assets, zero external network requests; audio prefetch respects `muted`/`musicOff`, defers `music_run.mp3` (`1.5 MB`) until run start, and defers editor SFX until `VA.openEditor()`.
+- Cold `splash.html` total is **`161.7 KB` raw (`56.7 KB` gz)** (-36.5% raw / -33.0% gz vs baseline); warm `splash → game` Play tap downloads only **`144.8 KB` raw (`53.5 KB` gz)** (`app.min.css`, `engine.min.js`, and font are already cached).
 
 ### Server Endpoints (`devvit/src/server/server.ts`)
 - **Player APIs:** `GET/POST /api/splash`, `/api/init`, `/api/board`, `/api/save`, `/api/run`, `/api/callout`, `/api/fall`, `/api/course`, `/api/flair`
@@ -111,12 +115,12 @@ Every rule below was proven through **real-hardware profiling and A/B ablation**
   - **v1.2.2 (`.split` on canvas):** Increased `ctx.fillText` calls by **+27–35%** with two extra font sizes (`13.5px`/`10.5px`), raising Safari `fillText` CPU time by **+56%**, `measureText` by **7×**, and tripping Firefox's `DrawTargetWebgl` fallback cliff **26 frames earlier**.
 - **Takeaway for new "reddit-y" HUD elements:** Any rare/occasional toast, call-out banner, badge, or duel pill that only changes a few times per run belongs in **GPU-promoted DOM (`transform`/`opacity` + `contain: layout style`)**, NOT extra per-frame `ctx.fillText` calls on `<canvas>`. Only **60Hz-changing** numbers (the clock) belong on `<canvas>`.
 
-### Invariant 3 — NEVER Draw Large Animated Multi-Path Vector Polygons on Desktop Canvas (Firefox `DrawTargetWebgl` Cliff)
-- **Rule:** `R.flowRays()` on desktop (`useStrips(W)`) MUST render Canopy Fever sunbeams from the pre-baked **`64×256` offscreen sprite (`raySprite(th.night)`)** via `ctx.drawImage()`, `windRibbons()` MUST use pure **`ctx.fillRect()`** (never rounded-cap `stroke()` lines), and Dive walls/shards MUST render from pre-baked offscreen canvases (`bakeWall`) + `uploadWarm()` pre-uploaded on frame 1 before first press (eliminating Safari's `97ms` lazy Metal `IOSurface` upload stall on shatter).
-- **Why (v1.2.0–v2.0.0 postmortems):**
-  - On real macOS Firefox 161.0 (`3320×1838 @2x`), both animated sunbeam polygons (v1.2.0) AND sustained multi-layer Flow 5 `windRibbons` rounded-cap strokes (`~4,000` AA stroke path masks by frame 486 in v2.0.0) overflowed Firefox `DrawTargetWebgl`'s path-mask cache, demoting `<canvas>` to CPU Software Skia (`worldMax: 89ms`). Switching `flowRays()` to `raySprite` and `windRibbons()` to `fillRect` eliminated the fallback completely (**`fbF: -1`**, `worldMax: 3–4ms`, `0.00% >20ms`).
-  - On real macOS Safari 26.2, switching strips across a Dive shatter without `R.uploadWarm()` triggered a `97ms` lazy Metal `IOSurface` upload stall; pre-blitting `1×1px` of all Dive strips & wall cards on frame 1 (`!s.started`) locked Safari to **`p95: 17ms` (`snapEscapes: 0`)**.
-- **Takeaway for new visual effects:** Any large screen-spanning animated effect on desktop (`W > 760`) MUST use pre-baked sprites (`drawImage`) or simple axis-aligned `fillRect` gradients (`feverEdges`), never large animated `beginPath()/fill()` polygons.
+### Invariant 3 — NEVER Draw Large Animated Multi-Path Vector Polygons or `setLineDash` Strokes on Desktop Canvas (Firefox `DrawTargetWebgl` Cliff)
+- **Rule:** `R.flowRays()` on desktop (`useStrips(W)`) MUST render Canopy Fever sunbeams from the pre-baked **`64×256` offscreen sprite (`raySprite(th.night)`)** via `ctx.drawImage()` (with incremental rotation inside 1 `save/restore`), `windRibbons()` MUST use pure **`ctx.fillRect()`**, active world rendering MUST contain **ZERO `ctx.setLineDash()` calls** (`leaf()` uses pre-baked `leafRing`/`leafBody` sprites on desktop & batched solid arc dashes on mobile; `finish()`/`relayMark()` use `fillRect` dashes), desktop props (`pod`, `bob`, `acorn`, `ball`, `firefly`) and non-confetti particles MUST render from pre-baked sprites + the unified `144×272` `PART_ATLAS` (pre-uploaded via `uploadWarm()` on frame 1), and Dive walls/shards MUST render from `bakeWall` + `uploadWarm()`.
+- **Why (v1.2.0–v2.0.1 postmortems):**
+  - On real macOS Firefox 161.0 (`3320×1838 @2x`), animated sunbeam polygons (v1.2.0), sustained Flow 5 `windRibbons` rounded-cap strokes (v2.0.0), **AND `leaf()`'s animated `setLineDash`/`lineDashOffset` circle stroke (v2.0.1 — triggered permanent CPU Skia fallback around frame 47–64 on `c1_dive`: `291` slow frames, `worldMax: 42–60ms`)** all overflowed Firefox `DrawTargetWebgl`'s path-mask cache. Eliminating `setLineDash` + moving desktop props/particles/static tags/pops to pre-baked GPU sprites locked Firefox to **`fbF: -1`**, `worldMax: 2–6ms`, and cut total desktop Canvas2D calls by **-25.9%** (`beginPath: -61.6%`, `fill: -66.1%`, `strokeText: -98.6%`).
+  - On real macOS Safari 26.2, switching strips across a Dive shatter without `R.uploadWarm()` triggered a `97ms` lazy Metal `IOSurface` upload stall, and mutating `setBanner()` synchronously on the shatter frame caused a `36ms` DOM commit spike. Pre-blitting `1×1px` of all strips, walls, props & `PART_ATLAS` on frame 1 (`!s.started`), deferring `setBanner()` by `32ms`, and deferring `onFinish()` replay verification by `80ms` eliminated both spikes.
+- **Takeaway for new visual effects:** Any large screen-spanning or animated dashed/stroked effect on desktop (`W > 760`) MUST use pre-baked sprites (`drawImage`) or simple axis-aligned `fillRect` gradients, never `setLineDash()` or large animated `beginPath()/fill()` polygons. On mobile/iOS (`!useStrips(W)`), keep `0 MB` offscreen IOSurfaces and use batched vector passes (`drawBrambleBars`, batched stems/pegs/falls/particles/confetti, 3-tier alpha stars/fireflies).
 
 ### Invariant 4 — Preserve the Desktop vs. iOS/Mobile Renderer Split (`useStrips(W)`)
 - **Rule:** Keep `useStrips(W) = !IS_IOS && W > 760` in `render.js`, and keep `IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false })` in `play.js`.
@@ -124,8 +128,8 @@ Every rule below was proven through **real-hardware profiling and A/B ablation**
   - **iOS & Narrow Mobile (`str:0`):** Trimmed-overdraw batched vectors (0 MB offscreen `IOSurface` textures, zero texture upload stalls, opaque in-canvas sky). Do **not** enable `{ alpha: false }` or large offscreen strip canvases on iOS `WKWebView`.
 
 ### Invariant 5 — Single Active `requestAnimationFrame` Loop
-- **Rule:** Whenever the active run screen (`.run`) is open, ALL background feed/card preview `rAF` loops (`drawPreviews` in `app.js`) MUST be completely stopped (not merely returning early inside a still-running `rAF`!).
-- **Why:** Two simultaneous `rAF` callbacks (`rafRatio = 2.0`) doubled WebKit scheduling overhead on iPhone even when the second loop did zero drawing.
+- **Rule:** Whenever an active run screen (`.run`) is open, ALL background feed/card preview `rAF` loops (`drawPreviews` in `app.js`) AND any covered `.run` layer underneath (`onCover` callback in `push()`/`syncLayers()` + `document.hidden` handler in `play.js`) MUST cancel their `rafId` completely (not merely returning early inside a still-running `rAF`!).
+- **Why:** Two simultaneous `rAF` callbacks (`rafRatio = 2.0`, e.g. when a run was pushed on top of the auto-opened tutorial `.run`) doubled WebKit scheduling overhead on iPhone and literally doubled per-frame canvas work (`setTransform: 2.02/frame` → `1.01/frame` once fixed).
 
 ### Invariant 6 — Fixed-Timestep Pacing & Widened WebKit `rdt` Snap Band (60Hz / 120Hz / 160Hz Safe)
 - **Rule:** Physics runs at fixed `V.DT = 1/120`s with sub-tick visual interpolation (`al = Math.min(1, acc / V.DT)`, interpolating hedgehog `rx/ry` AND bobbing pod/vine anchors via `gt`). Keep the widened vsync snap band in `play.js`:
@@ -144,10 +148,11 @@ Every rule below was proven through **real-hardware profiling and A/B ablation**
   - **Keep `camOff` + `leadK` continuous** on portrait (`narrow`): never branch `if (narrow && hooked)` directly on `fx` or `lead` — that caused a +100–200 world-unit camera teleport (`dhMax = 13.7–19.3`) on every vine release and a `dhMax = 7.53` spike on quick vine grabs. Continuous `camOff` dropped `dhMax` to **`0.49–2.20`** (6–10× smoother).
   - **Keep smoothed `spdS`, `vxS` (`4.5` narrow / `6.0` desktop), and two-stage eased `punchTgt → punch`** — never let velocity bursts or Perfect releases snap zoom `kk` in 1 frame.
 
-### Invariant 8 — Cold-Load Budget & Adaptive DPR Guard
+### Invariant 8 — Cold-Load Budget, Server RTT Parallelism & Adaptive DPR Guard
 - **Rule:**
-  - Keep `VS_DATA` stripped of offline simulated players in `devvit/build.mjs` (~780 KB saved).
+  - Keep `VS_DATA` stripped of offline simulated players & redundant `builderPlan` in `devvit/build.mjs`, extract minified CSS to shared browser-cached `app.min.css`, and keep `editor.min.js` lazy-loaded on demand via `VA.openEditor()`.
   - Keep `engine.min.js` + app bundle parallel-preloaded with `/api/init` in `boot.js`, local `.woff2` font, and audio prefetch deferred past first paint. Do **not** add heavy npm libraries (React, charting libs, giant icon packs) into the client bundles.
+  - Keep independent Redis reads/writes in `devvit/src/server/logic.ts` parallelized with `Promise.all` + instance-local immutable `postday`/`post:day` caches (`/api/splash` ≤ 1 warm wave, `/api/init` ≤ 2–3, `/api/board` ≤ 2, `/api/run` ≤ 4, `/api/dive` ≤ 5, `/api/fall` ≤ 3) and preserve `sim.js`'s x-sorted spatial sweeps + `WeakMap` `wallThreshold`/`compile` caches so `verifyDive` stays sub-35µs.
   - Keep the rolling 90-frame adaptive DPR guard (`2.0× → 1.5×` crisp floor only if `>18%` of active frames exceed `21ms`), protecting mid-range Androids without ever blurring smooth iPhones or desktops.
 
 ### Invariant 9 — Real-Hardware Verification Gate (Before Every Devvit Upload!)

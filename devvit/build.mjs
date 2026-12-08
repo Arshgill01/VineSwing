@@ -13,31 +13,63 @@ const PUB = path.join(HERE, 'public')
 fs.rmSync(PUB, {recursive: true, force: true})
 for (const d of ['js', 'audio', 'fonts']) fs.mkdirSync(path.join(PUB, d), {recursive: true})
 
-// Lightweight Reddit dataset: strips ~780KB of offline-only simulated players/falls (Reddit uses 100% real data only!)
+// Lightweight Reddit dataset: strips ~780KB of offline-only simulated players/falls & redundant builderPlan,
+// and packs items into flat integer arrays + delta-encoded builderLogs (~60% smaller raw; hydrates exact VS_DATA in <0.3ms!)
 const rawDataCtx = {window: {}}; vm.runInNewContext(fs.readFileSync(path.join(G, 'data.js'), 'utf8'), rawDataCtx)
-const redditCourses = rawDataCtx.window.VS_DATA.courses.map(c => ({
-  id: c.id, title: c.title, kind: c.kind, by: c.by, sky: c.sky, len: c.len,
-  fork: c.fork, items: c.items, hand: c.hand, relay: c.relay, bonus: c.bonus, likeP: c.likeP,
-  builderT: c.builderT, builderPlan: c.builderPlan, builderLog: c.builderLog,
-}))
-const redditDataSrc = `window.VS_DATA=${JSON.stringify({today: rawDataCtx.window.VS_DATA.today, courses: redditCourses})};\n`
+const ITEM_T = ['peg', 'mush', 'pillar', 'acorn', 'hang', 'ball', 'leaf', 'bob', 'twig', 'knot']
+const packedCourses = rawDataCtx.window.VS_DATA.courses.map(c => {
+  const flatItems = []
+  for (const it of c.items) {
+    const ti = ITEM_T.indexOf(it.t)
+    if (ti < 0) throw Error('unknown item type: ' + it.t)
+    flatItems.push(ti, it.x)
+    if (ti !== 1) flatItems.push(it.y) // mush always has y=720 (FLOOR)
+    if (ti === 7) flatItems.push(it.a || 70) // bob amplitude
+  }
+  let dLog = null
+  if (Array.isArray(c.builderLog)) {
+    dLog = []
+    let prev = 0
+    for (const v of c.builderLog) { dLog.push(v - prev); prev = v }
+  }
+  const ex = {}
+  if (c.fork) ex.fork = c.fork
+  if (c.hand) ex.hand = c.hand
+  if (c.relay) ex.relay = c.relay
+  if (c.bonus) ex.bonus = c.bonus
+  if (c.likeP != null) ex.likeP = c.likeP
+  if (!dLog && c.builderPlan) ex.builderPlan = c.builderPlan
+  const row = [c.id, c.title, c.kind || '', c.by, c.sky || 'day', c.len, flatItems, c.builderT, dLog]
+  if (Object.keys(ex).length) row.push(ex)
+  return row
+})
+const redditDataSrc = `(function(){var T=${JSON.stringify(ITEM_T)},P=${JSON.stringify(packedCourses)};window.VS_DATA={today:${JSON.stringify(rawDataCtx.window.VS_DATA.today)},courses:P.map(function(r){var f=r[6],it=[],i=0;while(i<f.length){var ti=f[i++],x=f[i++],o={t:T[ti],x:x,y:ti===1?720:f[i++]};if(ti===7)o.a=f[i++];it.push(o)}var dl=r[8],lg=null;if(dl){lg=[];var p=0;for(var j=0;j<dl.length;j++){p+=dl[j];lg.push(p)}}var c={id:r[0],title:r[1],kind:r[2]||undefined,by:r[3],sky:r[4],len:r[5],items:it,builderT:r[7],builderLog:lg};if(r[9])Object.assign(c,r[9]);return c})}})();\n`
 
 const readG = f => fs.readFileSync(path.join(G, f), 'utf8')
 const minJs = async src => (await transform(src, {loader: 'js', minify: true, target: 'es2020'})).code
+const minCss = async css => (await transform(css, {loader: 'css', minify: true})).code
 
 // Shared preloaded engine bundle (cached across splash.html -> game.html transition!)
 const engineSrc = [
   readG('sim.js'), readG('social.js'), readG('kinds.js'), redditDataSrc, readG('render.js'),
   'window.__vsEngineDone=true;if(window.__vsEngineReady)window.__vsEngineReady();',
 ].join(';\n')
-const splashAppSrc = [readG('backend.js'), readG('app.js')].join(';\n')
-const gameAppSrc = [readG('backend.js'), readG('app.js'), readG('play.js'), readG('editor.js')].join(';\n')
+// Ultra-lean inline feed card (~3 KB vs 80 KB full app shell); shares cached engine.min.js + app.min.css with game.html!
+const splashAppSrc = fs.readFileSync(path.join(HERE, 'src/client/splash.js'), 'utf8')
+// Course builder (editor.js) is lazy-loaded on demand when Build/Edit/Remix/Extend is tapped — trims ~35KB off cold game.html load!
+const gameAppSrc = [readG('backend.js'), readG('app.js'), readG('play.js')].join(';\n')
+const editorSrc = readG('editor.js')
 const bootSrc = fs.readFileSync(path.join(HERE, 'src/client/boot.js'), 'utf8')
 
 fs.writeFileSync(path.join(PUB, 'js/engine.min.js'), await minJs(engineSrc))
 fs.writeFileSync(path.join(PUB, 'js/splash-app.min.js'), await minJs(splashAppSrc))
 fs.writeFileSync(path.join(PUB, 'js/game-app.min.js'), await minJs(gameAppSrc))
-fs.writeFileSync(path.join(PUB, 'boot.js'), await minJs(bootSrc))
+fs.writeFileSync(path.join(PUB, 'js/editor.min.js'), await minJs(editorSrc))
+// Merge cfg + boot into a single CSP-safe script per page (eliminates 1 synchronous render-blocking HTTP request on cold boot!)
+const cfgGame = 'window.VS_REDDIT=true;window.VS_FILES=["js/game-app.min.js"];window.VS_EDITOR_URL="js/editor.min.js";\n'
+const cfgInline = 'window.VS_REDDIT=true;window.VS_INLINE=true;window.VS_FILES=["js/splash-app.min.js"];\n'
+fs.writeFileSync(path.join(PUB, 'boot-game.js'), await minJs(cfgGame + bootSrc))
+fs.writeFileSync(path.join(PUB, 'boot-inline.js'), await minJs(cfgInline + bootSrc))
 fs.copyFileSync(path.join(HERE, 'src/client/fonts/nunito-latin.woff2'), path.join(PUB, 'fonts/nunito-latin.woff2'))
 
 // audio: the files themselves (deferred past first paint / unlocked on tap), not base64
@@ -45,21 +77,23 @@ const M = JSON.parse(fs.readFileSync(path.join(G, 'audio/manifest.json'), 'utf8'
 for (const m of Object.values(M)) if (m && m.file) fs.copyFileSync(path.join(G, 'audio', m.file), path.join(PUB, 'audio', m.file))
 fs.writeFileSync(path.join(PUB, 'audio/manifest.json'), JSON.stringify(M))
 
-// pages: local font, parallel preload of engine + app bundle, zero external network requests
-const src = fs.readFileSync(path.join(G, 'index.src.html'), 'utf8')
-const font = `<style>@font-face { font-family:"Nunito"; font-style:normal; font-weight:200 1000; font-display:swap; src:url(fonts/nunito-latin.woff2) format("woff2"); }</style>`
+// pages: shared browser-cached minified CSS (0 B on warm splash -> game transition!), local font, parallel preload, zero external requests
+const rawSrc = fs.readFileSync(path.join(G, 'index.src.html'), 'utf8')
+const styleMatch = rawSrc.match(/<style>([\s\S]*?)<\/style>/)
+const appCss = styleMatch ? (await minCss(styleMatch[1])).trim() : ''
+fs.writeFileSync(path.join(PUB, 'app.min.css'), appCss)
+const src = styleMatch ? rawSrc.replace(styleMatch[0], '<link rel="stylesheet" href="app.min.css">') : rawSrc
+const font = `<style>@font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(fonts/nunito-latin.woff2) format("woff2")}</style>`
 const page = inline => {
   const appFile = inline ? 'js/splash-app.min.js' : 'js/game-app.min.js'
-  const preloads = `<link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="preload" href="js/engine.min.js" as="script">\n<link rel="preload" href="${appFile}" as="script">\n${font}`
+  const preloads = `<link rel="preload" href="app.min.css" as="style">\n<link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="preload" href="js/engine.min.js" as="script">\n<link rel="preload" href="${appFile}" as="script">\n${font}`
   let h = src.replace(/<link rel="preconnect"[^\n]*\n/, '').replace(/<link href="https:\/\/fonts.googleapis.com[^\n]*\n/, preloads + '\n')
   if (!h.includes(font)) throw Error('font swap failed')
-  const cfg = `<script src="${inline ? 'cfg-inline.js' : 'cfg-game.js'}"></script>`
-  h = h.replace('<!--SCRIPTS-->', `${cfg}\n<script src="boot.js"></script>\n<script src="js/engine.min.js" defer></script>\n<script type="module" src="host.js"></script>`)
-  if (!h.includes('boot.js')) throw Error('scripts swap failed')
+  const bootFile = inline ? 'boot-inline.js' : 'boot-game.js'
+  h = h.replace('<!--SCRIPTS-->', `<script src="${bootFile}"></script>\n<script src="js/engine.min.js" defer></script>\n<script type="module" src="host.js"></script>`)
+  if (!h.includes(bootFile)) throw Error('scripts swap failed')
   return h
 }
-fs.writeFileSync(path.join(PUB, 'cfg-game.js'), `window.VS_REDDIT=true;window.VS_FILES=["js/game-app.min.js"];\n`)
-fs.writeFileSync(path.join(PUB, 'cfg-inline.js'), `window.VS_REDDIT=true;window.VS_INLINE=true;window.VS_FILES=["js/splash-app.min.js"];\n`)
 fs.writeFileSync(path.join(PUB, 'game.html'), page(false))
 fs.writeFileSync(path.join(PUB, 'splash.html'), page(true))
 

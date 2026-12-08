@@ -59,23 +59,46 @@
       try { if (!tag) { tag = document.createElement('audio'); tag.setAttribute('playsinline', ''); tag.setAttribute('x-webkit-airplay', 'deny'); tag.loop = true; tag.preload = 'auto'; tag.src = silentWav(); tag.volume = 0.01; }
         if (tag.paused) { const p = tag.play(); if (p && p.catch) p.catch(() => { }); } } catch (e) { }
     }
-    // hosted build: clips are separate files listed in a manifest next to the page. Download them all in parallel as soon
-    // as the page loads (no gesture needed to fetch), so the very first swing already has sound once audio unlocks
+    // hosted build: clips are separate files listed in a manifest next to the page.
+    // Respect mute/musicOff settings & defer run music / editor SFX until needed (saves 1.5-2.6 MB on mobile data!)
     const INLINE = Object.keys(A0).length > 0;
-    let prefetch = null;
+    let prefetch = null, manifestP = null;
+    const fetchedClips = Object.create(null);
+    function fetchManifest() {
+      if (manifestP || INLINE) return manifestP;
+      const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return null;
+      manifestP = fetch(base + 'manifest.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(M => {
+        Object.assign(A0, M);
+        return M;
+      }).catch(() => { manifestP = null; return null; });
+      return manifestP;
+    }
+    function fetchClip(k) {
+      if (fetchedClips[k]) return fetchedClips[k];
+      const base = root.VS_AUDIO_URL, m = A0[k];
+      if (!base || !m || !m.file) return Promise.resolve(null);
+      fetchedClips[k] = fetch(base + m.file).then(r => r.ok ? r.arrayBuffer() : null).catch(() => { delete fetchedClips[k]; return null; });
+      return fetchedClips[k];
+    }
+    function ensureClip(k) {
+      if (INLINE || buf[k]) return;
+      const mp = fetchManifest(); if (!mp) return;
+      mp.then(M => { if (!M || !M[k]) return; return fetchClip(k).then(ab => ab && ac && decode(k, ab)); }).catch(() => { });
+    }
     function prefetchAll() {
-      if (prefetch || INLINE) return prefetch; const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return null;
-      prefetch = fetch(base + 'manifest.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(M => {
-        Object.assign(A0, M); // per-clip volumes live in the manifest
-        const ks = Object.keys(M).filter(k => M[k] && M[k].file), get = k => fetch(base + M[k].file).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
-        const fx = ks.filter(k => !k.startsWith('music')).map(k => [k, get(k)]);
-        // music is big: it waits until the effects are in
-        const mus = Promise.all(fx.map(x => x[1])).then(() => ks.filter(k => k.startsWith('music')).map(k => [k, get(k)]));
+      if (prefetch || INLINE) return prefetch;
+      const mp = fetchManifest(); if (!mp) return null;
+      prefetch = mp.then(M => {
+        if (!M) return null;
+        const ks = Object.keys(M).filter(k => M[k] && M[k].file);
+        // Only prefetch gameplay SFX when unmuted (defer editor-only place/delete & 1.5MB music_run until needed!)
+        const fx = muted ? [] : ks.filter(k => !k.startsWith('music') && k !== 'place' && k !== 'delete').map(k => [k, fetchClip(k)]);
+        const mus = musicOff ? Promise.resolve([]) : Promise.all(fx.map(x => x[1])).then(() => ks.filter(k => k === 'music_menu').map(k => [k, fetchClip(k)]));
         return { fx, mus };
       }).catch(() => { prefetch = null; return null; });
       return prefetch;
     }
-    // Defer audio prefetch past initial paint so 17 SFX fetches never compete with cold load or first-frame layout
+    // Defer audio prefetch past initial paint so SFX fetches never compete with cold load or first-frame layout
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(prefetchAll, 120));
     else setTimeout(prefetchAll, 120);
     function load() {
@@ -121,7 +144,9 @@
       src.start(now + (o.delay || 0), start, dur);
     }
     function startMusic(kind, quiet) {
-      musicKind = kind; if (!ok()) return;
+      musicKind = kind; if (!ok() || musicOff) return;
+      const want = kind === 'menu' ? 'music_menu' : 'music_run';
+      if (!buf[want] && !INLINE) { ensureClip(want); }
       const k = kind === 'menu' && buf.music_menu ? 'music_menu' : 'music_run', b = buf[k]; if (!b) return;
       if (music && music.k === k) return;
       stopMusic(0.6);
@@ -193,8 +218,9 @@
         } catch (e) { }
       },
       get muted() { return muted; }, get musicOff() { return musicOff; }, get levels() { return { sfx: sfxG ? sfxG.gain.value : null, music: musG ? musG.gain.value : null }; },
-      toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; return muted; },
-      toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) { const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.value = musicOff ? 0 : 1; } if (!musicOff && musicKind && !music) startMusic(musicKind, true); return musicOff; } };
+      toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; if (!muted && !INLINE) { prefetch = null; load(); } return muted; },
+      toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) { const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.value = musicOff ? 0 : 1; } if (!musicOff && musicKind && !music) startMusic(musicKind, true); return musicOff; },
+      warmEditor() { ensureClip('place'); ensureClip('delete'); } };
     for (const k in play) api[k] = (...a) => { try { play[k](...a); } catch (e) { } };
     return api;
   })();
@@ -218,12 +244,14 @@
     const home = $('#home');
     if (home) home.classList.toggle('covered', opaqueTop);
     for (let i = 0; i < stack.length; i++) {
-      stack[i].el.classList.toggle('covered', opaqueTop && i < stack.length - 1);
+      const cov = opaqueTop && i < stack.length - 1;
+      stack[i].el.classList.toggle('covered', cov);
+      if (stack[i].onCover) stack[i].onCover(cov);
     }
     if (opaqueTop && pvRaf) { cancelAnimationFrame(pvRaf); pvRaf = 0; }
     else if (!opaqueTop) wakePreviews();
   }
-  function push(el, onClose) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose }); syncLayers(); return el; }
+  function push(el, onClose, onCover) { el.classList.add('layer', 'slide'); app.appendChild(el); stack.push({ el, onClose, onCover }); syncLayers(); return el; }
   let queuedToast = null;
   function flushToast() { if (queuedToast && !document.querySelector('.modal') && !document.querySelector('.shade')) { const q = queuedToast; queuedToast = null; toast(q[0], q[1], q[2]); } }
   function pop() { const L = stack.pop(); if (!L) return; L.onClose && L.onClose(); syncLayers(); L.el.classList.add('out'); setTimeout(() => { L.el.remove(); flushToast(); }, 180); refresh(); }
@@ -592,7 +620,7 @@
     courses(v) { v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SFX.tap(); feedKind = b.dataset.k; refresh(); $('#view').scrollTop = 0; }); v.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { SFX.tap(); kindFilter = b.dataset.kf; refresh(); }); const mk = $('#b-mk2', v); if (mk) mk.onclick = () => { SFX.tap(); templateSheet(); }; },
     build(v) {
       $('#b-new', v).onclick = () => { SFX.tap(); templateSheet(); };
-      v.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { SFX.tap(); root.VE.open(B.S.drafts.find(d => d.id === b.dataset.ed)); });
+      v.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { SFX.tap(); openEditor(B.S.drafts.find(d => d.id === b.dataset.ed)); });
     },
   };
 
@@ -610,7 +638,7 @@
     app.appendChild(md);
     const dpr = Math.min(2, root.devicePixelRatio || 1);
     md.querySelectorAll('[data-tpc]').forEach(cv => { const t = TEMPLATES[+cv.dataset.tpc], w = 92, hh = 52; cv.width = w * dpr; cv.height = hh * dpr; const c2 = cv.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); R.strip(c2, w, hh, t); });
-    md.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { SFX.tap(); md.remove(); root.VE.open(B.newDraft(null, TEMPLATES[+b.dataset.tp])); });
+    md.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { SFX.tap(); md.remove(); openEditor(B.newDraft(null, TEMPLATES[+b.dataset.tp])); });
     $('#cn', md).onclick = () => md.remove(); md.onclick = e => { if (e.target === md) md.remove(); };
   }
 
@@ -686,7 +714,7 @@
       preview($('#pv', el), c);
       $('#x', el).onclick = () => { SFX.tap(); pop(); };
       $('#go', el).onclick = () => { SFX.tap(); startRun(c); };
-      $('#rmx2', el).onclick = () => { SFX.tap(); root.VE.open(B.newDraft(c)); };
+      $('#rmx2', el).onclick = () => { SFX.tap(); openEditor(B.newDraft(c)); };
       const repBtn = $('#rep2', el);
       if (repBtn) repBtn.onclick = () => {
         SFX.tap();
@@ -703,7 +731,7 @@
       el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { SFX.tap(); postTab = b.dataset.pt; keepRender(); });
       wireCallouts(el, c);
       el.querySelectorAll('[data-rival]').forEach(b => b.onclick = () => { SFX.tap(); toast(`${I('target')} Racing u/${esc(b.dataset.rival)}'s ghost`, '', 1800); startRun(c, { rival: b.dataset.rival }); });
-      const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first to add the next segment`); return; } const dr = B.extendRelay(c); if (dr) root.VE.open(dr); else toast('This relay has reached its max length'); };
+      const ex = $('#extend', el); if (ex) ex.onclick = () => { SFX.tap(); if (!(B.S.runs[c.id] && B.S.runs[c.id].best)) { toast(`${I('flag')} Clear part ${c.relay.part} first to add the next segment`); return; } const dr = B.extendRelay(c); if (dr) openEditor(dr); else toast('This relay has reached its max length'); };
     }
     function keepRender() { const sc = $('.scroll', el), k = sc ? sc.scrollTop : 0; render(); const sc2 = $('.scroll', el); if (sc2) sc2.scrollTop = k; }
     push(el); render(); el._render = render;
@@ -744,7 +772,24 @@
     });
   }
 
-  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
+  // On-demand lazy loader for the Course Builder (saves ~35KB off initial game.html cold load on Reddit!)
+  let edLoading = null;
+  function openEditor(draft) {
+    SFX.warmEditor && SFX.warmEditor();
+    if (root.VE) { root.VE.open(draft); return; }
+    if (!root.VS_EDITOR_URL) return;
+    const stop = busy('Loading builder…');
+    if (!edLoading) {
+      edLoading = new Promise((res, rej) => {
+        const s = document.createElement('script'); s.src = root.VS_EDITOR_URL;
+        s.onload = () => res(); s.onerror = () => { edLoading = null; rej(); };
+        document.head.appendChild(s);
+      });
+    }
+    edLoading.then(() => { stop(); if (root.VE) root.VE.open(draft); }, () => { stop(); toast('Could not load course builder', '', 2200); });
+  }
+
+  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, openEditor, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
 
   // Inline feed card: powered by ultra-fast /api/splash + lightweight data-splash.js (zero fake counts, zero scroll)
   // The feed card's one-line daily hook, from real data only: "Take it back" if someone beat you, then today's #1 Call-out, or an honest empty state

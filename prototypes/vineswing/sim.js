@@ -16,6 +16,8 @@
   // Skips are STAT-ONLY: they never touch flow, speed or position, so every recorded run replays exactly as before.
   const CATCH = 0.07, WHIP = 0.45, WHIPMAX = 1.32, CURL_DELAY = 0.16, CURLG = 1.65, KNOT = 12, ACORN_SURGE = 1.12;
   const PW = 70, BALL = 26, LEAF = 40, ACORN = 24, MUSH = 55;
+  const RANGE2 = RANGE * RANGE, REACH_A = RANGE + ASSIST, REACH_A2 = REACH_A * REACH_A;
+  const BALL_R = BALL + R - 5, LEAF_R2 = (LEAF + R) * (LEAF + R), ACORN_R2 = (ACORN + R) * (ACORN + R), BALL_R2 = BALL_R * BALL_R;
   const START = { x: 110, y: 455 };
   const MINLEN = 1400, MAXLEN = 6400, MAXITEMS = 90, RELAY_MAXLEN = 9800, RELAY_MAXITEMS = 140;
   // piece catalogue: what the builder offers. lvl = player level that unlocks it.
@@ -53,6 +55,35 @@
     }
     // what a vine can catch on
     for (const k of cc.knots) cc.wraps.push([k.x, k.y]); // only knots: a friendly pivot you can read at a glance
+    // Sort spatial hazard/bounce arrays by x only if out of order (zero sort overhead on already-ordered courses!)
+    const sortIfNeeded = arr => {
+      for (let i = 1, n = arr.length; i < n; i++) {
+        if (arr[i].x < arr[i - 1].x) { arr.sort((a, b) => a.x - b.x); return; }
+      }
+    };
+    sortIfNeeded(cc.pillars); sortIfNeeded(cc.hangs); sortIfNeeded(cc.balls); sortIfNeeded(cc.mush);
+    // Secondary x-sorted index for hooks (preserves original cc.hooks index order for s.hook/lastHook/nemesis!)
+    const hLen = cc.hooks.length;
+    const hIdx = new Int16Array(hLen), hX = new Float64Array(hLen);
+    let hSorted = true, prevHx = -1e9;
+    for (let i = 0; i < hLen; i++) {
+      const hx = cc.hooks[i].x;
+      hIdx[i] = i; hX[i] = hx;
+      if (hx < prevHx) hSorted = false;
+      prevHx = hx;
+    }
+    if (!hSorted) {
+      // Insertion sort (tiny N <= 40, zero comparator callback overhead!)
+      for (let i = 1; i < hLen; i++) {
+        const ki = hIdx[i], kx = hX[i];
+        let j = i - 1;
+        while (j >= 0 && (hX[j] > kx || (hX[j] === kx && hIdx[j] > ki))) { hIdx[j + 1] = hIdx[j]; hX[j + 1] = hX[j]; j--; }
+        hIdx[j + 1] = ki; hX[j + 1] = kx;
+      }
+    }
+    cc.hookByX = hIdx; cc.hookX = hX;
+    cc.allLeavesMask = cc.leaves.length < 31 ? ((1 << cc.leaves.length) - 1) : -1;
+    cc.allAcornsMask = cc.acorns.length < 31 ? ((1 << cc.acorns.length) - 1) : -1;
     return cc;
   }
   // which relay segment (0-based) contains world position x
@@ -67,6 +98,7 @@
   const BOBP = 2.4;
   function bobOff(t, a) { if (!a) return 0; let ph = t / BOBP; ph -= Math.floor(ph); const u = ph < 0.5 ? ph * 2 : 2 - ph * 2, sm = u * u * (3 - 2 * u); return (sm * 2 - 1) * a; }
   function hookPos(h, t) { return h.a ? [h.x, h.y + bobOff(t, h.a)] : [h.x, h.y]; }
+  function hookPosY(h, t) { return h.a ? h.y + bobOff(t, h.a) : h.y; }
 
   function newState(s0) {
     const s = { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, lastHook: -1, skipX: -1e9, nSkip: 0, chain: 0, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null };
@@ -78,17 +110,27 @@
     return s;
   }
   function clone(s) { return { ...s }; }
-  // nearest hook in range, preferring hooks ahead of the player
+  // nearest hook in range, preferring hooks ahead of the player (binary-searched x-window -> O(log N + k), bit-identical tie-breaking)
   function target(cc, s) {
     let best = -1, bd = 1e9;
-    for (let i = 0; i < cc.hooks.length; i++) {
-      const hk = cc.hooks[i]; if (hk.tw != null && (s.snap & (1 << hk.tw))) continue;
-      const [px, py] = hookPos(hk, s.t), dx = px - s.x, dy = py - s.y, d2 = dx * dx + dy * dy;
+    const hooks = cc.hooks, hIdx = cc.hookByX, hX = cc.hookX, len = hooks.length;
+    const sx = s.x, sy = s.y, svx = s.vx, svy = s.vy, snap = s.snap, st = s.t;
+    const xLo = sx - REACH_A, xHi = sx + REACH_A;
+    // Lower bound: first hook with x >= xLo
+    let lo = 0, hi = len;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (hX[mid] < xLo) lo = mid + 1; else hi = mid; }
+    for (let j = lo; j < len; j++) {
+      const hx = hX[j];
+      if (hx > xHi) break;
+      const i = hIdx[j], hk = hooks[i];
+      if (hk.tw != null && (snap & (1 << hk.tw))) continue;
+      const dx = hx - sx;
+      const py = hk.a ? hk.y + bobOff(st, hk.a) : hk.y, dy = py - sy, d2 = dx * dx + dy * dy;
       // a little magnetism toward pegs you're flying at
-      const reach = dx * s.vx + dy * s.vy > 0 ? RANGE + ASSIST : RANGE;
-      if (d2 > reach * reach) continue;
-      const score = Math.sqrt(d2) + (px < s.x - 40 ? 400 : 0);
-      if (score < bd) { bd = score; best = i; }
+      const r2 = dx * svx + dy * svy > 0 ? REACH_A2 : RANGE2;
+      if (d2 > r2) continue;
+      const score = Math.sqrt(d2) + (hx < sx - 40 ? 400 : 0);
+      if (score < bd || (score === bd && i < best)) { bd = score; best = i; }
     }
     return best;
   }
@@ -100,7 +142,7 @@
     let ev = null;
     if (!s.started) { if (!hold) return null; s.started = true; s.vx = 260; s.vy = -120; }
     if (!hold) s.lock = false;
-    if (hold && s.hook < 0 && !s.lock) { const t = target(cc, s); if (t >= 0) { const [px, py] = hookPos(cc.hooks[t], s.t); s.hook = t; s.lastHook = t; s.chain = 0; s.len = s.len0 = Math.sqrt(sq(px - s.x) + sq(py - s.y)); s.hookT = 0; s.wraps = null; s.whipped = null; s.curl = false; s.airHold = 0; s.nHooks++; ev = 'hook'; } }
+    if (hold && s.hook < 0 && !s.lock) { const t = target(cc, s); if (t >= 0) { const hk0 = cc.hooks[t], px = hk0.x, py = hookPosY(hk0, s.t); s.hook = t; s.lastHook = t; s.chain = 0; s.len = s.len0 = Math.sqrt(sq(px - s.x) + sq(py - s.y)); s.hookT = 0; s.wraps = null; s.whipped = null; s.curl = false; s.airHold = 0; s.nHooks++; ev = 'hook'; } }
     if (!hold && s.hook >= 0) {
       s.hook = -1; s.wraps = null; const gr = grade(s.vx, s.vy), m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02; s.grade = gr;
       s.vx *= m; s.vy *= m;
@@ -116,7 +158,7 @@
       const hk = cc.hooks[s.hook]; s.hookT += DT;
       if (hk.tw != null && s.hookT >= TWIG_T) { s.hook = -1; s.wraps = null; s.snap |= 1 << hk.tw; s.lock = true; s.flow = 0; ev = 'snap'; }
       else {
-        const [hx, hy] = hookPos(hk, s.t);
+        const hx = hk.x, hy = hookPosY(hk, s.t);
         // wrap / unwrap. W = list of corner pivots, each [x, y, dir, segLen]
         let W = s.wraps, px = W ? W[W.length - 1][0] : hx, py = W ? W[W.length - 1][1] : hy, unw = false;
         if (W) { // unwrap when the vine swings back past straight around the last corner
@@ -162,34 +204,72 @@
       }
     }
     // gust leaves: a shove forward along your heading (each leaf once per run)
-    for (let i = 0; i < cc.leaves.length; i++) {
-      if (s.leaves & (1 << i)) continue; const L = cc.leaves[i];
-      if (sq(s.x - L.x) + sq(s.y - L.y) < sq(LEAF + R)) {
-        s.leaves |= 1 << i; const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1, want = Math.max(sp * 1.35, 1150);
-        s.vx = s.vx / sp * want; s.vy = s.vy / sp * want; if (s.vx < 300) s.vx = 300; s.boost = 0.7; ev = 'boost';
+    const leaves = cc.leaves;
+    if (leaves.length && s.leaves !== cc.allLeavesMask) {
+      for (let i = 0, len = leaves.length; i < len; i++) {
+        if (s.leaves & (1 << i)) continue; const L = leaves[i];
+        const ldx = s.x - L.x, ldy = s.y - L.y;
+        if (ldx * ldx + ldy * ldy < LEAF_R2) {
+          s.leaves |= 1 << i; const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1, want = Math.max(sp * 1.35, 1150);
+          s.vx = s.vx / sp * want; s.vy = s.vy / sp * want; if (s.vx < 300) s.vx = 300; s.boost = 0.7; ev = 'boost';
+        }
       }
     }
     if (s.boost > 0) s.boost -= DT;
-    const cap = s.boost > 0 ? VBOOST + s.flow * FLOWV : VMAX + s.flow * FLOWV, sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
-    if (sp > cap) { const k = cap / sp; s.vx *= k; s.vy *= k; }
+    const cap = s.boost > 0 ? VBOOST + s.flow * FLOWV : VMAX + s.flow * FLOWV;
+    const sp2 = s.vx * s.vx + s.vy * s.vy;
+    if (sp2 > cap * cap * 0.999999) { const sp = Math.sqrt(sp2); if (sp > cap) { const k = cap / sp; s.vx *= k; s.vy *= k; } }
     s.rot += s.vx * DT / R;
-    // sky skip: a pod you just flew past (in range, not the one you last swung from, each pod once)
+    // sky skip: a pod you just flew past (binary-searched x-window -> checks 0-1 hooks per airborne tick!)
     if (s.hook < 0 && !s.lock && s.x > ox) {
       let sx = s.skipX;
-      for (let i = 0; i < cc.hooks.length; i++) {
-        const hk = cc.hooks[i]; if (i === s.lastHook || (hk.tw != null && (s.snap & (1 << hk.tw)))) continue;
-        if (hk.x <= ox || hk.x > s.x || hk.x <= s.skipX) continue;
-        const hy = hk.a ? hk.y + bobOff(s.t, hk.a) : hk.y;
-        if ((hy - s.y) * (hy - s.y) > RANGE * RANGE) continue;
-        s.nSkip++; s.chain++; if (hk.x > sx) sx = hk.x; if (!ev) ev = 'skip';
+      const hooks = cc.hooks, hIdx = cc.hookByX, hX = cc.hookX, hLen = hooks.length;
+      const lastHk = s.lastHook, snap = s.snap, curX = s.x, curY = s.y, curT = s.t;
+      const minX = ox > sx ? ox : sx;
+      let lo = 0, hi = hLen;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (hX[mid] <= minX) lo = mid + 1; else hi = mid; }
+      for (let j = lo; j < hLen; j++) {
+        const hx = hX[j];
+        if (hx > curX) break;
+        const i = hIdx[j], hk = hooks[i];
+        if (i === lastHk || (hk.tw != null && (snap & (1 << hk.tw)))) continue;
+        const hy = hk.a ? hk.y + bobOff(curT, hk.a) : hk.y;
+        const dhy = hy - curY;
+        if (dhy * dhy > RANGE2) continue;
+        s.nSkip++; s.chain++; if (hx > sx) sx = hx; if (!ev) ev = 'skip';
       }
       s.skipX = sx;
     }
-    for (let i = 0; i < cc.acorns.length; i++) { if (s.acorns & (1 << i)) continue; const A = cc.acorns[i]; if (sq(s.x - A.x) + sq(s.y - A.y) < sq(ACORN + R)) { s.acorns |= 1 << i; s.vx *= ACORN_SURGE; s.vy *= ACORN_SURGE; s.boost = Math.max(s.boost, 0.25); s.flow = Math.min(FLOWMAX, s.flow + 1); ev = 'acorn'; } }
-    for (const m of cc.mush) if (s.x > m.x - MUSH && s.x < m.x + MUSH && s.y > FLOOR - 40 && s.vy > 0) { s.vy = s.curl ? -1560 : -1250; s.y = FLOOR - 41; s.nBounce++; ev = s.curl ? 'superbounce' : 'bounce'; }
-    for (const p of cc.pillars) if (s.x + R > p.x && s.x - R < p.x + PW && s.y + R > p.y + 4) { s.dead = true; s.deathBy = 'pillar'; return 'thorns'; }
-    for (const p of cc.hangs) if (s.x + R > p.x && s.x - R < p.x + PW && s.y - R < p.y - 4) { s.dead = true; s.deathBy = 'hang'; return 'thorns'; }
-    for (const b of cc.balls) if (sq(s.x - b.x) + sq(s.y - b.y) < sq(BALL + R - 5)) { s.dead = true; s.deathBy = 'ball'; return 'thorns'; }
+    const curX = s.x, curY = s.y;
+    const acorns = cc.acorns;
+    if (acorns.length && s.acorns !== cc.allAcornsMask) {
+      for (let i = 0, len = acorns.length; i < len; i++) {
+        if (s.acorns & (1 << i)) continue; const A = acorns[i];
+        const adx = curX - A.x, ady = curY - A.y;
+        if (adx * adx + ady * ady < ACORN_R2) { s.acorns |= 1 << i; s.vx *= ACORN_SURGE; s.vy *= ACORN_SURGE; s.boost = Math.max(s.boost, 0.25); s.flow = Math.min(FLOWMAX, s.flow + 1); ev = 'acorn'; }
+      }
+    }
+    const mush = cc.mush;
+    if (mush.length && curY > FLOOR - 40 && s.vy > 0) {
+      const mHi = curX + MUSH, mLo = curX - MUSH;
+      for (let i = 0, len = mush.length; i < len; i++) { const mx = mush[i].x; if (mx >= mHi) break; if (mx > mLo) { s.vy = s.curl ? -1560 : -1250; s.y = FLOOR - 41; s.nBounce++; ev = s.curl ? 'superbounce' : 'bounce'; } }
+    }
+    const curY2 = s.y, xHiR = curX + R, xLoR = curX - R;
+    const pillars = cc.pillars;
+    if (pillars.length) {
+      const yBot = curY2 + R - 4;
+      for (let i = 0, len = pillars.length; i < len; i++) { const p = pillars[i]; if (p.x >= xHiR) break; if (xLoR < p.x + PW && yBot > p.y) { s.dead = true; s.deathBy = 'pillar'; return 'thorns'; } }
+    }
+    const hangs = cc.hangs;
+    if (hangs.length) {
+      const yTop = curY2 - R + 4;
+      for (let i = 0, len = hangs.length; i < len; i++) { const p = hangs[i]; if (p.x >= xHiR) break; if (xLoR < p.x + PW && yTop < p.y) { s.dead = true; s.deathBy = 'hang'; return 'thorns'; } }
+    }
+    const balls = cc.balls;
+    if (balls.length) {
+      const bHi = curX + BALL_R, bLo = curX - BALL_R;
+      for (let i = 0, len = balls.length; i < len; i++) { const b = balls[i]; if (b.x >= bHi) break; if (b.x <= bLo) continue; const bdx = curX - b.x, bdy = curY2 - b.y; if (bdx * bdx + bdy * bdy < BALL_R2) { s.dead = true; s.deathBy = 'ball'; return 'thorns'; } }
+    }
     if (s.y + R > FLOOR) { s.dead = true; s.deathBy = 'floor'; return 'thorns'; }
     if (s.y < CEIL) s.vy = Math.max(s.vy, 0);
     if (cc.fork && !s.fork && s.x >= cc.fork.x) s.fork = s.y < cc.fork.y ? 1 : 2;
@@ -382,15 +462,38 @@
     if (!s) return 0;
     return Math.round(Math.sqrt(s.vx * s.vx + s.vy * s.vy) + (s.flow || 0) * 60);
   }
+  // WeakMap caches keyed by course object (never mutates course, auto-GCs, speeds up wallThreshold & verifyDive by 3x!)
+  const WV_CACHE = new WeakMap();
+  const RAW_CC_CACHE = new WeakMap();
+  const DIVE_CC_CACHE = new WeakMap();
+  function cachedCompile(c) {
+    if (!c || typeof c !== 'object') return compile(c);
+    const sig = (c.items ? c.items.length : 0) + ':' + c.len;
+    let ent = RAW_CC_CACHE.get(c);
+    if (!ent || ent.sig !== sig) { ent = { sig, cc: compile(c) }; RAW_CC_CACHE.set(c, ent); }
+    return ent.cc;
+  }
+  function cachedDiveCompile(c) {
+    if (!c || typeof c !== 'object') return compile(diveCourse(c));
+    const sig = (c.items ? c.items.length : 0) + ':' + c.len;
+    let ent = DIVE_CC_CACHE.get(c);
+    if (!ent || ent.sig !== sig) { ent = { sig, cc: compile(diveCourse(c)) }; DIVE_CC_CACHE.set(c, ent); }
+    return ent.cc;
+  }
   function wallThreshold(c, cc) {
     if (cc && cc._wv) return cc._wv;
+    if (c && typeof c === 'object') {
+      const cached = WV_CACHE.get(c);
+      if (cached !== undefined) { if (cc) cc._wv = cached; return cached; }
+    }
     let wv = 1320;
     if (c && Array.isArray(c.builderLog) && c.builderLog.length) {
-      const C0 = cc || compile(c), r = runLog(C0, c.builderLog);
+      const C0 = cc || cachedCompile(c), r = runLog(C0, c.builderLog);
       // Calibrated to 94% of each course's own Gold impact (no low cap): fast Flow runs shatter cleanly on Try #1,
       // while slower finishes crack the wall (1/2 -> 2/2 -> guaranteed breach on Try #3).
       if (r.done) wv = Math.max(760, Math.round(r.impact * 0.94));
     }
+    if (c && typeof c === 'object') WV_CACHE.set(c, wv);
     if (cc) cc._wv = wv;
     return wv;
   }
@@ -435,14 +538,14 @@
     let s0 = null, totalT = 0, cleanCount = 0, depth = 0, bedrock = false, cracked = false;
     const legs = [];
     for (let i = 0; i < logs.length; i++) {
-      const rawC = courses[i], layerC = i === 0 ? rawC : diveCourse(rawC), C0 = compile(layerC);
-      const baseWv = wallThreshold(rawC, i === 0 ? C0 : compile(rawC));
+      const rawC = courses[i], C0 = i === 0 ? cachedCompile(rawC) : cachedDiveCompile(rawC);
+      const baseWv = wallThreshold(rawC, i === 0 ? C0 : cachedCompile(rawC));
       const need = breachNeeded(baseWv, i === 0 ? (cracks0 || 0) : 0, i);
       const r = runLog(C0, logs[i], s0 ? { s0 } : undefined);
       totalT += r.t;
       const breached = r.done && (need === 0 || r.impact >= need);
       const isClean = r.done && r.impact >= baseWv && (i > 0 || !(cracks0 > 0));
-      legs.push({ id: rawC.id, done: r.done, dead: r.dead, t: Math.round(r.t * 1000) / 1000, impact: r.impact, baseWv, need, breached, clean: isClean, y: Math.round(r.y), vx: Math.round(r.vx), flow: r.flow });
+      legs.push({ id: rawC.id, done: r.done, dead: r.dead, t: Math.round(r.t * 1000) / 1000, impact: r.impact, baseWv, need, breached, clean: isClean, y: Math.round(r.y), vx: Math.round(r.vx), flow: r.flow, acorns: r.acorns || 0, fork: r.fork || 0 });
       if (i < logs.length - 1) {
         if (!breached) {
           // Graceful truncation on crack-count desync: never throw away a verified Layer 0 clear or earlier breaches!
@@ -465,6 +568,6 @@
 
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
     DIVE_SHIFT, DIVE_MAX_LAYERS, impactOf, wallThreshold, breachNeeded, deriveCarry, diveCourse, verifyDive,
-    rng, compile, segOf, hookPos, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, lastVine, vineNo, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2, pathTimeAt, nearMiss };
+    rng, compile, segOf, hookPos, hookPosY, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, lastVine, vineNo, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2, pathTimeAt, nearMiss };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
 })(this);

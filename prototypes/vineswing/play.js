@@ -57,17 +57,28 @@
       B.submitDive(diveLegs.slice(), res0);
       return true;
     }
+    let alive = true, started = false, covered = false, rafId = 0;
+    function wakeRun() {
+      if (!started || !alive || covered || document.hidden || rafId) return;
+      last = performance.now();
+      rafId = requestAnimationFrame(frame);
+    }
+    function onCover(isCov) {
+      covered = isCov;
+      if (covered && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      else if (!covered) wakeRun();
+    }
     A.push(el, () => {
-      alive = false; ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
+      alive = false; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       el.removeEventListener('lostpointercapture', up);
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', liftAll); document.removeEventListener('visibilitychange', vis);
       if (!flushPartialDive() && live && attemptsSinceSubmit > 0 && !finished && s.started) B.submitRun(c0, { done: false, tries: attemptsSinceSubmit });
       if (!finished && s.started && B.H && B.H.journey) B.H.journey.end(false);
       opts.onClose && opts.onClose();
-    });
+    }, onCover);
     const cv = $('#cv', el), ctx = IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false });
-    let alive = true, padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
+    let padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
 
     // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
     let GH = [];
@@ -123,7 +134,18 @@
 
     let s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
     let hold = false, lastHold = false, n = 0, log = [], tries = [], swarm = null, acc = 0, attempts = 1, attemptsSinceSubmit = 1, deadT = 0, finished = false, hitstop = 0, slow = 1;
-    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, camOff = 0, leadK = 0.12, spdS = 0, vxS = 0, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, trail = [], parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    let pvx = s.x, pvy = s.y, rotD = 0, snapCam = true, camOff = 0, leadK = 0.12, spdS = 0, vxS = 0, W = 0, H = 0, dpr = 1, k = 0.6, camX = 0, camY = -300, parts = [], pops = [], rings = [], shake = 0, squash = {}, hookFlash = 0, vineU = 1, wob = 0, stretch = 0, splitI = 0, lastSplit = null, fade = 0, tutStep = 0;
+    const TRAIL_CAP = 26, trailX = new Float32Array(TRAIL_CAP), trailY = new Float32Array(TRAIL_CAP);
+    let trailHead = 0, trailLen = 0;
+    const viewObj = R.view2(1, 1, 0, -300, 0.6);
+    const ghostPt = { x: 0, y: 0, hk: -1, end: false };
+    const worldOpts = { t: 0, simT: 0, theme: th, wind: 0, crossed: false, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target: -1, hook: -1, sweet: false, hookFlash: 0, squash, acornsGot: 0, leavesUsed: 0, snapped: 0, falls: null, nemesis: null, shakeHook: 0, wallTex: null, wallGlow: 0, entryScars: null };
+    const hedgeScarf = { vx: 0, vy: 0, t: 0, col: '#d9483a', edge: '#9c2b22' };
+    const hedgeOpts = { hat: B.S.me.hat, tilt: 0, stretch: 0, dir: 0, ruffle: 0, scarf: hedgeScarf, face: null, hang: null, curl: false };
+    const ghostHedgeOpts = { hat: 'none', tint: null };
+    const vineGlowOpts = { u: 1, wob: 0, t: 0, wraps: null, w: 2.2 };
+    const vineMainOpts = { u: 1, wob: 0, t: 0, coil: 0, wraps: null };
+    const sweetOpts = { near: 0, inside: false, t: 0, night: false, strength: 1 };
     let sweetFired = false, ghostWasBehind = false, ghostPassedAt = -1, postedCoId = null, skipTipUntil = -1;
     // feel state (presentation only: none of this ever reaches the engine or the log)
     // ss/ssv: a squash-stretch spring (jelly overshoot on grabs, releases, bounces). punch/punchTgt: eased camera breath. face/faceT: the
@@ -175,7 +197,7 @@
       }
       if (live && !duelMode) ghostsOn = A.GHOSTS.on;
       s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
-      hold = false; auto = null; lastHold = false; n = 0; log = []; trail.length = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camOff = 0; leadK = 0.12; spdS = 0; vxS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; punchTgt = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0;
+      hold = false; auto = null; lastHold = false; n = 0; log = []; trailLen = 0; trailHead = 0; deadT = 0; parts.length = 0; rings.length = 0; splitI = 0; slow = 1; hitstop = 0; vineU = 1; pvx = s.x; pvy = s.y; rotD = 0; camOff = 0; leadK = 0.12; spdS = 0; vxS = 0; sweetFired = false; ghostWasBehind = false; ghostPassedAt = -1; heldHk = -1; skipTipUntil = -1; setSplit(null); fade = 1; snapCam = true; SFX.setFlow && SFX.setFlow(0); latched = false; ss = 0; ssv = 0; punch = 0; punchTgt = 0; face = null; faceT = 0; fever = 0; feverOn = false; flash = 0; finAt = 0; ribbon = null; sweet = null; sweetCache.key = ''; nearSeen = {}; acornChain = 0; acornAt = -9; coast = null; coachT = 0; popGate = 0; cardAt = 0;
       if (typeof ruleEl !== 'undefined' && ruleEl && co) { lastRule = ''; ruleEl.className = 'rule'; ruleEl.textContent = coBanner; }
     }
     let dprScale = sessionDprScale, clkRect = null, clkHit = null;
@@ -194,6 +216,8 @@
       if (diveOn) {
         if (!diveWalls.length) bakeDiveWalls(dpr);
         if (W !== warmedW) { warmedW = W; R.warmThemes && R.warmThemes(diveLayers, W); }
+      } else if (W !== warmedW) {
+        warmedW = W; R.warmThemes && R.warmThemes([c], W);
       }
       const cb = $('.clock', el);
       if (cb) {
@@ -239,7 +263,7 @@
         if (e.pointerType === 'mouse' && e.buttons === 0) { for (const k0 of [...holds]) if (k0[0] === 'p') holds.delete(k0); hold = holds.size > 0; }
       } else liftAll();
     };
-    const vis = () => { if (document.hidden) liftAll(); };
+    const vis = () => { if (document.hidden) { liftAll(); if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } } else wakeRun(); };
     const desk = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
     // Space never steals a key from a text field. On the finish card Space triggers the card's primary action (#go on the
     // tutorial card so desktop players advance into today's course; Retry on regular cards), armed 450ms after it opens
@@ -280,10 +304,13 @@
     function setBanner(html, cls, ms) { if (!splitEl) return; splitEl.innerHTML = html; splitEl.className = 'split on ' + (cls || 'ahead'); clearTimeout(setSplit.t); setSplit.t = setTimeout(() => splitEl.className = 'split', ms || 1900); }
     function hint(text) { const t = text || ''; if (lastHint === t) return; lastHint = t; hintEl.innerHTML = t; hintEl.classList.toggle('on', !!t); }
     const ruleEl = $('#rule', el); let lastRule = '';
+    const ruleStats = { hooks: 0, bounces: 0, perfects: 0, whips: 0, acorns: 0, skips: 0 };
     function hud() {
       // Live clock & flow pips are drawn on <canvas> in drawClockHud() so active gameplay performs ZERO per-frame DOM mutations!
       if (ruleEl && co && co.rule && s.started) {
-        const L = B.ruleLive(co.rule, { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip });
+        ruleStats.hooks = s.nHooks; ruleStats.bounces = s.nBounce; ruleStats.perfects = s.perfects;
+        ruleStats.whips = s.nWhip; ruleStats.acorns = s.acorns; ruleStats.skips = s.nSkip;
+        const L = B.ruleLive(co.rule, ruleStats);
         const txt = `⚔ ${L.state === 'broken' ? '✗ ' : L.state === 'ok' ? '✓ ' : ''}${L.text} · beat ${co.t.toFixed(2)}s`;
         if (txt !== lastRule) { lastRule = txt; ruleEl.textContent = txt; ruleEl.className = 'rule ' + L.state; }
       }
@@ -300,10 +327,12 @@
         else if (tutStep > 0) hint('<b>Hold</b> again for the next pod');
         else hint('');
       } else if (live && !finished && !s.dead) {
-        // first-encounter contextual 1-line hints on real courses (shown once per mechanic, never nags twice)
+        // first-encounter contextual 1-line hints on real courses (zero-alloc loops, shown once per mechanic)
         const tips = B.S.seenTips || {};
-        const nearKnot = !tips.knot && C.knots.find(k0 => k0.x > s.x - 40 && k0.x < s.x + 320);
-        const nearMush = !tips.mush && C.mush.find(m0 => m0.x > s.x - 40 && m0.x < s.x + 360);
+        let nearKnot = null;
+        if (!tips.knot) { for (let i = 0; i < C.knots.length; i++) { const k0 = C.knots[i]; if (k0.x > s.x - 40 && k0.x < s.x + 320) { nearKnot = k0; break; } } }
+        let nearMush = null;
+        if (!tips.mush) { for (let i = 0; i < C.mush.length; i++) { const m0 = C.mush[i]; if (m0.x > s.x - 40 && m0.x < s.x + 360) { nearMush = m0; break; } } }
         const nearFork = !tips.fork && C.fork && s.x > C.fork.x - 760 && s.x < C.fork.x - 60;
         const onTwig = !tips.twig && s.hook >= 0 && C.hooks[s.hook] && C.hooks[s.hook].tw != null;
         if (s.t < skipTipUntil) hint('<b>Sky skip!</b> Fewer grabs, faster line');
@@ -317,11 +346,24 @@
 
     function onFinish() {
       finished = true; liftAll();
-      const plan = opts.practice ? null : V.planFromLog(C, log), check = opts.practice ? null : V.runLog(C, log);
-      if (check && (!check.done || Math.abs(check.t - s.t) > 1e-6)) console.warn('replay mismatch', check.t, s.t);
-      const res = { done: true, t: s.t, plan, log: log.slice(), acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip } };
-      if (!opts.practice) startSwarm(log.slice());
-      setTimeout(() => { (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res); if (learning0 && !opts.practice && A.GHOSTS.pref == null) setTimeout(() => alive && A.toast(`${I('ghost')} First finish! Rival ghost is on now. Switch it off any time with the ghost button.`, '', 4200), 1200); }, 820);
+      const winLog = log.slice(), finT = s.t, Cfin = C;
+      const res = { done: true, t: finT, plan: null, log: winLog, acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip } };
+      // Defer planFromLog + single combined runLog (used for BOTH verification and swarm) off the active finish frame!
+      if (!opts.practice) {
+        setTimeout(() => {
+          if (!alive) return;
+          res.plan = V.planFromLog(Cfin, winLog);
+          const w = V.runLog(Cfin, winLog, { path: true });
+          if (w && (!w.done || Math.abs(w.t - finT) > 1e-6)) console.warn('replay mismatch', w.t, finT);
+          startSwarm(winLog, w);
+        }, 80);
+      }
+      setTimeout(() => {
+        if (!alive) return;
+        if (!opts.practice && !res.plan) res.plan = V.planFromLog(Cfin, winLog);
+        (opts.practice ? practiceCard : test ? testCard : tut ? tutCard : playCard)(res);
+        if (learning0 && !opts.practice && A.GHOSTS.pref == null) setTimeout(() => alive && A.toast(`${I('ghost')} First finish! Rival ghost is on now. Switch it off any time with the ghost button.`, '', 4200), 1200);
+      }, 820);
     }
 
     function onDiveFinish(cracked0) {
@@ -347,9 +389,10 @@
     }
 
     // ---------- the swarm: every attempt you made, replayed at once (Super Meat Boy style) ----------
-    function startSwarm(win) {
-      const all = tries.slice(-18), w = V.runLog(C, win, { path: true });
-      swarm = { runs: all, win: w, t0: performance.now() + 900, dur: Math.max(w.t, ...all.map(r => r.t)) + 0.6, snapped: false };
+    function startSwarm(win, preWin) {
+      const all = tries.slice(-18), w = preWin || V.runLog(C, win, { path: true });
+      let maxT = w.t; for (let i = 0; i < all.length; i++) if (all[i].t > maxT) maxT = all[i].t;
+      swarm = { runs: all, win: w, t0: performance.now() + 820, dur: maxT + 0.6, snapped: false };
     }
     function drawSwarm(now, v) {
       const t = Math.max(0, (now - swarm.t0) / 1000);
@@ -425,7 +468,7 @@
       if (out.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       if ($('#race-rv', d) && ahead) $('#race-rv', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(c, { mode: 'play', rival: ahead.n }), 180); };
-      if ($('#ext-rl', d)) $('#ext-rl', d).onclick = () => { SFX.tap(); A.pop(); const dr = B.extendRelay(c); if (dr) setTimeout(() => root.VE.open(dr), 180); else A.toast('This relay has reached its max length'); };
+      if ($('#ext-rl', d)) $('#ext-rl', d).onclick = () => { SFX.tap(); A.pop(); const dr = B.extendRelay(c); if (dr) setTimeout(() => A.openEditor(dr), 180); else A.toast('This relay has reached its max length'); };
       if (next && $('#nx', d)) $('#nx', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(next, { mode: 'play' }), 200); };
       $('#lb', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => A.openCourse(c, { focus: 'board' }), 200); };
       if ($('#b-co', d)) $('#b-co', d).onclick = () => { SFX.tap(); calloutSheet(c, C, res, callTarget, $('#b-co', d)); };
@@ -717,7 +760,7 @@
       // include s.nHooks so a quick re-grab of the exact same pod always recomputes a fresh telegraph
       const key = s.nHooks + ':' + s.hook + ':' + (s.wraps ? s.wraps.length : 0) + ':' + (h0 && h0.a ? Math.floor(s.t / (V.BOBP / 8)) : 0);
       if (K.key !== key || n > K.until) {
-        K.key = key; K.n0 = n; K.a = -1; K.b = -1; K.pts = [];
+        K.key = key; K.n0 = n; K.a = -1; K.b = -1; if (K.pts) K.pts.length = 0; else K.pts = [];
         const q = V.clone(s); let i = 1, ended = false;
         if (V.grade(q.vx, q.vy) === 2) { K.a = K.b = n; K.pts.push(q.x, q.y); }
         for (; i <= 110; i++) {
@@ -735,10 +778,28 @@
     // thorn skim: pass a thorn by a whisker and the hedgehog notices (face, whoosh, a little kick; once per hazard per attempt)
     function thornSkim() {
       if (s.dead || s.done || !s.started) return;
-      const hit = (id, g) => { if (g > 0 && g < 16 && !nearSeen[id]) { nearSeen[id] = 1; setFace('startle', 0.55); kick(-2.4); buzz(5); SFX.near && SFX.near(panOf(s.x)); } };
-      for (let i = 0; i < C.pillars.length; i++) { const p = C.pillars[i]; if (s.x + V.R > p.x - 6 && s.x - V.R < p.x + V.PW + 6) hit('p' + i, p.y + 4 - (s.y + V.R)); }
-      for (let i = 0; i < C.hangs.length; i++) { const p = C.hangs[i]; if (s.x + V.R > p.x - 6 && s.x - V.R < p.x + V.PW + 6) hit('h' + i, (s.y - V.R) - (p.y - 4)); }
-      for (let i = 0; i < C.balls.length; i++) { const b = C.balls[i]; hit('b' + i, Math.hypot(s.x - b.x, s.y - b.y) - (V.BALL + V.R - 5)); }
+      const sx = s.x, sy = s.y, pills = C.pillars, hangs = C.hangs, balls = C.balls;
+      for (let i = 0; i < pills.length; i++) {
+        const p = pills[i];
+        if (sx + V.R > p.x - 6 && sx - V.R < p.x + V.PW + 6) {
+          const g = p.y + 4 - (sy + V.R);
+          if (g > 0 && g < 16 && !nearSeen['p' + i]) { nearSeen['p' + i] = 1; setFace('startle', 0.55); kick(-2.4); buzz(5); SFX.near && SFX.near(panOf(sx)); }
+        }
+      }
+      for (let i = 0; i < hangs.length; i++) {
+        const p = hangs[i];
+        if (sx + V.R > p.x - 6 && sx - V.R < p.x + V.PW + 6) {
+          const g = (sy - V.R) - (p.y - 4);
+          if (g > 0 && g < 16 && !nearSeen['h' + i]) { nearSeen['h' + i] = 1; setFace('startle', 0.55); kick(-2.4); buzz(5); SFX.near && SFX.near(panOf(sx)); }
+        }
+      }
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i], dx = sx - b.x, dy = sy - b.y, lim = V.BALL + V.R + 11;
+        if (dx * dx + dy * dy < lim * lim) {
+          const g = Math.sqrt(dx * dx + dy * dy) - (V.BALL + V.R - 5);
+          if (g > 0 && g < 16 && !nearSeen['b' + i]) { nearSeen['b' + i] = 1; setFace('startle', 0.55); kick(-2.4); buzz(5); SFX.near && SFX.near(panOf(sx)); }
+        }
+      }
     }
     // photo finish: the tape between the arch posts snaps at your height (two halves pinned to the posts, flung along your
     // heading, then fluttering), confetti, a flash and a
@@ -779,17 +840,26 @@
     function drawRibbon(v) {
       if (!ribbon) return; const kk = Math.max(0.6, v.k), al = Math.max(0, Math.min(1, (5 - ribbon.t) / 1.2));
       ctx.save(); ctx.globalAlpha = al; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (const h of [ribbon.a, ribbon.b]) { const P = h.pts, line = () => { ctx.beginPath(); ctx.moveTo(v.X(P[0].x), v.Y(P[0].y)); for (let i = 1; i < P.length; i++) ctx.lineTo(v.X(P[i].x), v.Y(P[i].y)); };
-        ctx.strokeStyle = '#8f2a1f'; ctx.lineWidth = 6 * kk; line(); ctx.stroke(); ctx.strokeStyle = '#e0533d'; ctx.lineWidth = 3.6 * kk; line(); ctx.stroke(); ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1 * kk; line(); ctx.stroke(); }
+      for (let hi = 0; hi < 2; hi++) {
+        const P = hi ? ribbon.b.pts : ribbon.a.pts;
+        ctx.beginPath(); ctx.moveTo(v.X(P[0].x), v.Y(P[0].y));
+        for (let i = 1; i < P.length; i++) ctx.lineTo(v.X(P[i].x), v.Y(P[i].y));
+        ctx.strokeStyle = '#8f2a1f'; ctx.lineWidth = 6 * kk; ctx.stroke();
+        ctx.strokeStyle = '#e0533d'; ctx.lineWidth = 3.6 * kk; ctx.stroke();
+        ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1 * kk; ctx.stroke();
+      }
       ctx.restore();
     }
 
     // ---------- loop ----------
     let last = performance.now(), routeArr = [];
     const PERF = root.__vpPerf = { frames: [] };
+    const placedBuf = new Float32Array(48); // flat [x, y, hw, lh] x 12 pops (zero per-frame allocations!)
+    const NOOP_MARK = { phys: 0, world: 0, ghosts: 0, draw: 0, total: 0, at: 0, rx: 0, sx: 0 };
     function frame(now) {
-      if (!alive) return;
-      const pf0 = performance.now(), mark = {};
+      rafId = 0;
+      if (!alive || covered || document.hidden) return;
+      const pf0 = performance.now(), trackPerf = PERF.frames.length < 4000, mark = trackPerf ? {} : NOOP_MARK;
       const rawRdt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
       // Snap 1ms-quantized iOS/WebKit rAF timestamps (including 14ms and 19ms jitter frames) to clean vsync periods
       // so 60Hz runs exactly 2x V.DT (and 120Hz runs 1x) with zero 1-tick/3-tick phase oscillation!
@@ -797,7 +867,7 @@
         : (rawRdt >= 0.0065 && rawRdt <= 0.0102) ? (1 / 120)
         : (rawRdt >= 0.0300 && rawRdt <= 0.0370) ? (1 / 30)
         : rawRdt;
-      if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
+      if (!W || !H) { resize(); if (!W || !H) { rafId = requestAnimationFrame(frame); return; } }
       // Rolling-window adaptive DPR guard (honest raw frame intervals): stays at 100% native 2x DPR on smooth devices;
       // only steps down once (2x -> 1.5x crisp floor, never back up mid-run) if >18% of the last 90 active frames miss 60Hz (>21ms).
       if (s.started && !finished && !deadT && !document.hidden) {
@@ -926,16 +996,20 @@
               pvx = s0.x; pvy = s0.y;
               yOffset = prevY - s0.y;
               camX = s0.x - (W / k) * 0.30;
-              trail.length = 0; squash = {}; nearSeen = {}; sweetCache.key = '';
+              trailLen = 0; trailHead = 0; squash = {}; nearSeen = {}; sweetCache.key = '';
               log = []; lastHold = false; n = 0;
               spawnWallShards(oldWall, prevY);
               SFX.shatter && SFX.shatter(layerIdx);
               shake = 7; shatterFlash = 0.72; punchTgt = Math.max(punchTgt, 0.055); kick(6); buzz(24);
               rings.push({ x: s0.x + 20, y: prevY, t: 0, d: 0.55, col: '#ffd45e', r0: 18, r1: 120 });
-              const spNext = diveSpine[layerIdx];
-              setBanner(layerIdx === diveLayers.length - 1
-                ? `🪨 BEDROCK · ${esc(spNext.dateStr)}`
-                : `💥 ${esc(spNext.dateStr)} · DEPTH ${layerIdx}`, 'ahead', 2100);
+              const spNext = diveSpine[layerIdx], nextLayer = layerIdx;
+              // Defer DOM split-pill update 2 frames past shatter so WebKit/Safari never pays a synchronous style/layout commit on the shatter frame!
+              setTimeout(() => {
+                if (!alive || finished) return;
+                setBanner(nextLayer === diveLayers.length - 1
+                  ? `🪨 BEDROCK · ${esc(spNext.dateStr)}`
+                  : `💥 ${esc(spNext.dateStr)} · DEPTH ${nextLayer}`, 'ahead', 2100);
+              }, 32);
             } else {
               // Wall held (crack on Layer 0, or stopped cleanly on deeper wall): physical rebound — never ghost through the wall!
               SFX.crack && SFX.crack(); shake = 6; flash = 0.32;
@@ -974,7 +1048,7 @@
       let offWant = 0;
       if (narrow && !sw && hooked && C.hooks[s.hook]) {
         const wLast = s.wraps && s.wraps.length ? s.wraps[s.wraps.length - 1] : null;
-        const hx = wLast ? wLast[0] : V.hookPos(C.hooks[s.hook], gt)[0];
+        const hx = wLast ? wLast[0] : C.hooks[s.hook].x;
         offWant = (hx - rx) * 0.65;
       }
       camOff += (offWant - camOff) * (1 - Math.exp(-rdt * 4.5));
@@ -997,10 +1071,16 @@
       if (calm) flash = Math.min(flash, 0.3);
       const pAmt = narrow ? punch * 0.45 : punch * 0.65;
       const kk = k * (1 + pAmt), pcx = sw ? fx : rx, pcy = sw ? fy : ry;
-      const v = pAmt ? R.view2(W, H, pcx - (pcx - camX) * k / kk, pcy - (pcy - camY) * k / kk, kk) : R.view2(W, H, camX, camY, k);
+      const v = pAmt ? R.setView2(viewObj, W, H, pcx - (pcx - camX) * k / kk, pcy - (pcy - camY) * k / kk, kk) : R.setView2(viewObj, W, H, camX, camY, k);
 
       if (s.started && !s.dead && !s.done) {
-        trail.push({ x: rx, y: ry }); if (trail.length > 26) trail.shift();
+        if (trailLen < TRAIL_CAP) {
+          const idx = (trailHead + trailLen) % TRAIL_CAP;
+          trailX[idx] = rx; trailY[idx] = ry; trailLen++;
+        } else {
+          trailX[trailHead] = rx; trailY[trailHead] = ry;
+          trailHead = (trailHead + 1) % TRAIL_CAP;
+        }
         // Flow breakout: golden pollen/leaf sparks peel off your hedgehog at Flow 3-5 or boost!
         if ((s.flow >= 3 || s.boost > 0) && Math.random() < (s.flow >= 4 ? 0.55 : 0.3)) {
           parts.push({ x: rx + (Math.random() - 0.5) * 14, y: ry + (Math.random() - 0.5) * 14, vx: -s.vx * 0.18 + (Math.random() - 0.5) * 80, vy: -s.vy * 0.12 + (Math.random() - 0.5) * 80, t: 0, d: 0.45, col: Math.random() < 0.65 ? '#ffd45e' : '#9ee07f', r: 2.2 + Math.random() * 2, leaf: Math.random() < 0.5 });
@@ -1018,7 +1098,7 @@
       SFX.setWind(s.started && !s.dead && !s.done ? Math.min(1, spd / 1500) : 0);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save(); if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-      if (diveOn && !gpuWarmed && !s.started) { gpuWarmed = true; R.uploadWarm && R.uploadWarm(ctx, diveLayers, diveWalls, W); }
+      if (!gpuWarmed && !s.started) { gpuWarmed = true; R.uploadWarm && R.uploadWarm(ctx, diveOn ? diveLayers : [c], diveOn ? diveWalls : null, W); }
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
       const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
@@ -1035,21 +1115,28 @@
           else if (ratio >= 0.72) wallGlow = ((ratio - 0.72) / 0.28) * 0.52;
         }
       }
-      R.world(ctx, v, c, C, { t: now, simT: gt, theme: th, wind: Math.min(1, windAmt), crossed: s.done, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target, hook: s.hook, sweet: isSweet, hookFlash, squash, acornsGot: s.acorns, leavesUsed: s.leaves, snapped: s.snap, falls: (!diveOn || layerIdx === 0) ? falls : null, nemesis: ghostsOn && (!diveOn || layerIdx === 0) ? nem : null, shakeHook: hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0, wallTex: curWallTex, wallGlow, entryScars: diveOn && layerIdx > 0 ? diveScars[layerIdx] : null });
+      worldOpts.t = now; worldOpts.simT = gt; worldOpts.theme = th; worldOpts.wind = Math.min(1, windAmt); worldOpts.crossed = s.done;
+      worldOpts.target = target; worldOpts.hook = s.hook; worldOpts.sweet = isSweet; worldOpts.hookFlash = hookFlash; worldOpts.squash = squash;
+      worldOpts.acornsGot = s.acorns; worldOpts.leavesUsed = s.leaves; worldOpts.snapped = s.snap;
+      worldOpts.falls = (!diveOn || layerIdx === 0) ? falls : null;
+      worldOpts.nemesis = ghostsOn && (!diveOn || layerIdx === 0) ? nem : null;
+      worldOpts.shakeHook = hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0;
+      worldOpts.wallTex = curWallTex; worldOpts.wallGlow = wallGlow;
+      worldOpts.entryScars = diveOn && layerIdx > 0 ? diveScars[layerIdx] : null;
+      R.world(ctx, v, c, C, worldOpts);
       if (shards.length && shardTex) {
         for (let i = shards.length - 1; i >= 0; i--) {
           const sh = shards[i]; sh.t += dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.vy += 980 * dt; sh.rot += sh.spin * dt;
-          if (sh.t >= sh.d) shards.splice(i, 1);
+          if (sh.t >= sh.d) { shards[i] = shards[shards.length - 1]; shards.pop(); }
         }
         R.drawShards(ctx, v, shards, shardTex);
       }
       if (fever > 0.01) R.flowRays(ctx, v, now, fever, fever, th, beat);
       mark.world = performance.now() - pf0;
       // calm ghost: draw ONLY your 1 primary rival on screen (all others stay quietly on the top progress hairline)
-      const tagged = [];
       if (ghostsOn && GH.length && (!diveOn || layerIdx === 0)) {
         const g = GH[0];
-        const q = ghostAt(g, gt);
+        const q = R.pathAtOut(g.path, gt, ghostPt);
         if (!q.end) {
         // Mid-flight overtake celebration when you sling past your active rival or Gold ghost!
         if (s.started && !s.dead && !finished && s.x > 520) {
@@ -1063,23 +1150,28 @@
           }
         }
         const near = Math.abs(q.x - s.x) < 420, alG = s.started ? 0.42 : 0.3;
-        if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], gt); R.vine(ctx, v, px, py, q.x, q.y, alG * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
-        R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.9, alG, { hat: g.hat, tint: th.night ? '#cbb7a0' : null });
+        if (q.hk >= 0 && C.hooks[q.hk]) { const ghk = C.hooks[q.hk], py = V.hookPosY(ghk, gt); R.vine(ctx, v, ghk.x, py, q.x, q.y, alG * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
+        ghostHedgeOpts.hat = g.hat; ghostHedgeOpts.tint = th.night ? '#cbb7a0' : null;
+        R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.9, alG, ghostHedgeOpts);
         const ty = v.Y(q.y) - 34 * Math.max(0.62, k), tx = v.X(q.x);
-        if (near && s.started && Math.abs(q.x - s.x) > 30 && tagged.every(o => Math.abs(o.x - tx) > 110 || Math.abs(o.y - ty) > 22)) { R.tag(ctx, g.label.split(' · ')[0], tx, ty, g.col, 0.75); tagged.push({ x: tx, y: ty }); }
+        if (near && s.started && Math.abs(q.x - s.x) > 30) {
+          const gLbl = g._short || (g._short = g.label.split(' · ')[0]);
+          R.tag(ctx, gLbl, tx, ty, g.col, 0.75);
+        }
         }
       }
       mark.ghosts = performance.now() - pf0;
-      // trail ribbon (gold when you're in flow; batched into 5 smooth stepped buckets instead of 25 individual strokes)
-      if (trail.length > 2) {
-        const hot = s.flow >= 3, rk = V.R * Math.max(0.62, k) * (hot ? 1.3 : 0.9), maxA = hot ? 0.75 : 0.5, L = trail.length - 1;
+      // trail ribbon (gold when you're in flow; batched into 5 smooth stepped buckets from zero-alloc ring buffer)
+      if (trailLen > 2) {
+        const hot = s.flow >= 3, rk = V.R * Math.max(0.62, k) * (hot ? 1.3 : 0.9), maxA = hot ? 0.75 : 0.5, L = trailLen - 1;
         ctx.strokeStyle = hot ? '#ffce54' : th.night ? '#fff0c8' : '#ffffff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         const B = 5;
         for (let b = 0; b < B; b++) {
           const i0 = Math.floor(b * L / B), i1 = Math.floor((b + 1) * L / B); if (i1 <= i0) continue;
           const a = (b + 0.8) / B; ctx.globalAlpha = a * maxA; ctx.lineWidth = rk * a;
-          ctx.beginPath(); ctx.moveTo(v.X(trail[i0].x), v.Y(trail[i0].y));
-          for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(v.X(trail[i].x), v.Y(trail[i].y));
+          const t0 = (trailHead + i0) % TRAIL_CAP;
+          ctx.beginPath(); ctx.moveTo(v.X(trailX[t0]), v.Y(trailY[t0]));
+          for (let i = i0 + 1; i <= i1; i++) { const ti = (trailHead + i) % TRAIL_CAP; ctx.lineTo(v.X(trailX[ti]), v.Y(trailY[ti])); }
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
@@ -1089,56 +1181,182 @@
       drawRibbon(v);
       if (s.hook < 0) sweet = null;
       if (!sw && s.hook >= 0) {
-        const [px, py] = V.hookPos(C.hooks[s.hook], gt), gr = V.grade(s.vx, s.vy);
+        const hkC = C.hooks[s.hook], px = hkC.x, py = V.hookPosY(hkC, gt), gr = V.grade(s.vx, s.vy);
         // the release telegraph (learners only): the gold stretch of this swing where letting go is a Perfect
         sweet = telegraph ? predictSweet() : null;
-        if (sweet) R.sweetPath(ctx, v, sweet.pts, { near: Math.max(0, Math.min(1, 1 - sweet.eta / 45)), inside: sweet.eta === 0, t: now, night: th.night, strength: 1 });
+        if (sweet) { sweetOpts.near = Math.max(0, Math.min(1, 1 - sweet.eta / 45)); sweetOpts.inside = sweet.eta === 0; sweetOpts.t = now; sweetOpts.night = th.night; R.sweetPath(ctx, v, sweet.pts, sweetOpts); }
         // Canopy Fever (flow 5 only): the vine itself pulses gold on the beat
-        if (fever > 0.5 && gr !== 2 && vineU >= 1) R.vine(ctx, v, px, py, rx, ry, 0.18 + 0.3 * beat, '#ffd45e', { u: vineU, wob, t: now, wraps: s.wraps, w: 2.2 });
+        if (fever > 0.5 && gr !== 2 && vineU >= 1) { vineGlowOpts.u = vineU; vineGlowOpts.wob = wob; vineGlowOpts.t = now; vineGlowOpts.wraps = s.wraps; vineGlowOpts.w = 2.2; R.vine(ctx, v, px, py, rx, ry, 0.18 + 0.3 * beat, '#ffd45e', vineGlowOpts); }
         // in the Perfect window the whole vine glows gold, so you can time the release out of the corner of your eye
-        if (gr === 2 && vineU >= 1) R.vine(ctx, v, px, py, rx, ry, 0.9, '#ffd45e', { u: vineU, wob, t: now, wraps: s.wraps, w: 3.6 });
-        R.vine(ctx, v, px, py, rx, ry, 1, null, { u: vineU, wob, t: now, coil: s.wraps ? 0 : s.len0 - s.len, wraps: s.wraps });
-        // where you'd fly if you let go now: gold when it's a Perfect release
+        if (gr === 2 && vineU >= 1) { vineGlowOpts.u = vineU; vineGlowOpts.wob = wob; vineGlowOpts.t = now; vineGlowOpts.wraps = s.wraps; vineGlowOpts.w = 3.6; R.vine(ctx, v, px, py, rx, ry, 0.9, '#ffd45e', vineGlowOpts); }
+        vineMainOpts.u = vineU; vineMainOpts.wob = wob; vineMainOpts.t = now; vineMainOpts.coil = s.wraps ? 0 : s.len0 - s.len; vineMainOpts.wraps = s.wraps;
+        R.vine(ctx, v, px, py, rx, ry, 1, null, vineMainOpts);
+        // where you'd fly if you let go now: gold when it's a Perfect release (batched into 2 alpha tiers: 4 fills instead of 14!)
         const m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
-        if (vx > 0) { for (let i = 1; i <= 7; i++) { const tt = i * 0.045, x = rx + vx * tt, y = ry + vy * tt + 0.5 * V.G * tt * tt, rr0 = (gr === 2 ? 3.4 : 2.4) * Math.max(0.75, k); ctx.globalAlpha = (gr === 2 ? 0.95 : 0.55) * (1 - i / 9); ctx.fillStyle = '#1f2b2255'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0 + 1.6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = gr === 2 ? '#ffd45e' : '#ffffff'; ctx.beginPath(); ctx.arc(v.X(x), v.Y(y), rr0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
+        if (vx > 0) {
+          const rr0 = (gr === 2 ? 3.4 : 2.4) * Math.max(0.75, k), rrOut = rr0 + 1.6, baseA = gr === 2 ? 0.95 : 0.55;
+          const dotCol = gr === 2 ? '#ffd45e' : '#ffffff';
+          for (let tier = 0; tier < 2; tier++) {
+            const i0 = tier === 0 ? 1 : 4, i1 = tier === 0 ? 3 : 7;
+            ctx.globalAlpha = baseA * (tier === 0 ? 0.78 : 0.38);
+            ctx.fillStyle = '#1f2b2255'; ctx.beginPath();
+            for (let i = i0; i <= i1; i++) { const tt = i * 0.045, sx0 = v.X(rx + vx * tt), sy0 = v.Y(ry + vy * tt + 0.5 * V.G * tt * tt); ctx.moveTo(sx0 + rrOut, sy0); ctx.arc(sx0, sy0, rrOut, 0, Math.PI * 2); }
+            ctx.fill();
+            ctx.fillStyle = dotCol; ctx.beginPath();
+            for (let i = i0; i <= i1; i++) { const tt = i * 0.045, sx0 = v.X(rx + vx * tt), sy0 = v.Y(ry + vy * tt + 0.5 * V.G * tt * tt); ctx.moveTo(sx0 + rr0, sy0); ctx.arc(sx0, sy0, rr0, 0, Math.PI * 2); }
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
       }
       if (!s.dead && !sw) {
         const hot = fever > 0.5, cvx = coast ? coast.vx : s.vx, cvy = coast ? coast.vy : s.vy;
-        const o = { hat: B.S.me.hat, tilt: Math.max(-0.3, Math.min(0.3, -s.vx / 3000)), stretch: Math.min(0.22, stretch + (s.hook < 0 && s.started ? Math.min(0.12, spd / 12000) : 0)) + ss, dir: Math.atan2(cvy, cvx), ruffle: s.flow >= 3 ? now / 60 : 0,
-          scarf: { vx: cvx, vy: cvy, t: now, col: hot ? '#ffce54' : '#d9483a', edge: hot ? '#a8740a' : '#9c2b22' } };
-        // expression: event faces win (joy on a Perfect, startle on a near miss); otherwise focus while a Perfect is coming,
-        // and alarm when you're dropping fast toward the hedge
+        hedgeScarf.vx = cvx; hedgeScarf.vy = cvy; hedgeScarf.t = now;
+        hedgeScarf.col = hot ? '#ffce54' : '#d9483a'; hedgeScarf.edge = hot ? '#a8740a' : '#9c2b22';
+        hedgeOpts.hat = B.S.me.hat;
+        hedgeOpts.tilt = Math.max(-0.3, Math.min(0.3, -s.vx / 3000));
+        hedgeOpts.stretch = s.curl ? 0 : Math.min(0.22, stretch + (s.hook < 0 && s.started ? Math.min(0.12, spd / 12000) : 0)) + ss;
+        hedgeOpts.dir = Math.atan2(cvy, cvx);
+        hedgeOpts.ruffle = s.flow >= 3 ? now / 60 : 0;
         let fc = faceT > 0 ? face : null;
         if (!fc && s.started) { if (s.hook >= 0 && sweet && sweet.eta < 40) fc = 'focus'; else if (s.hook < 0 && !finished && s.y > V.FLOOR - 150 && s.vy > 450) fc = 'startle'; }
-        o.face = finished && !(faceT > 0 && face === 'startle') ? 'joy' : fc;
-        if (s.hook >= 0) { let [px, py] = V.hookPos(C.hooks[s.hook], gt); if (s.wraps) { const w = s.wraps[s.wraps.length - 1]; px = w[0]; py = w[1]; } const tgt = Math.atan2(px - rx, -(py - ry)); let dA = tgt - rotD; dA -= Math.round(dA / (2 * Math.PI)) * 2 * Math.PI; rotD += dA * Math.min(1, rdt * 22); o.hang = rotD; }
-        else if (s.started) rotD += s.vx * rdt / V.R;
-        if (s.curl) { o.curl = true; o.stretch = 0; }
-        R.hedgehog(ctx, v, rx, ry + (s.started ? 0 : Math.sin(now / 300) * 2), s.started ? rotD : 0, 1, 1, o);
+        hedgeOpts.face = finished && !(faceT > 0 && face === 'startle') ? 'joy' : fc;
+        if (s.hook >= 0) {
+          const hkH = C.hooks[s.hook];
+          let px = hkH.x, py = V.hookPosY(hkH, gt);
+          if (s.wraps) { const w = s.wraps[s.wraps.length - 1]; px = w[0]; py = w[1]; }
+          const tgt = Math.atan2(px - rx, -(py - ry)); let dA = tgt - rotD; dA -= Math.round(dA / (2 * Math.PI)) * 2 * Math.PI; rotD += dA * Math.min(1, rdt * 22);
+          hedgeOpts.hang = rotD;
+        } else {
+          if (s.started) rotD += s.vx * rdt / V.R;
+          hedgeOpts.hang = null;
+        }
+        hedgeOpts.curl = !!s.curl;
+        R.hedgehog(ctx, v, rx, ry + (s.started ? 0 : Math.sin(now / 300) * 2), s.started ? rotD : 0, 1, 1, hedgeOpts);
       } else if (s.dead && !sw && deadT < 0.35) R.hedgehog(ctx, v, s.x, s.y, 0, 1, 1 - deadT / 0.35, { wince: true, hat: B.S.me.hat });
-      for (const q of rings) { q.t += dt; const u = Math.min(1, q.t / q.d), r = (q.r0 + (q.r1 - q.r0) * (1 - (1 - u) * (1 - u))) * Math.max(0.62, k); ctx.globalAlpha = 1 - u; ctx.strokeStyle = q.col; ctx.lineWidth = 3 * (1 - u) + 1; ctx.beginPath(); ctx.arc(v.X(q.x), v.Y(q.y), r, 0, Math.PI * 2); ctx.stroke(); }
-      ctx.globalAlpha = 1; for (let i = rings.length - 1; i >= 0; i--) if (rings[i].t > rings[i].d) rings.splice(i, 1);
+      const kMin = Math.max(0.62, k);
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const q = rings[i]; q.t += dt;
+        if (q.t > q.d) { rings[i] = rings[rings.length - 1]; rings.pop(); continue; }
+        const u = Math.min(1, q.t / q.d), r = (q.r0 + (q.r1 - q.r0) * (1 - (1 - u) * (1 - u))) * kMin;
+        ctx.globalAlpha = 1 - u; ctx.strokeStyle = q.col; ctx.lineWidth = 3 * (1 - u) + 1; ctx.beginPath(); ctx.arc(v.X(q.x), v.Y(q.y), r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
       if (parts.length > 420) parts.splice(0, parts.length - 420);
-      for (const q of parts) { q.t += dt;
-        if (q.fl) { // paper confetti: manual rotated quad (zero ctx.save/restore per particle across 200 confetti pieces)
-          const dr = Math.exp(-dt * 2.4); q.vx *= dr; q.vy = q.vy * dr + 520 * dt; q.x += (q.vx + Math.sin(q.t * 6 + q.ph) * 70) * dt; q.y += q.vy * dt; q.rot += q.spin * dt;
-          const kq = Math.max(0.62, k), hw = q.r * 1.1 * kq, hh = Math.max(0.4, q.r * 0.65 * kq * Math.abs(Math.cos(q.t * 9 + q.ph)));
-          const cx = v.X(q.x), cy = v.Y(q.y), cs = Math.cos(q.rot), sn = Math.sin(q.rot), dx1 = cs * hw, dy1 = sn * hw, dx2 = -sn * hh, dy2 = cs * hh;
-          ctx.globalAlpha = Math.max(0, Math.min(1, (q.d - q.t) / 0.6)); ctx.fillStyle = q.col;
-          ctx.beginPath(); ctx.moveTo(cx - dx1 - dx2, cy - dy1 - dy2); ctx.lineTo(cx + dx1 - dx2, cy + dy1 - dy2); ctx.lineTo(cx + dx1 + dx2, cy + dy1 + dy2); ctx.lineTo(cx - dx1 + dx2, cy - dy1 + dy2); ctx.closePath(); ctx.fill(); continue; }
-        q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1100 * dt; ctx.globalAlpha = Math.max(0, 1 - q.t / q.d); ctx.fillStyle = q.col; ctx.beginPath(); if (q.leaf) ctx.ellipse(v.X(q.x), v.Y(q.y), q.r * 1.6 * Math.max(0.62, k), q.r * 0.8 * Math.max(0.62, k), q.t * 8, 0, Math.PI * 2); else ctx.arc(v.X(q.x), v.Y(q.y), q.r * Math.max(0.62, k), 0, Math.PI * 2); ctx.fill(); }
-      ctx.globalAlpha = 1; for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].d) parts.splice(i, 1);
-      const placed = [];
-      for (const q of pops) { q.t += dt; const life = q.big ? 1.6 : 0.9;
+      const usePartSpr = R.usesStrips && R.usesStrips(W);
+      const flDr = Math.exp(-dt * 2.4);
+      // Batch confetti quads (BOTH desktop & mobile) AND mobile circle/leaf particles into 3 alpha tiers per color!
+      const pBuckets = !usePartSpr && parts.length > 0 ? (frame._pb || (frame._pb = new Map())) : null;
+      if (pBuckets) { for (const b of pBuckets.values()) { b[0].length = 0; b[1].length = 0; b[2].length = 0; } }
+      const flBuckets = parts.length > 0 ? (frame._flb || (frame._flb = new Map())) : null;
+      let hasFl = false;
+      if (flBuckets) { for (const b of flBuckets.values()) { b[0].length = 0; b[1].length = 0; b[2].length = 0; } }
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const q = parts[i]; q.t += dt;
+        if (q.t > q.d) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+        if (q.fl) { // paper confetti: batched manual rotated quads (zero ctx.save/restore, ~6-12 fills instead of 110!)
+          q.vx *= flDr; q.vy = q.vy * flDr + 520 * dt; q.x += (q.vx + Math.sin(q.t * 6 + q.ph) * 70) * dt; q.y += q.vy * dt; q.rot += q.spin * dt;
+          const cx = v.X(q.x), cy = v.Y(q.y); if (cx < -20 || cx > W + 20 || cy < -20 || cy > H + 20) continue;
+          const hw = q.r * 1.1 * kMin, hh = Math.max(0.4, q.r * 0.65 * kMin * Math.abs(Math.cos(q.t * 9 + q.ph)));
+          const cs = Math.cos(q.rot), sn = Math.sin(q.rot), dx1 = cs * hw, dy1 = sn * hw, dx2 = -sn * hh, dy2 = cs * hh;
+          const alF = Math.max(0, Math.min(1, (q.d - q.t) / 0.6));
+          let fb = flBuckets.get(q.col);
+          if (!fb) { fb = [[], [], []]; flBuckets.set(q.col, fb); }
+          const ti = alF < 0.35 ? 0 : alF < 0.72 ? 1 : 2;
+          fb[ti].push(cx - dx1 - dx2, cy - dy1 - dy2, cx + dx1 - dx2, cy + dy1 - dy2, cx + dx1 + dx2, cy + dy1 + dy2, cx - dx1 + dx2, cy - dy1 + dy2);
+          hasFl = true; continue;
+        }
+        q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1100 * dt;
+        const cx = v.X(q.x), cy = v.Y(q.y); if (cx < -24 || cx > W + 24 || cy < -24 || cy > H + 24) continue;
+        const alP = Math.max(0, 1 - q.t / q.d), pr = q.r * kMin;
+        if (usePartSpr) {
+          // Desktop: single unified particle sprite atlas (0 save/restore, 0 path masks!)
+          ctx.globalAlpha = alP;
+          if (R.drawPartSprite && R.drawPartSprite(ctx, q.col, !!q.leaf, cx, cy, pr, q.t * 8)) continue;
+          ctx.fillStyle = q.col; ctx.beginPath();
+          if (q.leaf) ctx.ellipse(cx, cy, pr * 1.6, pr * 0.8, q.t * 8, 0, Math.PI * 2);
+          else ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Mobile/iOS: bucket by color + 3 alpha tiers into flat numeric arrays
+          let b = pBuckets.get(q.col);
+          if (!b) { b = [[], [], []]; pBuckets.set(q.col, b); }
+          const ti = alP < 0.34 ? 0 : alP < 0.68 ? 1 : 2;
+          const arr = b[ti];
+          arr.push(cx, cy, pr, q.leaf ? q.t * 8 : -1);
+        }
+      }
+      if (hasFl) {
+        for (const [col, fb] of flBuckets) {
+          ctx.fillStyle = col;
+          for (let ti = 0; ti < 3; ti++) {
+            const arr = fb[ti]; if (!arr.length) continue;
+            ctx.globalAlpha = ti === 0 ? 0.28 : ti === 1 ? 0.62 : 0.96; ctx.beginPath();
+            for (let j = 0; j < arr.length; j += 8) {
+              ctx.moveTo(arr[j], arr[j + 1]); ctx.lineTo(arr[j + 2], arr[j + 3]);
+              ctx.lineTo(arr[j + 4], arr[j + 5]); ctx.lineTo(arr[j + 6], arr[j + 7]); ctx.closePath();
+            }
+            ctx.fill();
+          }
+        }
+      }
+      if (pBuckets) {
+        const TIER_A = [0.24, 0.54, 0.88];
+        for (const [col, b] of pBuckets) {
+          ctx.fillStyle = col;
+          for (let ti = 0; ti < 3; ti++) {
+            const arr = b[ti]; if (!arr.length) continue;
+            ctx.globalAlpha = TIER_A[ti]; ctx.beginPath();
+            for (let j = 0; j < arr.length; j += 4) {
+              const cx = arr[j], cy = arr[j + 1], pr = arr[j + 2], rot = arr[j + 3];
+              if (rot >= 0) { ctx.moveTo(cx + pr * 1.6, cy); ctx.ellipse(cx, cy, pr * 1.6, pr * 0.8, rot, 0, Math.PI * 2); }
+              else { ctx.moveTo(cx + pr, cy); ctx.arc(cx, cy, pr, 0, Math.PI * 2); }
+            }
+            ctx.fill();
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+      let placedN = 0;
+      for (let pi = 0; pi < pops.length; pi++) {
+        const q = pops[pi]; q.t += dt; const life = q.big ? 1.6 : 0.9;
         // the big finish timestamp bows out as the finish card opens, so the two never overlap
         if (q.big && cardAt && !q.out) { q.out = 1; q.t = Math.max(q.t, life - 0.3); }
         const a = Math.max(0, Math.min(1, (life - q.t) / 0.45)), sc = q.big ? Math.min(1.15, 0.5 + q.t * 5) - Math.max(0, Math.min(0.15, (q.t - 0.13) * 1.5)) : 1;
-        ctx.globalAlpha = q.big ? a : Math.max(0, 1 - q.t / 0.9); ctx.font = `${q.big ? 900 : 800} ${Math.round((q.big ? 30 : q.small ? 13 : 20) * sc)}px ${R.FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = q.big ? 6 : 4; ctx.lineJoin = 'round'; ctx.strokeStyle = th.night ? '#1d2b45' : '#fffaf0';
-        const hw = (!q.big && q._hw != null) ? q._hw : (q._hw = ctx.measureText(q.text).width / 2 + 6), lh = q.big ? 36 : q.small ? 17 : 24, mx = Math.max(70, hw + 10), xx = Math.max(mx, Math.min(W - mx, v.X(q.x)));
+        const alphaP = q.big ? a : Math.max(0, 1 - q.t / 0.9);
+        const lh = q.big ? 36 : q.small ? 17 : 24;
+        if (usePartSpr && !q.big && R.popSprite) {
+          const basePx = q.small ? 13 : 20, wt = 800, lw = 4;
+          const sp = q._sp || (q._sp = R.popSprite(q.text, q.col, th.night, basePx, wt, lw));
+          if (sp) {
+            const hw = sp.hw * sc, mx = Math.max(70, hw + 10), xx = Math.max(mx, Math.min(W - mx, v.X(q.x)));
+            let yy = v.Y(q.y) - q.t * 34;
+            for (let g = 0; g < 6; g++) {
+              let hit = false;
+              for (let j = 0; j < placedN; j++) { const o = j * 4; if (Math.abs(placedBuf[o] - xx) < placedBuf[o + 2] + hw && Math.abs(placedBuf[o + 1] - yy) < (placedBuf[o + 3] + lh) * 0.5) { hit = true; break; } }
+              if (!hit) break;
+              yy -= lh;
+            }
+            if (placedN < 12) { const o = placedN * 4; placedBuf[o] = xx; placedBuf[o + 1] = yy; placedBuf[o + 2] = hw; placedBuf[o + 3] = lh; placedN++; }
+            ctx.globalAlpha = alphaP;
+            const dw = sp.w * sc, dh = sp.h * sc;
+            ctx.drawImage(sp.cv, xx - dw * 0.5, yy - dh * 0.5 - basePx * 0.3 * sc, dw, dh);
+            continue;
+          }
+        }
+        ctx.globalAlpha = alphaP; ctx.font = `${q.big ? 900 : 800} ${Math.round((q.big ? 30 : q.small ? 13 : 20) * sc)}px ${R.FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = q.big ? 6 : 4; ctx.lineJoin = 'round'; ctx.strokeStyle = th.night ? '#1d2b45' : '#fffaf0';
+        const hw = (!q.big && q._hw != null) ? q._hw : (q._hw = ctx.measureText(q.text).width / 2 + 6), mx = Math.max(70, hw + 10), xx = Math.max(mx, Math.min(W - mx, v.X(q.x)));
         let yy = v.Y(q.y) - q.t * (q.big ? 18 : 34); if (q.big) yy = Math.max(118, Math.min(H * 0.42, yy)); // under the clock, clear of the card
         // newer labels step up above older ones instead of printing on top of them
-        for (let g = 0; g < 6 && placed.some(o => Math.abs(o.x - xx) < o.hw + hw && Math.abs(o.y - yy) < (o.lh + lh) / 2); g++) yy -= lh;
-        placed.push({ x: xx, y: yy, hw, lh }); ctx.strokeText(q.text, xx, yy); ctx.fillStyle = th.night ? '#ffe98a' : q.col; ctx.fillText(q.text, xx, yy); }
+        for (let g = 0; g < 6; g++) {
+          let hit = false;
+          for (let j = 0; j < placedN; j++) { const o = j * 4; if (Math.abs(placedBuf[o] - xx) < placedBuf[o + 2] + hw && Math.abs(placedBuf[o + 1] - yy) < (placedBuf[o + 3] + lh) * 0.5) { hit = true; break; } }
+          if (!hit) break;
+          yy -= lh;
+        }
+        if (placedN < 12) { const o = placedN * 4; placedBuf[o] = xx; placedBuf[o + 1] = yy; placedBuf[o + 2] = hw; placedBuf[o + 3] = lh; placedN++; }
+        ctx.strokeText(q.text, xx, yy); ctx.fillStyle = th.night ? '#ffe98a' : q.col; ctx.fillText(q.text, xx, yy);
+      }
       ctx.globalAlpha = 1; for (let i = pops.length - 1; i >= 0; i--) if (pops[i].t > (pops[i].big ? 1.6 : 0.9)) pops.splice(i, 1);
       ctx.restore();
       // progress: a hairline at the very top with everyone on it
@@ -1146,7 +1364,7 @@
         ctx.fillStyle = th.night ? '#ffffff22' : '#00000014'; ctx.fillRect(0, 0, W, 3);
         ctx.fillStyle = (diveOn && layerIdx > 0) ? '#ff7a33' : (s.flow >= 3 ? '#ffce54' : th.night ? '#cfe0c8' : '#3f8a42'); ctx.fillRect(0, 0, px(s.x), 3);
         if ((!diveOn || layerIdx === 0) && farX > V.START.x + 60) { const fx = px(farX); ctx.fillStyle = th.night ? '#ffffffb0' : '#1f2a1fa0'; ctx.fillRect(fx - 1, 0, 2, 7); ctx.beginPath(); ctx.moveTo(fx + 1, 1); ctx.lineTo(fx + 7, 3.5); ctx.lineTo(fx + 1, 6); ctx.fill(); }
-        if (!diveOn || layerIdx === 0) for (const g of GH) { const q = ghostAt(g, gt); ctx.fillStyle = g.col; ctx.fillRect(px(q.x) - 1, 0, 2, 6); } }
+        if (!diveOn || layerIdx === 0) for (let gi = 0; gi < GH.length; gi++) { const g = GH[gi]; R.pathAtOut(g.path, gt, ghostPt); ctx.fillStyle = g.col; ctx.fillRect(px(ghostPt.x) - 1, 0, 2, 6); } }
       if (fade > 0) { ctx.fillStyle = th.night ? `rgba(18,29,51,${fade * 0.6})` : `rgba(255,250,240,${fade * 0.6})`; ctx.fillRect(0, 0, W, H); }
       if (flash > 0) { ctx.fillStyle = th.night ? `rgba(255,236,190,${flash * 0.28})` : `rgba(255,252,238,${flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
       if (shatterFlash > 0) { ctx.fillStyle = `rgba(255,244,208,${shatterFlash * (calm ? 0.32 : 0.62)})`; ctx.fillRect(0, 0, W, H); }
@@ -1154,13 +1372,18 @@
       // Always stays compact (88x50) centered at top so Call-out .rule sits cleanly below as its own chip, and hides when finish card opens.
       if (clkRect && !cardAt) {
         const cw = 88, ch = 50, cx = clkRect.x + (clkRect.w - cw) / 2, cy = clkRect.y, fv = s.flow >= V.FLOWMAX && !finished;
-        ctx.fillStyle = th.night ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.07)';
-        R.rr(ctx, cx, cy + 2, cw, ch, 18); ctx.fill();
-        ctx.fillStyle = th.night ? 'rgba(19,32,56,0.82)' : 'rgba(255,255,255,0.82)';
-        R.rr(ctx, cx, cy, cw, ch, 18); ctx.fill();
-        if (fv) {
-          ctx.strokeStyle = th.night ? '#ffd45e' : '#e8a91c'; ctx.lineWidth = 2;
-          R.rr(ctx, cx, cy, cw, ch, 18); ctx.stroke();
+        const cp = usePartSpr && R.clockPillSprite ? R.clockPillSprite(th.night, fv) : null;
+        if (cp) {
+          ctx.drawImage(cp.cv, cx - cp.pad, cy - cp.pad, cp.w, cp.h);
+        } else {
+          ctx.fillStyle = th.night ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.07)';
+          R.rr(ctx, cx, cy + 2, cw, ch, 18); ctx.fill();
+          ctx.fillStyle = th.night ? 'rgba(19,32,56,0.82)' : 'rgba(255,255,255,0.82)';
+          R.rr(ctx, cx, cy, cw, ch, 18); ctx.fill();
+          if (fv) {
+            ctx.strokeStyle = th.night ? '#ffd45e' : '#e8a91c'; ctx.lineWidth = 2;
+            R.rr(ctx, cx, cy, cw, ch, 18); ctx.stroke();
+          }
         }
         ctx.font = `900 24px ${R.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = th.night ? '#f3efe0' : '#1f2b22';
@@ -1183,7 +1406,7 @@
       }
       mark.draw = performance.now() - pf0;
       hud();
-      mark.total = performance.now() - pf0; mark.at = now; mark.rx = rx; mark.sx = s.x; if (PERF.frames.length < 4000) PERF.frames.push(mark);
+      mark.total = performance.now() - pf0; mark.at = now; mark.rx = rx; mark.sx = s.x; if (trackPerf) PERF.frames.push(mark);
       if (winCount > 0) winJs[(winI + WIN_N - 1) % WIN_N] = mark.total;
       // Debug 5-tap perf HUD stays in lightweight DOM (updates 4x/sec only when toggled on; avoids 60Hz CoreText font-switch stalls on iOS canvas)
       if (perfHudOn && perfEl && now - lastPerfDraw > 250) {
@@ -1196,9 +1419,15 @@
         const stOn = R.usesStrips ? (R.usesStrips(W) ? 1 : 0) : 0;
         perfEl.textContent = `${VER} · ${fps}fps p50:${p50.toFixed(1)} p95:${p95.toFixed(1)}ms (${dropPct}%>20)\njs95:${js95.toFixed(1)}ms · ${cv.width}x${cv.height}@${dpr}x ios:${IS_IOS ? 1 : 0} str:${stOn} ${narrow ? 'calm' : 'wide'}`;
       }
-      requestAnimationFrame(frame);
+      rafId = requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    // On Desktop (useStrips), pre-size & pre-warm GPU strips/sprites during open() so Frame 0 has zero texture-upload spike;
+    // on Mobile/iOS (str:0, zero strips), let ResizeObserver size asynchronously so open() stays instant (<15ms).
+    if (R.usesStrips && R.usesStrips(root.innerWidth || 0)) {
+      resize();
+      if (W && H && !gpuWarmed) { gpuWarmed = true; R.uploadWarm && R.uploadWarm(ctx, diveOn ? diveLayers : [c], diveOn ? diveWalls : null, W); }
+    }
+    started = true; wakeRun();
     root.__vp = { get s() { return s; }, get finished() { return finished; }, get layerIdx() { return layerIdx; }, get diveOn() { return diveOn; }, get C() { return C; }, get c() { return c; }, GH, setHold: x => { hold = x; }, autoplay, autoplayLogs };
     return el;
   }

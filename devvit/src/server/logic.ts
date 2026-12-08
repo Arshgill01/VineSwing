@@ -107,35 +107,58 @@ const cleanTitle = (s: unknown) => String(s || '').replace(/[\[\]\(\)*_~`<>\\#]/
 export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => string | null, acts?: RedditActs, nowFn: () => number = () => Date.now()) {
   const realDay = () => utcDay(nowFn())
   const postKey = () => (acts && acts.postId()) || 'global'
+  // Instance-local immutable caches: postday:{postId} & non-null post:day:{d} never change once created.
+  // Cuts 1 full sequential RTT wave off EVERY warm request (/api/splash -> 1 wave, /api/init -> 2 waves!).
+  const postDayCache = new Map<string, {d: number | null; at: number}>()
+  const dayPostCache = new Map<number, {postId: string; url: string | null}>()
+
   // If a post is bound to a specific dated Course of the Day (postday:{postId}), serve THAT day's
   // course, board, and thread forever — never split threads across stale posts or mismatch titles!
   async function postDay(): Promise<{d: number; today: number; isArchive: boolean}> {
-    const today = realDay()
-    const raw = await db.get(`postday:${postKey()}`)
+    const today = realDay(), pk = postKey(), now = nowFn()
+    const hit = postDayCache.get(pk)
+    if (hit && (hit.d != null || now - hit.at < 30_000)) {
+      if (hit.d != null && hit.d <= today) return {d: hit.d, today, isArchive: hit.d < today}
+      return {d: today, today, isArchive: false}
+    }
+    const raw = await db.get(`postday:${pk}`)
     const bound = raw != null && /^\d+$/.test(raw) ? +raw : null
+    if (postDayCache.size > 128) postDayCache.clear()
+    postDayCache.set(pk, {d: bound, at: now})
     if (bound != null && bound <= today) return {d: bound, today, isArchive: bound < today}
     return {d: today, today, isArchive: false}
   }
   async function bindPostDay(postId: string, d = realDay()): Promise<void> {
     if (!postId) return
+    postDayCache.set(postId, {d, at: nowFn()})
     await db.set(`postday:${postId}`, String(d))
   }
   async function dayPost(d: number): Promise<{postId: string; url: string | null} | null> {
+    const hit = dayPostCache.get(d)
+    if (hit) return hit
     const raw = await db.get(`post:day:${d}`)
     if (!raw) return null
+    let out: {postId: string; url: string | null} = {postId: raw, url: null}
     if (raw.startsWith('{')) {
       try {
         const o = JSON.parse(raw)
-        if (o && typeof o.postId === 'string' && o.postId) return {postId: o.postId, url: typeof o.url === 'string' ? o.url : null}
+        if (o && typeof o.postId === 'string' && o.postId) out = {postId: o.postId, url: typeof o.url === 'string' ? o.url : null}
       } catch { }
     }
-    return {postId: raw, url: null}
+    if (dayPostCache.size > 64) dayPostCache.clear()
+    dayPostCache.set(d, out)
+    return out
   }
   async function bindDayPost(d: number, postId: string, url?: string | null): Promise<void> {
     if (!postId) return
-    await db.set(`post:day:${d}`, JSON.stringify({postId, url: url || null}))
-    await db.expire(`post:day:${d}`, DIVE_TTL)
-    await bindPostDay(postId, d)
+    const val = {postId, url: url || null}
+    dayPostCache.set(d, val)
+    postDayCache.set(postId, {d, at: nowFn()})
+    await Promise.all([
+      db.set(`post:day:${d}`, JSON.stringify(val)),
+      db.expire(`post:day:${d}`, DIVE_TTL),
+      db.set(`postday:${postId}`, String(d)),
+    ])
   }
 
   async function course(id: string): Promise<Json | null> {
@@ -178,6 +201,14 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       return row
     })
   }
+  async function topOneFrom(lbKey: string, logKey: string): Promise<Json | null> {
+    const top = await db.zRange(lbKey, 0, 0, {by: 'rank'})
+    if (!top.length) return null
+    const raw = await db.hGet(logKey, top[0]!.member)
+    let m: Json = {}
+    try { m = raw ? JSON.parse(raw) : {} } catch { }
+    return {n: top[0]!.member, t: top[0]!.score, h: m.h || 'none'}
+  }
   async function board(id: string, withLogs: boolean): Promise<Json[]> {
     return boardFrom(`lb:${id}`, `log:${id}`, withLogs)
   }
@@ -209,8 +240,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {hi, lo}
   }
   async function fallStats(id: string): Promise<Json[]> {
-    const counts = await db.hGetAll(`flc:${id}`)
-    const lasts = await db.hGetAll(`fll:${id}`)
+    const [counts, lasts] = await Promise.all([db.hGetAll(`flc:${id}`), db.hGetAll(`fll:${id}`)])
     return Object.entries(counts)
       .map(([bx, n]) => {
         let last: string | null = null
@@ -231,30 +261,49 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   // The vine is the compiled hook index, taken from the same verified replay that proves the fall.
   async function countRunner(d: number, name: string): Promise<void> {
     const first = await db.hIncrBy(`rnr:${d}`, name, 1)
-    await db.expire(`rnr:${d}`, DAY_TTL)
-    if (first === 1) { await db.incrBy(`rnrn:${d}`, 1); await db.expire(`rnrn:${d}`, DAY_TTL) }
+    if (first === 1) {
+      await Promise.all([
+        db.expire(`rnr:${d}`, DAY_TTL),
+        db.incrBy(`rnrn:${d}`, 1),
+        db.expire(`rnrn:${d}`, DAY_TTL),
+      ])
+    }
   }
   async function countVineFall(d: number, name: string, hk: number): Promise<void> {
     if ((await db.hIncrBy(`fldu:${d}`, `${name}:${hk}`, 1)) !== 1) return // this player already fell from this vine today
-    await db.hIncrBy(`fldc:${d}`, String(hk), 1)
-    if ((await db.hIncrBy(`fldv:${d}`, name, 1)) === 1) await db.incrBy(`fldn:${d}`, 1)
-    for (const k of [`fldu:${d}`, `fldc:${d}`, `fldv:${d}`, `fldn:${d}`]) await db.expire(k, DAY_TTL)
+    const [, firstV] = await Promise.all([
+      db.hIncrBy(`fldc:${d}`, String(hk), 1),
+      db.hIncrBy(`fldv:${d}`, name, 1),
+    ])
+    const ps: Promise<unknown>[] = [
+      db.expire(`fldu:${d}`, DAY_TTL),
+      db.expire(`fldc:${d}`, DAY_TTL),
+      db.expire(`fldv:${d}`, DAY_TTL),
+      db.expire(`fldn:${d}`, DAY_TTL),
+    ]
+    if (firstV === 1) ps.push(db.incrBy(`fldn:${d}`, 1))
+    await Promise.all(ps)
   }
   async function nemesisFor(d: number, cid: string): Promise<Json | null> {
-    const fallers = +((await db.get(`fldn:${d}`)) || 0)
-    if (fallers < SOC.NEMESIS_MIN_FALLERS) return null
-    const per = await db.hGetAll(`fldc:${d}`) // at most one field per vine on the course
-    const C = await compiledCourse(cid) as Json
-    if (!C) return null
+    // Strictly O(1): exact 3 counter keys in 1 parallel wave (never scans per-player data!)
+    const [fallersRaw, per, runnersRaw, C] = await Promise.all([
+      db.get(`fldn:${d}`),
+      db.hGetAll(`fldc:${d}`),
+      db.get(`rnrn:${d}`),
+      compiledCourse(cid),
+    ])
+    const fallers = +(fallersRaw || 0)
+    if (fallers < SOC.NEMESIS_MIN_FALLERS || !C) return null
+    const CC = C as Json
     let hk = -1, n = 0
     for (const [f, raw] of Object.entries(per)) {
       const k = +f, v = +raw || 0
-      if (!Number.isInteger(k) || !C.hooks[k]) continue
-      if (v > n || (v === n && hk >= 0 && C.hooks[k].x < C.hooks[hk].x)) { hk = k; n = v }
+      if (!Number.isInteger(k) || !CC.hooks[k]) continue
+      if (v > n || (v === n && hk >= 0 && CC.hooks[k].x < CC.hooks[hk].x)) { hk = k; n = v }
     }
     if (hk < 0 || n < SOC.NEMESIS_MIN_ON_VINE) return null
-    const runners = Math.max(fallers, +((await db.get(`rnrn:${d}`)) || 0))
-    return {cid, day: d, hk, vine: VS.vineNo(C, hk), x: C.hooks[hk].x, n, fallers, runners, pct: Math.round(100 * n / runners), basis: 'runners', real: 1}
+    const runners = Math.max(fallers, +(runnersRaw || 0))
+    return {cid, day: d, hk, vine: VS.vineNo(CC, hk), x: CC.hooks[hk].x, n, fallers, runners, pct: Math.round(100 * n / runners), basis: 'runners', real: 1}
   }
   // A one-line, all-real recap of a finished day (for the next day's sticky). Null when nobody played.
   async function folklore(d: number): Promise<{line: string; winner: Json | null; nemesis: Json | null} | null> {
@@ -274,22 +323,24 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   // ---------- Centerpiece: Post-scoped Call-outs (every run comment in today's thread IS a verified ghost) ----------
   async function threadList(d: number, liveScores = true): Promise<{entries: Json[]; all: Json[]; pickId: string | null; stickyId: string | null; throneId: string | null}> {
     const pk = postKey()
-    const stickyId = (await db.get(`sticky:${pk}:${d}`)) || null
-    const raw = await db.hGetAll(`co:${pk}:${d}`)
+    const scKey = `cosc:${pk}:${d}`
+    const [stickyRaw, raw, cached] = await Promise.all([
+      db.get(`sticky:${pk}:${d}`),
+      db.hGetAll(`co:${pk}:${d}`),
+      db.get(scKey),
+    ])
+    const stickyId = stickyRaw || null
     const entries: Json[] = Object.values(raw).map(s => { try { return JSON.parse(s) } catch { return null } }).filter(Boolean)
     if (!entries.length) return {entries: [], all: [], pickId: null, stickyId, throneId: null}
 
     // Cache live Reddit upvote scores in Redis for 60s so we never hammer Reddit's API
-    const scKey = `cosc:${pk}:${d}`
     let scoreMap: Record<string, number> = {}
-    const cached = await db.get(scKey)
     if (cached) {
       try { scoreMap = JSON.parse(cached) } catch { }
     } else if (liveScores && acts && acts.scores) {
       try {
         scoreMap = await acts.scores(entries.map(e => e.id), stickyId)
-        await db.set(scKey, JSON.stringify(scoreMap))
-        await db.expire(scKey, 60)
+        await Promise.all([db.set(scKey, JSON.stringify(scoreMap)), db.expire(scKey, 60)])
       } catch { }
     }
     const replyCounts: Record<string, number> = {}
@@ -337,16 +388,21 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     }))
   }
 
+  function computeStreak(days: Record<string, string>, storedRaw: string | undefined, addDay?: number): {streak: number; bestStreak: number; dailyDone: boolean; saveBest: boolean} {
+    const d = realDay()
+    const dailyDone = !!days[String(d)] || addDay === d
+    let streak = 0
+    for (let k = dailyDone ? d : d - 1; days[String(k)] || addDay === k; k--) streak++
+    const storedBest = +(storedRaw || 0)
+    const bestStreak = Math.max(storedBest, streak)
+    return {streak, bestStreak, dailyDone, saveBest: bestStreak > storedBest}
+  }
   async function streakInfo(u: User | null): Promise<{streak: number; bestStreak: number; dailyDone: boolean}> {
     if (!u) return {streak: 0, bestStreak: 0, dailyDone: false}
-    const d = realDay(), days = await db.hGetAll(`dly:${u.id}`)
-    const dailyDone = !!days[String(d)]
-    let streak = 0
-    for (let k = dailyDone ? d : d - 1; days[String(k)]; k--) streak++
-    const storedBest = +((await db.get(`bst:${u.id}`)) || 0)
-    const bestStreak = Math.max(storedBest, streak)
-    if (bestStreak > storedBest) await db.set(`bst:${u.id}`, String(bestStreak))
-    return {streak, bestStreak, dailyDone}
+    const [days, storedRaw] = await Promise.all([db.hGetAll(`dly:${u.id}`), db.get(`bst:${u.id}`)])
+    const st = computeStreak(days, storedRaw)
+    if (st.saveBest) await db.set(`bst:${u.id}`, String(st.bestStreak))
+    return {streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone}
   }
 
   // ---------- THE DIVE: cross-post breach counters, 16-bin wall scars, Dive leaderboard & unified post flair ----------
@@ -374,62 +430,74 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     })
   }
   async function diveSpine(d: number): Promise<Json[]> {
-    const layers: Json[] = []
-    for (let k = 0; k < VS.DIVE_MAX_LAYERS; k++) {
+    return Promise.all(Array.from({length: VS.DIVE_MAX_LAYERS}, async (_, k) => {
       const day = d - k
       const cid = dailyIdFor(day)
       const c = BUILT[cid]
-      const cc = c ? await compiledCourse(cid) : null
-      const [post, brRaw, inRaw, scars] = await Promise.all([
+      const [cc, post, brRaw, inRaw, scars] = await Promise.all([
+        c ? compiledCourse(cid) : Promise.resolve(null),
         dayPost(day),
         db.get(`brchn:${day}`),
         db.get(`inbrchn:${day}`),
         scarsFor(day),
       ])
-      layers.push({
+      return {
         layer: k, day, id: cid, title: c ? c.title : 'Course of the Day', sky: c ? (c.sky || 'day') : 'day',
         dateStr: dayLabel(day), bedrock: k === VS.DIVE_MAX_LAYERS - 1,
         wallWv: c ? VS.wallThreshold(c, cc) : 1180,
         postId: post ? post.postId : null, url: post ? post.url : null,
         breaches: +(brRaw || 0), inBreaches: +(inRaw || 0), scars,
-      })
-    }
-    return layers
+      }
+    }))
   }
-  // Unified post flair composer behind an atomic 5-minute Redis throttle + dirty flag so updates never stick stale
-  async function composeDailyFlair(d: number): Promise<void> {
+  // Unified post flair composer behind an atomic 5-minute Redis throttle + dirty flag so updates never stick stale.
+  // Accepts optional pre-fetched dayPost so submitRun/submitDive cut 2 sequential RTT waves (1-op zRange(0,0), zero hGet!).
+  async function composeDailyFlair(d: number, boundDay?: number, prePost?: {postId: string; url: string | null} | null): Promise<void> {
     if (!acts || !acts.setPostFlair) return
-    const p = await dayPost(d)
-    const postId = (p && p.postId) || (d === (await postDay()).d ? acts.postId() : null)
+    let p: {postId: string; url: string | null} | null
+    let bd: number
+    if (prePost !== undefined && boundDay != null) {
+      p = prePost; bd = boundDay
+    } else {
+      const [pRes, pd] = await Promise.all([
+        prePost !== undefined ? Promise.resolve(prePost) : dayPost(d),
+        boundDay == null ? postDay() : Promise.resolve({d: boundDay}),
+      ])
+      p = pRes; bd = pd.d
+    }
+    const postId = (p && p.postId) || (d === bd ? acts.postId() : null)
     if (!postId || !/^t3_/.test(postId)) return
     const thKey = `flth:${postId}`
     const n = await db.incrBy(thKey, 1)
-    if (n === 1) await db.expire(thKey, FLAIR_THROTTLE_S)
     if (n > 1) {
-      await db.set(`fldirty:${d}`, '1')
-      await db.expire(`fldirty:${d}`, DAY_TTL)
+      await Promise.all([db.set(`fldirty:${d}`, '1'), db.expire(`fldirty:${d}`, DAY_TTL)])
       return
     }
-    if (db.del) await db.del(`fldirty:${d}`)
-    const [brRaw, inRaw, topDaily, topDive] = await Promise.all([
+    const [, , brRaw, inRaw, dTopArr, dvTopArr] = await Promise.all([
+      db.expire(thKey, FLAIR_THROTTLE_S),
+      db.del ? db.del(`fldirty:${d}`) : Promise.resolve(),
       db.get(`brchn:${d}`),
       db.get(`inbrchn:${d}`),
-      dailyBoard(d, false),
-      diveBoard(d),
+      db.zRange(`lb:d:${d}`, 0, 0, {by: 'rank'}),
+      db.zRange(`dive:lb:${d}`, 0, 0, {by: 'rank'}),
     ])
+    const topDailyOne = dTopArr && dTopArr[0] ? {n: dTopArr[0].member, t: dTopArr[0].score} : null
+    const topDiveOneRes = dvTopArr && dvTopArr[0]
+      ? {n: dvTopArr[0].member, depth: Math.max(1, VS.DIVE_MAX_LAYERS - Math.floor(dvTopArr[0].score / 1e7))}
+      : null
     const br = +(brRaw || 0), inBr = +(inRaw || 0), today = realDay()
     let text = '', bg = '#2b7836'
     if (d < today && inBr > 0) {
       text = `🕳 ${inBr} broke in from ${dayLabel(d + 1)}`
-      if (topDaily[0]) text += ` · 👑 u/${topDaily[0].n.slice(0, 14)}`
+      if (topDailyOne) text += ` · 👑 u/${topDailyOne.n.slice(0, 14)}`
       bg = '#8c4b14'
     } else if (br > 0) {
-      const lead = topDive[0] ? `🪨 u/${topDive[0].n.slice(0, 14)} D${topDive[0].depth}`
-        : topDaily[0] ? `👑 u/${topDaily[0].n.slice(0, 14)} ${topDaily[0].t.toFixed(1)}s` : `⬇ ${dayLabel(d - 1)}`
+      const lead = topDiveOneRes ? `🪨 u/${topDiveOneRes.n.slice(0, 14)} D${topDiveOneRes.depth}`
+        : topDailyOne ? `👑 u/${topDailyOne.n.slice(0, 14)} ${topDailyOne.t.toFixed(1)}s` : `⬇ ${dayLabel(d - 1)}`
       text = `💥 Breached x${br} · ${lead}`
       bg = '#b84a14'
-    } else if (topDaily[0]) {
-      text = `👑 u/${topDaily[0].n.slice(0, 16)} ${topDaily[0].t.toFixed(2)}s`
+    } else if (topDailyOne) {
+      text = `👑 u/${topDailyOne.n.slice(0, 16)} ${topDailyOne.t.toFixed(2)}s`
     } else {
       return
     }
@@ -437,70 +505,79 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     try { await acts.setPostFlair(postId, text, bg) } catch (e) { console.error(`setPostFlair failed; ${e}`) }
   }
 
-  // Ultra-fast splash endpoint for the inline feed card: ZERO save blob, ZERO Reddit API calls!
+  // Ultra-fast splash endpoint for the inline feed card: ZERO save blob, ZERO Reddit API calls, strictly 2 RTT waves!
   async function splash(): Promise<Json> {
-    const u = await whoami(), {d, today, isArchive} = await postDay(), dId = dailyIdFor(d)
-    const th = await threadList(d, false) // uses cached scores only
-    const [dailyCount, allTimeCount, brRaw, inRaw, cracksRaw, dBoardTop] = await Promise.all([
-      db.zCard(`lb:d:${d}`), db.zCard(`lb:${dId}`),
-      db.get(`brchn:${d}`), db.get(`inbrchn:${d}`),
+    const [u, {d, today, isArchive}] = await Promise.all([whoami(), postDay()])
+    const dId = dailyIdFor(d)
+    const [th, dailyCount, allTimeCount, brRaw, inRaw, cracksRaw, dvTopArr, nem, dTopArr, aTopArr] = await Promise.all([
+      threadList(d, false), // uses cached scores only
+      db.zCard(`lb:d:${d}`),
+      db.zCard(`lb:${dId}`),
+      db.get(`brchn:${d}`),
+      db.get(`inbrchn:${d}`),
       u ? db.get(`wcrk:${u.id}:${d}`) : Promise.resolve(undefined),
-      diveBoard(d),
+      db.zRange(`dive:lb:${d}`, 0, 0, {by: 'rank'}),
+      nemesisFor(d, dId),
+      db.zRange(`lb:d:${d}`, 0, 0, {by: 'rank'}),
+      db.zRange(`lb:${dId}`, 0, 0, {by: 'rank'}),
     ])
-    const dBoard = dailyCount ? await dailyBoard(d, false) : []
-    const aBoard = !dBoard.length && allTimeCount ? await board(dId, false) : []
     const topTh = th.entries[0] || null
+    const dTop = dTopArr && dTopArr[0] ? {n: dTopArr[0].member, t: dTopArr[0].score} : null
+    const aTop = aTopArr && aTopArr[0] ? {n: aTopArr[0].member, t: aTopArr[0].score} : null
+    let diveLeader: Json | null = null
+    if (dvTopArr && dvTopArr[0]) {
+      const sc = dvTopArr[0].score
+      const depth = Math.max(1, VS.DIVE_MAX_LAYERS - Math.floor(sc / 1e7))
+      const clean = Math.max(0, VS.DIVE_MAX_LAYERS - Math.floor((sc % 1e7) / 1e6))
+      diveLeader = {n: dvTopArr[0].member, depth, bedrock: depth >= VS.DIVE_MAX_LAYERS, clean, t: Math.round((sc % 1e6)) / 1000, h: 'none', deepestDay: d - Math.min(depth, VS.DIVE_MAX_LAYERS - 1), real: 1}
+    }
     const holder = topTh
       ? {n: topTh.by, t: topTh.t, h: topTh.h || 'none', fromThread: true, id: topTh.id}
-      : dBoard[0] ? {n: dBoard[0].n, t: dBoard[0].t, h: dBoard[0].h || 'none', fromThread: false}
-      : aBoard[0] ? {n: aBoard[0].n, t: aBoard[0].t, h: aBoard[0].h || 'none', fromThread: false, allTime: true} : null
+      : dTop ? {n: dTop.n, t: dTop.t, h: 'none', fromThread: false}
+      : aTop ? {n: aTop.n, t: aTop.t, h: 'none', fromThread: false, allTime: true} : null
     const todayCourse = BUILT[dailyIdFor(today)]
     const prevCourse = BUILT[dailyIdFor(d - 1)]
     return {
       username: u ? u.name : null, sub: sub(), utcDay: d, dailyId: dId, isArchive,
       todayTitle: isArchive && todayCourse ? todayCourse.title : null,
       dailyCount, allTimeCount, threadCount: th.all.length, holder, pickId: th.pickId, canComment: !!acts,
-      nemesis: await nemesisFor(d, dId), calledOut: calledOutFor(u, th.all)[0] || null,
+      nemesis: nem, calledOut: calledOutFor(u, th.all)[0] || null,
       dive: {
         day: d, dateStr: dayLabel(d), prevDateStr: dayLabel(d - 1), prevTitle: prevCourse ? prevCourse.title : 'Yesterday',
         breaches: +(brRaw || 0), inBreaches: +(inRaw || 0), cracks: Math.min(2, +(cracksRaw || 0)),
-        leader: dBoardTop[0] || null,
+        leader: diveLeader,
       },
     }
   }
 
   async function init(): Promise<Json> {
-    const u = await whoami(), {d, today, isArchive} = await postDay(), dId = dailyIdFor(d), yId = dailyIdFor(d - 1)
-    const [feed, hiddenMap] = await Promise.all([
-      db.zRange('uc:t', 0, FEED - 1, {by: 'rank', reverse: true}),
-      db.hGetAll('uc:hidden'),
-    ])
-    const visFeed = feed.filter(x => !hiddenMap[x.member])
-    const raws = visFeed.length ? await db.hMGet('uc', visFeed.map(x => x.member)) : []
-    const ucourses = raws.map(r => { try { return r ? JSON.parse(r) : null } catch { return null } }).filter(Boolean)
-    const known = new Set([...Object.keys(BUILT), ...ucourses.map((c: Json) => c.id)])
-    const ids = Object.keys(await db.hGetAll('lbids')).filter(id => known.has(id))
-    const counts = await Promise.all(ids.map(id => db.zCard(`lb:${id}`)))
-    const realN: Record<string, number> = {}
-    ids.forEach((id, i) => { if (counts[i]) realN[id] = counts[i] })
-
-    // Daily course board merges today's runs (lb:d:{d}) with earlier verified finishers on this course (lb:{dId}),
-    // while yesterdayWinner stays strictly from lb:d:{d-1}.
-    const merged = await mergedDailyBoard(d, dId, true)
-    realN[dId] = Math.max(merged.todayCount, merged.allTimeCount, merged.rows.length)
-    const real: Record<string, Json[]> = {}
-    if (merged.rows.length) real[dId] = merged.rows
-    const yBoard = await dailyBoard(d - 1, false)
-    const yesterdayWinner = yBoard.length ? {n: yBoard[0].n, t: yBoard[0].t, h: yBoard[0].h} : null
-
-    const forks: Record<string, {hi: number; lo: number}> = {}
-    const dFk = await forkStats(dId)
-    if (dFk.hi || dFk.lo) forks[dId] = dFk
-    const falls: Record<string, Json[]> = {}
-    const dFl = await fallStats(dId)
-    if (dFl.length) falls[dId] = dFl
-
-    const [thread, st, flairOptInRaw, saveRaw, spine, dBoard, cracksRaw, myDiveRaw, dirtyFlair, arrMap] = await Promise.all([
+    const [u, {d, today, isArchive}] = await Promise.all([whoami(), postDay()])
+    const dId = dailyIdFor(d), yId = dailyIdFor(d - 1)
+    // Run user-course feed + lb-count branch IN PARALLEL with all daily/dive/thread/user reads (2 total waves when postDay is cached!)
+    const feedBranch = (async () => {
+      const [feed, hiddenMap, lbidsMap] = await Promise.all([
+        db.zRange('uc:t', 0, FEED - 1, {by: 'rank', reverse: true}),
+        db.hGetAll('uc:hidden'),
+        db.hGetAll('lbids'),
+      ])
+      const visFeed = feed.filter(x => !hiddenMap[x.member])
+      const visIds = new Set([...Object.keys(BUILT), ...visFeed.map(x => x.member)])
+      const lbIds = Object.keys(lbidsMap).filter(id => visIds.has(id) && id !== dId)
+      const [raws, counts] = await Promise.all([
+        visFeed.length ? db.hMGet('uc', visFeed.map(x => x.member)) : Promise.resolve([] as (string | null)[]),
+        lbIds.length ? Promise.all(lbIds.map(id => db.zCard(`lb:${id}`))) : Promise.resolve([] as number[]),
+      ])
+      return {raws, counts, lbIds}
+    })()
+    const [
+      {raws, counts, lbIds}, merged, yTop, dFk, dFl, thread, st, flairOptInRaw, saveRaw,
+      spine, dBoard, cracksRaw, myDiveRaw, dirtyFlair, arrMap, nem,
+    ] = await Promise.all([
+      feedBranch,
+      mergedDailyBoard(d, dId, true),
+      topOneFrom(`lb:d:${d - 1}`, `log:d:${d - 1}`),
+      forkStats(dId),
+      fallStats(dId),
       threadList(d, true),
       streakInfo(u),
       u ? db.get(`flopt:${u.id}`) : Promise.resolve(undefined),
@@ -511,8 +588,27 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       u ? db.hGet(`dive:meta:${d}`, u.name) : Promise.resolve(undefined),
       db.get(`fldirty:${d}`),
       db.hGetAll(`dive:arr:${d}`),
+      nemesisFor(d, dId),
     ])
-    if (dirtyFlair === '1') { try { await composeDailyFlair(d) } catch { } }
+    const ucourses = raws.map(r => { try { return r ? JSON.parse(r) : null } catch { return null } }).filter(Boolean)
+    const known = new Set([...Object.keys(BUILT), ...ucourses.map((c: Json) => c.id)])
+    const realN: Record<string, number> = {}
+    lbIds.forEach((id, i) => { if (known.has(id) && counts[i]) realN[id] = counts[i]! })
+
+    // Daily course board merges today's runs (lb:d:{d}) with earlier verified finishers on this course (lb:{dId}),
+    // while yesterdayWinner stays strictly from lb:d:{d-1}.
+    realN[dId] = Math.max(merged.todayCount, merged.allTimeCount, merged.rows.length)
+    const real: Record<string, Json[]> = {}
+    if (merged.rows.length) real[dId] = merged.rows
+    const yesterdayWinner = yTop ? {n: yTop.n, t: yTop.t, h: yTop.h} : null
+    const forks: Record<string, {hi: number; lo: number}> = {}
+    if (dFk.hi || dFk.lo) forks[dId] = dFk
+    const falls: Record<string, Json[]> = {}
+    if (dFl.length) falls[dId] = dFl
+    if (dirtyFlair === '1') {
+      const sp0 = spine[0]
+      try { await composeDailyFlair(d, d, sp0 && sp0.postId ? {postId: sp0.postId, url: sp0.url} : null) } catch { }
+    }
     const arrivals = Object.entries(arrMap).map(([n, raw]) => {
       try { const o = JSON.parse(raw); return {n, fromDate: dayLabel(o.fromDay || d + 1), depth: o.depth || 1, t: o.t || 0, clean: !!o.clean, h: o.h || 'none', at: o.at || 0} } catch { return null }
     }).filter(Boolean).sort((a: Json, b: Json) => (b.at || 0) - (a.at || 0)).slice(0, 8)
@@ -531,7 +627,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       todayTitle: isArchive && todayCourse ? todayCourse.title : null,
       streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
       thread: thread.entries, threadCount: thread.all.length, pickId: thread.pickId, throneId: thread.throneId, stickyId: thread.stickyId, canComment: !!acts, flairOptIn,
-      nemesis: await nemesisFor(d, dId), calledOut: calledOutFor(u, thread.all),
+      nemesis: nem, calledOut: calledOutFor(u, thread.all),
       dive: {
         day: d, cracks: Math.min(2, +(cracksRaw || 0)),
         breaches: spine[0] ? spine[0].breaches : 0,
@@ -544,15 +640,16 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
 
   // On-demand board + falls + fork stats for any course
   async function courseData(b: Json): Promise<Json> {
-    const id = String(b && b.id), {d} = await postDay(), isDaily = id === dailyIdFor(d)
-    if (!(await course(id))) return {error: 'unknown course', status: 400}
+    const id = String(b && b.id)
+    const [{d}, cObj] = await Promise.all([postDay(), course(id)])
+    if (!cObj) return {error: 'unknown course', status: 400}
+    const isDaily = id === dailyIdFor(d)
     if (isDaily) {
-      const m = await mergedDailyBoard(d, id, true)
-      return {ok: true, id, board: m.rows, total: Math.max(m.todayCount, m.allTimeCount, m.rows.length), falls: await fallStats(id), forkStats: await forkStats(id)}
+      const [m, fl, fk] = await Promise.all([mergedDailyBoard(d, id, true), fallStats(id), forkStats(id)])
+      return {ok: true, id, board: m.rows, total: Math.max(m.todayCount, m.allTimeCount, m.rows.length), falls: fl, forkStats: fk}
     }
-    const bd = await board(id, true)
-    const total = await db.zCard(`lb:${id}`)
-    return {ok: true, id, board: bd, total, falls: await fallStats(id), forkStats: await forkStats(id)}
+    const [bd, total, fl, fk] = await Promise.all([board(id, true), db.zCard(`lb:${id}`), fallStats(id), forkStats(id)])
+    return {ok: true, id, board: bd, total, falls: fl, forkStats: fk}
   }
 
   async function saveGame(b: Json): Promise<Json> {
@@ -565,12 +662,12 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   }
 
   async function submitRun(b: Json): Promise<Json> {
-    const u = await whoami()
-    if (!u) return {error: 'not logged in', status: 401}
-    const id = String(b && b.id), log = b && b.log, {d} = await postDay(), isDaily = id === dailyIdFor(d)
-    const C = await compiledCourse(id)
-    if (!C) return {error: 'unknown course', status: 400}
+    const id = String(b && b.id), log = b && b.log
     if (!okLog(log)) return {error: 'bad log', status: 400}
+    const [u, {d}, C] = await Promise.all([whoami(), postDay(), compiledCourse(id)])
+    if (!u) return {error: 'not logged in', status: 401}
+    if (!C) return {error: 'unknown course', status: 400}
+    const isDaily = id === dailyIdFor(d)
     const r = VS.runLog(C, log)
     if (!r.done) return {error: 'run does not finish', status: 422}
     const t = Math.round(r.t * 1000) / 1000
@@ -578,45 +675,67 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
     const meta = JSON.stringify({log, h: hat, ac, fk: r.fork || 0})
 
-    // All-time course board
-    const prev = await db.zScore(`lb:${id}`, u.name)
+    // Wave 1 (cached postDay): read existing bests + opt-in flair + daily runner + dayPost + streak keys in 1 parallel wave
+    const [prev, prevD, flOpt, rnrFirst, dPost, dlyMap, bstRaw] = await Promise.all([
+      db.zScore(`lb:${id}`, u.name),
+      isDaily ? db.zScore(`lb:d:${d}`, u.name) : Promise.resolve(undefined),
+      db.get(`flopt:${u.id}`),
+      isDaily ? db.hIncrBy(`rnr:${d}`, u.name, 1) : Promise.resolve(0),
+      isDaily && acts && acts.setPostFlair ? dayPost(d) : Promise.resolve(null),
+      db.hGetAll(`dly:${u.id}`),
+      db.get(`bst:${u.id}`),
+    ])
     let best = prev ?? t
+    const writes: Promise<unknown>[] = []
+    if (isDaily && rnrFirst === 1) {
+      writes.push(db.expire(`rnr:${d}`, DAY_TTL), db.incrBy(`rnrn:${d}`, 1), db.expire(`rnrn:${d}`, DAY_TTL))
+    }
     if (prev == null || t < prev) {
       best = t
-      await db.zAdd(`lb:${id}`, {member: u.name, score: t})
-      await db.hSet(`log:${id}`, {[u.name]: meta})
-      await db.hSet('lbids', {[id]: '1'})
+      writes.push(
+        db.zAdd(`lb:${id}`, {member: u.name, score: t}),
+        db.hSet(`log:${id}`, {[u.name]: meta}),
+        db.hSet('lbids', {[id]: '1'}),
+      )
     }
-    // Today's dedicated daily board (refreshes every UTC midnight!)
     if (isDaily) {
-      await countRunner(d, u.name)
-      const prevD = await db.zScore(`lb:d:${d}`, u.name)
       if (prevD == null || t < prevD) {
         best = t
-        await db.zAdd(`lb:d:${d}`, {member: u.name, score: t})
-        await db.hSet(`log:d:${d}`, {[u.name]: meta})
-        await db.expire(`lb:d:${d}`, DAY_TTL)
-        await db.expire(`log:d:${d}`, DAY_TTL)
+        writes.push(
+          db.zAdd(`lb:d:${d}`, {member: u.name, score: t}),
+          db.hSet(`log:d:${d}`, {[u.name]: meta}),
+          db.expire(`lb:d:${d}`, DAY_TTL),
+          db.expire(`log:d:${d}`, DAY_TTL),
+        )
       } else best = prevD
     }
-    let fkStats: {hi: number; lo: number} | null = null
     if (r.fork === 1 || r.fork === 2) {
-      await db.hSet(`fk:${id}`, {[u.name]: String(r.fork)})
-      await db.hSet('fkids', {[id]: '1'})
-      fkStats = await forkStats(id)
+      writes.push(db.hSet(`fk:${id}`, {[u.name]: String(r.fork)}), db.hSet('fkids', {[id]: '1'}))
     }
-    await recordProgressAndFlair(u, id, t)
-    const st = await streakInfo(u)
-    const rank = await db.zRank(`lb:${id}`, u.name)
+    const cBuilt = BUILT[id], rd = realDay(), earnedDaily = id === dailyIdFor(rd)
+    if (cBuilt && cBuilt.builderT && r2(t) <= r2(cBuilt.builderT)) writes.push(db.hSet(`gold:${u.id}`, {[id]: '1'}))
+    if (earnedDaily) writes.push(db.hSet(`dly:${u.id}`, {[String(rd)]: '1'}))
+    const st = computeStreak(dlyMap, bstRaw, earnedDaily ? rd : undefined)
+    if (st.saveBest) writes.push(db.set(`bst:${u.id}`, String(st.bestStreak)))
+    if (writes.length) await Promise.all(writes)
+
+    // Post-write reads + optional flair sync in parallel (no redundant streakInfo wave!)
+    const [rank, fkStats, boardRes] = await Promise.all([
+      db.zRank(`lb:${id}`, u.name),
+      (r.fork === 1 || r.fork === 2) ? forkStats(id) : Promise.resolve(null),
+      isDaily ? mergedDailyBoard(d, id, true) : Promise.all([board(id, true), db.zCard(`lb:${id}`)]),
+      flOpt === '1' ? syncFlair(u, st) : Promise.resolve(),
+      isDaily ? composeDailyFlair(d, d, dPost) : Promise.resolve(),
+    ])
     let bd: Json[], total: number
     if (isDaily) {
-      await composeDailyFlair(d)
-      const m = await mergedDailyBoard(d, id, true)
+      const m = boardRes as {rows: Json[]; todayCount: number; allTimeCount: number}
       bd = m.rows
       total = Math.max(m.todayCount, m.allTimeCount, m.rows.length)
     } else {
-      bd = await board(id, true)
-      total = await db.zCard(`lb:${id}`)
+      const [rows, cnt] = boardRes as [Json[], number]
+      bd = rows
+      total = cnt
     }
     return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: bd, fork: r.fork || 0, forkStats: fkStats, streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone}
   }
@@ -703,31 +822,34 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
 
   // Record a verified fall by replaying the input log (cannot spoof coordinates; atomic hIncrBy)
   async function recordFall(b: Json): Promise<Json> {
-    const u = await whoami()
-    if (!u) return {error: 'not logged in', status: 401}
     const cid = String(b && b.id), log = b && b.log
-    const C = await compiledCourse(cid)
-    if (!C || !okLog(log)) return {error: 'bad fall', status: 400}
+    if (!okLog(log)) return {error: 'bad fall', status: 400}
+    const [u, {d}, C] = await Promise.all([whoami(), postDay(), compiledCourse(cid)])
+    if (!u) return {error: 'not logged in', status: 401}
+    if (!C) return {error: 'bad fall', status: 400}
     const r = VS.runLog(C, log)
     if (!r.dead) return {error: 'run did not fall', status: 422}
-    const n = await db.incrBy(`fln:${u.id}:${realDay()}`, 1)
-    await db.expire(`fln:${u.id}:${realDay()}`, 172_800)
+    const flKey = `fln:${u.id}:${realDay()}`
+    const [n] = await Promise.all([db.incrBy(flKey, 1), db.expire(flKey, 172_800)])
     if (n > FALLS_PER_DAY) return {error: 'daily fall limit reached', status: 429}
     const bx = String(Math.round(r.x / 50) * 50)
-    await db.hIncrBy(`flc:${cid}`, bx, 1)
-    await db.hSet(`fll:${cid}`, {[bx]: JSON.stringify({by: u.name, at: nowFn()})})
-    await db.hSet('flids', {[cid]: '1'})
-    // Today's Course of the Day: remember which vine got this real redditor (once per vine per player per day)
-    const {d} = await postDay()
-    let nemesis: Json | null = null
-    if (cid === dailyIdFor(d)) {
-      await countRunner(d, u.name)
-      // the vine comes from the same replay that verified the fall above (r.lastHook): one replay per fall
-      const hk = Number.isInteger(r.lastHook) ? r.lastHook as number : -1
-      if (hk >= 0 && (C as Json).hooks[hk]) await countVineFall(d, u.name, hk)
-      nemesis = await nemesisFor(d, cid)
+    const isDaily = cid === dailyIdFor(d)
+    const hk = Number.isInteger(r.lastHook) ? r.lastHook as number : -1
+    const writes: Promise<unknown>[] = [
+      db.hIncrBy(`flc:${cid}`, bx, 1),
+      db.hSet(`fll:${cid}`, {[bx]: JSON.stringify({by: u.name, at: nowFn()})}),
+      db.hSet('flids', {[cid]: '1'}),
+    ]
+    if (isDaily) {
+      writes.push(countRunner(d, u.name))
+      if (hk >= 0 && (C as Json).hooks[hk]) writes.push(countVineFall(d, u.name, hk))
     }
-    return {ok: true, falls: await fallStats(cid), nemesis}
+    await Promise.all(writes)
+    const [falls, nemesis] = await Promise.all([
+      fallStats(cid),
+      isDaily ? nemesisFor(d, cid) : Promise.resolve(null),
+    ])
+    return {ok: true, falls, nemesis}
   }
 
   // Player-built courses & Pass the Vine parts: verified server-side, markdown-sanitized titles
@@ -780,20 +902,17 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {ok: true, course: out}
   }
 
-  // Record UTC daily completion & official gold medals; write subreddit flair ONLY if user explicitly opted in!
-  async function recordProgressAndFlair(u: User, cid: string, t: number): Promise<void> {
-    const c = BUILT[cid]
-    if (c && c.builderT && r2(t) <= r2(c.builderT)) await db.hSet(`gold:${u.id}`, {[cid]: '1'})
-    const d = realDay()
-    if (cid === dailyIdFor(d)) await db.hSet(`dly:${u.id}`, {[String(d)]: '1'})
-    if ((await db.get(`flopt:${u.id}`)) === '1') await syncFlair(u)
-  }
-  async function syncFlair(u: User): Promise<void> {
+  // Sync official user flair ONLY when the user explicitly opted in (parallelized reads; accepts pre-computed streak!)
+  async function syncFlair(u: User, preSt?: {streak: number; bestStreak: number; dailyDone: boolean}): Promise<void> {
     if (!acts) return
-    const st = await streakInfo(u)
-    const golds = Object.keys(await db.hGetAll(`gold:${u.id}`)).length
+    const [st, goldMap, prevFl] = await Promise.all([
+      preSt ? Promise.resolve(preSt) : streakInfo(u),
+      db.hGetAll(`gold:${u.id}`),
+      db.get(`fl:${u.id}`),
+    ])
+    const golds = Object.keys(goldMap).length
     const text = [golds ? `🥇 ${golds} gold` : '', st.streak > 1 ? `🔥 ${st.streak}d` : ''].filter(Boolean).join(' · ') || '🌿 Vineswinger'
-    if ((await db.get(`fl:${u.id}`)) === text) return
+    if (prevFl === text) return
     try { await acts.flair(u.name, text); await db.set(`fl:${u.id}`, text) } catch (e) { console.error(`flair failed; ${e}`) }
   }
   async function setFlairOptIn(b: Json): Promise<Json> {
@@ -807,64 +926,81 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
 
   // ---------- THE DIVE: Chained multi-post verification, personal Layer-0 cracks & opt-in archive comments ----------
   async function submitDive(b: Json): Promise<Json> {
-    const u = await whoami()
-    if (!u) return {error: 'not logged in', status: 401}
-    const {d} = await postDay(), rd = realDay()
-    const dvn = await db.incrBy(`dvn:${u.id}:${rd}`, 1)
-    await db.expire(`dvn:${u.id}:${rd}`, 172_800)
-    if (dvn > DIVES_PER_DAY) return {error: 'daily dive limit reached', status: 429}
     const legs = b && b.legs
     if (!Array.isArray(legs) || !legs.length || legs.length > VS.DIVE_MAX_LAYERS) return {error: 'bad dive legs', status: 400}
     for (const lg of legs) { if (!okLog(lg)) return {error: 'bad leg log', status: 400} }
-    const courses: Json[] = []
+    const [u, {d}] = await Promise.all([whoami(), postDay()])
+    if (!u) return {error: 'not logged in', status: 401}
+    const rd = realDay(), courses: Json[] = []
     for (let k = 0; k < VS.DIVE_MAX_LAYERS; k++) {
       const c = BUILT[dailyIdFor(d - k)]
       if (!c) return {error: 'unknown course', status: 400}
       courses.push(c)
     }
-    const crackKey = `wcrk:${u.id}:${d}`
-    const cracks0 = Math.min(2, +((await db.get(crackKey)) || 0))
+    const d0 = courses[0].id, dvKey = `dvn:${u.id}:${rd}`, crackKey = `wcrk:${u.id}:${d}`
+    const [dvn, , cracksRaw, prevA, prevD, prevDiveScore, flOpt, rnrFirst, dPost0, dPost1, dlyMap, bstRaw] = await Promise.all([
+      db.incrBy(dvKey, 1),
+      db.expire(dvKey, 172_800),
+      db.get(crackKey),
+      db.zScore(`lb:${d0}`, u.name),
+      db.zScore(`lb:d:${d}`, u.name),
+      db.zScore(`dive:lb:${d}`, u.name),
+      db.get(`flopt:${u.id}`),
+      db.hIncrBy(`rnr:${d}`, u.name, 1),
+      acts && acts.setPostFlair ? dayPost(d) : Promise.resolve(null),
+      acts && acts.setPostFlair ? dayPost(d - 1) : Promise.resolve(null),
+      db.hGetAll(`dly:${u.id}`),
+      db.get(`bst:${u.id}`),
+    ])
+    if (dvn > DIVES_PER_DAY) return {error: 'daily dive limit reached', status: 429}
+    const cracks0 = Math.min(2, +(cracksRaw || 0))
     const res = VS.verifyDive(courses, legs, cracks0)
     if (!res.ok) return {error: res.error || 'invalid dive', status: 422}
     const leg0 = res.legs && res.legs[0]
     if (!leg0 || !leg0.done || leg0.dead) return {error: 'run did not finish today\'s course', status: 422}
 
     const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
-    const d0 = courses[0].id
-    // Record Layer 0 on standard course + daily leaderboards & UTC streak so nothing ever diverges
-    const C0 = await compiledCourse(d0)
-    const r0 = C0 ? VS.runLog(C0, legs[0]) : null
-    if (r0 && r0.done) {
-      const t0 = Math.round(r0.t * 1000) / 1000
-      const meta0 = JSON.stringify({log: legs[0], h: hat, ac: VS.bits(r0.acorns || 0), fk: r0.fork || 0})
-      const prevA = await db.zScore(`lb:${d0}`, u.name)
-      if (prevA == null || t0 < prevA) {
-        await db.zAdd(`lb:${d0}`, {member: u.name, score: t0})
-        await db.hSet(`log:${d0}`, {[u.name]: meta0})
-        await db.hSet('lbids', {[d0]: '1'})
-      }
-      await countRunner(d, u.name)
-      const prevD = await db.zScore(`lb:d:${d}`, u.name)
-      if (prevD == null || t0 < prevD) {
-        await db.zAdd(`lb:d:${d}`, {member: u.name, score: t0})
-        await db.hSet(`log:d:${d}`, {[u.name]: meta0})
-        await db.expire(`lb:d:${d}`, DAY_TTL)
-        await db.expire(`log:d:${d}`, DAY_TTL)
-      }
-      if (r0.fork === 1 || r0.fork === 2) {
-        await db.hSet(`fk:${d0}`, {[u.name]: String(r0.fork)})
-        await db.hSet('fkids', {[d0]: '1'})
-      }
-      await recordProgressAndFlair(u, d0, t0)
+    const t0 = leg0.t
+    const meta0 = JSON.stringify({log: legs[0], h: hat, ac: VS.bits(leg0.acorns || 0), fk: leg0.fork || 0})
+    const writes: Promise<unknown>[] = []
+    if (rnrFirst === 1) {
+      writes.push(db.expire(`rnr:${d}`, DAY_TTL), db.incrBy(`rnrn:${d}`, 1), db.expire(`rnrn:${d}`, DAY_TTL))
     }
+    if (prevA == null || t0 < prevA) {
+      writes.push(
+        db.zAdd(`lb:${d0}`, {member: u.name, score: t0}),
+        db.hSet(`log:${d0}`, {[u.name]: meta0}),
+        db.hSet('lbids', {[d0]: '1'}),
+      )
+    }
+    if (prevD == null || t0 < prevD) {
+      writes.push(
+        db.zAdd(`lb:d:${d}`, {member: u.name, score: t0}),
+        db.hSet(`log:d:${d}`, {[u.name]: meta0}),
+        db.expire(`lb:d:${d}`, DAY_TTL),
+        db.expire(`log:d:${d}`, DAY_TTL),
+      )
+    }
+    if (leg0.fork === 1 || leg0.fork === 2) {
+      writes.push(db.hSet(`fk:${d0}`, {[u.name]: String(leg0.fork)}), db.hSet('fkids', {[d0]: '1'}))
+    }
+    const cBuilt0 = BUILT[d0], earnedDaily = d0 === dailyIdFor(rd)
+    if (cBuilt0 && cBuilt0.builderT && r2(t0) <= r2(cBuilt0.builderT)) writes.push(db.hSet(`gold:${u.id}`, {[d0]: '1'}))
+    if (earnedDaily) writes.push(db.hSet(`dly:${u.id}`, {[String(rd)]: '1'}))
+    const st = computeStreak(dlyMap, bstRaw, earnedDaily ? rd : undefined)
+    if (st.saveBest) writes.push(db.set(`bst:${u.id}`, String(st.bestStreak)))
 
     let cracks = cracks0
     if (res.depth === 0 && res.cracked) {
       cracks = Math.min(2, cracks0 + 1)
-      await db.set(crackKey, String(cracks))
-      await db.expire(crackKey, 172_800)
-      await composeDailyFlair(d)
-      const [st, spine, dBoard] = await Promise.all([streakInfo(u), diveSpine(d), diveBoard(d)])
+      writes.push(db.set(crackKey, String(cracks)), db.expire(crackKey, 172_800))
+      await Promise.all(writes)
+      const [spine, dBoard] = await Promise.all([
+        diveSpine(d),
+        diveBoard(d),
+        composeDailyFlair(d, d, dPost0),
+        flOpt === '1' ? syncFlair(u, st) : Promise.resolve(),
+      ])
       return {
         ok: true, day: d, depth: 0, bedrock: false, cleanCount: 0, totalT: res.totalT,
         cracked: true, cracks, legs: res.legs, spine, diveBoard: dBoard,
@@ -876,48 +1012,56 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const deepestOffset = Math.min(res.depth, VS.DIVE_MAX_LAYERS - 1)
     const deepestDay = d - deepestOffset
     const compScore = (VS.DIVE_MAX_LAYERS - res.depth) * 1e7 + (VS.DIVE_MAX_LAYERS - res.cleanCount) * 1e6 + Math.round(res.totalT * 1000)
-    const prevDiveScore = await db.zScore(`dive:lb:${d}`, u.name)
     const isPb = prevDiveScore == null || compScore < prevDiveScore
     if (isPb) {
       const dMeta = {
         depth: res.depth, bedrock: !!res.bedrock, cleanCount: res.cleanCount,
         totalT: res.totalT, h: hat, deepestDay, impact: leg0.impact, flow: leg0.flow || 0, at: nowFn(),
       }
-      await db.zAdd(`dive:lb:${d}`, {member: u.name, score: compScore})
-      await db.hSet(`dive:meta:${d}`, {[u.name]: JSON.stringify(dMeta)})
-      await db.expire(`dive:lb:${d}`, DIVE_TTL)
-      await db.expire(`dive:meta:${d}`, DIVE_TTL)
+      writes.push(
+        db.zAdd(`dive:lb:${d}`, {member: u.name, score: compScore}),
+        db.hSet(`dive:meta:${d}`, {[u.name]: JSON.stringify(dMeta)}),
+        db.expire(`dive:lb:${d}`, DIVE_TTL),
+        db.expire(`dive:meta:${d}`, DIVE_TTL),
+      )
     }
-    // Distinct-user breach counters, 16-bin left-wall scar histograms (counted ONLY once per user!), & real arrivals
+    // Distinct-user breach counters, 16-bin left-wall scar histograms (counted ONLY once per user!), & real arrivals — all boundaries in parallel!
     const boundaries = Math.min(res.depth, VS.DIVE_MAX_LAYERS - 1)
+    const nowTs = nowFn()
     for (let k = 0; k < boundaries; k++) {
-      const fromDay = d - k, toDay = d - k - 1
-      const isNewBreach = (await db.hIncrBy(`brch:${fromDay}`, u.name, 1)) === 1
-      if (isNewBreach) {
-        await db.incrBy(`brchn:${fromDay}`, 1)
-        await db.expire(`brch:${fromDay}`, DIVE_TTL)
-        await db.expire(`brchn:${fromDay}`, DIVE_TTL)
-        const legK = res.legs[k]
-        if (legK) {
-          const yClamped = Math.max(260, Math.min(480, Math.round(legK.y || 360)))
-          const bin = Math.max(0, Math.min(15, Math.floor((yClamped - 240) / 16)))
-          await db.hIncrBy(`scars:${toDay}`, String(bin), 1)
-          await db.expire(`scars:${toDay}`, DIVE_TTL)
+      const fromDay = d - k, toDay = d - k - 1, legK = res.legs[k]
+      writes.push((async () => {
+        const [brN, inN] = await Promise.all([
+          db.hIncrBy(`brch:${fromDay}`, u.name, 1),
+          db.hIncrBy(`inbrch:${toDay}`, u.name, 1),
+          db.hSet(`dive:arr:${toDay}`, {[u.name]: JSON.stringify({fromDay: d, depth: res.depth, t: res.totalT, clean: res.cleanCount > k, h: hat, at: nowTs})}),
+          db.expire(`dive:arr:${toDay}`, DIVE_TTL),
+        ])
+        const subWrites: Promise<unknown>[] = []
+        if (brN === 1) {
+          subWrites.push(db.incrBy(`brchn:${fromDay}`, 1), db.expire(`brch:${fromDay}`, DIVE_TTL), db.expire(`brchn:${fromDay}`, DIVE_TTL))
+          if (legK) {
+            const yClamped = Math.max(260, Math.min(480, Math.round(legK.y || 360)))
+            const bin = Math.max(0, Math.min(15, Math.floor((yClamped - 240) / 16)))
+            subWrites.push(db.hIncrBy(`scars:${toDay}`, String(bin), 1), db.expire(`scars:${toDay}`, DIVE_TTL))
+          }
         }
-      }
-      if ((await db.hIncrBy(`inbrch:${toDay}`, u.name, 1)) === 1) {
-        await db.incrBy(`inbrchn:${toDay}`, 1)
-        await db.expire(`inbrch:${toDay}`, DIVE_TTL)
-        await db.expire(`inbrchn:${toDay}`, DIVE_TTL)
-      }
-      await db.hSet(`dive:arr:${toDay}`, {[u.name]: JSON.stringify({fromDay: d, depth: res.depth, t: res.totalT, clean: res.cleanCount > k, h: hat, at: nowFn()})})
-      await db.expire(`dive:arr:${toDay}`, DIVE_TTL)
+        if (inN === 1) {
+          subWrites.push(db.incrBy(`inbrchn:${toDay}`, 1), db.expire(`inbrch:${toDay}`, DIVE_TTL), db.expire(`inbrchn:${toDay}`, DIVE_TTL))
+        }
+        if (subWrites.length) await Promise.all(subWrites)
+      })())
     }
-    await composeDailyFlair(d)
-    if (boundaries >= 1) await composeDailyFlair(d - 1)
-    const [st, spine, dBoard, deepestPost] = await Promise.all([
-      streakInfo(u), diveSpine(d), diveBoard(d), dayPost(deepestDay),
+    await Promise.all(writes)
+    const [spine, dBoard] = await Promise.all([
+      diveSpine(d),
+      diveBoard(d),
+      composeDailyFlair(d, d, dPost0),
+      boundaries >= 1 ? composeDailyFlair(d - 1, d, dPost1) : Promise.resolve(),
+      flOpt === '1' ? syncFlair(u, st) : Promise.resolve(),
     ])
+    const spDeep = spine[deepestOffset]
+    const deepestPost = spDeep && spDeep.postId ? {postId: spDeep.postId, url: spDeep.url} : null
     return {
       ok: true, day: d, depth: res.depth, bedrock: !!res.bedrock, cleanCount: res.cleanCount,
       totalT: res.totalT, cracked: false, cracks, isPb, legs: res.legs,
