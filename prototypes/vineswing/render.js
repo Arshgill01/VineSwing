@@ -967,11 +967,11 @@
       }
       const spHat = hatSprite('sprig');
       if (spHat) ctx.drawImage(spHat.cv, 0, 0, 1, 1, 0, 0, 1, 1);
-      if (ctx.canvas && ctx.canvas.height) {
-        const dpr0 = Math.min(2, root.devicePixelRatio || 1), H0 = ctx.canvas.height / dpr0;
-        feverEdges(ctx, W, H0, false);
-        feverEdges(ctx, W, H0, true);
-      }
+    }
+    if (ctx.canvas && ctx.canvas.height && W > 0) {
+      const dpr0 = Math.min(2, root.devicePixelRatio || 1), H0 = ctx.canvas.height / dpr0;
+      feverEdges(ctx, W, H0, false);
+      feverEdges(ctx, W, H0, true);
     }
     if (Array.isArray(walls)) {
       for (const w of walls) if (w && w.cv) ctx.drawImage(w.cv, 0, 0, 1, 1, 0, 0, 1, 1);

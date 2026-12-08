@@ -3131,11 +3131,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       }
       const spHat = hatSprite('sprig');
       if (spHat) ctx.drawImage(spHat.cv, 0, 0, 1, 1, 0, 0, 1, 1);
-      if (ctx.canvas && ctx.canvas.height) {
-        const dpr0 = Math.min(2, root.devicePixelRatio || 1), H0 = ctx.canvas.height / dpr0;
-        feverEdges(ctx, W, H0, false);
-        feverEdges(ctx, W, H0, true);
-      }
+    }
+    if (ctx.canvas && ctx.canvas.height && W > 0) {
+      const dpr0 = Math.min(2, root.devicePixelRatio || 1), H0 = ctx.canvas.height / dpr0;
+      feverEdges(ctx, W, H0, false);
+      feverEdges(ctx, W, H0, true);
     }
     if (Array.isArray(walls)) {
       for (const w of walls) if (w && w.cv) ctx.drawImage(w.cv, 0, 0, 1, 1, 0, 0, 1, 1);
@@ -6037,7 +6037,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const VER = 'v2.2.0';
+  const VER = 'v2.2.1';
   const CROWN_STAMP = '<svg class="fd-stamp" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="16" stroke="var(--crown)" stroke-width="1.6" stroke-dasharray="2.5 2"/><path d="M10 22L8.5 13.5L14 17.5L18 11L22 17.5L27.5 13.5L26 22H10Z" fill="var(--crown-fill)" stroke="var(--crown)" stroke-width="1.2" stroke-linejoin="round"/><rect x="10" y="23.5" width="16" height="2" rx="1" fill="var(--crown)"/></svg>';
   const LEAF_SVG = '<svg class="i" style="width:17px;height:17px" viewBox="0 0 20 20" fill="none" stroke="var(--vine)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4C9.5 4.2 5 8.5 4.2 15.8C11.5 15 15.8 10.5 16 4Z"/><path d="M4.5 15.5L11.5 8.5"/></svg>';
   let sessionDprScale = 1, perfHudOn = false;
@@ -6236,14 +6236,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function spawnWallShards(oldWallTex, impactY) {
       shards = []; shardTex = oldWallTex;
       if (!oldWallTex) return;
-      const cols = 3, rows = 4, sw = oldWallTex.w / cols, sh = oldWallTex.h / rows;
+      const cols = IS_IOS ? 2 : 3, rows = 4, sw = oldWallTex.w / cols, sh = oldWallTex.h / rows;
       for (let r0 = 0; r0 < rows; r0++) for (let c1 = 0; c1 < cols; c1++) {
         const wy = (V.FLOOR - oldWallTex.h) + (r0 + 0.5) * sh;
         const dy = wy - impactY;
         shards.push({
           ox: c1 * sw, oy: r0 * sh, sw, sh,
-          x: 64 + c1 * 28, y: wy,
-          vx: 520 + (2 - c1) * 180 + Math.random() * 340,
+          x: 64 + c1 * (IS_IOS ? 42 : 28), y: wy,
+          vx: 520 + (cols - 1 - c1) * 180 + Math.random() * 340,
           vy: dy * 1.15 - 120 + (Math.random() - 0.5) * 260,
           rot: (Math.random() - 0.5) * 0.4, spin: (Math.random() - 0.5) * 11,
           t: 0, d: 0.72 + Math.random() * 0.25,
@@ -7716,10 +7716,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         // the big finish timestamp bows out as the finish card opens, so the two never overlap
         if (q.big && cardAt && !q.out) { q.out = 1; q.t = Math.max(q.t, life - 0.3); }
         const a = Math.max(0, Math.min(1, (life - q.t) / 0.45));
-        // Snappy 120ms spring overshoot pop-in on skill callouts (0.72 -> 1.08 -> 1.0)
+        // Snappy 120ms spring overshoot on desktop sprite blits; keep sc=1 on mobile live CoreText (Invariant 2: zero glyph-cache thrash!)
         const sc = q.big
           ? Math.min(1.15, 0.5 + q.t * 5) - Math.max(0, Math.min(0.15, (q.t - 0.13) * 1.5))
-          : (q.t < 0.06 ? 0.72 + (q.t / 0.06) * 0.36 : q.t < 0.12 ? 1.08 - ((q.t - 0.06) / 0.06) * 0.08 : 1);
+          : (!usePartSpr ? 1 : q.t < 0.06 ? 0.72 + (q.t / 0.06) * 0.36 : q.t < 0.12 ? 1.08 - ((q.t - 0.06) / 0.06) * 0.08 : 1);
         const alphaP = q.big ? a : Math.max(0, 1 - q.t / 0.9);
         const driftY = q.big ? q.t * 18 : (1 - Math.exp(-q.t * 5)) * 28;
         const lh = q.big ? 36 : q.small ? 17 : 24;
@@ -7769,7 +7769,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (flash > 0) { ctx.fillStyle = th.night ? `rgba(255,236,190,${flash * 0.24})` : `rgba(255,252,238,${flash * 0.36})`; ctx.fillRect(0, 0, W, H); }
       if (shatterFlash > 0) {
         ctx.fillStyle = `rgba(255,244,208,${shatterFlash * (calm ? 0.14 : 0.24)})`; ctx.fillRect(0, 0, W, H);
-        if (!calm && R.edgePulse) R.edgePulse(ctx, W, H, th.night, shatterFlash * 0.58);
+        if (!calm && !IS_IOS && R.edgePulse) R.edgePulse(ctx, W, H, th.night, shatterFlash * 0.58);
       }
       // Canvas-rendered sleek 96x44 botanical clock capsule + 5 flow pips + 3 Dive depth dashes (ZERO per-frame DOM mutations!)
       if (clkRect && !cardAt) {
@@ -7782,9 +7782,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           R.rr(ctx, cx, cy + 2, cw, ch, 22); ctx.fill();
           ctx.fillStyle = th.night ? 'rgba(17,27,42,0.86)' : 'rgba(252,249,242,0.90)';
           R.rr(ctx, cx, cy, cw, ch, 22); ctx.fill();
-          ctx.strokeStyle = fv ? (th.night ? '#ffd45e' : '#d99a1e') : (th.night ? 'rgba(255,255,255,0.16)' : 'rgba(24,35,27,0.13)');
-          ctx.lineWidth = fv ? 1.8 : 1;
-          R.rr(ctx, cx + 0.5, cy + 0.5, cw - 1, ch - 1, 21.5); ctx.stroke();
+          if (fv) {
+            ctx.strokeStyle = th.night ? '#ffd45e' : '#d99a1e';
+            ctx.lineWidth = 1.8;
+            R.rr(ctx, cx + 0.5, cy + 0.5, cw - 1, ch - 1, 21.5); ctx.stroke();
+          }
         }
         // Subtle 3-dash Dive Depth indicator along top inner lip (pure fillRect: 0 beginPath, 0 fillText!)
         if (diveOn) {
