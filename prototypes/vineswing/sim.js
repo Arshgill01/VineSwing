@@ -346,7 +346,7 @@
       else if (phase === 'air' && since >= g) { hold = true; phase = 'press'; }
     }
     if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
-    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, hooks, evs, perfects: s.perfects, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, log };
+    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, hooks: path ? cc.hooks : hooks, evs, perfects: s.perfects, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, log };
   }
   // replay a raw human input log (ticks where hold flipped). This is the canonical record of a human run:
   // the server re-simulates it to verify the time, and the same log draws the ghost.

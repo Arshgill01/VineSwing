@@ -176,7 +176,7 @@
   //   - 1 single GPU texture upload in uploadWarm() instead of 30 separate canvas surfaces!
   let SHARED_SPR = null, PART_ATLAS = null;
   const THEME_POD_SPR = new WeakMap();
-  const PART_COLORS = ['#ffd45e', '#9ee07f', '#7fbf5a', '#ffffff', '#fff3c4', '#d4412f', '#e0a425', '#f3c25a', '#6e4528', '#ecd1a4', '#8fd27e', '#c8a77a', '#fbf7ee', '#ff4500', '#d9c7a8', '#ffe9a0', '#f4b6c2'];
+  const PART_COLORS = ['#ffd45e', '#9ee07f', '#7fbf5a', '#ffffff', '#fff3c4', '#d4412f', '#e0a425', '#f3c25a', '#6e4528', '#ecd1a4', '#8fd27e', '#c8a77a', '#fbf7ee', '#ff4500', '#d9c7a8', '#ffe9a0', '#f4b6c2', '#ff5a1f', '#ffb08a'];
   const PART_COL_IDX = Object.create(null);
   for (let i = 0; i < PART_COLORS.length; i++) PART_COL_IDX[PART_COLORS[i]] = i;
   const LEAF_ANGLES = 8;
@@ -402,15 +402,17 @@
     let sp = CLK_SPR.get(key);
     if (sp !== undefined) return sp;
     if (typeof document === 'undefined') return null;
-    const S = 2, pad = 4, cw = 88, ch = 50, w = cw + pad * 2, hh = ch + pad * 2 + 2;
+    const S = 2, pad = 4, cw = 96, ch = 44, w = cw + pad * 2, hh = ch + pad * 2 + 2;
     const cv = mkCv(w * S, hh * S); if (!cv) { CLK_SPR.set(key, null); return null; }
     const g = cv.getContext('2d');
     g.setTransform(S, 0, 0, S, 0, 0);
-    g.fillStyle = night ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.07)';
-    rr(g, pad, pad + 2, cw, ch, 18); g.fill();
-    g.fillStyle = night ? 'rgba(19,32,56,0.82)' : 'rgba(255,255,255,0.82)';
-    rr(g, pad, pad, cw, ch, 18); g.fill();
-    if (fv) { g.strokeStyle = night ? '#ffd45e' : '#e8a91c'; g.lineWidth = 2; rr(g, pad, pad, cw, ch, 18); g.stroke(); }
+    g.fillStyle = night ? 'rgba(0,0,0,0.26)' : 'rgba(24,35,27,0.09)';
+    rr(g, pad, pad + 2, cw, ch, 22); g.fill();
+    g.fillStyle = night ? 'rgba(17,27,42,0.86)' : 'rgba(252,249,242,0.90)';
+    rr(g, pad, pad, cw, ch, 22); g.fill();
+    g.strokeStyle = fv ? (night ? '#ffd45e' : '#d99a1e') : (night ? 'rgba(255,255,255,0.16)' : 'rgba(24,35,27,0.13)');
+    g.lineWidth = fv ? 1.8 : 1;
+    rr(g, pad + 0.5, pad + 0.5, cw - 1, ch - 1, 21.5); g.stroke();
     sp = { cv, w, h: hh, pad };
     CLK_SPR.set(key, sp);
     return sp;
@@ -456,7 +458,7 @@
     }
   }
 
-  function backdrop(ctx, v, th, t, cssSky) {
+  function backdrop(ctx, v, th, t, cssSky, hero) {
     const { W, H, k, camX } = v, camY = v.camY, B = useStrips(W) ? stripsOf(th) : null;
     // Only fill sky down to where the opaque far ridge fully covers the bottom (cuts wasted sky fill over hills/ground)
     const skyH = Math.min(H, Math.ceil(((B ? B.far.yBot : 470) - (camY * 0.12 + (-200) * 0.88)) * k) + 12);
@@ -474,8 +476,10 @@
         ctx.fillStyle = skyGrad(ctx, H, th); ctx.fillRect(0, 0, W, skyH);
       }
     }
-    // sun or moon, barely moving
-    const ks = Math.max(0.6, k), sx = W * 0.74 - (camX * 0.01) % W, sy = Math.max(H * 0.12, v.Y(-40) * 0.5 + H * 0.1);
+    // sun or moon, barely moving (on hero stage, keep clear of the top-right nav bar)
+    const ks = Math.max(0.6, k);
+    const sx = W * (hero ? 0.56 : 0.74) - (camX * 0.01) % W;
+    const sy = Math.max(H * (hero ? 0.25 : 0.12), v.Y(-40) * 0.5 + H * (hero ? 0.16 : 0.1));
     ctx.fillStyle = th.sunGlow; ctx.beginPath(); ctx.arc(sx, sy, 90 * ks, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(sx, sy, 38 * ks, 0, Math.PI * 2); ctx.fill();
     if (th.night) {
@@ -769,7 +773,7 @@
     const y0 = v.Y(V.FLOOR) + 4, yTop = v.Y(V.CEIL + 60), y1 = v.Y(470);
     ctx.fillStyle = mine ? '#2f7fa6' : th.night ? '#e9d2a4aa' : '#7a5230aa';
     for (let yy = yTop; yy < y0; yy += 7) ctx.fillRect(sx - 1, yy, 2, 2.5);
-    const f1 = `800 11px ${FONT}`, w = measureCached(ctx, f1, label) + 16;
+    const f1 = `700 11px ${FONT}`, w = measureCached(ctx, f1, label) + 16;
     const lx = sx + w > v.W - 8 ? sx - w : sx; ctx.fillStyle = mine ? '#2f7fa6' : '#7a5230'; rr(ctx, lx, y1 - 11, w, 22, 6); ctx.fill();
     ctx.font = f1; ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, lx + 8, y1 + 4);
   }
@@ -779,7 +783,7 @@
     const k = Math.max(0.55, v.k), y0 = v.Y(V.FLOOR) + 4, postH = 84 * k;
     ctx.fillStyle = '#7a5230'; ctx.fillRect(sx - 3 * k, y0 - postH, 6 * k, postH);
     const hiTxt = fk._hi || (fk._hi = '↑ ' + (fk.hi || 'High Road')), loTxt = fk._lo || (fk._lo = '↓ ' + (fk.lo || 'Low Road'));
-    const f1 = `800 10.5px ${FONT}`;
+    const f1 = `700 10.5px ${FONT}`;
     const w = fk._w || (fk._w = Math.ceil(Math.max(measureCached(ctx, f1, hiTxt), measureCached(ctx, f1, loTxt)) + 20));
     const yy = y0 - postH - 36;
     if (useStrips(v.W)) {
@@ -882,6 +886,16 @@
     }
     ctx.globalAlpha = 1;
   }
+  function edgePulse(ctx, W, H, night, amt) {
+    if (!(amt > 0.01)) return;
+    const e = feverEdges(ctx, W, H, night), bw = e.b;
+    ctx.globalAlpha = Math.min(0.65, amt);
+    ctx.fillStyle = e.top; ctx.fillRect(0, 0, W, bw);
+    ctx.fillStyle = e.bot; ctx.fillRect(0, H - bw, W, bw);
+    ctx.fillStyle = e.left; ctx.fillRect(0, 0, bw, H);
+    ctx.fillStyle = e.right; ctx.fillRect(W - bw, 0, bw, H);
+    ctx.globalAlpha = 1;
+  }
   // Release telegraph: the stretch of your CURRENT swing where letting go is a Perfect, drawn on your real future path
   // (pts = world x,y pairs from the engine's own prediction). near 0..1 = how soon you get there, inside = you're in it.
   function sweetPath(ctx, v, pts, o) {
@@ -911,7 +925,7 @@
   }
   // Force Safari/WebKit Metal GPU upload of pre-baked strip & wall IOSurfaces on frame 1 (before first press)
   // so shattering into a new layer triggers ZERO synchronous VRAM texture uploads mid-flight!
-  function uploadWarm(ctx, courses, walls, W) {
+  function uploadWarm(ctx, courses, walls, W, extraTags) {
     if (!ctx) return;
     if (useStrips(W) && Array.isArray(courses)) {
       const seen = new Set();
@@ -962,7 +976,45 @@
     if (Array.isArray(walls)) {
       for (const w of walls) if (w && w.cv) ctx.drawImage(w.cv, 0, 0, 1, 1, 0, 0, 1, 1);
     }
+    if (extraTags && typeof extraTags.forEach === 'function') {
+      extraTags.forEach(tg => { if (tg && tg.cv) ctx.drawImage(tg.cv, 0, 0, 1, 1, 0, 0, 1, 1); });
+    }
   }
+  // Pure vector canvas glyphs for pre-baked walls & luggage tags (zero emoji rendering variance across OSes)
+  function drawCrownVec(g, cx, cy, sz, col) {
+    g.save(); g.translate(cx, cy); g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(-sz * 0.55, sz * 0.34); g.lineTo(-sz * 0.65, -sz * 0.24); g.lineTo(-sz * 0.22, sz * 0.06);
+    g.lineTo(0, -sz * 0.44); g.lineTo(sz * 0.22, sz * 0.06); g.lineTo(sz * 0.65, -sz * 0.24);
+    g.lineTo(sz * 0.55, sz * 0.34); g.closePath(); g.fill();
+    g.fillRect(-sz * 0.55, sz * 0.42, sz * 1.1, sz * 0.14);
+    g.restore();
+  }
+  function drawShieldVec(g, cx, cy, sz, col) {
+    g.save(); g.translate(cx, cy); g.strokeStyle = col; g.lineWidth = 1.35; g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(0, -sz * 0.5); g.lineTo(sz * 0.44, -sz * 0.3); g.lineTo(sz * 0.38, sz * 0.12);
+    g.quadraticCurveTo(0, sz * 0.54, 0, sz * 0.54);
+    g.quadraticCurveTo(0, sz * 0.54, -sz * 0.38, sz * 0.12);
+    g.lineTo(-sz * 0.44, -sz * 0.3); g.closePath(); g.stroke();
+    g.restore();
+  }
+  function drawStarVec(g, cx, cy, r, col) {
+    g.save(); g.translate(cx, cy); g.fillStyle = col; g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr0 = i % 2 === 0 ? r : r * 0.44;
+      if (i === 0) g.moveTo(Math.cos(a) * rr0, Math.sin(a) * rr0);
+      else g.lineTo(Math.cos(a) * rr0, Math.sin(a) * rr0);
+    }
+    g.closePath(); g.fill(); g.restore();
+  }
+  function drawRockVec(g, cx, cy, sz, col) {
+    g.save(); g.translate(cx, cy); g.fillStyle = col; g.beginPath();
+    g.moveTo(-sz * 0.55, sz * 0.35); g.lineTo(-sz * 0.45, -sz * 0.25); g.lineTo(-sz * 0.08, -sz * 0.48);
+    g.lineTo(sz * 0.36, -sz * 0.3); g.lineTo(sz * 0.56, sz * 0.35); g.closePath(); g.fill();
+    g.restore();
+  }
+  // Paper-notice Dive Wall (pre-baked ONCE per layer; zero per-frame fillText, zero canvas emoji)
   function bakeWall(meta, th, dpr) {
     if (typeof document === 'undefined' || !meta) return null;
     const S = Math.min(2, dpr || 1), w = 172, h = 620;
@@ -970,80 +1022,119 @@
     const g = cv.getContext('2d');
     g.setTransform(S, 0, 0, S, 0, 0);
     const dark = !!(th && th.night), cracks = meta.cracks || 0, isBedrock = !!meta.bedrock;
-    g.fillStyle = isBedrock ? '#2b2623' : (dark ? '#182234' : '#fbf7ee');
-    rr(g, 8, 12, w - 16, h - 24, 16); g.fill();
-    g.strokeStyle = isBedrock ? '#b08952' : (cracks >= 2 ? '#e8a91c' : cracks === 1 ? '#e06d3b' : '#ff4500');
-    g.lineWidth = 4; g.stroke();
-    g.fillStyle = isBedrock ? '#b08952' : (cracks >= 2 ? '#ffd45e' : '#ff4500');
-    g.fillRect(8, 28, 7, h - 56);
-    g.fillStyle = '#ff4500';
-    g.beginPath(); g.moveTo(34, 42); g.lineTo(43, 56); g.lineTo(25, 56); g.closePath(); g.fill();
-    g.font = `800 11px ${FONT}`; g.textAlign = 'left';
-    g.fillStyle = dark || isBedrock ? '#b5c2d9' : '#6f6556';
-    g.fillText(String(meta.sub || 'r/Vineswing').slice(0, 18), 49, 53);
-    const badge = isBedrock ? '🪨 BEDROCK' : (meta.dateStr ? `⬇ ${meta.dateStr}` : 'TODAY');
-    g.fillStyle = isBedrock ? '#b08952' : (dark ? '#283956' : '#eee5d2');
-    rr(g, 24, 72, w - 48, 26, 8); g.fill();
-    g.fillStyle = isBedrock ? '#1c1714' : (dark ? '#ffe28a' : '#3b2f25');
-    g.font = `900 12px ${FONT}`; g.textAlign = 'center';
-    g.fillText(badge.slice(0, 18), w / 2, 89);
-    const words = String(meta.title || 'Post Wall').split(' ');
-    const lines = [''];
+    const DISP = '"Fraunces", Georgia, "Times New Roman", serif';
+    const paper = isBedrock ? '#2b251e' : (dark ? '#d8cfbb' : '#f3ecdc');
+    const border = isBedrock ? '#b08952' : '#5a3f26';
+    const ink = isBedrock ? '#f3ecdc' : '#2b2418';
+    const ink2 = isBedrock ? '#c8bc9f' : '#5e5240';
+    const hairline = isBedrock ? 'rgba(243,236,220,0.22)' : 'rgba(43,36,24,0.22)';
+
+    // Archival paper sheet + dark wood frame
+    g.fillStyle = paper;
+    rr(g, 8, 12, w - 16, h - 24, 6); g.fill();
+    g.strokeStyle = border; g.lineWidth = 2; g.stroke();
+    // Brass corner tacks
+    for (const [tx, ty] of [[20, 24], [w - 20, 24]]) {
+      g.fillStyle = isBedrock ? '#d4a96a' : '#c89b44';
+      g.beginPath(); g.arc(tx, ty, 3.6, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = isBedrock ? '#6c4d19' : '#6c4d19'; g.lineWidth = 1; g.stroke();
+    }
+
+    // Subreddit kicker
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = ink2; g.font = `700 9px ${FONT}`;
+    g.fillText(String(meta.sub || 'r/Vineswing').toUpperCase().slice(0, 18), w / 2, 42);
+
+    // Date between two hairlines
+    g.strokeStyle = hairline; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(24, 54); g.lineTo(w - 24, 54); g.moveTo(24, 78); g.lineTo(w - 24, 78); g.stroke();
+    const dateTxt = isBedrock ? (meta.dateStr ? `Bedrock · ${meta.dateStr}` : 'Bedrock') : (meta.dateStr || 'Today');
+    g.fillStyle = ink; g.font = `italic 400 13px ${DISP}`;
+    g.fillText(dateTxt.slice(0, 18), w / 2, 70);
+
+    // Course Title (Fraunces 600, wrapped up to 2 lines by measured width)
+    g.font = `600 18.5px ${DISP}`; g.fillStyle = ink;
+    const words = String(meta.title || 'Post Wall').split(' '), lines = [''];
     for (const wd of words) {
-      const cur = lines[lines.length - 1];
-      if ((cur + ' ' + wd).trim().length > 13 && lines.length < 2) lines.push(wd);
-      else lines[lines.length - 1] = (cur + ' ' + wd).trim();
+      const cur = lines[lines.length - 1], nxt = (cur ? cur + ' ' : '') + wd;
+      if (g.measureText(nxt).width > w - 42 && cur && lines.length < 2) lines.push(wd);
+      else lines[lines.length - 1] = nxt;
     }
-    g.font = `900 16px ${FONT}`; g.fillStyle = dark || isBedrock ? '#f3efe0' : '#1f2b22';
-    lines.forEach((ln, i) => g.fillText(ln.slice(0, 15), w / 2, 134 + i * 21));
-    const sub2 = isBedrock ? 'FINAL WALL' : (meta.nextDate ? `SHATTER → ${meta.nextDate}` : 'SHATTER WALL');
-    g.font = `800 10.5px ${FONT}`; g.fillStyle = isBedrock ? '#e0b97a' : (dark ? '#ff8a5b' : '#d63b00');
-    g.fillText(sub2.slice(0, 18), w / 2, 188);
-    // 👑 the post's owner, baked into the wall: shattering it shatters their name
+    const titleY0 = lines.length > 1 ? 108 : 118;
+    lines.forEach((ln, i) => g.fillText(ellip(g, ln, w - 40), w / 2, titleY0 + i * 23));
+
+    // Destination line
+    const sub2 = isBedrock ? 'FINAL WALL' : (meta.nextDate ? `THROUGH TO ${String(meta.nextDate).toUpperCase()}` : 'BREAK THROUGH');
+    g.font = `700 9.5px ${FONT}`;
+    g.fillStyle = isBedrock ? '#d4a96a' : '#b8410f';
+    g.fillText(sub2.slice(0, 22), w / 2, 160);
+
+    // Owner nameplate (double hairline, no box, vector crown + shield)
     const ow = meta.owner && meta.owner.by ? meta.owner : null;
+    const y0 = 186, y1 = 294;
     if (ow) {
-      const fit = (txt, mw) => { let t0 = String(txt); if (g.measureText(t0).width <= mw) return t0; while (t0.length > 1 && g.measureText(t0 + '…').width > mw) t0 = t0.slice(0, -1); return t0 + '…'; };
-      g.fillStyle = ow.mine ? (dark || isBedrock ? '#4a3a12' : '#ffe9a8') : (dark || isBedrock ? '#262012' : '#fff6da');
-      rr(g, 18, 206, w - 36, 100, 12); g.fill();
-      g.strokeStyle = ow.mine ? '#ffd45e' : '#e0a526'; g.lineWidth = ow.mine ? 2.5 : 1.6; g.stroke();
-      g.textAlign = 'center';
-      g.font = `20px ${FONT}`; g.fillStyle = '#e0a526'; g.fillText('👑', w / 2, 233);
-      g.font = `900 9.5px ${FONT}`; g.fillStyle = dark || isBedrock ? '#e8c46a' : '#8a5e08';
-      g.fillText(ow.mine ? 'YOUR POST' : 'OWNED BY', w / 2, 251);
-      g.font = `900 14px ${FONT}`; g.fillStyle = dark || isBedrock ? '#fff4d6' : '#2b2010';
-      g.fillText(fit('u/' + ow.by, w - 50), w / 2, 270);
-      g.font = `800 11px ${FONT}`; g.fillStyle = dark || isBedrock ? '#d9c79a' : '#6f5523';
-      g.fillText(fit(`${(+ow.t || 0).toFixed(2)}s · 🛡 ${ow.defenses || 0} held off`, w - 46), w / 2, 292);
+      const ruleCol = isBedrock ? '#d4a96a' : (ow.mine ? '#225b30' : '#8a5607');
+      g.strokeStyle = ruleCol; g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(24, y0); g.lineTo(w - 24, y0);
+      g.moveTo(24, y0 + 3); g.lineTo(w - 24, y0 + 3);
+      g.moveTo(24, y1); g.lineTo(w - 24, y1);
+      g.moveTo(24, y1 + 3); g.lineTo(w - 24, y1 + 3);
+      g.stroke();
+      drawCrownVec(g, w / 2, y0 + 22, 14, ruleCol);
+      g.font = `700 9px ${FONT}`; g.fillStyle = ruleCol;
+      g.fillText(ow.mine ? 'Y O U R S' : 'H E L D   B Y', w / 2, y0 + 43);
+      g.font = `italic 600 16px ${DISP}`; g.fillStyle = ink;
+      g.fillText(ellip(g, 'u/' + ow.by, w - 44), w / 2, y0 + 68);
+      // Time + vector shield + defenses
+      g.font = `700 11px ${FONT}`; g.fillStyle = ink2;
+      const stat1 = `${(+ow.t || 0).toFixed(2)}s  `, stat2 = `${ow.defenses || 0} held off`;
+      const w1 = g.measureText(stat1).width, w2 = g.measureText(stat2).width, tot = w1 + 14 + w2;
+      if (tot <= w - 40) {
+        const sx = (w - tot) / 2;
+        g.textAlign = 'left';
+        g.fillText(stat1, sx, y0 + 91);
+        drawShieldVec(g, sx + w1 + 5, y0 + 87, 10, ink2);
+        g.fillText(stat2, sx + w1 + 14, y0 + 91);
+        g.textAlign = 'center';
+      } else {
+        g.fillText(ellip(g, `${(+ow.t || 0).toFixed(2)}s · ${ow.defenses || 0} held off`, w - 42), w / 2, y0 + 91);
+      }
+    } else {
+      g.strokeStyle = hairline; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(32, y0 + 18); g.lineTo(w - 32, y0 + 18); g.moveTo(32, y0 + 78); g.lineTo(w - 32, y0 + 78); g.stroke();
+      if (isBedrock) drawRockVec(g, w / 2, y0 + 40, 14, '#d4a96a');
+      g.font = `italic 400 12.5px ${DISP}`; g.fillStyle = ink2;
+      g.fillText(isBedrock ? 'Bottom of the Dive' : 'Unclaimed post', w / 2, y0 + (isBedrock ? 64 : 46));
+      if (!isBedrock) {
+        g.font = `700 9.5px ${FONT}`; g.fillStyle = ink2;
+        g.fillText('First finish takes it', w / 2, y0 + 64);
+      }
     }
-    g.fillStyle = dark || isBedrock ? 'rgba(255,255,255,0.09)' : 'rgba(31,43,34,0.08)';
-    for (let i = ow ? 2 : 0; i < 6; i++) {
-      const rw = (w - 58) * (0.55 + 0.4 * hsh(i + 7));
-      rr(g, 26, 224 + i * 48 + (ow ? 24 : 0), rw, 10, 5); g.fill();
-      rr(g, 26, 240 + i * 48 + (ow ? 24 : 0), rw * 0.72, 8, 4); g.fill();
-    }
+
     if (meta.breaches > 0) {
-      g.font = `800 11px ${FONT}`; g.fillStyle = dark || isBedrock ? '#ffd45e' : '#8a5e08';
-      g.fillText(`💥 ${meta.breaches} breached`, w / 2, h - 38);
+      g.textAlign = 'center';
+      g.font = `700 10.5px ${FONT}`; g.fillStyle = isBedrock ? '#d4a96a' : ink2;
+      g.fillText(`${meta.breaches} broke through`, w / 2, h - 38);
     }
     if (cracks >= 1) {
       g.lineCap = 'round'; g.lineJoin = 'round';
       const strokeCracks = (col, lw) => {
         g.strokeStyle = col; g.lineWidth = lw;
-        const drawCrack = (x0, y0, pts) => { g.beginPath(); g.moveTo(x0, y0); for (const [dx, dy] of pts) g.lineTo(x0 + dx, y0 + dy); g.stroke(); };
-        drawCrack(10, 290, [[34, -18], [62, 14], [96, -24], [122, 8]]);
-        drawCrack(10, 340, [[40, 22], [78, 8], [104, 38]]);
+        const drawCrack = (x0, y0c, pts) => { g.beginPath(); g.moveTo(x0, y0c); for (const [dx, dy] of pts) g.lineTo(x0 + dx, y0c + dy); g.stroke(); };
+        drawCrack(10, 326, [[34, -18], [62, 14], [96, -24], [122, 8]]);
+        drawCrack(10, 384, [[40, 22], [78, 8], [104, 38]]);
         if (cracks >= 2) {
-          drawCrack(10, 180, [[38, 28], [86, 12], [134, 44]]);
-          drawCrack(10, 445, [[46, -32], [92, -12], [136, -42]]);
-          drawCrack(68, 304, [[22, 62], [-8, 118]]);
+          drawCrack(10, 178, [[38, 28], [86, 12], [134, 44]]);
+          drawCrack(10, 465, [[46, -32], [92, -12], [136, -42]]);
+          drawCrack(68, 336, [[22, 62], [-8, 118]]);
         }
       };
       if (cracks >= 2) {
-        // Dark under-stroke + bright gold core ensures >10:1 contrast on BOTH cream light cards and dark night cards!
-        strokeCracks(dark ? '#0d1522' : '#2a170c', 5.6);
-        strokeCracks('#ffd45e', 2.4);
+        strokeCracks(isBedrock ? '#0d1522' : '#2a170c', 5.2);
+        strokeCracks('#eab443', 2.2);
       } else {
-        strokeCracks(dark ? '#ff9d66' : '#3a2216', 2.8);
+        strokeCracks(isBedrock ? '#d4a96a' : '#3a2216', 2.4);
       }
     }
     return { cv, w, h, S, cracks, key: meta.key || '' };
@@ -1095,13 +1186,13 @@
   function world(ctx, v, c, cc, o) {
     o = o || {}; const t = o.t || 0, simT = o.simT || 0, k = v.k, th = o.theme || themeOf(c);
     if (!(k > 0.02) || !(v.W > 0)) return; // not laid out yet (a zero scale would never finish the tiling loops)
-    backdrop(ctx, v, th, t, o.cssSky); canopy(ctx, v, th);
+    backdrop(ctx, v, th, t, o.cssSky, o.hero); canopy(ctx, v, th);
     if (c && c._diveLayer) drawEntryScars(ctx, v, o.entryScars, th); else stump(ctx, v);
     if (o.wind) windRibbons(ctx, v, t, o.wind, th);
     const pills = cc.pillars, hangs = cc.hangs, mush = cc.mush, leaves = cc.leaves, balls = cc.balls, knots = cc.knots, hooks = cc.hooks, acorns = cc.acorns;
     drawBrambleBars(ctx, v, pills, hangs, th);
     for (let i = 0; i < mush.length; i++) mushroom(ctx, v, mush[i], o.squash && o.squash[i]);
-    if (cc.fork) forkSign(ctx, v, cc.fork, th);
+    if (cc.fork && !o.noFork) forkSign(ctx, v, cc.fork, th);
     if (o.signs) for (let i = 0; i < o.signs.length; i++) { const s = o.signs[i]; sign(ctx, v, s.x, s.text, s.votes, th, s.alpha); }
     if (c && c.relay) {
       const segs = c.relay.segs;
@@ -1133,13 +1224,13 @@
 
     // Collect visible hooks once, then draw: (1) ALL stems in 1 single stroke, (2) pods via GPU sprites on desktop OR 4 batched fills on mobile!
     let nVis = 0;
-    const snapped = o.snapped || 0, W = v.W;
+    const snapped = o.snapped || 0, W = v.W, kIdx = o.kickIdx != null ? o.kickIdx : -1, kOff = o.kickY || 0;
     for (let i = 0; i < hooks.length; i++) {
       const h = hooks[i];
       if (h.tv) continue; // Thread Vines draw themselves (threadVines)
       if (h.tw != null && snapped && (snapped & (1 << h.tw))) continue;
       const x = v.X(h.x); if (x < -80 || x > W + 80) continue;
-      const py = V.hookPosY ? V.hookPosY(h, simT) : V.hookPos(h, simT)[1];
+      const py = (V.hookPosY ? V.hookPosY(h, simT) : V.hookPos(h, simT)[1]) + (i === kIdx ? kOff : 0);
       if (nVis < 64) { VIS_HK[nVis] = h; VIS_X[nVis] = x; VIS_Y[nVis] = v.Y(py); VIS_I[nVis] = i; nVis++; }
     }
     if (nVis > 0) {
@@ -1243,34 +1334,65 @@
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(a.slice(0, m).join('') + '…').width <= maxW) lo = m; else hi = m - 1; }
     return a.slice(0, lo).join('').replace(/\s+$/, '') + '…';
   }
-  // meta = {by, text, score, gold, left, cap, fell, mine}; returns {cv, w, h} in CSS px (canvas is scaled by s)
+  // Luggage-tag Thread Vine card: baked once per vine/state/scale (0 per-frame fillText).
+  // meta = {by, text, score, gold, left, cap, fell, mine}; returns {cv, w, h} in CSS px (canvas scaled by s)
   function bakeVineTag(meta, s, night) {
-    const MAXW = 188, PAD = 8, w0 = 120;
     const p = measureCtx(); if (!p) return null;
-    const head = `u/${meta.by || 'someone'}`, score = meta.gold ? `★ ${meta.score}` : `▲ ${Math.max(0, meta.score | 0)}`;
-    p.font = `900 11.5px ${FONT}`; const hw = p.measureText(head).width;
-    p.font = `800 11px ${FONT}`; const sw = p.measureText(score).width;
-    const body = meta.text ? `“${meta.text}”` : '';
-    p.font = `700 12px ${FONT}`; const bw = body ? p.measureText(body).width : 0;
-    const foot = [meta.fell > 0 ? `☠ ${meta.fell} fell here` : '', meta.left <= 5 ? `fraying · ${meta.left} left` : `${meta.left} grabs left`].filter(Boolean).join(' · ');
-    p.font = `700 10px ${FONT}`; const fw = p.measureText(foot).width;
-    const w = Math.round(Math.min(MAXW, Math.max(w0, hw + sw + 14, bw, fw) + PAD * 2 + 3));
-    const h = body ? 62 : 46;
+    const DISP = '"Fraunces", Georgia, "Times New Roman", serif';
+    const w = 186, maxW = w - 26;
+    const raw = String(meta.text || '').trim();
+    const lns = [];
+    if (raw) {
+      p.font = `italic 400 12.5px ${DISP}`;
+      const words = raw.split(/\s+/);
+      lns.push('');
+      for (const wd of words) {
+        const cur = lns[lns.length - 1], nxt = (cur ? cur + ' ' : '') + wd;
+        if (p.measureText(nxt).width > maxW && cur && lns.length < 2) lns.push(wd);
+        else lns[lns.length - 1] = nxt;
+      }
+      for (let li = 0; li < lns.length; li++) lns[li] = ellip(p, lns[li], maxW);
+    }
+    const h = lns.length > 1 ? 86 : lns.length === 1 ? 70 : 54;
     const cv = mkCv(Math.ceil(w * s), Math.ceil(h * s)); if (!cv) return null;
-    const ctx = cv.getContext('2d'); ctx.scale(s, s);
-    const edge = meta.gold ? TV_GOLD : TV_COL;
-    ctx.fillStyle = night ? '#16211bf0' : '#fffdf7f2'; rr(ctx, 0.5, 0.5, w - 1, h - 1, 10); ctx.fill();
-    ctx.strokeStyle = edge; ctx.lineWidth = meta.mine ? 2 : 1.2; rr(ctx, 0.5, 0.5, w - 1, h - 1, 10); ctx.stroke();
-    ctx.fillStyle = edge; rr(ctx, 0.5, 0.5, 4, h - 1, 2); ctx.fill();
-    const ink = night ? '#f0ece1' : '#1f2b22', ink2 = night ? '#c0cbc0' : '#4d5c4e', ink3 = night ? '#9eb09c' : '#6b7768';
-    const inner = w - PAD * 2 - 3, x0 = PAD + 3;
-    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-    ctx.font = `800 11px ${FONT}`; ctx.fillStyle = meta.gold ? (night ? TV_GOLD_HI : '#9a6c10') : (night ? TV_HI : '#c2410c');
-    ctx.textAlign = 'right'; ctx.fillText(score, w - PAD, 17); ctx.textAlign = 'left';
-    ctx.font = `900 11.5px ${FONT}`; ctx.fillStyle = ink; ctx.fillText(ellip(ctx, head, inner - sw - 8), x0, 17);
-    let y = 17;
-    if (body) { ctx.font = `700 12px ${FONT}`; ctx.fillStyle = ink2; y += 17; ctx.fillText(ellip(ctx, body, inner), x0, y); }
-    ctx.font = `700 10px ${FONT}`; ctx.fillStyle = meta.left <= 5 ? (night ? '#ff9d66' : '#b84a14') : ink3; y += 16; ctx.fillText(ellip(ctx, foot, inner), x0, y);
+    const g = cv.getContext('2d'); g.scale(s, s);
+    // Peaked luggage tag silhouette (6px peak at strand center, radius-6 corners)
+    g.fillStyle = night ? '#e8e0cf' : '#fcfaf4';
+    g.beginPath();
+    g.moveTo(w / 2, 2);
+    g.lineTo(w - 14, 11); g.quadraticCurveTo(w - 4, 11, w - 4, 20);
+    g.lineTo(w - 4, h - 9); g.quadraticCurveTo(w - 4, h - 2, w - 11, h - 2);
+    g.lineTo(11, h - 2); g.quadraticCurveTo(4, h - 2, 4, h - 9);
+    g.lineTo(4, 20); g.quadraticCurveTo(4, 11, 14, 11);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = meta.gold ? '#d99a1e' : '#b8410f';
+    g.lineWidth = meta.gold ? 1.6 : (meta.mine ? 1.8 : 1.15);
+    g.stroke();
+    // Punched eyelet hole
+    g.fillStyle = night ? '#1c2a24' : '#e5dcc9';
+    g.beginPath(); g.arc(w / 2, 12, 3, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(43,36,24,0.34)'; g.lineWidth = 0.85; g.stroke();
+    // Quote hero (Fraunces italic)
+    g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+    if (lns.length) {
+      g.font = `italic 400 12.5px ${DISP}`; g.fillStyle = '#18231b';
+      for (let i = 0; i < lns.length; i++) g.fillText(lns[i], w / 2, 35 + i * 16);
+    }
+    // Footer: author + score on left; fraying warning on right ONLY when <=5 grabs left
+    const footY = h - 12, fraying = meta.left != null && meta.left <= 5;
+    const who = `u/${meta.by || 'someone'} · ▲${Math.max(0, meta.score | 0)}`;
+    g.font = `700 10px ${FONT}`;
+    const frayTxt = fraying ? `fraying · ${meta.left} left` : '';
+    const frayW = frayTxt ? g.measureText(frayTxt).width + 6 : 0;
+    const xL = meta.gold ? 24 : 12;
+    if (meta.gold) drawStarVec(g, 16, footY - 3.5, 4.4, '#d99a1e');
+    g.textAlign = 'left'; g.fillStyle = '#5b695f';
+    g.fillText(ellip(g, who, w - xL - 12 - frayW), xL, footY);
+    if (frayTxt) {
+      g.textAlign = 'right'; g.fillStyle = '#b8410f';
+      g.fillText(frayTxt, w - 12, footY);
+    }
     return { cv, w, h };
   }
   // o.tv = {meta: Map vid -> {left, cap, gold}, tags: Map vid -> baked tag}, o.target / o.hook = hook indices
@@ -1345,7 +1467,7 @@
       const ck = th.night ? '_cvN' : '_cvD';
       let sp = nem[ck];
       if (!sp) {
-        const S = 2, f1 = `800 11px ${FONT}`, tg = measureCtx();
+        const S = 2, f1 = `700 11px ${FONT}`, tg = measureCtx();
         if (tg) {
           const tw = Math.ceil(measureCached(tg, f1, text)), w = tw + 14, hh = 18;
           const cv = mkCv(w * S, hh * S), g = cv.getContext('2d');
@@ -1362,8 +1484,8 @@
         ctx.drawImage(sp.cv, bx, by, dw, dh); ctx.globalAlpha = 1; return;
       }
     }
-    const fs = Math.round(10.5 * Math.min(1.25, k));
-    ctx.font = `800 ${fs}px ${FONT}`;
+    const fs = 10;
+    ctx.font = `700 ${fs}px ${FONT}`;
     if (nem._fs !== fs) { nem._fs = fs; nem._tw = ctx.measureText(text).width; }
     const w = nem._tw + 12 * k, hh = 17 * k, bx = x + 14 * k, by = y - 34 * k;
     ctx.globalAlpha = 0.9; ctx.strokeStyle = th.night ? '#e9b8b099' : '#8e2f3a88'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 6 * k, y - 8 * k); ctx.lineTo(bx + 4 * k, by + hh); ctx.stroke();
@@ -1478,10 +1600,15 @@
     ctx.strokeStyle = sc.edge || '#9c2b22'; ctx.lineWidth = Math.max(1, r * 0.09); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(SCARF_X[2], SCARF_Y[2]); ctx.lineTo(SCARF_X[3], SCARF_Y[3]); ctx.stroke();
   }
-  function hedgehogAt(ctx, sx, sy, r, rot, alpha, o) {
+  function ctxCssW(ctx, hintW) {
+    if (hintW > 0) return hintW;
+    if (!ctx || !ctx.canvas) return 0;
+    const sc = (ctx.getTransform && ctx.getTransform().a) || Math.min(2, root.devicePixelRatio || 1);
+    return ctx.canvas.width / (sc > 0.1 ? sc : 1);
+  }
+  function hedgehogAt(ctx, sx, sy, r, rot, alpha, o, hintW) {
     o = o || {};
-    const cssW = ctx.canvas ? ctx.canvas.width / Math.min(2, root.devicePixelRatio || 1) : 0;
-    const useSpr = useStrips(cssW);
+    const useSpr = useStrips(ctxCssW(ctx, hintW));
     const face = o.wince ? 'wince' : o.face;
     const ang = o.hang != null ? o.hang : (rot || 0);
     ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.translate(sx, sy);
@@ -1536,11 +1663,10 @@
     hat(ctx, o.hat, r * 1.15, o.tilt || 0, useSpr);
     ctx.restore(); ctx.globalAlpha = 1;
   }
-  function hedgehog(ctx, v, x, y, rot, scale, alpha, o) { hedgehogAt(ctx, v.X(x), v.Y(y), V.R * Math.max(0.62, v.k) * (scale || 1), rot, alpha, o); }
-  function tag(ctx, text, sx, sy, col, alpha, bold) {
+  function hedgehog(ctx, v, x, y, rot, scale, alpha, o) { hedgehogAt(ctx, v.X(x), v.Y(y), V.R * Math.max(0.62, v.k) * (scale || 1), rot, alpha, o, v.W); }
+  function tag(ctx, text, sx, sy, col, alpha, bold, hintW) {
     ctx.globalAlpha = alpha == null ? 1 : alpha;
-    const cssW = ctx.canvas ? ctx.canvas.width / Math.min(2, root.devicePixelRatio || 1) : 0;
-    if (useStrips(cssW)) {
+    if (useStrips(ctxCssW(ctx, hintW))) {
       const sp = tagSprite(text, col, bold);
       if (sp) { ctx.drawImage(sp.cv, sx - sp.w / 2, sy - 10, sp.w, sp.h); ctx.globalAlpha = 1; return; }
     }
@@ -1581,5 +1707,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { bakeVineTag, threadVines, TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, pathAtOut, view, view2, setView2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, popSprite, clockPillSprite, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips, drawPartSprite, warmThemes, uploadWarm, bakeWall, drawWall, drawShards, drawEntryScars };
+  root.VR = { bakeVineTag, threadVines, TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, pathAtOut, view, view2, setView2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, popSprite, clockPillSprite, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, edgePulse, canopyY, sweetPath, usesStrips: useStrips, drawPartSprite, warmThemes, uploadWarm, bakeWall, drawWall, drawShards, drawEntryScars };
 })(this);

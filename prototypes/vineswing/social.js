@@ -5,14 +5,40 @@
   'use strict';
   const STRIP = { P: '🟩', G: '🟨', O: '⬜', B: '🍄', W: '🌀', S: '💨' };
   const REPORT_REASONS = ['Impossible or broken', 'Spam or duplicate', 'Inappropriate'];
+  const WALL_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
+
+  // Anti-slop Dive arrival comment: one lead emoji, one bold number, accurate target-post phrasing.
   function diveCommentText(o) {
-    const chain = (o.dates || []).join(' → ');
-    const head = o.bedrock
-      ? `🪨 **REACHED BEDROCK** (${chain}) — **${o.depth}-Post Dive** in **${o.totalT.toFixed(2)}s**${o.clean ? ' · ⚡ Clean Breach' : ''}`
-      : `💥 **Crashed in from ${chain}** — **${o.depth}-Post Dive** in **${o.totalT.toFixed(2)}s**${o.clean ? ' · ⚡ Clean Breach' : ''}`;
-    const stats = o.impact ? `Impact force: **${o.impact}**${o.flow ? ` · Flow ${o.flow}` : ''}` : '';
-    const tail = `*Swing through today's post above to shatter the wall and dive deeper.*`;
-    return [head, stats, tail].filter(Boolean).join('\n\n');
+    const dates = o.dates || [];
+    const origin = dates[0] || 'today';
+    const last = dates[dates.length - 1] || origin;
+    const depth = o.depth || 1;
+    const tStr = Number(o.totalT || 0).toFixed(2) + 's';
+    const inArch = o.inArchive !== false;
+    const trail = dates.length > 1
+      ? (inArch ? dates.slice(0, -1).concat('here') : dates).join(' → ')
+      : origin;
+    const nWalls = o.bedrock ? Math.max(1, depth - 1) : depth;
+    const walls = nWalls >= 2
+      ? `${WALL_WORDS[nWalls] || nWalls} walls${o.clean ? (nWalls === 2 ? ', both clean' : ', all clean') : ''}.`
+      : (o.clean ? 'Clean break.' : '');
+    const pathLine = [depth >= 2 ? trail + '.' : '', walls].filter(Boolean).join(' ');
+
+    if (o.bedrock) {
+      const head = `🪨 Hit bedrock from ${origin} in **${tStr}**.`;
+      const tail = inArch
+        ? "This is the bottom. Today's wall is in the newest post. See you down here."
+        : "That's the bottom of the Dive. The wall's in the game above.";
+      return [head, pathLine, tail].filter(Boolean).join('\n\n');
+    }
+
+    const head = inArch
+      ? `💥 Crashed in from ${origin} in **${tStr}**.`
+      : `💥 Broke through to ${last} in **${tStr}**.`;
+    const tail = inArch
+      ? "Today's wall is in the newest post. Hit it fast enough and you'll land here too."
+      : "The wall's in the game above. Hit it fast enough to follow me down.";
+    return [head, pathLine, tail].filter(Boolean).join('\n\n');
   }
   // a Nemesis Vine is only named once enough real people have fallen today (never from one or two unlucky runs)
   const NEMESIS_MIN_FALLERS = 3, NEMESIS_MIN_ON_VINE = 2;
@@ -67,37 +93,66 @@
     return `Vine #${nem.vine} has claimed ${nem.pct}% of today's ${nem.basis === 'falls' ? 'falls' : 'runners'}`;
   }
 
+  // Plain-prose run facts (at most 3 items, zero emoji-bullet spam; route first with "route" to avoid rule contradiction).
+  function runFacts(o) {
+    const parts = [];
+    if (o.route) {
+      const rt = o.route.replace(/\s*\(\d+%\)$/, '').trim();
+      if (rt) parts.push(`${rt} route`);
+    }
+    if (o.rule) parts.push(o.rule.charAt(0).toLowerCase() + o.rule.slice(1));
+    if (o.perfects) parts.push(`${o.perfects} perfect ${o.perfects === 1 ? 'swing' : 'swings'}`);
+    if (o.acorns && o.acorns.total && o.acorns.got) {
+      parts.push(o.acorns.got >= o.acorns.total ? (o.acorns.total === 2 ? 'both acorns' : `all ${o.acorns.total} acorns`) : `${o.acorns.got}/${o.acorns.total} acorns`);
+    }
+    if (!parts.length) return '';
+    const joined = parts.slice(0, 3).join(', ');
+    return joined.charAt(0).toUpperCase() + joined.slice(1) + '.';
+  }
+
   // The Reddit comment for a Call-out (o.target = null) or a reply that beat someone's ghost.
-  // o: { t, title, medal, me, target: {by, t, rule?}, meta: duelMeta(), mine: strip keys, theirs: strip keys,
-  //      route, acorns: {got, total}, perfects, rule, now }
-  // Every redditor is named at most once (and at most one u/ mention per comment so replies never double-ping).
-  // Duel strip rows cap at 12 symbols with equal-width labels (**me** / **vs**) so nested mobile replies stay single-line.
+  // Rules: one lead emoji, one bold number, zero em-dashes, zero middle-dot emoji chains,
+  // at most one u/ mention per comment, monospace-aligned 12-symbol duel rows.
   function calloutText(o) {
     const T = o.t.toFixed(2), title = o.title || 'Course of the Day', tg = o.target, m = o.meta || {}, d = m.dethroned;
     const diff = tg ? Math.max(0.01, tg.t - o.t).toFixed(2) : '';
-    const crownIsTarget = !!(d && tg && d.n === tg.by), headNamesCrown = crownIsTarget || !!(d && !tg);
-    const head = headNamesCrown
-      ? `👑 **${T}s** on **${title}** — dethroned u/${d.n} by **${(crownIsTarget ? +diff : d.by).toFixed(2)}s**`
-      : tg ? `⚔️ **${T}s** on **${title}** — beat u/${tg.by} by **${diff}s**`
-        : `${o.medal || '🌿'} **${T}s** on **${title}**`;
-    const strips = tg && o.theirs
-      ? `**me** ${stripRow(o.mine, 12)} ${T}s  \n**vs** ${stripRow(o.theirs, 12)} ${tg.t.toFixed(2)}s`
-      : stripRow(o.mine, 24);
-    const stats = [
-      o.route || '',
-      o.acorns && o.acorns.total && o.acorns.got ? `🌰 ${o.acorns.got}/${o.acorns.total}` : '',
-      o.perfects ? `✨ ${o.perfects} perfect` : '',
-      o.rule ? `🏷 ${o.rule}` : '',
-    ].filter(Boolean).join(' · ');
     const h = d ? held(d.since, o.now) : '';
-    let ctx = '';
-    if (m.rally >= 2 && tg) ctx = `🔁 Round ${m.rally} of this rivalry.`;
-    else if (d && !headNamesCrown) ctx = `👑 New #1 in today's thread${h ? ` — ${d.n} held it for ${h}` : ''}.`;
-    else if (d && h) ctx = `👑 Their crown stood for ${h}.`;
-    else if (tg && +diff < 0.05) ctx = '📸 Photo finish.';
-    else if (m.first) ctx = "🌿 First ghost in today's thread. Come get me.";
-    const tail = tg ? '*Race my ghost in the game above to answer.*' : '*Beat my ghost in the game above to reply.*';
-    return [head, strips, stats, ctx, tail].filter(Boolean).join('\n\n');
+    const crownIsTarget = !!(d && tg && d.n === tg.by);
+    const isRally = !!(m.rally >= 2 && tg);
+    const isPhoto = !!(tg && +diff < 0.05);
+
+    let head = '', ctx = '', tail = '';
+    if (isRally) {
+      const crownTail = d ? ", and that's #1" : '';
+      head = `🔁 Round ${m.rally}, u/${tg.by}. Back in front by **${diff}s**${crownTail}.`;
+      tail = 'Your move.';
+    } else if (crownIsTarget || (d && !tg)) {
+      const margin = (crownIsTarget ? +diff : d.by).toFixed(2);
+      const reign = h ? `, ending a ${h} reign` : '';
+      head = `👑 Took #1 from u/${d.n} by **${margin}s**${reign}.`;
+      tail = "The crown's in the game above. Come take it.";
+    } else if (tg) {
+      head = isPhoto
+        ? `📸 Nipped u/${tg.by} by **${diff}s**.`
+        : `⚔️ Beat u/${tg.by} by **${diff}s**.`;
+      if (d) {
+        ctx = `Also took #1${h ? `, which ${d.n} had held for ${h}` : ''}.`;
+      }
+      tail = 'Your move. My ghost is in the game above.';
+    } else if (m.first) {
+      const lead = o.medal && o.medal !== '🌿' ? o.medal : '🌱';
+      head = `${lead} First ghost of the day, **${T}s** on ${title}.`;
+      tail = 'My ghost is in the game above. Come get me.';
+    } else {
+      head = `${o.medal || '🌿'} **${T}s** on ${title}.`;
+      tail = 'My ghost is in the game above. Beat it and your reply lands right here.';
+    }
+
+    const strips = tg && o.theirs
+      ? `\`me\` ${stripRow(o.mine, 12)} ${T}s  \n\`vs\` ${stripRow(o.theirs, 12)} ${tg.t.toFixed(2)}s`
+      : stripRow(o.mine, 24);
+    const facts = runFacts(o);
+    return [head, strips, ctx, facts, tail].filter(Boolean).join('\n\n');
   }
 
   // "Take it back": entries in today's thread that beat ME (replies under one of my ghosts) that I haven't answered yet,
@@ -132,7 +187,8 @@
   // The comment a player posts (as themselves) when they hang a vine where they fell. Their words lead; one quiet line explains.
   function vineCommentText(o) {
     const pct = Math.max(1, Math.min(99, Math.round(o.pct || 0)));
-    return `🌿 ${mdEsc(cleanVineText(o.text))}\n\n*Fell ${pct}% of the way in (stretch ${(o.z || 0) + 1} of 3). Upvote it and this hangs there as a rescue vine for everyone who falls after me.*`;
+    const totalZones = o.zones || 3;
+    return `🌿 ${mdEsc(cleanVineText(o.text))}\n\n*Fell ${pct}% of the way in (stretch ${(o.z || 0) + 1} of ${totalZones}). Upvote it and this hangs there as a rescue vine for everyone who falls after me.*`;
   }
   // Native fallback: a top-level comment that starts with 🌿 from someone who fell today becomes their vine.
   function vineTextFromBody(body) {
@@ -142,8 +198,8 @@
     const t = cleanVineText(first);
     return t || null;
   }
-  // the app's own call-out comment ("🌿 **7.50s** on **Course**") is never a vine, even though it starts with 🌿
-  const isCalloutBody = body => /^\s*\S{1,3}\s*\*\*\d+\.\d{2}s\*\*/u.test(String(body || ''));
+  // the app's own call-out comment ("🌿 **7.50s** on ..." or "🌱 First ghost of the day...") is never a vine
+  const isCalloutBody = body => /^\s*\S{1,3}\s*(?:\*\*\d+\.\d{2}s\*\*|First ghost of the day)/u.test(String(body || ''));
   // How a vine is doing, in a few words (shared by the in-run tag and the Today card so they never disagree)
   function vineState(v) {
     if (!v) return '';

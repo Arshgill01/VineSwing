@@ -464,11 +464,20 @@
     else if (own.held && H.owner && H.owner.by === own.by && typeof own.defenses === 'number') H.owner.defenses = Math.max(H.owner.defenses || 0, own.defenses);
   }
   // a prediction the server never confirmed (rejected run, 4xx/5xx, offline) is rolled back so no screen keeps a fake crown
+  let ownSeq = 0, ownInFlight = 0, ownBaseSnap = null;
   function ownSnap() { return HOSTED && H ? { owner: H.owner ? Object.assign({}, H.owner) : H.owner, owned: H.owned ? Object.assign({}, H.owned, { days: (H.owned.days || []).slice() }) : H.owned } : null; }
-  function ownUndo(snap, id) { if (!snap) return; H.owner = snap.owner; H.owned = snap.owned; emit({ kind: 'own', id, own: null, undo: true }); emit({ kind: 'me' }); }
+  function beginOwn() { if (!ownInFlight) ownBaseSnap = ownSnap(); ownInFlight++; return ++ownSeq; }
+  function ownUndo(seq, id) {
+    ownInFlight = Math.max(0, ownInFlight - 1);
+    if (seq !== ownSeq || !ownBaseSnap) return;
+    const snap = ownBaseSnap; ownBaseSnap = null;
+    H.owner = snap.owner; H.owned = snap.owned; emit({ kind: 'own', id, own: null, undo: true }); emit({ kind: 'me' });
+  }
   // the server's word on a run: replaces the prediction and tells the open finish card
-  function ownFromServer(r2, id) {
-    if (!r2 || !HOSTED) return;
+  function ownFromServer(r2, id, seq) {
+    ownInFlight = Math.max(0, ownInFlight - 1);
+    if (!r2 || !HOSTED || seq !== ownSeq) return;
+    ownBaseSnap = null;
     if (r2.owner) H.owner = r2.owner;
     if (r2.owned) H.owned = r2.owned;
     if (r2.own) emit({ kind: 'own', id, own: r2.own });
@@ -693,8 +702,12 @@
     const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: curDay() });
     r.tries += res.tries || 1;
     if (!res.done) { save(); return out; }
-    let oSnap = null;
-    if (c.id === dailyId()) { out.own = contest(own0, res.t); out.own0 = own0; oSnap = ownSnap(); applyOwn(out.own); }
+    const isDaily = c.id === dailyId(), canPostRun = !!(LOGGED_IN && res.log && H.courses && H.courses[c.id]);
+    let runSeq = 0;
+    if (isDaily) {
+      if (!HOSTED || !LOGGED_IN) { out.own = contest(own0, res.t); out.own0 = own0; }
+      else if (canPostRun) { out.own = contest(own0, res.t); out.own0 = own0; runSeq = beginOwn(); applyOwn(out.own); }
+    }
     S.me.clears = (S.me.clears || 0) + 1;
     const prevRival = rivalFor(c, r.best);
     out.prev = r.best; out.prevMedal = r.medal;
@@ -719,10 +732,10 @@
       gainXP(40, out);
     }
     save(); emit({ kind: 'me' });
-    if (LOGGED_IN && res.log && H.courses && H.courses[c.id]) {
+    if (canPostRun) {
       pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat, tv: Array.isArray(res.tv) ? res.tv.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(c) }).then(r2 => {
         if (r2 && r2.vines) setVines(r2.vines);
-        if (r2 && r2.ok) ownFromServer(r2, c.id); else ownUndo(oSnap, c.id);
+        if (runSeq) { if (r2 && r2.ok) ownFromServer(r2, c.id, runSeq); else ownUndo(runSeq, c.id); }
         if (r2 && r2.ok) {
           r2.board && ((H.real || (H.real = {}))[c.id] = r2.board);
           r2.total && ((H.realN || (H.realN = {}))[c.id] = r2.total);
@@ -730,8 +743,8 @@
           if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
           emit({ kind: 'sim', id: c.id });
         }
-      }).catch(() => ownUndo(oSnap, c.id));
-    } else if (oSnap && HOSTED) ownUndo(oSnap, c.id); // not sent (logged out / no log): nothing changed on the server
+      }).catch(() => { if (runSeq) ownUndo(runSeq, c.id); });
+    }
     return out;
   }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
@@ -867,12 +880,12 @@
     // Update local Layer 0 clear stats immediately (without firing duplicate /api/run when hosted — /api/dive records both!)
     const c0 = courses[0];
     let runOut = { newBest: false, prev: null, medal: 0, prevMedal: 0, newHat: null, daily: false, firstClear: false, beatBuilder: false, overtook: null };
-    let diveSnap = null;
+    let diveSeq = 0;
     if (res0 && res0.done) {
       const savedLoggedIn = HOSTED && LOGGED_IN;
       if (!savedLoggedIn) runOut = submitRun(c0, res0);
       else {
-        const own0 = ownerOf(c0); runOut.own = contest(own0, res0.t); runOut.own0 = own0; diveSnap = ownSnap(); applyOwn(runOut.own);
+        const own0 = ownerOf(c0); runOut.own = contest(own0, res0.t); runOut.own0 = own0; diveSeq = beginOwn(); applyOwn(runOut.own);
         const r = S.runs[c0.id] || (S.runs[c0.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: d });
         r.tries += res0.tries || 1;
         S.me.clears = (S.me.clears || 0) + 1;
@@ -890,7 +903,7 @@
     if (HOSTED && LOGGED_IN) {
       H.post('/api/dive', { legs, h: S.me.hat, tv: tv0 }).then(r2 => {
         if (r2 && r2.ok) {
-          ownFromServer(r2, c0.id);
+          if (diveSeq) ownFromServer(r2, c0.id, diveSeq);
           if (!H.dive) H.dive = info;
           H.dive.cracks = typeof r2.cracks === 'number' ? r2.cracks : H.dive.cracks;
           if (r2.spine) { H.dive.spine = r2.spine; H.dive.breaches = r2.spine[0] ? r2.spine[0].breaches : H.dive.breaches; }
@@ -901,9 +914,9 @@
           if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
           emit({ kind: 'me' });
           H.post('/api/vines', {}).then(v => v && v.vines && setVines(v.vines)).catch(() => { });
-        } else ownUndo(diveSnap, c0.id);
+        } else if (diveSeq) ownUndo(diveSeq, c0.id);
         cb && cb(r2 || ver, runOut);
-      }).catch(() => { ownUndo(diveSnap, c0.id); cb && cb(ver, runOut); });
+      }).catch(() => { if (diveSeq) ownUndo(diveSeq, c0.id); cb && cb(ver, runOut); });
       return { ver, runOut };
     }
     // Offline local Dive persistence (for standalone testing & Mac perf runs)
@@ -944,7 +957,7 @@
     if (!best || !(best.depth >= 1)) { cb && cb({ error: 'Shatter a wall first' }); return; }
     const off = Math.min(best.depth, V.DIVE_MAX_LAYERS - 1);
     const dates = info.spine.slice(0, off + 1).map(s => s.dateStr);
-    const text = SOC.diveCommentText({ dates, bedrock: !!best.bedrock, depth: best.depth, totalT: best.totalT, clean: best.cleanCount >= off });
+    const text = SOC.diveCommentText({ dates, bedrock: !!best.bedrock, depth: best.depth, totalT: best.totalT, clean: best.cleanCount >= off, inArchive: false });
     cb && cb({ ok: true, text, targetDate: dates[dates.length - 1], inArchive: false });
   }
   function reportUgc(c, reason, cb) {

@@ -27,7 +27,7 @@
 
   function open(d) {
     const unlocked = B.unlockedPieces();
-    let lastRoute = null, piece = 'peg', zoom = 0.8, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, myFalls = [], flash = null, coachOn = !B.S.seenCoach;
+    let lastRoute = null, piece = 'peg', zoom = 0.8, camX = 0, sel = null, drag = null, W = 0, H = 0, dpr = 1, v = null, alive = true, started = false, covered = false, rafId = 0, last = performance.now(), myFalls = [], flash = null, coachOn = !B.S.seenCoach;
     const undo = [];
     const el = h(`<div class="ed">
       <div class="ed-top"><button class="ib" id="x" aria-label="Close">${I('close')}</button><input id="tt" maxlength="28" placeholder="Name your course" value="${esc(d.title)}" enterkeyhint="done" autocomplete="off"><button class="btn sm" id="test">${I('play')} Test</button></div>
@@ -36,7 +36,17 @@
         ${coachOn ? `<div class="coach" id="coach"><span><b>Tap</b> to place · <b>drag</b> to move · drag empty space to scroll. Vines wrap around <b>knots</b> and whip you.</span><button id="cx">${I('close')}</button></div>` : ''}</div>
       <div class="pal" id="pal">${V.PIECES.map(p => { const ok = unlocked.includes(p.t); return `<button data-p="${p.t}" class="${ok ? '' : 'lock'}"><canvas width="80" height="80"></canvas>${p.name}${ok ? '' : `<span class="lk">Lv ${p.lvl}</span>`}</button>`; }).join('')}</div></div>`);
     const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-    A.push(el, () => { alive = false; ro && ro.disconnect(); d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh(); });
+    function wake() { if (!started || rafId || !alive || covered || document.hidden) return; last = performance.now(); rafId = requestAnimationFrame(frame); }
+    const onVis = () => { if (document.hidden) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } } else wake(); };
+    document.addEventListener('visibilitychange', onVis);
+    A.push(el, () => {
+      alive = false; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      document.removeEventListener('visibilitychange', onVis);
+      ro && ro.disconnect(); d.title = $('#tt', el).value.trim(); B.saveDraft(d); A.refresh();
+    }, cov => {
+      covered = !!cov;
+      if (covered) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } } else wake();
+    });
     const cv = $('#cv', el), ctx = IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false }), fld = $('#fld', el), bub = $('#bub', el);
     el.querySelectorAll('#pal button').forEach(b => R.icon(b.querySelector('canvas').getContext('2d'), b.dataset.p, 80));
     // the palette scrolls sideways: fade its right edge until you reach the end
@@ -175,17 +185,17 @@
         const { c, out } = B.publish(d, title); SFX.gold();
         if (B.H && B.H.journey) B.H.journey.interact('publish_course');
         md.remove(); A.popAll(); A.openCourse(c);
-        A.toast(`${I('sparkle')} Posted! Players can race your ghost now.`, 'lv', 2800);
-        if (out.newHat) setTimeout(() => A.toast(`New hat unlocked — check You`, '', 3200), 3000);
+        A.toast(`${I('sparkle')} Posted. Players can race your ghost now.`, 'lv', 2800);
+        if (out.newHat) setTimeout(() => A.toast(`New hat: ${A.hatName ? A.hatName(out.newHat) : out.newHat}`, '', 3200), 3000);
       };
     }
 
     // ---------- draw ----------
-    let last = performance.now();
     function frame(now) {
-      if (!alive) return;
+      rafId = 0;
+      if (!alive || covered || document.hidden) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!W || !H) { resize(); if (!W || !H) { requestAnimationFrame(frame); return; } }
+      if (!W || !H) { resize(); if (!W || !H) { rafId = requestAnimationFrame(frame); return; } }
       if (drag && drag.moved && drag.it && drag.last) { const ex = drag.last.sx; if (ex < 36) camX = Math.max(-40, camX - 500 * dt); else if (ex > W - 36) camX = Math.min(d.len + 200 - W / v.k, camX + 500 * dt); }
       v = R.view(W, H, camX, zoom);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -210,14 +220,14 @@
       if (sel) outline(sel, R.themeOf(d).night ? '#ffe28a' : '#23402a');
       if (flash) { flash.t += dt; ctx.globalAlpha = Math.max(0, 1 - flash.t / 0.4); outline(flash.it, '#e0a425'); ctx.globalAlpha = 1; if (flash.t > 0.4) flash = null; }
       // finish handle
-      { const fx = v.X(d.len + 48), fy = v.Y(170); ctx.fillStyle = '#23402a'; R.rr(ctx, fx - 34, fy - 13, 68, 26, 13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `800 12px ${R.FONT}`; ctx.textAlign = 'center'; ctx.fillText('⟷ drag', fx, fy + 4); }
+      { const fx = v.X(d.len + 48), fy = v.Y(170); ctx.fillStyle = '#23402a'; R.rr(ctx, fx - 34, fy - 13, 68, 26, 13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 12px ${R.FONT}`; ctx.textAlign = 'center'; ctx.fillText('⟷ drag', fx, fy + 4); }
       // mini-map
       { const mw = Math.min(180, W * 0.45), mh = 26, mx = W - mw - 10, my = 10; ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = '#fffaf0'; R.rr(ctx, mx - 3, my - 3, mw + 6, mh + 6, 8); ctx.fill(); ctx.translate(mx, my); R.strip(ctx, mw, mh, d, C); ctx.restore();
         const sx = mw / (d.len + 150); ctx.strokeStyle = '#23402a'; ctx.lineWidth = 2; R.rr(ctx, mx + Math.max(0, camX) * sx, my - 1, Math.min(mw, v.VW * sx), mh + 2, 4); ctx.stroke(); }
       bubble();
-      requestAnimationFrame(frame);
+      rafId = requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    started = true; wake();
     root.__ve = { d, get v() { return v; }, get camX() { return camX; }, setCam: x => { camX = x; }, place: (x, y) => place({ x, y }), setPiece, get sel() { return sel; } };
     return el;
   }

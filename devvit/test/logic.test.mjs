@@ -352,7 +352,7 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   const a1 = await api3.postCallout({id: 'c1', log: lSlow.log, h: 'sprig'})
   assert.strictEqual(a1.ok, true)
   assert.deepStrictEqual([a1.entry.depth, a1.entry.rally, a1.entry.dethroned, a1.entry.first], [0, 0, null, true])
-  assert(a1.text.includes("First ghost in today's thread"), a1.text)
+  assert(a1.text.includes('First ghost of the day'), a1.text)
   assert.strictEqual(replies3.at(-1).parentId, 't1_stkN')
 
   now3 += 7_200_000 + 14 * 60_000 // ann holds #1 for 2h 14m
@@ -363,12 +363,12 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   assert.strictEqual(b1.entry.beatBy, m1)
   assert.deepStrictEqual([b1.entry.depth, b1.entry.rally], [1, 1])
   assert.deepStrictEqual(b1.entry.dethroned, {n: 'ann', by: m1})
-  assert(b1.text.startsWith(`👑 **${b1.entry.t.toFixed(2)}s** on **Bramble Run** — dethroned u/ann by **${m1.toFixed(2)}s**`), b1.text)
-  assert(b1.text.includes(`**me** ${SOC.stripRow(VS.runStrip(C1, lMid.log), 12)} ${b1.entry.t.toFixed(2)}s  \n**vs** ${SOC.stripRow(VS.runStrip(C1, lSlow.log), 12)} ${a1.entry.t.toFixed(2)}s`), 'Head-to-head 12-symbol aligned strip rows')
+  assert(b1.text.startsWith(`👑 Took #1 from u/ann by **${m1.toFixed(2)}s**, ending a 2h 14m reign.`), b1.text)
+  assert(b1.text.includes(`\`me\` ${SOC.stripRow(VS.runStrip(C1, lMid.log), 12)} ${b1.entry.t.toFixed(2)}s  \n\`vs\` ${SOC.stripRow(VS.runStrip(C1, lSlow.log), 12)} ${a1.entry.t.toFixed(2)}s`), 'Head-to-head 12-symbol aligned strip rows')
   assert.strictEqual(SOC.held(1_000_000, 1_000_000 + 3_600_000), '1h', 'exact hours omit 0m')
   assert.strictEqual(SOC.held(1_000_000, 1_000_000 + 3_660_000), '1h 1m')
-  // the dethroned redditor is named once (the headline); the reign length still gets told, name-free
-  assert(b1.text.includes('👑 Their crown stood for 2h 14m.'), b1.text)
+  // the dethroned redditor is named once (the headline), with zero em-dashes and zero redundant lines
+  assert(!b1.text.includes('—'), 'no em-dash slop: ' + b1.text)
   assert(!b1.text.includes('held it for'), 'no second "New #1 ... u/ann held it" line: ' + b1.text)
   assert.strictEqual(replies3.at(-1).parentId, a1.entry.id, 'Reply lands under the beaten comment')
 
@@ -376,7 +376,7 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   const a2 = await api3.postCallout({id: 'c1', log: lFast.log, h: 'sprig', targetId: b1.entry.id})
   assert.strictEqual(a2.ok, true)
   assert.deepStrictEqual([a2.entry.depth, a2.entry.rally, a2.entry.dethroned.n], [2, 2, 'bob'])
-  assert(a2.text.includes('🔁 Round 2 of this rivalry.'), a2.text)
+  assert(a2.text.includes('🔁 Round 2, u/bob. Back in front by'), a2.text)
   const ini7 = await api3.init()
   assert.strictEqual(ini7.throneId, a2.entry.id, 'Fastest run wears the crown')
   assert.deepStrictEqual(SOC.rivalries(ini7.thread).map(r => [r.a, r.b, r.rally]), [['ann', 'bob', 2]])
@@ -626,7 +626,14 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   assert.strictEqual(cmtRes.ok, true)
   assert.strictEqual(cmtRes.inArchive, true)
   assert.strictEqual(diveReplies[diveReplies.length - 1].parentId, 't1_sticky_dec09', 'arrival comment posted under yesterday archive sticky')
-  assert(diveReplies[diveReplies.length - 1].text.includes('1-Post Dive'), 'formatted via SOC.diveCommentText')
+  assert(diveReplies[diveReplies.length - 1].text.includes('Crashed in from Dec 10 in **') && diveReplies[diveReplies.length - 1].text.includes('Clean break.'), 'formatted via SOC.diveCommentText: ' + diveReplies[diveReplies.length - 1].text)
+  assert(diveReplies[diveReplies.length - 1].text.includes("Today's wall is in the newest post"), 'archive dive comment points to newest post, not current archive game')
+  const nonArchText = SOC.diveCommentText({dates: ['Dec 10', 'Dec 9'], depth: 1, totalT: 5.25, clean: true, inArchive: false})
+  assert(nonArchText.startsWith('💥 Broke through to Dec 9 in **5.25s**.') && !nonArchText.includes('Crashed in from'), 'non-archive dive comment never lies about crashing in from today: ' + nonArchText)
+  const bedrockText = SOC.diveCommentText({dates: ['Dec 10', 'Dec 9', 'Dec 8', 'Dec 7'], depth: 4, bedrock: true, totalT: 19.4, clean: true, inArchive: true})
+  assert(bedrockText.includes('Three walls, all clean.') && !bedrockText.includes('Four walls'), 'Bedrock comment counts 3 walls accurately: ' + bedrockText)
+  const planPathRes = VS.runPlan(VS.compile(coursesMap.c1), coursesMap.c1.com.plans[0], {path: true})
+  assert(Array.isArray(planPathRes.hooks) && planPathRes.hooks.length > 0, 'runPlan({path:true}) returns cc.hooks array so plan-based ghosts draw vines')
   const cmtDup = await api12.postDiveComment({})
   assert.strictEqual(cmtDup.status, 409, 'duplicate arrival comment on same archive post blocked')
 
@@ -881,9 +888,10 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   me14 = ann
   r = await api14.submitRun({id: 'c1', log: slow[0].lg})
   assert(r.own.held && r.own.by === 'bob' && r.own.defenses === 1 && r.own.gap > 0 && r.owned.mine === 0, 'ann is now a challenger: her run defends bob\'s reign')
-  { // the dethroned owner hears about it next time they open the post (feed card + Today), and only them
+  { // the dethroned owner hears about it next time they open the post (feed card + Today), and only them, with postId/url to reclaim
+    await db14.set(`post:day:${d14}`, JSON.stringify({postId: 't3_own', url: 'https://reddit.com/r/vineswingg_dev/comments/own'}))
     const iA = await api14.init(), sA = await api14.splash()
-    assert(iA.lost.length === 1 && iA.lost[0].by === 'bob' && iA.lost[0].day === d14 && iA.lost[0].dateStr && sA.lost.length === 1, 'ann sees "u/bob took your post": ' + JSON.stringify(iA.lost))
+    assert(iA.lost.length === 1 && iA.lost[0].by === 'bob' && iA.lost[0].day === d14 && iA.lost[0].dateStr && iA.lost[0].postId === 't3_own' && iA.lost[0].url && sA.lost.length === 1, 'ann sees "u/bob took your post" with postId/url: ' + JSON.stringify(iA.lost))
     me14 = cat; assert.strictEqual((await api14.init()).lost.length, 0, 'cat never owned it: nothing lost'); me14 = ann
   }
   me14 = bob

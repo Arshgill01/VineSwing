@@ -71,24 +71,30 @@ const cfgInline = 'window.VS_REDDIT=true;window.VS_INLINE=true;window.VS_FILES=[
 fs.writeFileSync(path.join(PUB, 'boot-game.js'), await minJs(cfgGame + bootSrc))
 fs.writeFileSync(path.join(PUB, 'boot-inline.js'), await minJs(cfgInline + bootSrc))
 fs.copyFileSync(path.join(HERE, 'src/client/fonts/nunito-latin.woff2'), path.join(PUB, 'fonts/nunito-latin.woff2'))
+fs.copyFileSync(path.join(HERE, 'src/client/fonts/fraunces-latin.woff2'), path.join(PUB, 'fonts/fraunces-latin.woff2'))
+fs.copyFileSync(path.join(HERE, 'src/client/fonts/fraunces-italic-latin.woff2'), path.join(PUB, 'fonts/fraunces-italic-latin.woff2'))
 
 // audio: the files themselves (deferred past first paint / unlocked on tap), not base64
 const M = JSON.parse(fs.readFileSync(path.join(G, 'audio/manifest.json'), 'utf8'))
 for (const m of Object.values(M)) if (m && m.file) fs.copyFileSync(path.join(G, 'audio', m.file), path.join(PUB, 'audio', m.file))
 fs.writeFileSync(path.join(PUB, 'audio/manifest.json'), JSON.stringify(M))
 
-// pages: shared browser-cached minified CSS (0 B on warm splash -> game transition!), local font, parallel preload, zero external requests
+// pages: shared browser-cached minified CSS (0 B on warm splash -> game transition!), local fonts, parallel preload, zero external requests
 const rawSrc = fs.readFileSync(path.join(G, 'index.src.html'), 'utf8')
 const styleMatch = rawSrc.match(/<style>([\s\S]*?)<\/style>/)
 const appCss = styleMatch ? (await minCss(styleMatch[1])).trim() : ''
 fs.writeFileSync(path.join(PUB, 'app.min.css'), appCss)
 const src = styleMatch ? rawSrc.replace(styleMatch[0], '<link rel="stylesheet" href="app.min.css">') : rawSrc
-const font = `<style>@font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(fonts/nunito-latin.woff2) format("woff2")}</style>`
+// Cold splash omits Fraunces italic @font-face (0 bytes fetched on feed impressions; prefetched on Play hover for game.html)
+const fontBase = `@font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(fonts/nunito-latin.woff2) format("woff2")}@font-face{font-family:"Fraunces";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/fraunces-latin.woff2) format("woff2")}`
+const fontItal = `@font-face{font-family:"Fraunces";font-style:italic;font-weight:400 700;font-display:swap;src:url(fonts/fraunces-italic-latin.woff2) format("woff2")}`
 const page = inline => {
   const appFile = inline ? 'js/splash-app.min.js' : 'js/game-app.min.js'
-  const preloads = `<link rel="preload" href="app.min.css" as="style">\n<link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="preload" href="js/engine.min.js" as="script">\n<link rel="preload" href="${appFile}" as="script">\n${font}`
-  let h = src.replace(/<link rel="preconnect"[^\n]*\n/, '').replace(/<link href="https:\/\/fonts.googleapis.com[^\n]*\n/, preloads + '\n')
-  if (!h.includes(font)) throw Error('font swap failed')
+  const fontCss = `<style>${inline ? fontBase : fontBase + fontItal}</style>`
+  const extraPre = inline ? '' : '\n<link rel="preload" href="fonts/fraunces-italic-latin.woff2" as="font" type="font/woff2" crossorigin>'
+  const preloads = `<link rel="preload" href="app.min.css" as="style">\n<link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>${extraPre}\n<link rel="preload" href="js/engine.min.js" as="script">\n<link rel="preload" href="${appFile}" as="script">\n${fontCss}`
+  let h = src.replace('<!--FONTS-->', preloads)
+  if (!h.includes(fontCss)) throw Error('font swap failed')
   const bootFile = inline ? 'boot-inline.js' : 'boot-game.js'
   h = h.replace('<!--SCRIPTS-->', `<script src="${bootFile}"></script>\n<script src="js/engine.min.js" defer></script>\n<script type="module" src="host.js"></script>`)
   if (!h.includes(bootFile)) throw Error('scripts swap failed')

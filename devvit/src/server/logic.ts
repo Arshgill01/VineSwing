@@ -473,7 +473,9 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       if (out.length < 3) out.push({day: +dd, dateStr: dayLabel(+dd), by: o.by, t: o.t, at: e.at || 0})
     }
     if (stale.length) await db.hDel(`ownlost:${u.name}`, stale)
-    return out.sort((a, b) => b.at - a.at).slice(0, 3)
+    const top = out.sort((a, b) => b.at - a.at).slice(0, 3)
+    const posts = await Promise.all(top.map(item => dayPost(item.day)))
+    return top.map((item, idx) => ({...item, postId: posts[idx] ? posts[idx]!.postId : null, url: posts[idx] ? posts[idx]!.url : null}))
   }
   // Called with the owner as it stood BEFORE this run was written to the day's board. Returns what the run did to the post.
   // One contest at a time per post (a short Redis lock), with the owner read INSIDE the lock: two concurrent steals can't
@@ -1508,18 +1510,19 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     await db.expire(ck, 172_800)
     if (cnt > COMMENTS_PER_DAY) { await db.incrBy(dedupeKey, -1); return {error: 'daily comment limit reached (6/day)', status: 429} }
 
+    const targetPost = await dayPost(targetDay)
+    const inArchive = !!(targetPost && targetPost.postId)
     const dates: string[] = []
     for (let k = 0; k <= deepestOffset; k++) dates.push(dayLabel(d - k))
     const text = SOC.diveCommentText({
       dates, bedrock: !!meta.bedrock, depth: meta.depth, totalT: meta.totalT || 0,
       clean: (meta.cleanCount || 0) >= Math.min(meta.depth, VS.DIVE_MAX_LAYERS - 1),
-      impact: meta.impact || 0, flow: meta.flow || 0,
+      impact: meta.impact || 0, flow: meta.flow || 0, inArchive,
     })
 
-    const targetPost = await dayPost(targetDay)
     let parentId: string | null = null
     let targetPostId: string | null = null
-    if (targetPost && targetPost.postId) {
+    if (inArchive && targetPost) {
       targetPostId = targetPost.postId
       const archSticky = await db.get(`sticky:${targetPost.postId}:${targetDay}`)
       parentId = archSticky || targetPost.postId
@@ -1534,9 +1537,9 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     if (!commentId) { await db.incrBy(ck, -1); await db.incrBy(dedupeKey, -1); return {error: 'could not post comment to Reddit', status: 502} }
     await db.hSet('co:map', {[commentId]: `dive:${targetPostId || pk}:${targetDay}`})
     return {
-      ok: true, commentId, text, targetDay, targetDate: dayLabel(targetDay),
+      ok: true, commentId, text, targetDay, targetDate: inArchive ? dayLabel(targetDay) : dayLabel(d),
       targetPostId, targetUrl: targetPost ? targetPost.url : null,
-      inArchive: !!(targetPost && targetPost.postId),
+      inArchive,
     }
   }
 
