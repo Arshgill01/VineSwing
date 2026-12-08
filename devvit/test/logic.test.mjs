@@ -645,4 +645,284 @@ const FAKE_NAMES = ['clrke', 'maya_swings', 'moss_vole']
   assert(!(await api12.init()).ucourses.some(c => c.id === 'prep02'), 'removing UGC deletes course permanently')
   console.log('PASS 12: THE DIVE — chained verify, Layer-0 3-strike cracks, anti-sandbagging, distinct breaches, 16-bin scars, throttled unified flair, archive arrival comments, & UGC reporting')
 }
+
+// 13. THREAD VINES: "Fall. Comment. Become the vine." — verified falls, 1 comment/day, top-voted per stretch hangs,
+// rescue-only grabs, fraying/snapping, golden/withered, deleted stubs, Pure clears, stale/forged claims, native 🌿 adoption,
+// comment-failure fallback, archive freeze, Dive layer 0, and ghost replay of vine-assisted runs.
+{
+  const db13 = makeRedis()
+  let now13 = Date.UTC(2026, 11, 30, 15, 0, 0) // Dec 30 2026 -> c1 again (21-day cycle)
+  let me13 = {id: 't2_ann', name: 'ann'}
+  let post13 = 't3_vines', failReply = false, nextId = 1
+  const posted = [], sc13 = {}
+  const acts13 = {
+    postId: () => post13,
+    async reply(parentId, text) { if (failReply) throw Error('USER_REQUIRED'); const id = 't1_v' + (nextId++); posted.push({id, parentId, text, by: me13.name}); sc13[id] = 1; return id },
+    async flair() { },
+    async scores(ids) { const o = {}; for (const id of ids) if (id in sc13) o[id] = sc13[id]; return o },
+  }
+  const api13 = makeApi(db13, async () => me13, () => 'vineswingg_dev', acts13, () => now13)
+  const d13 = Math.floor(now13 / 86_400_000)
+  const c1 = coursesMap.c1, C1 = VS.compile(c1)
+  assert.strictEqual((await api13.init()).dailyId, 'c1')
+  const clearCache = () => db13.del(`tvsc:${d13}`)
+
+  // empty day: no vines, 3 open stretches, nothing fake
+  let ini = await api13.init()
+  assert(ini.vines && ini.vines.vines.length === 0 && ini.vines.zones.length === 3 && ini.vines.open, 'empty day: 3 open stretches, zero vines')
+  assert.deepStrictEqual(ini.bridge, [], 'no fake bridge from yesterday')
+
+  // a verified fall at ~977px (stretch 1) is required to hang a vine
+  const fall = [0, 76, 82, 138, 173]
+  assert(VS.runLog(C1, fall).dead)
+  assert.strictEqual((await api13.hangVine({id: 'c1', log: c1.builderLog, text: 'hi'})).status, 422, 'a finished run cannot hang a vine')
+  assert.strictEqual((await api13.hangVine({id: 'c1', log: fall, text: '   '})).status, 400, 'empty text refused')
+  assert.strictEqual((await api13.hangVine({id: 'c2', log: fall, text: 'x'})).status, 400, 'only today\'s course')
+  const fr = await api13.recordFall({id: 'c1', log: fall})
+  assert(fr.ok && fr.vines && fr.vines.zones[0].fell === 1, 'a verified fall counts toward its stretch')
+  const h1 = await api13.hangVine({id: 'c1', log: fall, text: '  press  EARLY\non the 3rd pod   '})
+  assert(h1.ok && h1.posted && h1.vine.id === posted[0].id, 'ann hangs a vine as her own comment')
+  assert.strictEqual(posted[0].parentId, 't3_vines', 'vine comments are top-level on today\'s post')
+  assert(posted[0].text.startsWith('🌿 press EARLY on the 3rd pod') && /stretch 1 of 3/.test(posted[0].text), 'comment leads with her words + one context line')
+  assert.deepStrictEqual([h1.vine.x, h1.vine.y, h1.vine.z], [827, 660, 0], 'placed just before the fall, its tuft low in the falling band, validated against Gold')
+  assert(h1.vines.vines.length === 1 && h1.vines.vines[0].by === 'ann' && h1.vines.mine.vine.hanging, 'it hangs immediately (only comment in its stretch)')
+  assert.strictEqual((await api13.hangVine({id: 'c1', log: fall, text: 'again'})).status, 409, 'ONE vine per player per day')
+  const vineA = h1.vines.vines[0]
+  assert.strictEqual(await db13.hGet(`tvseen:${d13}`, vineA.id), '827,660', 'served vines are remembered for verification')
+
+  // Gold route is untouched by the vine (Pure clear), and a Pure clear is counted once per player
+  me13 = {id: 't2_bob', name: 'bob'}
+  const pr = await api13.submitRun({id: 'c1', log: c1.builderLog, tv: [vineA]})
+  assert(pr.ok && pr.pure === true && !pr.savedBy && Math.abs(pr.t - c1.builderT) < 1e-6, 'Gold clear with vines hanging = Pure, same time')
+  await api13.submitRun({id: 'c1', log: c1.builderLog, tv: [vineA]})
+  assert.strictEqual((await api13.vines()).vines.pure, 1, 'Pure counted once per player')
+
+  // a vine-rescued run: falls, grabs ann's vine, swings out and finishes (slow!)
+  const CV = VS.compile(VS.withVines(c1, [vineA]))
+  function rescueBot(r0, gap, mh) {
+    const s = VS.newState(), log = []; let hold = false, li = 0, ph = 'pre', since = 0, last = false
+    for (let n = 0; n < 120 * 40 && !s.dead && !s.done; n++) {
+      if (ph === 'pre') { while (li < fall.length && fall[li] <= n) { hold = !hold; li++ } if (li >= fall.length && s.hook >= 0 && CV.hooks[s.hook].tv) { ph = 'vine'; since = 0 } }
+      else if (ph === 'vine') { if (++since >= r0) { hold = false; ph = 'air'; since = 0 } }
+      else if (ph === 'air') { if (++since >= gap) { hold = true; ph = 'press' } }
+      else if (ph === 'press') { if (s.hook >= 0) { ph = 'hooked'; since = 0 } }
+      else if (ph === 'hooked') { if (++since >= mh && VS.grade(s.vx, s.vy) === 2) { hold = false; ph = 'air'; since = 0 } }
+      if (hold !== last) { log.push(n); last = hold }
+      VS.step(CV, s, hold)
+    }
+    return s.done ? log : null
+  }
+  let rescue = null
+  for (let r0 = 10; r0 < 140 && !rescue; r0 += 4) for (const gap of [2, 5, 8, 12, 16]) { for (const mh of [8, 14, 20, 28]) { rescue = rescueBot(r0, gap, mh); if (rescue) break } if (rescue) break }
+  assert(rescue, 'some rescue line exists from ann\'s vine to the finish')
+  const rr = VS.runLog(CV, rescue)
+  assert(rr.done && rr.tvg.length === 1 && rr.t > c1.builderT * 1.3, 'the rescue finishes but is slow (vines help, never trivialize)')
+  assert(!VS.runLog(C1, rescue).done, 'the same inputs do NOT finish without the vine')
+  me13 = {id: 't2_cat', name: 'cat'}
+  const sr = await api13.submitRun({id: 'c1', log: rescue, tv: [vineA]})
+  assert(sr.ok && sr.pure === false && sr.savedBy[0] === vineA.id, 'a vine-assisted clear verifies and credits the vine')
+  const row = (await api13.courseData({id: 'c1'})).board.find(x => x.n === 'cat')
+  assert(row && row.v === 1 && row.tv[0].id === vineA.id, 'board row carries the vine so its ghost replays exactly')
+  assert(VS.runLog(VS.compile(VS.withVines(c1, row.tv)), row.log).done, 'ghost replay with stored vines finishes')
+  let st = (await api13.vines()).vines
+  assert(st.vines[0].grabs === 1 && st.vines[0].saves === 1, 'grab counted + 1 run saved')
+
+  // forged / stale claims: never trusted. A forged vine falls back to the bare course
+  const forged = await api13.submitRun({id: 'c1', log: rescue, tv: [{id: 'fake', x: vineA.x, y: vineA.y}]})
+  assert.strictEqual(forged.status, 422, 'forged vine claim cannot verify a vine-assisted run')
+  const moved = await api13.submitRun({id: 'c1', log: rescue, tv: [{id: vineA.id, x: vineA.x + 33, y: vineA.y}]})
+  assert.strictEqual(moved.status, 422, 'moved vine claim refused')
+  assert((await api13.submitRun({id: 'c1', log: c1.builderLog, tv: [{id: 'fake', x: 1, y: 1}]})).ok, 'a run that never needed a vine still verifies on a bad claim')
+
+  // a second faller in the same stretch queues behind ann; upvotes decide who hangs
+  me13 = {id: 't2_dan', name: 'dan'}
+  await api13.recordFall({id: 'c1', log: fall})
+  const h2 = await api13.hangVine({id: 'c1', log: fall, text: 'it is the rhythm, not the speed'})
+  assert(h2.ok && h2.vines.vines.length === 1 && h2.vines.vines[0].by === 'ann' && h2.vines.zones[0].queue === 1 && h2.vines.zones[0].next === 'dan', 'dan queues behind ann (max 1 vine per stretch)')
+  assert(h2.vines.mine.vine && !h2.vines.mine.vine.hanging && h2.vines.mine.vine.ahead === 1, 'dan sees he is 1 behind')
+  sc13[h2.vine.id] = 6; await clearCache()
+  st = (await api13.vines()).vines
+  assert(st.vines[0].by === 'dan' && st.vines.length === 1, 'upvoted comment takes the stretch')
+  // golden at +10: stronger vine
+  sc13[h2.vine.id] = 12; await clearCache()
+  st = (await api13.vines()).vines
+  assert(st.vines[0].gold && st.vines[0].cap === VS.VINE_CAP_GOLD, 'golden vine at +10 holds 40 grabs')
+  // withered at -2 drops out -> ann is back
+  sc13[h2.vine.id] = -3; await clearCache()
+  st = (await api13.vines()).vines
+  assert(st.vines[0].by === 'ann', 'downvoted vine withers; next in line hangs')
+  // fraying: each player counts at most 3 grabs per vine per day; the vine snaps at its cap and leaves a stub
+  await db13.hSet(`tvg:${d13}`, {[vineA.id]: String(VS.VINE_CAP)})
+  st = (await api13.vines()).vines
+  assert(st.vines.length === 0 && st.stubs.some(x => x.why === 'snapped' && x.by === 'ann'), 'ann\'s vine snapped after 25 grabs (stub stays); dan is withered so the stretch is open')
+  sc13[h2.vine.id] = 2; await clearCache()
+  st = (await api13.vines()).vines
+  assert(st.vines[0].by === 'dan', 'recovered score -> dan hangs again')
+  // deleted comment -> vine comes down, stub stays
+  await api13.deleteComment(h2.vine.id)
+  st = (await api13.vines()).vines
+  assert(st.vines.length === 0 && st.stubs.some(x => x.why === 'deleted'), 'deleted vine comment comes down and leaves a stub')
+  // rate guard on fraying
+  me13 = {id: 't2_eve', name: 'eve'}
+  await db13.hSet(`tvg:${d13}`, {[vineA.id]: '0'})
+  // (directly exercise the per-player cap through repeated verified runs)
+  for (let i = 0; i < 5; i++) await api13.submitRun({id: 'c1', log: rescue, tv: [vineA]})
+  assert.strictEqual(+(await db13.hGet(`tvg:${d13}`, vineA.id)), 3, 'one player can fray a vine by at most 3 grabs a day')
+
+  // comment failure -> in-game vine (name only, no unmoderated text); a later native 🌿 comment adopts it
+  me13 = {id: 't2_fay', name: 'fay'}
+  const fallZ2 = (() => { for (let k = 7; k < c1.builderLog.length; k += 2) for (const w of [20, 30, 45, 60]) { const lg = c1.builderLog.slice(0, k + 1).concat([c1.builderLog[k] + w]); const r = VS.runLog(C1, lg); if (r.dead && VS.vineZoneOf(c1, r.x) === 2 && VS.placeVine(c1, r.x, C1)) return lg } return null })()
+  assert(fallZ2, 'found a fall in stretch 3')
+  await api13.recordFall({id: 'c1', log: fallZ2})
+  failReply = true
+  const h3 = await api13.hangVine({id: 'c1', log: fallZ2, text: 'secret words'})
+  failReply = false
+  assert(h3.ok && !h3.posted && h3.vine.id === 'g_t2_fay', 'comment failed -> in-game vine')
+  const gv = h3.vines.vines.find(v => v.by === 'fay')
+  assert(gv && gv.text === '' && gv.score === 0, 'in-game vine never shows unmoderated text')
+  // onCommentCreate fires sub-wide: a 🌿 comment on some other post never becomes a vine
+  await api13.adoptVineComment({comment: {id: 't1_elsewhere', postId: 't3_other', parentId: 't3_other', body: '🌿 wrong post'}, author: {id: 't2_fay', name: 'fay'}})
+  assert(!(await db13.hGet(`tvc:${d13}`, 't1_elsewhere')) && (await db13.hGet(`tvu:${d13}`, 't2_fay')) === 'g_t2_fay', 'a 🌿 comment on an unrelated post is ignored')
+  await db13.set(`post:day:${d13}`, 't3_vines') // today's Course of the Day post (the dayPost lookup path)
+  await api13.adoptVineComment({comment: {id: 't1_native1', postId: 't3_vines', parentId: 't3_vines', body: '🌿 secret words'}, author: {id: 't2_fay', name: 'fay'}})
+  st = (await api13.vines()).vines
+  assert(st.vines.find(v => v.z === 2).id === 't1_native1' && !(await db13.hGet(`tvc:${d13}`, 'g_t2_fay')), 'native 🌿 comment adopts the failed vine')
+  // native path ignores: replies, non-🌿 comments, people who never fell, people who already hung one
+  await api13.adoptVineComment({comment: {id: 't1_n2', postId: 't3_vines', parentId: 't1_x', body: '🌿 reply'}, author: {id: 't2_gus', name: 'gus'}})
+  await api13.adoptVineComment({comment: {id: 't1_n3', postId: 't3_vines', parentId: 't3_vines', body: 'nice game'}, author: {id: 't2_fay', name: 'fay'}})
+  await api13.adoptVineComment({comment: {id: 't1_n4', postId: 't3_vines', parentId: 't3_vines', body: '🌿 never fell'}, author: {id: 't2_hal', name: 'hal'}})
+  await api13.adoptVineComment({comment: {id: 't1_n5', postId: 't3_vines', parentId: 't3_vines', body: '🌿 second'}, author: {id: 't2_ann', name: 'ann'}})
+  for (const id of ['t1_n2', 't1_n3', 't1_n4', 't1_n5']) assert(!(await db13.hGet(`tvc:${d13}`, id)), `native comment ${id} correctly ignored`)
+
+  // regressions from the adversarial pass: a call-out (it starts with 🌿 too) is never adopted as a vine
+  me13 = {id: 't2_jon', name: 'jon'}
+  await api13.recordFall({id: 'c1', log: fall})
+  await api13.adoptVineComment({comment: {id: 't1_co9', postId: 't3_vines', parentId: 't3_vines', body: '🌿 **7.50s** on **Bramble Run**\n\nbeat me'}, author: {id: 't2_jon', name: 'jon'}})
+  assert(!(await db13.hGet(`tvc:${d13}`, 't1_co9')), 'a call-out comment is never adopted as a vine')
+  assert.strictEqual((await api13.hangVine({id: 'c1', log: fall, text: '\u3164\u2060\ufeff\u00ad'})).status, 400, 'an invisible-only tip is refused')
+  { // a double tap (or two tabs) posts exactly one comment and hangs one vine
+    const n0 = posted.length
+    const two = await Promise.all([api13.hangVine({id: 'c1', log: fall, text: 'ask u/spez https://x.test'}), api13.hangVine({id: 'c1', log: fall, text: 'two'})])
+    assert(posted.length === n0 + 1 && two.filter(r => r.ok).length === 1 && two.some(r => r.status === 409), 'a double tap posts exactly one comment')
+    const body = posted[posted.length - 1].text
+    assert(!/https?:/.test(body) && /u\\\/spez/.test(body), 'links dropped and u/ never pings from a vine comment')
+  }
+  { // a forged claim stacking two vines in one stretch is refused
+    const vv = (await api13.vines()).vines.vines, a = vv[0]
+    const twin = {id: 't1_twin', x: a.x + 40, y: a.y}
+    await db13.hSet(`tvseen:${d13}`, {[twin.id]: `${twin.x},${twin.y}`})
+    const r2 = await api13.submitRun({id: 'c1', log: c1.builderLog, tv: [a, twin]})
+    assert(r2.ok && !r2.savedBy, 'a two-in-one-stretch claim falls back to the bare course')
+    await db13.hDel(`tvseen:${d13}`, [twin.id])
+  }
+
+  // Dive: layer 0 carries today's vines; a vine claim is validated the same way
+  me13 = {id: 't2_ivy', name: 'ivy'}
+  { const v0 = (await api13.vines()).vines.vines.find(q => /^t1_/.test(q.id)); if (v0) { sc13[v0.id] = 12; await db13.del(`tvsc:${d13}`) } }
+  const vNow = (await api13.vines()).vines.vines
+  const dv = await api13.submitDive({legs: [c1.builderLog], tv: vNow})
+  assert(dv.ok, 'Dive verifies with today\'s vines on layer 0')
+
+  // tomorrow: yesterday's bridge is shown; yesterday's post is frozen (no new vines)
+  now13 += 86_400_000
+  ini = await api13.init()
+  assert(ini.vines.vines.length === 0 && ini.bridge.length >= 1 && ini.bridge.some(b => b.by === 'fay'), 'next day starts empty, yesterday\'s bridge remembered')
+  await api13.bindPostDay('t3_vines', d13)
+  const arch = await api13.hangVine({id: 'c1', log: fall, text: 'late'})
+  assert.strictEqual(arch.status, 400, 'archive post vines are frozen')
+  // the archive keeps each vine's final score (▲ and ★) instead of resetting to 1 once live reads stop
+  const archV = (await api13.vines()).vines.vines
+  for (const v of vNow.filter(q => /^t1_/.test(q.id))) {
+    const a2 = archV.find(q => q.id === v.id)
+    assert(a2 && a2.score === v.score && a2.gold === v.gold, `archive keeps ${v.id} at ▲${v.score}`)
+  }
+  assert(vNow.some(q => /^t1_/.test(q.id) && q.score !== 1), 'archive check covers a non-default score')
+  { // nothing on a past day's post moves its vines: no grabs, no Pure count, no falls
+    me13 = {id: 't2_kim', name: 'kim'}
+    const before = (await api13.vines()).vines
+    await api13.submitRun({id: 'c1', log: c1.builderLog, tv: archV})
+    await api13.recordFall({id: 'c1', log: fall, tv: archV})
+    const after = (await api13.vines()).vines
+    assert(after.pure === before.pure && JSON.stringify(after.zones.map(z => z.fell)) === JSON.stringify(before.zones.map(z => z.fell)) && JSON.stringify(after.vines.map(v => v.grabs)) === JSON.stringify(before.vines.map(v => v.grabs)), 'archive vines stay frozen')
+  }
+  console.log('PASS 13: THREAD VINES — fall-gated 1/day comment vines, top-voted per stretch, rescue-only grabs (Gold untouched), golden/withered/snapped/deleted, Pure, forged claims, native 🌿 + failure fallback, Dive, frozen archive')
+}
+// ---------- 14. 👑 EVERY POST HAS ONE OWNER: take it, defend it, own the sub's history ----------
+{
+  const db14 = makeRedis()
+  let now14 = Date.UTC(2026, 11, 30, 15, 0, 0), me14 = {id: 't2_ann', name: 'ann'}
+  const flairs = []
+  const api14 = makeApi(db14, async () => me14, () => 'vineswingg_dev', {postId: () => 't3_own', async reply() { return 't1_o' }, async flair() { }, async scores() { return {} }, async setPostFlair(_p, text) { flairs.push(text) }}, () => now14)
+  const d14 = Math.floor(now14 / 86_400_000), c1 = coursesMap.c1, C1 = VS.compile(c1), L = c1.builderLog
+  const ann = {id: 't2_ann', name: 'ann'}, bob = {id: 't2_bob', name: 'bob'}, cat = {id: 't2_cat', name: 'cat'}
+  // two real finishing runs slower than Gold (a release a few ticks off), slowest first
+  const slow = []
+  for (let k = 1; k < L.length && slow.length < 2; k += 2) for (const dd of [4, 8, 12, -4, -8]) {
+    const lg = L.slice(); lg[k] += dd
+    if ((k + 1 < lg.length && lg[k] >= lg[k + 1]) || lg[k] <= lg[k - 1]) continue
+    const r = VS.runLog(C1, lg)
+    if (r.done && r.t > c1.builderT + 0.03 && !slow.some(x => Math.abs(x.t - r.t) < 0.02)) { slow.push({lg, t: r.t}); break }
+  }
+  slow.sort((a, b) => b.t - a.t)
+  assert(slow.length === 2, 'found two distinct slower finishing runs')
+  let r = await api14.submitRun({id: 'c1', log: slow[0].lg})
+  assert(r.ok && r.own && r.own.took && r.own.from === null && r.owner.by === 'ann' && r.owner.mine && r.owned.mine === 1, 'the first finisher owns the post')
+  me14 = bob
+  r = await api14.submitRun({id: 'c1', log: slow[0].lg})
+  assert(r.own.held && r.own.by === 'ann' && r.own.defenses === 1 && r.own.gap === 0, 'a tie never takes the post: it is a defense')
+  r = await api14.submitRun({id: 'c1', log: slow[0].lg})
+  assert.strictEqual(r.own.defenses, 1, 'one defense per challenger per reign (no farming)')
+  me14 = cat
+  const f = await api14.recordFall({id: 'c1', log: [0, 76, 82, 138, 173]})
+  assert(f.own && f.own.held && f.own.defenses === 2, 'falling on the owner\'s course is a defense too')
+  me14 = bob
+  r = await api14.submitRun({id: 'c1', log: slow[1].lg})
+  assert(r.own.took && r.own.from === 'ann' && r.own.broke === 2 && r.owner.by === 'bob' && r.owner.defenses === 0, 'bob takes the post, breaking ann\'s 2-defense reign')
+  me14 = ann
+  r = await api14.submitRun({id: 'c1', log: slow[0].lg})
+  assert(r.own.held && r.own.by === 'bob' && r.own.defenses === 1 && r.own.gap > 0 && r.owned.mine === 0, 'ann is now a challenger: her run defends bob\'s reign')
+  { // the dethroned owner hears about it next time they open the post (feed card + Today), and only them
+    const iA = await api14.init(), sA = await api14.splash()
+    assert(iA.lost.length === 1 && iA.lost[0].by === 'bob' && iA.lost[0].day === d14 && iA.lost[0].dateStr && sA.lost.length === 1, 'ann sees "u/bob took your post": ' + JSON.stringify(iA.lost))
+    me14 = cat; assert.strictEqual((await api14.init()).lost.length, 0, 'cat never owned it: nothing lost'); me14 = ann
+  }
+  me14 = bob
+  r = await api14.submitRun({id: 'c1', log: L})
+  assert(r.own.kept && r.own.improved && r.owner.by === 'bob' && r.owner.defenses === 1, 'the owner going faster keeps the same reign')
+  assert(flairs.some(t => /👑 u\/(ann|bob) owns it/.test(t)), 'post flair names the owner: ' + JSON.stringify(flairs))
+  // the Dive records layer 0 the same way
+  me14 = cat
+  const dv = await api14.submitDive({legs: [slow[1].lg]})
+  assert(dv.ok && dv.own && dv.own.held && dv.own.by === 'bob', 'a Dive run on today\'s course contests the post too')
+  // next day: yesterday's post stays up for grabs from its own (archive) post
+  now14 += 86_400_000
+  await api14.bindPostDay('t3_own', d14)
+  me14 = ann
+  r = await api14.submitRun({id: 'c1', log: L})
+  assert(r.own.held && r.own.by === 'bob', 'Gold ties bob on the archive post (no take on a tie)')
+  me14 = cat
+  const ini = await api14.init()
+  assert(ini.owner && ini.owner.by === 'bob' && ini.owner.defenses >= 2 && ini.dive.spine[0].owner.by === 'bob', 'init + spine carry the post owner')
+  me14 = bob
+  assert.strictEqual((await api14.init()).owned.mine, 1, 'bob owns 1 of the sub\'s posts')
+  { // two steals at the same instant (or one redditor on two devices): the faster run always ends up owning the post
+    const dbR = makeRedis(), nowR = Date.UTC(2027, 0, 5, 12, 0, 0), dR = Math.floor(nowR / 86_400_000)
+    const mk = n => makeApi(dbR, async () => ({id: 't2_' + n, name: n}), () => 'vineswingg_dev', {postId: () => 't3_race', async reply() { return 't1_r' }, async flair() { }, async scores() { return {} }, async setPostFlair() { }}, () => nowR)
+    const idR = mk('zed').dailyIdFor(dR)
+    const cR = coursesMap[idR], CR = VS.compile(cR), LR = cR.builderLog, sl = []
+    for (let k = 1; k < LR.length && sl.length < 2; k += 2) for (const dd of [4, 8, 12, -4, -8]) {
+      const lg = LR.slice(); lg[k] += dd
+      if ((k + 1 < lg.length && lg[k] >= lg[k + 1]) || lg[k] <= lg[k - 1]) continue
+      const rr = VS.runLog(CR, lg)
+      if (rr.done && rr.t > cR.builderT + 0.03 && !sl.some(x => Math.abs(x.t - rr.t) < 0.02)) { sl.push({lg, t: rr.t}); break }
+    }
+    sl.sort((a, b) => b.t - a.t)
+    const own0 = await mk('zed').submitRun({id: idR, log: LR.slice(0, 3)}) // no finish: nobody owns it yet
+    assert(!own0.own, 'an unfinished run owns nothing')
+    const [slowR, fastR] = await Promise.all([mk('sly').submitRun({id: idR, log: sl[0].lg}), mk('fox').submitRun({id: idR, log: sl[1].lg})])
+    const fin = await mk('zed').init()
+    assert(slowR.ok && fastR.ok && fin.owner && fin.owner.by === 'fox' && Math.abs(fin.owner.t - sl[1].t) < 0.002, 'concurrent steals: the faster run owns it: ' + JSON.stringify([slowR.own, fastR.own, fin.owner]))
+  }
+  console.log('PASS 14: 👑 POST OWNERSHIP — first finisher owns, ties defend, 1 defense per challenger per reign, falls defend, steals break reigns, Dive + archive posts contest, flair + spine + init')
+}
 console.log('ALL v2.0.0 SERVER LOGIC TESTS PASSED!')

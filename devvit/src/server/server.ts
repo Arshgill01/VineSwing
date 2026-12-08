@@ -82,6 +82,11 @@ const acts = {
         collectScores(top, wanted, out)
       } catch { }
     }
+    // busy threads: a downvoted comment falls out of the top 60. Look a few up directly so they still wither
+    const miss = commentIds.filter(id => out[id] == null && /^t1_/.test(id)).slice(0, 6)
+    for (const id of miss) {
+      try { const cm = await reddit.getCommentById(id as T1); if (cm && typeof cm.score === 'number') out[id] = cm.score } catch { }
+    }
     return out
   },
 }
@@ -110,6 +115,8 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
     case '/api/dive-comment': return api.postDiveComment(await body(req))
     case '/api/callout': return api.postCallout(await body(req))
     case '/api/fall': return api.recordFall(await body(req))
+    case '/api/vine': return api.hangVine(await body(req))
+    case '/api/vines': return api.vines()
     case '/api/course': return api.postCourse(await body(req))
     case '/api/report': return api.reportUgc(await body(req))
     case '/api/flair': return api.setFlairOptIn(await body(req))
@@ -127,6 +134,7 @@ async function route(url: string, req: IncomingMessage): Promise<Json> {
     case '/internal/on/app/install': return onInstall()
     case '/internal/on/post/delete': return onPostDelete(await body(req))
     case '/internal/on/comment/delete': return onCommentDelete(await body(req))
+    case '/internal/on/comment/create': return api.adoptVineComment(await body(req)).catch(e => { console.error(`vine adopt failed; ${e}`); return {} })
     case '/internal/on/mod/action': return onModAction(await body(req))
     case '/internal/menu/new-post': return menuNewPost()
     case '/internal/menu/daily-thread': return menuDailyThread()

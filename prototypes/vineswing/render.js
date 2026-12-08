@@ -999,11 +999,27 @@
     const sub2 = isBedrock ? 'FINAL WALL' : (meta.nextDate ? `SHATTER → ${meta.nextDate}` : 'SHATTER WALL');
     g.font = `800 10.5px ${FONT}`; g.fillStyle = isBedrock ? '#e0b97a' : (dark ? '#ff8a5b' : '#d63b00');
     g.fillText(sub2.slice(0, 18), w / 2, 188);
+    // 👑 the post's owner, baked into the wall: shattering it shatters their name
+    const ow = meta.owner && meta.owner.by ? meta.owner : null;
+    if (ow) {
+      const fit = (txt, mw) => { let t0 = String(txt); if (g.measureText(t0).width <= mw) return t0; while (t0.length > 1 && g.measureText(t0 + '…').width > mw) t0 = t0.slice(0, -1); return t0 + '…'; };
+      g.fillStyle = ow.mine ? (dark || isBedrock ? '#4a3a12' : '#ffe9a8') : (dark || isBedrock ? '#262012' : '#fff6da');
+      rr(g, 18, 206, w - 36, 100, 12); g.fill();
+      g.strokeStyle = ow.mine ? '#ffd45e' : '#e0a526'; g.lineWidth = ow.mine ? 2.5 : 1.6; g.stroke();
+      g.textAlign = 'center';
+      g.font = `20px ${FONT}`; g.fillStyle = '#e0a526'; g.fillText('👑', w / 2, 233);
+      g.font = `900 9.5px ${FONT}`; g.fillStyle = dark || isBedrock ? '#e8c46a' : '#8a5e08';
+      g.fillText(ow.mine ? 'YOUR POST' : 'OWNED BY', w / 2, 251);
+      g.font = `900 14px ${FONT}`; g.fillStyle = dark || isBedrock ? '#fff4d6' : '#2b2010';
+      g.fillText(fit('u/' + ow.by, w - 50), w / 2, 270);
+      g.font = `800 11px ${FONT}`; g.fillStyle = dark || isBedrock ? '#d9c79a' : '#6f5523';
+      g.fillText(fit(`${(+ow.t || 0).toFixed(2)}s · 🛡 ${ow.defenses || 0} held off`, w - 46), w / 2, 292);
+    }
     g.fillStyle = dark || isBedrock ? 'rgba(255,255,255,0.09)' : 'rgba(31,43,34,0.08)';
-    for (let i = 0; i < 6; i++) {
+    for (let i = ow ? 2 : 0; i < 6; i++) {
       const rw = (w - 58) * (0.55 + 0.4 * hsh(i + 7));
-      rr(g, 26, 224 + i * 48, rw, 10, 5); g.fill();
-      rr(g, 26, 240 + i * 48, rw * 0.72, 8, 4); g.fill();
+      rr(g, 26, 224 + i * 48 + (ow ? 24 : 0), rw, 10, 5); g.fill();
+      rr(g, 26, 240 + i * 48 + (ow ? 24 : 0), rw * 0.72, 8, 4); g.fill();
     }
     if (meta.breaches > 0) {
       g.font = `800 11px ${FONT}`; g.fillStyle = dark || isBedrock ? '#ffd45e' : '#8a5e08';
@@ -1112,12 +1128,15 @@
     for (let i = 0; i < leaves.length; i++) leaf(ctx, v, leaves[i], t, o.leavesUsed & (1 << i));
     for (let i = 0; i < balls.length; i++) ball(ctx, v, balls[i], t);
     if (knots) for (let i = 0; i < knots.length; i++) { const n0 = knots[i], x = v.X(n0.x); if (x > -60 && x < v.W + 60) knotArt(ctx, x, v.Y(n0.y), k, th, false, { top: Math.max(-4, v.Y(canopyY(n0.x) - 4)) }); }
+    if (o.tvStubs) for (let i = 0; i < o.tvStubs.length; i++) vineStub(ctx, v, o.tvStubs[i], th);
+    if (cc.tvn) threadVines(ctx, v, cc, o, t, th);
 
     // Collect visible hooks once, then draw: (1) ALL stems in 1 single stroke, (2) pods via GPU sprites on desktop OR 4 batched fills on mobile!
     let nVis = 0;
     const snapped = o.snapped || 0, W = v.W;
     for (let i = 0; i < hooks.length; i++) {
       const h = hooks[i];
+      if (h.tv) continue; // Thread Vines draw themselves (threadVines)
       if (h.tw != null && snapped && (snapped & (1 << h.tw))) continue;
       const x = v.X(h.x); if (x < -80 || x > W + 80) continue;
       const py = V.hookPosY ? V.hookPosY(h, simT) : V.hookPos(h, simT)[1];
@@ -1213,6 +1232,109 @@
     }
     if (o.wallTex) drawWall(ctx, v, cc, o.wallTex, o.wallGlow || 0); else finish(ctx, v, cc.len, o.crossed ? { _crossed: true } : null);
     ground(ctx, v, th);
+  }
+  // ---------- Thread Vines: community rescue vines (a top-voted fall comment hangs here) ----------
+  // Long orange-red strand from the canopy down to a low tip, with the comment as a pre-baked tag under the tip
+  // (baked once per vine/state/scale: no per-frame text). Gold when the comment is at +10. It frays near its grab cap.
+  const TV_COL = '#ff5a1f', TV_HI = '#ffb08a', TV_GOLD = '#e7a321', TV_GOLD_HI = '#ffe08a';
+  function ellip(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    const a = Array.from(text); let lo = 0, hi = a.length;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(a.slice(0, m).join('') + '…').width <= maxW) lo = m; else hi = m - 1; }
+    return a.slice(0, lo).join('').replace(/\s+$/, '') + '…';
+  }
+  // meta = {by, text, score, gold, left, cap, fell, mine}; returns {cv, w, h} in CSS px (canvas is scaled by s)
+  function bakeVineTag(meta, s, night) {
+    const MAXW = 188, PAD = 8, w0 = 120;
+    const p = measureCtx(); if (!p) return null;
+    const head = `u/${meta.by || 'someone'}`, score = meta.gold ? `★ ${meta.score}` : `▲ ${Math.max(0, meta.score | 0)}`;
+    p.font = `900 11.5px ${FONT}`; const hw = p.measureText(head).width;
+    p.font = `800 11px ${FONT}`; const sw = p.measureText(score).width;
+    const body = meta.text ? `“${meta.text}”` : '';
+    p.font = `700 12px ${FONT}`; const bw = body ? p.measureText(body).width : 0;
+    const foot = [meta.fell > 0 ? `☠ ${meta.fell} fell here` : '', meta.left <= 5 ? `fraying · ${meta.left} left` : `${meta.left} grabs left`].filter(Boolean).join(' · ');
+    p.font = `700 10px ${FONT}`; const fw = p.measureText(foot).width;
+    const w = Math.round(Math.min(MAXW, Math.max(w0, hw + sw + 14, bw, fw) + PAD * 2 + 3));
+    const h = body ? 62 : 46;
+    const cv = mkCv(Math.ceil(w * s), Math.ceil(h * s)); if (!cv) return null;
+    const ctx = cv.getContext('2d'); ctx.scale(s, s);
+    const edge = meta.gold ? TV_GOLD : TV_COL;
+    ctx.fillStyle = night ? '#16211bf0' : '#fffdf7f2'; rr(ctx, 0.5, 0.5, w - 1, h - 1, 10); ctx.fill();
+    ctx.strokeStyle = edge; ctx.lineWidth = meta.mine ? 2 : 1.2; rr(ctx, 0.5, 0.5, w - 1, h - 1, 10); ctx.stroke();
+    ctx.fillStyle = edge; rr(ctx, 0.5, 0.5, 4, h - 1, 2); ctx.fill();
+    const ink = night ? '#f0ece1' : '#1f2b22', ink2 = night ? '#c0cbc0' : '#4d5c4e', ink3 = night ? '#9eb09c' : '#6b7768';
+    const inner = w - PAD * 2 - 3, x0 = PAD + 3;
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.font = `800 11px ${FONT}`; ctx.fillStyle = meta.gold ? (night ? TV_GOLD_HI : '#9a6c10') : (night ? TV_HI : '#c2410c');
+    ctx.textAlign = 'right'; ctx.fillText(score, w - PAD, 17); ctx.textAlign = 'left';
+    ctx.font = `900 11.5px ${FONT}`; ctx.fillStyle = ink; ctx.fillText(ellip(ctx, head, inner - sw - 8), x0, 17);
+    let y = 17;
+    if (body) { ctx.font = `700 12px ${FONT}`; ctx.fillStyle = ink2; y += 17; ctx.fillText(ellip(ctx, body, inner), x0, y); }
+    ctx.font = `700 10px ${FONT}`; ctx.fillStyle = meta.left <= 5 ? (night ? '#ff9d66' : '#b84a14') : ink3; y += 16; ctx.fillText(ellip(ctx, foot, inner), x0, y);
+    return { cv, w, h };
+  }
+  // o.tv = {meta: Map vid -> {left, cap, gold}, tags: Map vid -> baked tag}, o.target / o.hook = hook indices
+  function threadVines(ctx, v, cc, o, t, th) {
+    const k = v.k, kk = Math.max(0.7, k), tv = o.tv || null, tvIdx = cc.tvIdx, hooks = cc.hooks;
+    const count = tvIdx ? tvIdx.length : hooks.length;
+    for (let idx = 0; idx < count; idx++) {
+      const i = tvIdx ? tvIdx[idx] : idx, h = hooks[i]; if (!h || !h.tv) continue;
+      // h.y = the canopy knot you swing from, h.tip = the leafy hammock that catches you (V.VINE_HALF either side)
+      const hw = V.VINE_HALF * k, x = v.X(h.x), y = v.Y(h.y), yt = v.Y(h.tip); if (x + hw < -220 || x - hw > v.W + 220) continue;
+      const m = tv && tv.meta ? tv.meta.get(h.vid) : null, gold = !!(m && m.gold), left = m ? m.left : 25, cap = m ? m.cap : 25;
+      const taut = o.hook === i, sway = taut ? 0 : Math.sin(t / 1300 + h.x * 0.013) * 14 * k;
+      const sy0 = Math.max(-4, v.Y((h._cy != null ? h._cy : (h._cy = canopyY(h.x) - 4)))), col = gold ? TV_GOLD : TV_COL, dark = th.night ? '#2a1408' : '#5a2a10';
+      // strand: a dark core + bright braid, thinner as it frays. Canopy -> knot always; knot -> hammock unless it's in your hands
+      const wear = Math.max(0.35, Math.min(1, left / Math.max(1, cap) + 0.25)), lw = Math.max(2, 4.6 * k * wear), lb = Math.max(1.3, 2.6 * k * wear);
+      const hx = x + sway * 0.6, hy = yt - V.VINE_UP * 0.35 * k; // the hammock hangs off the strand's end
+      ctx.lineCap = 'round';
+      // Build strand + hammock path ONCE and stroke twice (core + bright braid, 0 per-vine tuple allocations!)
+      ctx.beginPath();
+      ctx.moveTo(x - sway * 0.3, sy0); ctx.quadraticCurveTo(x + sway * 0.4, (y + sy0) * 0.5, x, y);
+      if (!taut) {
+        ctx.quadraticCurveTo(x + sway, (y + hy) * 0.5, hx, hy);
+        ctx.moveTo(hx - hw, hy - 8 * k); ctx.quadraticCurveTo(hx, yt + 34 * k, hx + hw, hy - 8 * k);
+      }
+      ctx.strokeStyle = dark; ctx.globalAlpha = 0.55; ctx.lineWidth = lw; ctx.stroke();
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.95; ctx.lineWidth = lb; ctx.stroke();
+      if (!taut) { // 7 leaves along the hammock batched into 1 single path/fill!
+        ctx.fillStyle = th.night ? '#4f7a3a' : '#6e9f45'; ctx.globalAlpha = 0.9;
+        const r7 = 7 * k, r34 = 3.4 * k, hy8 = hy - 8 * k, yt34 = yt + 34 * k;
+        ctx.beginPath();
+        for (let j = 0; j < 7; j++) {
+          const u = (j + 0.5) / 7, om = 1 - u, lx = hx - hw + 2 * hw * u, ly = hy8 * om * om + 2 * om * u * yt34 + u * u * hy8 + 4 * k;
+          ctx.moveTo(lx + r7, ly); ctx.ellipse(lx, ly, r7, r34, (j & 1 ? 0.7 : -0.7), 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      if (left <= 5) { // frayed fibres near the top
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 1.2 * k); ctx.globalAlpha = 0.8;
+        const fy = sy0 + (y - sy0) * 0.4;
+        ctx.beginPath(); ctx.moveTo(x - sway * 0.1, fy); ctx.lineTo(x - sway * 0.1 - 7 * k, fy + 10 * k); ctx.moveTo(x - sway * 0.1, fy); ctx.lineTo(x - sway * 0.1 + 8 * k, fy + 7 * k); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+      // the knot: a small tie, deliberately unlike a pod (you can't reach for it; the hammock is what catches you)
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(x, y, 6.5 * k, 4.5 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, 2 * k); ctx.stroke();
+      if (taut && o.hookFlash) { ctx.strokeStyle = `rgba(255,176,138,${o.hookFlash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (16 + (1 - o.hookFlash) * 26) * kk, 0, Math.PI * 2); ctx.stroke(); }
+      const tg = tv && tv.tags ? tv.tags.get(h.vid) : null;
+      if (tg && tg.cv) {
+        const sc = Math.max(0.72, Math.min(1.1, k)), dw = tg.w * sc, dh = tg.h * sc;
+        // never cover a hazard: decided ONCE per vine in world units (a generous box), so the tag never flips sides mid-zoom
+        if (h._tagUp == null) { const bw = 110, top = h.tip - V.VINE_UP - 150, bot = h.tip - V.VINE_UP + 10; h._tagUp = cc.pillars.some(p => p.x + V.PW > h.x - bw && p.x < h.x + bw && p.y < bot) || cc.balls.some(b => Math.abs(b.x - h.x) < bw + 30 && b.y + 30 > top && b.y - 30 < bot); }
+        // the tag sits on the strand just above the hammock (where your eye is when you're falling); higher up if thorns are there
+        const ty = h._tagUp || taut ? y - dh - 22 * kk : v.Y(h.tip - V.VINE_UP) - dh - 26 * k; // swinging on it: above the knot, off your rope
+        ctx.globalAlpha = taut ? 1 : 0.94; ctx.drawImage(tg.cv, x - dw / 2, ty, dw, dh); ctx.globalAlpha = 1;
+      }
+    }
+  }
+  // a vine that snapped (or whose comment was deleted): a short frayed stump hanging from the canopy, nothing to grab
+  function vineStub(ctx, v, sb, th) {
+    const x = v.X(sb.x); if (x < -60 || x > v.W + 60) return;
+    const k = v.k, sy0 = Math.max(-4, v.Y(canopyY(sb.x) - 4)), y1 = sy0 + 120 * k;
+    ctx.strokeStyle = sb.why === 'deleted' ? (th.night ? '#6b6b6b' : '#9a8f80') : (th.night ? '#8a4a2a' : '#c0643a');
+    ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(1.2, 2.4 * k); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, sy0); ctx.lineTo(x + 2 * k, y1); ctx.moveTo(x + 2 * k, y1); ctx.lineTo(x - 5 * k, y1 + 9 * k); ctx.moveTo(x + 2 * k, y1); ctx.lineTo(x + 8 * k, y1 + 7 * k); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   }
   // Today's Nemesis Vine: a small warm tally tag on the pod that claimed the most real runners today. It carries the vine's
   // public number (#N), so it reads as the same "Vine #N" the thread and the fall line talk about. One tag, never more.
@@ -1439,7 +1561,7 @@
     ctx.fillStyle = '#d4412f'; cc.mush.forEach(m => { ctx.beginPath(); ctx.ellipse(m.x * sx, Ty(V.FLOOR - 26), 5, 3.5, 0, Math.PI, 0); ctx.fill(); });
     ctx.fillStyle = '#8a3b2a'; cc.balls.forEach(b => { ctx.beginPath(); ctx.arc(b.x * sx, Ty(b.y), 3.4, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#4fa047'; cc.leaves.forEach(L => { ctx.beginPath(); ctx.ellipse(L.x * sx, Ty(L.y), 4.5, 2.5, -0.5, 0, Math.PI * 2); ctx.fill(); });
-    cc.hooks.forEach(hk => { ctx.strokeStyle = th.stem; ctx.globalAlpha = 0.5; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(hk.x * sx, 0); ctx.lineTo(hk.x * sx, Ty(hk.y)); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = hk.tw != null ? '#c8a77a' : hk.a ? '#6d4a8a' : th.pod; ctx.beginPath(); ctx.arc(hk.x * sx, Ty(hk.y), 2.6, 0, Math.PI * 2); ctx.fill(); });
+    cc.hooks.forEach(hk => { if (hk.tv) return; ctx.strokeStyle = th.stem; ctx.globalAlpha = 0.5; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(hk.x * sx, 0); ctx.lineTo(hk.x * sx, Ty(hk.y)); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = hk.tw != null ? '#c8a77a' : hk.a ? '#6d4a8a' : th.pod; ctx.beginPath(); ctx.arc(hk.x * sx, Ty(hk.y), 2.6, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#e0a425'; cc.acorns.forEach(A => { ctx.beginPath(); ctx.arc(A.x * sx, Ty(A.y), 2.2, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#6b4a2c'; (cc.knots || []).forEach(n => { ctx.beginPath(); ctx.arc(n.x * sx, Ty(n.y), 2.4, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#8a5a36'; ctx.fillRect(V.START.x * sx - 3, Ty(V.START.y + 20), 6, h); ctx.fillRect(cc.len * sx, 0, 2, h); ctx.fillRect(cc.len * sx + 9, 0, 2, h);
@@ -1459,5 +1581,5 @@
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, pathAtOut, view, view2, setView2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, popSprite, clockPillSprite, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips, drawPartSprite, warmThemes, uploadWarm, bakeWall, drawWall, drawShards, drawEntryScars };
+  root.VR = { bakeVineTag, threadVines, TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, pathAtOut, view, view2, setView2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, popSprite, clockPillSprite, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips, drawPartSprite, warmThemes, uploadWarm, bakeWall, drawWall, drawShards, drawEntryScars };
 })(this);

@@ -13,6 +13,16 @@
   const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 };
   const ccCache = new Map();
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
+  // a course compiled with a given set of Thread Vines (cached by vine ids + positions; bare course when none)
+  const tvCache = new Map();
+  const tvKey = tv => (tv || []).map(v => v.id + '@' + v.x + ',' + v.y).join('|');
+  function cct(c, tv) {
+    if (!c || !Array.isArray(tv) || !tv.length) return cc(c);
+    const k = c.id + '|' + c.items.length + '|' + tvKey(tv);
+    let x = tvCache.get(k);
+    if (!x) { x = V.compile(V.withVines(c, tv)); if (tvCache.size > 40) tvCache.clear(); tvCache.set(k, x); }
+    return x;
+  }
 
   // Real UTC calendar day & 21-day daily schedule (mirrors devvit/src/server/logic.ts exactly)
   // Anchored at Dec 9, 2026 so the 8 hand-crafted showcase courses headline Dec 9–16 judging week!
@@ -95,7 +105,7 @@
             const med = c0 && c0.builderT ? (Math.round(mineRow.t * 100) <= Math.round(c0.builderT * 100) ? 3 : mineRow.t <= c0.builderT * 1.25 ? 2 : 1) : 1;
             S.runs[cid] = Object.assign({ best: null, plan: null, acorns: 0, mask: 0, tries: 1, medal: 0, day: utcDay() }, cur || {}, {
               best: mineRow.t, acorns: Math.max((cur && cur.acorns) || 0, mineRow.ac || 0), medal: Math.max((cur && cur.medal) || 0, med),
-              log: mineRow.log || (cur && cur.log) || null,
+              log: mineRow.log || (cur && cur.log) || null, tv: mineRow.log ? (mineRow.tv || null) : (cur && cur.tv) || null,
             });
             S.tut = true;
           }
@@ -369,10 +379,11 @@
     if (!c || c.id !== dailyId()) return false;
     return !HOSTED || (LOGGED_IN && !!(H && H.canComment && H.courses && H.courses[c.id]));
   }
-  function postCallout(c, log, target, rule, cb) {
+  function postCallout(c, log, target, rule, cb, tvPlayed) {
+    const tvP = Array.isArray(tvPlayed) ? tvPlayed.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(c);
     if (HOSTED) {
       if (!LOGGED_IN || !H || !H.canComment) { cb && cb({ error: 'Log in on Reddit to post a call-out' }); return; }
-      H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
+      H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null, tv: tvP })
         .then(r => {
           if (r && r.ok) {
             H.thread = r.thread || H.thread; if (typeof r.threadCount === 'number') H.threadCount = r.threadCount; H.pickId = r.pickId ?? H.pickId; if ('throneId' in r) H.throneId = r.throneId;
@@ -384,7 +395,7 @@
       return;
     }
     // Offline prototype local call-out
-    const C = cc(c), r = V.runLog(C, log);
+    const C = cct(c, tvP), r = V.runLog(C, log), usedTv = tvP.filter(v => (r.tvg || []).indexOf(String(v.id)) >= 0);
     if (!r.done) { cb && cb({ error: 'run did not finish' }); return; }
     const t = Math.round(r.t * 1000) / 1000, meta = duelMeta(c, t, target);
     const entry = {
@@ -393,6 +404,7 @@
       fork: r.fork || 0, rule: target && target.rule ? target.rule : (rule || null),
       day: curDay(), at: Date.now(), parentId: target ? target.id : null,
       beatUser: target ? target.by : null, beatBy: target ? +(target.t - t).toFixed(2) : null, score: 1, mine: true,
+      tv: usedTv.length ? usedTv : undefined,
     };
     const d = curDay();
     const byDay = (S.callouts || (S.callouts = {}))[d] || (S.callouts[d] = {});
@@ -408,6 +420,58 @@
     if (me && me.best) { faster = ps.filter(x => x.t < me.best - 1e-6).length; mine = { n: S.me.name, h: S.me.hat, t: me.best, ac: me.acorns, rank: faster + 1, me: true }; }
     const rows = ps.map((x, i) => ({ n: x.n, h: x.h, t: x.t, ac: x.ac, rank: i + 1 + (mine && i >= faster ? 1 : 0), sim: x }));
     return { rows, mine, total: stats(c).finishes };
+  }
+  // ---------- 👑 Every post has one owner: the fastest redditor on that day's course ----------
+  // On Reddit the server is the source of truth (H.owner / H.owned, refreshed by every run). The client predicts the
+  // result of a run the instant it finishes (so the card never waits on the network) and the server's verdict replaces it.
+  function postLabel(cap) { const t = HOSTED && H && H.isArchive ? dayInfo().dateStr + "'s post" : "today's post"; return cap ? t[0].toUpperCase() + t.slice(1) : t; }
+  function ownerOf(c) {
+    c = c || daily();
+    if (HOSTED) return c.id === dailyId() && H && H.owner ? Object.assign({}, H.owner, { mine: !!(LOGGED_IN && H.owner.by === S.me.name) }) : null;
+    const bd = board(c), top = bd.rows[0], me = bd.mine;
+    const o = me && (!top || me.t < top.t) ? { by: me.n, t: me.t, h: me.h || 'none', mine: true } : top ? { by: top.n, t: top.t, h: top.h || 'none', mine: false } : null;
+    if (o) { o.defenses = bd.rows.filter(x => x.t > o.t + 1e-6).length; o.since = 0; o.from = null; }
+    return o;
+  }
+  function lostPosts() { return HOSTED && LOGGED_IN && H && Array.isArray(H.lost) ? H.lost.filter(e => !(H.owner && H.owner.by === S.me.name && e.day === curDay())) : []; }
+  function owned() {
+    if (HOSTED) return (H && H.owned) || { mine: 0, total: 0, days: [] };
+    const d = curDay(), days = [];
+    const seen = new Set(); // the offline schedule repeats every 21 days: count each course once
+    for (let k = 0; k < 30; k++) { const c0 = byId(dailyId(d - k)); if (c0 && !seen.has(c0.id) && S.runs[c0.id] && S.runs[c0.id].best) { seen.add(c0.id); const o = ownerOf(c0); if (o && o.mine) days.push(d - k); } }
+    return { mine: days.length, total: seen.size, days };
+  }
+  // what a finished run (t) or a fall (t = null) does to the post, given its owner BEFORE the run (same rules as the server)
+  function contest(own0, t) {
+    t = t != null ? Math.round(t * 1000) / 1000 : null; // the server stores ms-rounded times: compare the same way (ties defend)
+    if (HOSTED && !LOGGED_IN) return own0 ? { held: true, guest: true, by: own0.by, t: own0.t, defenses: own0.defenses || 0, gap: t != null ? t - own0.t : null } : null;
+    if (t != null && (!own0 || t < own0.t)) {
+      if (own0 && own0.mine) return { kept: true, improved: true, t };
+      return { took: true, from: own0 ? own0.by : null, fromT: own0 ? own0.t : null, broke: own0 ? own0.defenses || 0 : 0, t };
+    }
+    if (!own0) return null;
+    if (own0.mine) return { kept: true, t: own0.t };
+    return { held: true, by: own0.by, t: own0.t, h: own0.h || 'none', defenses: own0.defenses || 0, gap: t != null ? Math.round((t - own0.t) * 1000) / 1000 : null, guess: true };
+  }
+  // apply a predicted (or the server's) contest result to the hosted owner so every screen agrees right away
+  function applyOwn(own) {
+    if (!HOSTED || !LOGGED_IN || !own) return;
+    if (own.took) {
+      H.owner = { by: S.me.name, t: own.t, h: S.me.hat, defenses: 0, since: Date.now(), from: own.from || null, mine: true };
+      const o = H.owned || (H.owned = { mine: 0, total: 0, days: [] }), d = curDay();
+      if (o.days.indexOf(d) < 0) { o.days.unshift(d); o.mine++; if (!own.from) o.total++; }
+    } else if (own.improved && H.owner) H.owner.t = own.t;
+    else if (own.held && H.owner && H.owner.by === own.by && typeof own.defenses === 'number') H.owner.defenses = Math.max(H.owner.defenses || 0, own.defenses);
+  }
+  // a prediction the server never confirmed (rejected run, 4xx/5xx, offline) is rolled back so no screen keeps a fake crown
+  function ownSnap() { return HOSTED && H ? { owner: H.owner ? Object.assign({}, H.owner) : H.owner, owned: H.owned ? Object.assign({}, H.owned, { days: (H.owned.days || []).slice() }) : H.owned } : null; }
+  function ownUndo(snap, id) { if (!snap) return; H.owner = snap.owner; H.owned = snap.owned; emit({ kind: 'own', id, own: null, undo: true }); emit({ kind: 'me' }); }
+  // the server's word on a run: replaces the prediction and tells the open finish card
+  function ownFromServer(r2, id) {
+    if (!r2 || !HOSTED) return;
+    if (r2.owner) H.owner = r2.owner;
+    if (r2.owned) H.owned = r2.owned;
+    if (r2.own) emit({ kind: 'own', id, own: r2.own });
   }
   function medalFor(c, t) { if (t == null) return 0; if (c.builderT && Math.round(t * 100) <= Math.round(c.builderT * 100)) return 3; if (c.builderT && t <= c.builderT * 1.25) return 2; return 1; }
   function forkStats(c) {
@@ -434,8 +498,20 @@
   }
 
   let lastFallSent = 0;
-  function recordFall(c, x, log) {
+  function recordFall(c, x, log, tvg, tvPlayed) {
     if (!c || !Number.isFinite(x)) return;
+    const tv = Array.isArray(tvPlayed) ? tvPlayed.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(c);
+    if (c.id === dailyId() && log && log.length) {
+      const lf = lastFall = { cid: c.id, day: curDay(), x, log, tv, spot: undefined };
+      // can a vine hang where you fell? (the server runs the same deterministic check) Off the death frame, once per fall
+      setTimeout(() => { if (lastFall === lf) { try { lf.spot = V.placeVine(c, x, cc(c)); } catch (e) { lf.spot = null; } if (lf.spot) emit({ kind: 'vines' }); } }, 0); // ~1ms typical, ready long before the 0.42s respawn reads it
+      if (!HOSTED) {
+        const L = localVines(curDay()), z = V.vineZoneOf(c, x);
+        L.fall = { x: Math.round(x), z, at: Date.now() };
+        if (!(L.fellMe || (L.fellMe = {}))[z]) { L.fellMe[z] = 1; L.fell[z] = (L.fell[z] || 0) + 1; }
+        if (tvg && tvg.length) localVineRun(c, tvg, false);
+      }
+    }
     if (c.relay && c.relay.segs) {
       const seg = V.segOf(c, x), pct = Math.max(0, Math.min(99, Math.round(100 * (x - V.START.x) / Math.max(1, c.len - V.START.x))));
       const prev = (S.relayBest || (S.relayBest = {}))[c.id];
@@ -444,7 +520,7 @@
     if (HOSTED) {
       if (LOGGED_IN && log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
         lastFallSent = Date.now();
-        H.post('/api/fall', { id: c.id, log }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; if (r && r.ok && 'nemesis' in r && c.id === dailyId()) H.nemesis = r.nemesis; }).catch(() => { });
+        H.post('/api/fall', { id: c.id, log, tv }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; if (r && r.ok && 'nemesis' in r && c.id === dailyId()) H.nemesis = r.nemesis; if (r && r.ok && r.vines) setVines(r.vines); if (r && r.ok && r.own && c.id === dailyId()) { if (r.owner) H.owner = r.owner; else applyOwn(r.own); } }).catch(() => { });
       }
       return;
     }
@@ -486,6 +562,107 @@
     nemCache.set(key, out); return out;
   }
 
+
+  // ---------- Thread Vines: "Fall. Comment. Become the vine." ----------
+  // On Reddit everything comes from the server (H.vines); a viewer never sees a simulated vine there.
+  // Offline (standalone prototype) a small local simulation stands in: two seeded vines + yours.
+  const SEED_VINES = [
+    { by: 'clrke', text: 'hold through the dip, let go on the way up', f: 0.2, score: 7 },
+    { by: 'maya_swings', text: 'too early every time. wait for it', f: 0.83, score: 4 },
+  ];
+  function localVines(d) {
+    const all = S.vinesLocal || (S.vinesLocal = {});
+    for (const k of Object.keys(all)) if (+k < d - 3) delete all[k];
+    let L = all[d];
+    if (!L) {
+      L = all[d] = { cands: [], grabs: {}, saves: {}, fell: {}, mine: null, fall: null, pure: 0, pureMe: false };
+      const c = byId(scheduleId(d));
+      if (c) SEED_VINES.forEach((sv, i) => {
+        const x = V.START.x + (c.len - V.START.x) * sv.f, p = V.placeVine(c, x, cc(c));
+        if (p) { L.cands.push({ id: `sim_v${d}_${i}`, by: sv.by, text: sv.text, x: p.x, y: p.y, z: p.z, score: sv.score, at: i, src: 'sim' }); L.fell[p.z] = (L.fell[p.z] || 0) + 9 - 4 * i; }
+      });
+    }
+    return L;
+  }
+  function stateFrom(c, L, d) {
+    const zs = V.vineZones(c), order = (a, b) => (b.score - a.score) || (a.at - b.at);
+    const cands = L.cands.map(v => {
+      const grabs = L.grabs[v.id] || 0, gold = v.score >= V.VINE_GOLD, cap = gold ? V.VINE_CAP_GOLD : V.VINE_CAP;
+      return Object.assign({}, v, { grabs, gold, cap, saves: L.saves[v.id] || 0, snapped: grabs >= cap, withered: v.score <= V.VINE_WITHER });
+    });
+    const zones = zs.map(Z => {
+      const inZ = cands.filter(v => v.z === Z.z), lv = inZ.filter(v => !v.snapped && !v.withered).sort(order);
+      return { z: Z.z, x0: Z.x0, x1: Z.x1, fell: L.fell[Z.z] || 0, comments: inZ.length, queue: Math.max(0, lv.length - 1), next: lv[1] ? lv[1].by : null, vine: lv[0] ? lv[0].id : null };
+    });
+    const vines = zones.filter(Z => Z.vine).map(Z => cands.find(v => v.id === Z.vine));
+    const stubs = []; for (const Z of zones) { const sn = cands.filter(v => v.z === Z.z && v.snapped)[0]; if (sn) stubs.push({ x: sn.x, y: sn.y, z: sn.z, by: sn.by, why: 'snapped', saves: sn.saves }); }
+    const mv = L.mine ? cands.find(v => v.id === L.mine) : null;
+    return {
+      day: d, cid: c.id, vines, zones, stubs, pure: L.pure, comments: cands.length, open: true, local: true,
+      mine: { left: !!L.mine, vine: mv ? Object.assign({}, mv, { hanging: vines.some(v => v.id === mv.id), ahead: cands.filter(v => v.z === mv.z && !v.snapped && !v.withered && order(v, mv) < 0).length }) : null, fall: L.fall },
+    };
+  }
+  // today's whole vine picture: {vines, zones, stubs, mine, pure, comments, open}. null when there is no daily course.
+  function vineInfo() {
+    if (HOSTED) return H && H.vines && H.vines.cid ? H.vines : null;
+    const c = daily(); if (!c || c.relay) return null;
+    return stateFrom(c, localVines(curDay()), curDay());
+  }
+  // the vines hanging on a course right now ([] for every course except today's Course of the Day)
+  function vinesFor(c) {
+    if (!c || c.relay || c.id !== dailyId()) return [];
+    const vi = vineInfo();
+    return vi && vi.cid === c.id && Array.isArray(vi.vines) ? vi.vines.filter(v => v && Number.isFinite(v.x) && Number.isFinite(v.y)).slice(0, V.VINE_SLOTS) : [];
+  }
+  const tvClaim = c => vinesFor(c).map(v => ({ id: v.id, x: v.x, y: v.y }));
+  function vcc(c) { return cct(c, tvClaim(c)); }
+  function setVines(v) { if (HOSTED && H && v && v.cid) { H.vines = v; emit({ kind: 'vines' }); } }
+  // yesterday's bridge: the vines the subreddit hung on yesterday's course (for the Today card & the Dive)
+  function bridge() {
+    if (HOSTED) return Array.isArray(H && H.bridge) ? H.bridge : [];
+    const L = S.vinesLocal && S.vinesLocal[curDay() - 1], c = byId(scheduleId(curDay() - 1));
+    return L && c ? stateFrom(c, L, curDay() - 1).vines.map(v => ({ by: v.by, text: v.text, z: v.z, score: v.score, saves: v.saves })) : [];
+  }
+  // the fall you could hang a vine from (this session, today's course only), or null
+  let lastFall = null;
+  function vineFall(c) {
+    if (!c || !lastFall || lastFall.cid !== c.id || lastFall.day !== curDay() || c.id !== dailyId() || !lastFall.spot) return null; // no offer where no vine can hang
+    const vi = vineInfo(); if (!vi || vi.mine && vi.mine.left || vi.open === false) return null;
+    if (HOSTED && (H.isArchive || !LOGGED_IN)) return HOSTED && !LOGGED_IN ? Object.assign({ guest: true }, lastFall) : null;
+    return lastFall;
+  }
+  function vineFallPct(c, f) { return Math.max(1, Math.min(99, Math.round(100 * (f.x - V.START.x) / Math.max(1, c.len - V.START.x)))); }
+  function hangVine(c, text, cb) {
+    const f = vineFall(c), t = SOC.cleanVineText(text);
+    if (!f || f.guest) { cb && cb({ error: f && f.guest ? 'Log in on Reddit to hang a vine' : 'Fall on today\'s course first' }); return; }
+    if (!t) { cb && cb({ error: 'Say something for the next faller' }); return; }
+    if (HOSTED) {
+      H.post('/api/vine', { id: c.id, log: f.log, text: t, tv: f.tv || [] }).then(r => {
+        if (r && r.vines) setVines(r.vines);
+        if (r && r.ok) { lastFall = null; emit({ kind: 'vines' }); }
+        cb && cb(r || { error: 'network error' });
+      }).catch(() => cb && cb({ error: 'Network hiccup. Your fall is still saved, try again' }));
+      return;
+    }
+    const L = localVines(curDay());
+    if (L.mine) { cb && cb({ error: 'You already hung today\'s vine (1 a day)' }); return; }
+    const p = V.placeVine(c, f.x, cc(c));
+    if (!p) { cb && cb({ error: 'No safe spot for a vine right there. Fall somewhere else' }); return; }
+    const id = 'loc_v' + Date.now().toString(36);
+    L.cands.push({ id, by: S.me.name, text: t, x: p.x, y: p.y, z: p.z, score: 1, at: Date.now(), src: 'local' });
+    L.mine = id; lastFall = null; save(); emit({ kind: 'vines' });
+    const vi = vineInfo();
+    cb && cb({ ok: true, posted: true, local: true, vine: vi.mine.vine, text: SOC.vineCommentText({ text: t, pct: vineFallPct(c, f), z: p.z }), vines: vi });
+  }
+  // local bookkeeping of a run on today's vines (offline only: the server does this for real on Reddit)
+  function localVineRun(c, used, finished) {
+    if (HOSTED || !c || c.id !== dailyId()) return;
+    const L = localVines(curDay());
+    for (const id of used) { L.grabs[id] = (L.grabs[id] || 0) + 1; if (finished) L.saves[id] = (L.saves[id] || 0) + 1; }
+    if (finished && !used.length && vinesFor(c).length && !L.pureMe) { L.pureMe = true; L.pure++; }
+    save();
+  }
+
   // ---------- progression (quiet hats only — no XP clutter on finish card) ----------
   function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
   function levelInfo() { const l = level(), lo = LEVELS[l - 1], hi = LEVELS[l] || lo + 600; return { l, xp: S.me.xp, lo, hi, frac: (S.me.xp - lo) / (hi - lo) }; }
@@ -505,14 +682,24 @@
   let pendingRun = null;
   function submitRun(c, res) {
     const out = { newBest: false, prev: null, medal: 0, prevMedal: 0, newHat: null, daily: false, firstClear: false, beatBuilder: false, overtook: null };
+    // Thread Vines on the card: a Pure clear (vines hung, none touched) or the vine(s) that saved you
+    if (res.done && c.id === dailyId()) {
+      const hanging = Array.isArray(res.tv) ? res.tv : vinesFor(c), used = res.tvg || [];
+      if (used.length) out.savedBy = hanging.filter(v => used.indexOf(String(v.id)) >= 0).map(v => ({ id: v.id, by: v.by, text: v.text }));
+      else if (hanging.length) out.pure = true;
+      localVineRun(c, used, true);
+    }
+    const own0 = c.id === dailyId() ? ownerOf(c) : null;
     const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: curDay() });
     r.tries += res.tries || 1;
     if (!res.done) { save(); return out; }
+    let oSnap = null;
+    if (c.id === dailyId()) { out.own = contest(own0, res.t); out.own0 = own0; oSnap = ownSnap(); applyOwn(out.own); }
     S.me.clears = (S.me.clears || 0) + 1;
     const prevRival = rivalFor(c, r.best);
     out.prev = r.best; out.prevMedal = r.medal;
     if (!r.best) { out.firstClear = true; gainXP(35, out); }
-    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; if (res.fork) r.fork = res.fork; }
+    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; r.tv = res.tvg && res.tvg.length ? (Array.isArray(res.tv) ? res.tv : tvClaim(c)).filter(v => res.tvg.indexOf(String(v.id)) >= 0).map(v => ({ id: v.id, x: v.x, y: v.y })) : null; if (res.fork) r.fork = res.fork; }
     else if (res.fork && !r.fork) r.fork = res.fork;
     if (prevRival && res.t < prevRival.t - 1e-4 && (!out.prev || out.prev >= prevRival.t - 1e-4)) {
       out.overtook = { n: prevRival.n, by: prevRival.t - res.t };
@@ -533,7 +720,9 @@
     }
     save(); emit({ kind: 'me' });
     if (LOGGED_IN && res.log && H.courses && H.courses[c.id]) {
-      pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r2 => {
+      pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat, tv: Array.isArray(res.tv) ? res.tv.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(c) }).then(r2 => {
+        if (r2 && r2.vines) setVines(r2.vines);
+        if (r2 && r2.ok) ownFromServer(r2, c.id); else ownUndo(oSnap, c.id);
         if (r2 && r2.ok) {
           r2.board && ((H.real || (H.real = {}))[c.id] = r2.board);
           r2.total && ((H.realN || (H.realN = {}))[c.id] = r2.total);
@@ -541,8 +730,8 @@
           if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
           emit({ kind: 'sim', id: c.id });
         }
-      }).catch(() => { });
-    }
+      }).catch(() => ownUndo(oSnap, c.id));
+    } else if (oSnap && HOSTED) ownUndo(oSnap, c.id); // not sent (logged out / no log): nothing changed on the server
     return out;
   }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
@@ -591,13 +780,13 @@
   // ---------- ghosts & preview crowd ----------
   function ghosts(c, rivalName, callout) {
     const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t);
-    const replay = (p, tryIdx) => p.log ? V.runLog(C, p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
-    const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
+    const replay = (p, tryIdx) => p.log ? V.runLog(cct(c, p.tv), p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
+    const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, hooks: res.hooks, done: res.done, t: res.t, col, kind }); };
     // Racing a Call-out comment: race that exact verified comment's ghost!
-    if (callout && callout.log) add('u/' + callout.by, { h: callout.h || 'none' }, V.runLog(C, callout.log, { path: true }), '#2c8fb8', 'target');
+    if (callout && callout.log) add('u/' + callout.by, { h: callout.h || 'none' }, V.runLog(cct(c, callout.tv), callout.log, { path: true }), '#2c8fb8', 'target');
     const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best - 1e-4).pop() : fin[0]);
     if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
-    if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
+    if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(cct(c, me.tv), me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
     // Always provide the verified Gold benchmark ghost (honestly labelled "Gold · Vineswing" on built-in courses)
     // so solo players & early judges always have a real ghost to race from run #1!
     if (!c.mine) {
@@ -617,13 +806,13 @@
     const seen = new Set();
     const take = (p, tryIdx, lead) => {
       if (p.n && seen.has(p.n)) return;
-      const r = p.log ? V.runLog(C, p.log, { path: true }) : V.simAttempt(C, (c.com.plans[p.pi] || c.builderPlan), { seed: p.sd, skill: p.sk }, tryIdx);
-      if (r && r.path) { if (p.n) seen.add(p.n); out.push({ path: r.path, done: r.done, hat: p.h || 'none', n: p.n || '', lead }); }
+      const r = p.log ? V.runLog(cct(c, p.tv), p.log, { path: true }) : V.simAttempt(C, (c.com.plans[p.pi] || c.builderPlan), { seed: p.sd, skill: p.sk }, tryIdx);
+      if (r && r.path) { if (p.n) seen.add(p.n); out.push({ path: r.path, hooks: r.hooks, done: r.done, hat: p.h || 'none', n: p.n || '', lead }); }
     };
     // On Reddit: animate today's top Call-out thread ghosts racing each other, then real leaderboard runs, then verified Gold ghost
     if (HOSTED) {
       const thEntries = (H && H.thread || []).filter(e => e.cid === c.id && e.log);
-      thEntries.slice(0, Math.min(n, 4)).forEach((e, i) => take({ log: e.log, h: e.h || 'none', n: e.by }, 0, i === 0));
+      thEntries.slice(0, Math.min(n, 4)).forEach((e, i) => take({ log: e.log, h: e.h || 'none', n: e.by, tv: e.tv }, 0, i === 0));
       realPs.slice(0, Math.max(0, n - out.length)).forEach((p, i) => take(p, 0, out.length === 0 && i === 0));
       if (!out.length && (c.builderLog || c.builderPlan)) {
         const r = c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : V.runPlan(C, c.builderPlan, { path: true });
@@ -647,6 +836,8 @@
     }
     return out;
   }
+  // the courses the Dive is actually verified on: layer 0 carries today's vines
+  function diveVerifyCourses() { const cs = diveCourses(); cs[0] = V.withVines(cs[0], tvClaim(cs[0])); return cs; }
   function diveInfo() {
     const d = curDay();
     if (HOSTED && H && H.dive) return H.dive;
@@ -658,7 +849,8 @@
         layer: k, day, id: c0.id, title: c0.title, sky: c0.sky || 'day', dateStr: di.dateStr,
         bedrock: k === V.DIVE_MAX_LAYERS - 1, wallWv: V.wallThreshold(c0, cc(c0)),
         postId: null, url: null, breaches: k === 0 ? (dl.breaches || 0) : 0,
-        inBreaches: k === 1 ? (dl.breaches || 0) : 0, scars: (dl.scars && dl.scars[day]) || [],
+        inBreaches: k === 1 ? (dl.breaches || 0) : 0, scars: (dl.scars && dl.scars[day]) || [], bridge: k === 1 ? bridge() : [],
+        owner: ownerOf(c0),
       };
     });
     return {
@@ -669,20 +861,24 @@
   function submitDive(legs, res0, cb) {
     const d = curDay(), courses = diveCourses(), info = diveInfo();
     const cracks0 = Math.min(2, info.cracks || 0);
-    const ver = V.verifyDive(courses, legs, cracks0);
+    const tv0 = res0 && Array.isArray(res0.tv) ? res0.tv.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(courses[0]);
+    const vcs = courses.slice(); vcs[0] = V.withVines(vcs[0], tv0);
+    const ver = V.verifyDive(vcs, legs, cracks0);
     // Update local Layer 0 clear stats immediately (without firing duplicate /api/run when hosted — /api/dive records both!)
     const c0 = courses[0];
     let runOut = { newBest: false, prev: null, medal: 0, prevMedal: 0, newHat: null, daily: false, firstClear: false, beatBuilder: false, overtook: null };
+    let diveSnap = null;
     if (res0 && res0.done) {
       const savedLoggedIn = HOSTED && LOGGED_IN;
       if (!savedLoggedIn) runOut = submitRun(c0, res0);
       else {
+        const own0 = ownerOf(c0); runOut.own = contest(own0, res0.t); runOut.own0 = own0; diveSnap = ownSnap(); applyOwn(runOut.own);
         const r = S.runs[c0.id] || (S.runs[c0.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: d });
         r.tries += res0.tries || 1;
         S.me.clears = (S.me.clears || 0) + 1;
         runOut.prev = r.best; runOut.prevMedal = r.medal;
         if (!r.best) { runOut.firstClear = true; gainXP(35, runOut); }
-        if (!r.best || res0.t < r.best) { runOut.newBest = !!r.best; r.best = res0.t; r.plan = res0.plan; r.log = res0.log || null; if (res0.fork) r.fork = res0.fork; }
+        if (!r.best || res0.t < r.best) { runOut.newBest = !!r.best; r.best = res0.t; r.plan = res0.plan; r.log = res0.log || null; r.tv = res0.tvg && res0.tvg.length ? (Array.isArray(res0.tv) ? res0.tv : tvClaim(c0)).filter(v => res0.tvg.indexOf(String(v.id)) >= 0).map(v => ({ id: v.id, x: v.x, y: v.y })) : null; if (res0.fork) r.fork = res0.fork; } // keep the vines a PB swung on, so its ghost replays exactly
         const newMask = r.mask | (res0.acornMask || 0), gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
         if (gained > 0) gainXP(10 * gained, runOut);
         const m = medalFor(c0, r.best); runOut.medal = m;
@@ -692,8 +888,9 @@
       }
     }
     if (HOSTED && LOGGED_IN) {
-      H.post('/api/dive', { legs, h: S.me.hat }).then(r2 => {
+      H.post('/api/dive', { legs, h: S.me.hat, tv: tv0 }).then(r2 => {
         if (r2 && r2.ok) {
+          ownFromServer(r2, c0.id);
           if (!H.dive) H.dive = info;
           H.dive.cracks = typeof r2.cracks === 'number' ? r2.cracks : H.dive.cracks;
           if (r2.spine) { H.dive.spine = r2.spine; H.dive.breaches = r2.spine[0] ? r2.spine[0].breaches : H.dive.breaches; }
@@ -703,9 +900,10 @@
           }
           if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
           emit({ kind: 'me' });
-        }
+          H.post('/api/vines', {}).then(v => v && v.vines && setVines(v.vines)).catch(() => { });
+        } else ownUndo(diveSnap, c0.id);
         cb && cb(r2 || ver, runOut);
-      }).catch(() => cb && cb(ver, runOut));
+      }).catch(() => { ownUndo(diveSnap, c0.id); cb && cb(ver, runOut); });
       return { ver, runOut };
     }
     // Offline local Dive persistence (for standalone testing & Mac perf runs)
@@ -768,11 +966,11 @@
     who, author, relaySegAuthor, rankText, HOSTED, LOGGED_IN, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
     real, realRank, ensureCourse, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT,
     cc, all, byId, players, stats, ageText, list, daily, dailyId, yesterdayId, yesterdayInfo,
-    diveInfo, diveCourses, submitDive, postDiveComment, reportUgc, openPost,
+    ownerOf, owned, lostPosts, postLabel, diveInfo, diveCourses, diveVerifyCourses, submitDive, cct, vcc, vinesFor, vineInfo, vineFall, vineFallPct, hangVine, bridge, tvClaim, postDiveComment, reportUgc, openPost,
     board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, setFlairOptIn, markTip,
     forkStats, rivalFor, recordFall, fallsAll, falls, nemesis, duelMeta, rivalries,
     thread, calledOut, clears, canCallout, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
     extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, nextDay, reset, ghosts, crowd, save,
-    on: f => listeners.add(f),
+    on: f => { listeners.add(f); return () => listeners.delete(f); },
   };
 })(this);

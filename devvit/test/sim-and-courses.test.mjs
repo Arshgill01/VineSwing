@@ -283,4 +283,64 @@ console.log('  ' + summary.slice(0, 8).join('\n  '))
   eq(ver.legs[1].y, Math.round(s.y), 'layer 1 final y matches byte-for-byte')
   console.log(`PASS 7: THE DIVE — all 21 daily walls calibrated, ${corridorChecked}/${corridorChecked} 150ms entry corridors survived, live swap == verifyDive byte-identical`)
 }
+
+// ---------- 8. THREAD VINES never change an existing route (they only catch falls) ----------
+{
+  let placed = 0, routes = 0, sims = 0, rescued = 0, tried = 0, tvRel = 0
+  for (const id of DAILY_POOL) {
+    const c = byId[id], C = VS.compile(c), zs = VS.vineZones(c)
+    eq(zs.length, VS.VINE_SLOTS, `${id}: 3 stretches`)
+    // one vine per stretch, hung where a real-looking fall would put it (stretch centre as the fall)
+    const vines = []
+    for (const Z of zs) { const p = VS.placeVine(c, (Z.x0 + Z.x1) / 2, C); if (p) { vines.push({id: `${id}_${Z.z}`, x: p.x, y: p.y}); placed++ } }
+    const cv = VS.withVines(c, vines), CV = VS.compile(cv)
+    eq(VS.withVines(c, []), c, `${id}: no vines -> same course object`)
+    eq(CV.hooks.length - C.hooks.length, vines.length, `${id}: vines append after every course hook`)
+    for (let i = 0; i < C.hooks.length; i++) eq(VS.vineNo(CV, i), VS.vineNo(C, i), `${id}: vine numbers unchanged by Thread Vines`)
+    // Gold + every community plan + a sample of simulated attempts replay identically with all 3 vines hung
+    const g0 = VS.runLog(C, c.builderLog), g1 = VS.runLog(CV, c.builderLog)
+    eq([g1.done, g1.t, g1.skips, g1.hooks, g1.tvg.length], [g0.done, g0.t, g0.skips, g0.hooks, 0], `${id}: Gold run untouched by vines`)
+    for (const pl of c.com.plans) {
+      const a = VS.runPlan(C, pl), b = VS.runPlan(CV, pl); routes++
+      eq([b.done, b.t, b.skips], [a.done, a.t, a.skips], `${id}: community route changed by a vine`)
+    }
+    for (const p of c.com.players.slice(0, 12)) {
+      if (p.sd == null) continue
+      const a = VS.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, {seed: p.sd, skill: p.sk}, 0), b = VS.simAttempt(CV, c.com.plans[p.pi] || c.builderPlan, {seed: p.sd, skill: p.sk}, 0)
+      sims++
+      if (a.done) eq([b.done, b.t], [a.done, a.t], `${id}: a finishing attempt was hijacked by a vine`)
+      else if (b.done || (b.x !== a.x)) rescued++
+    }
+    // and vines DO catch falls: a late press after letting go too early
+    const L = c.builderLog
+    for (let k = 1; k < L.length; k += 2) for (const w of [30, 50]) {
+      const lg = L.slice(0, k + 1).concat([L[k] + w]), r0 = VS.runLog(C, lg)
+      if (!r0.dead) continue
+      tried++; if (VS.runLog(CV, lg).tvg.length) rescued++
+      // a vine is a rescue, never a launcher: take it in hand and let go at once, from every tick it holds you. That release
+      // is never graded (no Perfect, no +flow, no x1.10 speed).
+      const s = VS.newState(); let hold = false, li = 0
+      for (let n = 0; n < 6000 && !s.dead && !s.done; n++) {
+        while (li < lg.length && lg[li] <= n) { hold = !hold; li++ }
+        VS.step(CV, s, hold)
+        if (s.hook >= 0 && CV.hooks[s.hook].tv) {
+          for (const q of [1, 3, 9]) {
+            const t2 = JSON.parse(JSON.stringify(s)), p0 = t2.perfects, f0 = t2.flow
+            for (let j = 0; j < q; j++) VS.step(CV, t2, true)
+            if (!(t2.hook >= 0 && CV.hooks[t2.hook].tv)) continue
+            const sp0 = Math.hypot(t2.vx, t2.vy), ev = VS.step(CV, t2, false)
+            if (ev !== 'release') continue
+            eq([t2.perfects, t2.flow], [p0, f0], `${id}: a Thread Vine release was graded`); tvRel++
+            ok(Math.hypot(t2.vx, t2.vy) <= sp0 * 1.0001 + 40, `${id}: a Thread Vine release boosted speed`)
+          }
+          break
+        }
+      }
+    }
+  }
+  ok(placed >= DAILY_POOL.length * 2, `vines place in most stretches (${placed}/${DAILY_POOL.length * 3})`)
+  ok(rescued > 0 && tried > 0, 'vines catch some falls')
+  ok(tvRel > 0, 'vine-release grading was exercised')
+  console.log(`PASS 8: THREAD VINES — ${placed}/${DAILY_POOL.length * 3} stretches hang a vine; Gold + ${routes} community routes + ${sims} finishing attempts untouched; ${rescued} falls caught`)
+}
 console.log(`ALL SIM + COURSE TESTS PASSED (${checks} checks)`)

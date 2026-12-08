@@ -400,7 +400,7 @@
   .fin-sub-row .btn { flex:1; height:44px; font-size:15px; }
   .flb .holder { font-size:13.5px; font-weight:700; color:var(--ink); text-align:center; padding:4px 2px; line-height:1.35; }
   .flb .holder b { color:var(--leaf-t); }
-  .flb .holder small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; }
+  .flb .holder small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
   /* Thread folklore + duels (all real data; hidden when empty) */
   .folk { display:flex; flex-wrap:wrap; gap:4px 12px; margin:-4px 18px 8px; font-size:12px; font-weight:700; color:var(--ink3); line-height:1.35; }
   .folk span { min-width:0; overflow-wrap:anywhere; }
@@ -437,6 +437,107 @@
   .co-err { margin-top:12px; padding:9px 12px; border-radius:12px; background:#c8452f14; color:var(--ink); font-size:13px; font-weight:700; line-height:1.35; }
   .co-err b { color:var(--red); }
   .co-err small { display:block; margin-top:2px; font-size:11.5px; font-weight:600; color:var(--ink3); }
+  /* ---------- Thread Vines: "Fall. Comment. Become the vine." (community orange-red = a redditor's thing) ---------- */
+  :root { --tv:#e2501a; --tv-t:#b8410f; --tv-soft:#ff5a1f14; --tv-line:#ff5a1f40; }
+  .split.vine { background:#ff5a1f; color:#fff; max-width:calc(100vw - 32px); overflow:hidden; text-overflow:ellipsis; } .split.vine b { color:#fff; }
+  .vchip { position:absolute; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:6; display:flex; align-items:center; gap:8px; max-width:calc(100% - 32px); padding:10px 16px 10px 12px; border-radius:999px; background:#fffdf7f2; color:#1f2b22; font-size:14.5px; font-weight:700; box-shadow:0 0 0 1.5px var(--tv), 0 6px 18px #0003; white-space:nowrap; will-change:opacity, transform; contain:layout style; animation:vchipIn .28s cubic-bezier(.2,.9,.25,1.1); }
+  .vchip[hidden] { display:none; }
+  .vchip .vc-ic { font-size:17px; flex:none; }
+  .vchip .vc-tx { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .vchip b { color:#b8410f; font-weight:900; } /* the chip is always light on day courses (even in OS dark mode) */
+  .vchip:active { transform:translateX(-50%) scale(.97); }
+  @keyframes vchipIn { from { opacity:0; transform:translate(-50%, 10px); } to { opacity:1; transform:translate(-50%, 0); } }
+  .run.dark .vchip { background:#1c261ff2; color:#f0ece1; } .run.dark .vchip b { color:#ff9d66; }
+  .vsheet h2 { overflow-wrap:anywhere; }
+  .vs-where { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:6px; font-size:12.5px; font-weight:700; color:var(--ink3); }
+  .vs-lab { display:block; margin-top:14px; font-size:13px; font-weight:800; color:var(--ink2); }
+  .vs-box { position:relative; margin-top:6px; }
+  .vs-box textarea { display:block; width:100%; box-sizing:border-box; height:88px; resize:none; overflow:hidden; padding:11px 12px; border-radius:14px; border:0; outline:0; background:var(--card); color:var(--ink); font:inherit; font-size:16px; font-weight:700; line-height:1.35; box-shadow:inset 0 0 0 1.5px var(--line); overflow-wrap:anywhere; }
+  .vs-box textarea:focus { box-shadow:inset 0 0 0 2px var(--tv); }
+  .vs-box textarea { user-select:text; -webkit-user-select:text; -webkit-touch-callout:default; touch-action:pan-y; } /* the page is unselectable; the composer must not be (caret, paste, select on iOS) */
+  .vs-box textarea::placeholder { color:var(--ink3); font-weight:600; }
+  .vs-n { display:block; text-align:right; margin-top:4px; font-size:11.5px; font-weight:800; color:var(--ink3); font-variant-numeric:tabular-nums; pointer-events:none; }
+  .vs-n.hot { color:var(--tv-t); }
+  .vs-how { margin-top:10px; font-size:12.5px; font-weight:600; line-height:1.45; color:var(--ink2); overflow-wrap:anywhere; }
+  .vs-how b { color:var(--ink); }
+  /* short viewports (phone keyboard up): keep "Hang it" above the fold */
+  @media (max-height: 520px) {
+    .vsheet .vs-how { display:none; }
+    .vsheet .vs-lab { margin-top:8px; }
+    .vs-box textarea { height:64px; padding:8px 10px; }
+    .vsheet .sh-btns { flex-direction:row; margin-top:8px; } .vsheet .sh-btns > * { flex:1; min-width:0; }
+  }
+  /* the same when an on-screen keyboard leaves < 520px (iOS shrinks only the visual viewport, so media queries never fire) */
+  .vmodal.short .vsheet .vs-how { display:none; }
+  .vmodal.short .vsheet .vs-lab { margin-top:8px; }
+  .vmodal.short .vs-box textarea { height:64px; padding:8px 10px; }
+  .vmodal.short .vsheet .sh-btns { flex-direction:row; margin-top:8px; } .vmodal.short .vsheet .sh-btns > * { flex:1; min-width:0; }
+  .vs-foot { text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-vine { display:flex; align-items:center; gap:8px; margin-top:8px; padding:7px 10px; border-radius:12px; font-size:13px; font-weight:700; color:var(--ink2); background:var(--soft); min-width:0; }
+  .fin-vine .fv-ic { flex:none; font-size:15px; }
+  .fin-vine .fv-tx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-vine b { color:var(--ink); }
+  .fin-vine.saved { background:var(--tv-soft); box-shadow:inset 0 0 0 1px var(--tv-line); } .fin-vine.saved b { color:var(--tv-t); }
+  .fin-vine.pure { background:#d99a1e17; box-shadow:inset 0 0 0 1px #d99a1e40; }
+  /* 👑 the post's owner: took (gold), kept (soft gold), held (their wall stood) */
+  :root { --own:#b7791f; --own-soft:#f2b8321c; --own-line:#d99a1e55; }
+  .fin-own { display:flex; align-items:center; gap:9px; margin-top:8px; padding:8px 11px; border-radius:12px; font-size:13px; font-weight:700; color:var(--ink2); background:var(--own-soft); box-shadow:inset 0 0 0 1px var(--own-line); min-width:0; }
+  .fin-own .fo-ic { flex:none; font-size:17px; line-height:1; }
+  .fin-own .fo-tx { min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .fin-own .fo-k { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-own small { font-size:11.5px; font-weight:700; color:var(--ink3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-own b { color:var(--ink); }
+  .fin-own.took { background:linear-gradient(90deg, #ffd45e40, #ffd45e14); box-shadow:inset 0 0 0 1.5px #e0a526; animation:ownpop .5s cubic-bezier(.2,1.4,.4,1) both; }
+  .fin-own.took .fo-ic { font-size:20px; }
+  .fin-own.took b { color:var(--own); }
+  .fin-own.held { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
+  @keyframes ownpop { from { transform:scale(.94); opacity:0; } to { transform:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .fin-own.took { animation:none; } }
+  @media (prefers-color-scheme: dark) { :root { --own:#ffce54; --own-soft:#ffce5414; --own-line:#ffce5440; } .fin-own.took { background:linear-gradient(90deg, #ffce5430, #ffce540d); box-shadow:inset 0 0 0 1.5px #ffce5499; } }
+  .own-strip { margin:12px 14px 0; display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:14px; background:var(--own-soft); box-shadow:inset 0 0 0 1px var(--own-line); min-width:0; }
+  .own-strip .av { width:34px; height:34px; border-radius:50%; background:var(--card); box-shadow:0 0 0 2px #e0a526; }
+  .own-strip .os-crown { flex:none; font-size:22px; line-height:1; }
+  .own-strip .os-tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .own-strip .os-tx b { font-size:14px; font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .own-strip .os-tx small { font-size:12px; font-weight:700; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .own-strip .os-pill { flex:none; padding:4px 9px; border-radius:99px; font-size:12px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--own); background:var(--card); box-shadow:inset 0 0 0 1px var(--own-line); }
+  .own-strip .os-pill.mine { color:#3b2a05; background:#ffd45e; box-shadow:none; }
+  .own-strip.mine { background:linear-gradient(90deg, #ffd45e38, #ffd45e10); box-shadow:inset 0 0 0 1.5px #e0a526; }
+  .own-strip.empty { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
+  .own-lost { margin:6px 14px 0; padding:7px 12px; border-radius:12px; font-size:12.5px; font-weight:700; color:var(--ink2); background:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .own-lost b { color:var(--ink); } .own-lost small { color:var(--ink3); font-weight:700; }
+  .ds-o { font-size:10px; font-weight:800; color:var(--own); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+  .ds-o.mine { color:#b7791f; }
+  .own-tally { margin:14px 14px 0; padding:12px 14px; border-radius:14px; background:var(--own-soft); box-shadow:inset 0 0 0 1px var(--own-line); }
+  .own-tally .ot-k { font-size:15px; font-weight:800; color:var(--ink); } .own-tally .ot-k b { color:var(--own); }
+  .own-tally small { display:block; margin-top:3px; font-size:12px; font-weight:600; color:var(--ink3); line-height:1.35; }
+  .ot-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .ot-chip { padding:3px 8px; border-radius:99px; font-size:11.5px; font-weight:800; color:var(--ink2); background:var(--card); box-shadow:inset 0 0 0 1px var(--own-line); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  .ot-chip.lost { color:var(--ink3); box-shadow:inset 0 0 0 1px var(--line); }
+  @media (prefers-color-scheme: dark) { .own-strip.mine { background:linear-gradient(90deg, #ffce542a, #ffce540a); box-shadow:inset 0 0 0 1.5px #ffce5499; } .ds-o.mine { color:#ffce54; } }
+  .card.vines { margin:0 14px; }
+  .vrow { display:flex; align-items:flex-start; gap:10px; padding:10px 14px; border-top:1px solid var(--line); min-width:0; }
+  .vrow:first-child { border-top:0; }
+  .vrow .vz { flex:none; width:22px; height:22px; margin-top:1px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:900; color:#fff; background:var(--tv); }
+  .vrow.open .vz { background:var(--soft); color:var(--ink3); box-shadow:inset 0 0 0 1.5px var(--line); }
+  .vrow.gold .vz { background:var(--gold); color:#231804; }
+  .vrow .vt { flex:1; min-width:0; }
+  .vrow .v1 { display:flex; align-items:baseline; gap:8px; font-size:14px; font-weight:800; color:var(--ink); min-width:0; }
+  .vrow .v1 .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .vrow.me .v1 .nm { color:var(--leaf-t); }
+  .vrow.open .v1 .nm { color:var(--ink3); }
+  .vrow .vsc { flex:none; font-size:12.5px; font-weight:900; color:var(--tv-t); font-variant-numeric:tabular-nums; }
+  .vrow.gold .vsc { color:#9a6c10; }
+  .vrow .v2 { margin-top:2px; font-size:13.5px; font-weight:700; color:var(--ink2); line-height:1.35; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .vrow .v3 { margin-top:3px; font-size:11.5px; font-weight:700; line-height:1.35; color:var(--ink3); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .vrow .v3 .hot { color:var(--tv-t); }
+  .vfoot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; padding:9px 14px; border-top:1px solid var(--line); background:var(--soft); font-size:12.5px; font-weight:700; color:var(--ink2); min-width:0; }
+  .vfoot .vyou { flex:1 1 200px; min-width:0; line-height:1.35; overflow-wrap:anywhere; }
+  .vfoot > span:last-child:not(.vyou) { flex:none; color:var(--ink3); }
+  @media (prefers-color-scheme: dark) {
+    :root { --tv:#ff6a33; --tv-t:#ff9d66; --tv-soft:#ff6a3320; --tv-line:#ff6a3355; }
+    .vrow.gold .vsc { color:#f3c25a; } .fin-vine.pure { background:#e6ab2e1f; }
+  }
   /* THE DIVE: 4-post spine, Momentum Meter Bar + golden shatter notch, Torn-Card Dive Receipt & fixed bottom SWING AGAIN */
   .dive-spine { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin:12px 14px 0; }
   .ds-node { display:flex; flex-direction:column; gap:2px; padding:8px 7px; border-radius:13px; background:var(--card); box-shadow:inset 0 0 0 1px var(--line); text-align:left; min-width:0; }
@@ -523,6 +624,15 @@
   const RANGE2 = RANGE * RANGE, REACH_A = RANGE + ASSIST, REACH_A2 = REACH_A * REACH_A;
   const BALL_R = BALL + R - 5, LEAF_R2 = (LEAF + R) * (LEAF + R), ACORN_R2 = (ACORN + R) * (ACORN + R), BALL_R2 = BALL_R * BALL_R;
   const START = { x: 110, y: 455 };
+  // Thread Vines ("Fall. Comment. Become the vine."): at most 3 community rescue vines a day, one per stretch of the course.
+  // Each is the top-voted comment left by someone who fell in that stretch. A vine frays and snaps after VINE_CAP grabs
+  // (VINE_CAP_GOLD for a well-upvoted one) and the next comment in line takes its place.
+  const VINE_SLOTS = 3, VINE_REACH = 330, VINE_MUSH = 380, VINE_CAP = 25, VINE_CAP_GOLD = 40, VINE_GOLD = 10, VINE_WITHER = -2, VINE_TEXT = 60;
+  // Catch the vine: a Thread Vine hangs from a canopy knot (VINE_LEN above its tip) down to a broad leafy tuft just above the
+  // forest floor. Fall into the tuft (within VINE_HALF either side, VINE_UP above / VINE_DOWN below the tip) while holding and
+  // you catch it and swing from the knot. Contact is local and visible, so it works on dense courses too; the tuft sits in the
+  // band only falls reach, and placement keeps it VINE_PAD clear of the Gold line.
+  const VINE_LEN = 300, VINE_HALF = 160, VINE_UP = 44, VINE_DOWN = 56, VINE_VYMIN = 60, VINE_PAD = 24, VINE_FLOORGAP = 44, VINE_SLING = 1100, VINE_CATCH = VINE_UP;
   const MINLEN = 1400, MAXLEN = 6400, MAXITEMS = 90, RELAY_MAXLEN = 9800, RELAY_MAXITEMS = 140;
   // piece catalogue: what the builder offers. lvl = player level that unlocks it.
   const PIECES = [
@@ -544,7 +654,7 @@
   // ---------- course compile ----------
   // course = { id, title, by, len, items:[{t,x,y,a?}], fork?:{x,y,hi?,lo?} }
   function compile(c) {
-    const cc = { len: c.len, twigs: 0, knots: [], wraps: [], hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [], fork: c.fork ? { x: c.fork.x, y: c.fork.y, hi: c.fork.hi || 'High Road', lo: c.fork.lo || 'Low Road' } : null };
+    const cc = { len: c.len, tvn: 0, tvIdx: [], twigs: 0, knots: [], wraps: [], hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [], fork: c.fork ? { x: c.fork.x, y: c.fork.y, hi: c.fork.hi || 'High Road', lo: c.fork.lo || 'Low Road' } : null };
     for (const it of c.items) {
       if (it.t === 'peg') cc.hooks.push({ x: it.x, y: it.y, a: 0 });
       else if (it.t === 'bob') cc.hooks.push({ x: it.x, y: it.y, a: it.a || 70 });
@@ -556,6 +666,9 @@
       else if (it.t === 'leaf') cc.leaves.push({ x: it.x, y: it.y });
       else if (it.t === 'acorn') cc.acorns.push({ x: it.x, y: it.y });
       else if (it.t === 'knot') cc.knots.push({ x: it.x, y: it.y });
+      // Thread Vine: a community rescue vine (a top-voted fall comment). Appended after every course item by withVines,
+      // so every course hook keeps its index; target() never reaches for one: you catch it by touching it (strand()).
+      else if (it.t === 'tv') { if (cc.tvn < VINE_SLOTS) { cc.tvIdx.push(cc.hooks.length); cc.hooks.push({ x: it.x, y: it.y - VINE_LEN, a: 0, tv: 1, tvi: cc.tvn, tip: it.y, vid: String(it.id || '') }); cc.tvn++; } } // y = the knot you swing from, tip = the end you catch
     }
     // what a vine can catch on
     for (const k of cc.knots) cc.wraps.push([k.x, k.y]); // only knots: a friendly pivot you can read at a glance
@@ -605,7 +718,7 @@
   function hookPosY(h, t) { return h.a ? h.y + bobOff(t, h.a) : h.y; }
 
   function newState(s0) {
-    const s = { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, lastHook: -1, skipX: -1e9, nSkip: 0, chain: 0, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null };
+    const s = { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, lastHook: -1, skipX: -1e9, nSkip: 0, chain: 0, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null, tvg: null };
     if (s0) {
       s.started = true;
       s.x = s0.x; s.y = s0.y; s.vx = s0.vx; s.vy = s0.vy;
@@ -627,7 +740,7 @@
       const hx = hX[j];
       if (hx > xHi) break;
       const i = hIdx[j], hk = hooks[i];
-      if (hk.tw != null && (snap & (1 << hk.tw))) continue;
+      if (hk.tv || (hk.tw != null && (snap & (1 << hk.tw)))) continue;
       const dx = hx - sx;
       const py = hk.a ? hk.y + bobOff(st, hk.a) : hk.y, dy = py - sy, d2 = dx * dx + dy * dy;
       // a little magnetism toward pegs you're flying at
@@ -635,6 +748,18 @@
       if (d2 > r2) continue;
       const score = Math.sqrt(d2) + (hx < sx - 40 ? 400 : 0);
       if (score < bd || (score === bd && i < best)) { bd = score; best = i; }
+    }
+    return best;
+  }
+  // the Thread Vine whose tuft you're falling through, -1 if none (nearest to the strand wins)
+  function strand(cc, s) {
+    let best = -1, bd = 1e9;
+    const tvIdx = cc.tvIdx, hooks = cc.hooks, used = s.tvUsed || 0, sx = s.x, sy = s.y;
+    for (let j = 0, len = tvIdx.length; j < len; j++) {
+      const i = tvIdx[j], hk = hooks[i];
+      if (used & (1 << hk.tvi)) continue;
+      const dx = sx - hk.x; if (dx > VINE_HALF || dx < -VINE_HALF || sy < hk.tip - VINE_UP || sy > hk.tip + VINE_DOWN) continue;
+      const d = dx < 0 ? -dx : dx; if (d < bd) { bd = d; best = i; }
     }
     return best;
   }
@@ -646,11 +771,30 @@
     let ev = null;
     if (!s.started) { if (!hold) return null; s.started = true; s.vx = 260; s.vy = -120; }
     if (!hold) s.lock = false;
-    if (hold && s.hook < 0 && !s.lock) { const t = target(cc, s); if (t >= 0) { const hk0 = cc.hooks[t], px = hk0.x, py = hookPosY(hk0, s.t); s.hook = t; s.lastHook = t; s.chain = 0; s.len = s.len0 = Math.sqrt(sq(px - s.x) + sq(py - s.y)); s.hookT = 0; s.wraps = null; s.whipped = null; s.curl = false; s.airHold = 0; s.nHooks++; ev = 'hook'; } }
-    if (!hold && s.hook >= 0) {
-      s.hook = -1; s.wraps = null; const gr = grade(s.vx, s.vy), m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02; s.grade = gr;
+    if (hold && s.tvHang) s.tvHang = false; // pressing takes a vine that caught you in hand: let go to leave it, as usual
+    // a Thread Vine catches you when you fall into its tuft, held or not (once per vine per run); course pods need a hold
+    const sv = cc.tvn && s.hook < 0 && s.vy >= VINE_VYMIN ? strand(cc, s) : -1; // even right after a twig snaps under you
+    if (sv >= 0 || (hold && s.hook < 0 && !s.lock)) {
+      const t = sv >= 0 ? sv : target(cc, s);
+      if (t >= 0) {
+        const hk0 = cc.hooks[t], px = hk0.x, py = hookPosY(hk0, s.t);
+        s.hook = t; s.lastHook = t; s.chain = 0; s.len = s.len0 = Math.sqrt(sq(px - s.x) + sq(py - s.y));
+        if (sv >= 0) {
+          s.len = s.len0 = Math.min(s.len, FLOOR - R - VINE_FLOORGAP - py); // a vine never swings you into the floor
+          const ddx = s.x - px, ddy = s.y - py, dd = Math.sqrt(ddx * ddx + ddy * ddy) || 1, sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy), w = sp > VINE_SLING ? sp : VINE_SLING;
+          s.vx = ddy / dd * w; s.vy = -ddx / dd * w; if (s.vx < 0) { s.vx = -s.vx; s.vy = -s.vy; } // and it slings you back up to the canopy: forward along the swing
+          s.tvHang = !hold; s.tvUsed = (s.tvUsed || 0) | (1 << hk0.tvi);
+        }
+        s.hookT = 0; s.wraps = null; s.whipped = null; s.curl = false; s.airHold = 0; s.nHooks++; ev = 'hook';
+        if (hk0.tv) s.tvg = s.tvg ? s.tvg.concat([hk0.vid]) : [hk0.vid];
+      }
+    }
+    if (!hold && s.hook >= 0 && !s.tvHang) {
+      // a Thread Vine is a rescue, not a launcher: leaving one is never graded (no x1.10, no +flow, no Perfect)
+      const tvRel = !!cc.hooks[s.hook].tv;
+      s.hook = -1; s.wraps = null; const gr = tvRel ? 1 : grade(s.vx, s.vy), m = tvRel ? 1 : gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02; s.grade = gr;
       s.vx *= m; s.vy *= m;
-      if (gr === 2) { s.flow = Math.min(FLOWMAX, s.flow + 1); s.perfects++; } else if (gr === 0) s.flow = 0;
+      if (tvRel) { } else if (gr === 2) { s.flow = Math.min(FLOWMAX, s.flow + 1); s.perfects++; } else if (gr === 0) s.flow = 0;
       ev = 'release';
     }
     // curl: holding in the air with nothing to grab (after a short grace so an early press still just grabs)
@@ -736,7 +880,7 @@
         const hx = hX[j];
         if (hx > curX) break;
         const i = hIdx[j], hk = hooks[i];
-        if (i === lastHk || (hk.tw != null && (snap & (1 << hk.tw)))) continue;
+        if (hk.tv || i === lastHk || (hk.tw != null && (snap & (1 << hk.tw)))) continue;
         const hy = hk.a ? hk.y + bobOff(curT, hk.a) : hk.y;
         const dhy = hy - curY;
         if (dhy * dhy > RANGE2) continue;
@@ -819,7 +963,9 @@
       if (path && n % 4 === 0) path.push(Math.round(s.x), Math.round(s.y), s.hook);
     }
     if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
-    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, vx: s.vx, vy: s.vy, flow: s.flow, boost: s.boost, holdEnd: hold, impact: impactOf(s), acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, lastHook: s.lastHook };
+    const out = { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, vx: s.vx, vy: s.vy, flow: s.flow, boost: s.boost, holdEnd: hold, impact: impactOf(s), acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, lastHook: s.lastHook, tvg: s.tvg || [] };
+    if (path) out.hooks = cc.hooks; // a path's hook indices belong to THIS course (with its vines): draw ghosts against these
+    return out;
   }
   // convert a recorded human input log (ticks where hold flipped) into a plan
   function planFromLog(cc, log) {
@@ -935,9 +1081,89 @@
   // a vine's public number: counted left to right as you meet them (1-based), stable for every player
   function vineNo(cc, hk) {
     const h = cc && cc.hooks && cc.hooks[hk]; if (!h) return 0;
-    let n = 1; for (let i = 0; i < cc.hooks.length; i++) { const o = cc.hooks[i]; if (o.x < h.x || (o.x === h.x && i < hk)) n++; }
+    let n = 1; for (let i = 0; i < cc.hooks.length; i++) { const o = cc.hooks[i]; if (o.tv) continue; if (o.x < h.x || (o.x === h.x && i < hk)) n++; }
     return n;
   }
+  // ---------- Thread Vines ----------
+  // a course with community vines hung on it (vines: [{id, x, y}]). Same object back when there are none, so callers can cache.
+  function withVines(c, vines) {
+    if (!c || !Array.isArray(vines) || !vines.length) return c;
+    const tv = vines.slice(0, VINE_SLOTS).filter(v => v && Number.isFinite(v.x) && Number.isFinite(v.y)).map(v => ({ t: 'tv', x: Math.round(v.x), y: Math.round(v.y), id: String(v.id || '') }));
+    if (!tv.length) return c;
+    return Object.assign({}, c, { items: c.items.filter(it => it.t !== 'tv').concat(tv) });
+  }
+  // the 3 stretches of a course, left to right: [{z, x0, x1}]. A fall in a stretch can become that stretch's vine.
+  function vineZones(c) {
+    const a = START.x + 380, b = Math.max(a + 600, (c && c.len ? c.len : 3000) - 220), w = (b - a) / VINE_SLOTS, out = [];
+    for (let z = 0; z < VINE_SLOTS; z++) out.push({ z, x0: Math.round(a + w * z), x1: Math.round(a + w * (z + 1)) });
+    return out;
+  }
+  function vineZoneOf(c, x) { const zs = vineZones(c); for (const zz of zs) if (x < zz.x1) return zz.z; return VINE_SLOTS - 1; }
+  // Where a fall's vine hangs: a little before the spot you hit the ground (so it crosses the same arc), with its leafy catch
+  // part low, in the band you only reach when you're falling. A spot is used only if (1) the catch part stays VINE_PAD clear
+  // of the Gold line (and the Gold replay is byte-identical with the vine hung), and (2) it really saves people: of a fan of
+  // canned falls through it, most grab it and swing on safely (no thorns, no floor). If no spot in the stretch works: null.
+  function goldPath(C0, log) {
+    if (C0._gp && C0._gpLog === log) return C0._gp;
+    const s = newState(), pts = []; let hold = false, li = 0;
+    for (let n = 0; n < 120 * 90 && !s.dead && !s.done; n++) { while (li < log.length && log[li] <= n) { hold = !hold; li++; } step(C0, s, hold); pts.push(s.x, s.y); }
+    C0._gp = pts; C0._gpLog = log; return pts;
+  }
+  function clearOf(pts, x, y) { // does a path stay VINE_PAD clear of the tuft box around (x, y)?
+    const x0 = x - VINE_HALF - VINE_PAD, x1 = x + VINE_HALF + VINE_PAD, y0 = y - VINE_UP - VINE_PAD, y1 = y + VINE_DOWN + VINE_PAD;
+    for (let i = 0; i < pts.length; i += 2) if (pts[i] > x0 && pts[i] < x1 && pts[i + 1] > y0 && pts[i + 1] < y1) return false;
+    return true;
+  }
+  // canned falls through a vine at (x, y): drop in from behind at a few speeds, hands off; once caught take it in hand, let go on the way up,
+  // then grab the next pod. Returns how many of them end up safe (still alive, moving on) a second and a half later.
+  function vineSaves(CV, x, y) {
+    let ok = 0;
+    for (const [dx, vx, vy] of [[-150, 300, 520], [-110, 460, 700], [-60, 260, 860], [-170, 560, 420], [-30, 380, 620]]) {
+      const s = newState({ x: x + dx, y: y - VINE_UP - 40, vx, vy }); let caught = false, rel = -1, n = 0;
+      for (; n < 240 && !s.dead && !s.done; n++) {
+        const hold = !caught ? false : rel < 0 ? true : n > rel + 14; // falling hands-off, take it in hand, let go rising, grab on
+        step(CV, s, hold);
+        if (s.hook >= 0 && CV.hooks[s.hook].tv) caught = true;
+        if (caught && rel < 0 && s.hook >= 0 && s.hookT > 0.3 && s.vy < -120 && s.vx > 0) { step(CV, s, false); rel = ++n; }
+        if (!caught && n > 30) break;
+      }
+      if (caught && !s.dead && s.x > x + 150) ok++;
+    }
+    return ok;
+  }
+  function placeVine(c, fallX, cc0, why) { // why: optional {reason: count} tally of rejected spots (tests/tuning)
+    const no = k => { if (why) why[k] = (why[k] || 0) + 1; };
+    if (!c) return null;
+    const C0 = cc0 || cachedCompile(c), zs = vineZones(c), z = vineZoneOf(c, fallX), Z = zs[z];
+    const hasGold = Array.isArray(c.builderLog) && c.builderLog.length, gp = hasGold ? goldPath(C0, c.builderLog) : null;
+    const base = hasGold ? runLog(C0, c.builderLog) : null;
+    const clamp = x => Math.max(Z.x0 + 40, Math.min(Z.x1 - 40, x));
+    const xs = [clamp(fallX - 60), clamp(fallX - 150), clamp(fallX + 20), clamp(fallX - 240)];
+    // fallback of the fallback: anywhere in the stretch, nearest to the fall first
+    for (let x = Z.x0 + 60; x < Z.x1 - 40; x += 70) xs.push(x);
+    const pri = xs.map((x, i) => [i < 4 ? i - 1e6 : Math.abs(x - fallX), x]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+    const ys = [660, 652, 644, 636];
+    // the tuft never overlaps thorns or sits where people curl-dive onto a mushroom; whether a catch then swings you clear of
+    // the thorns around it is vineSaves' job
+    const thorny = (x, y) => C0.pillars.some(p => x + VINE_HALF > p.x - 16 && x - VINE_HALF < p.x + PW + 16 && y + VINE_DOWN > p.y - 30) || C0.balls.some(b => Math.abs(b.x - x) < VINE_HALF + BALL + 30 && b.y + BALL > y - VINE_UP - 40) || C0.mush.some(m => x > m.x - VINE_HALF - 150 && x < m.x + VINE_HALF + 150) || C0.hangs.some(p => x > p.x - 60 && x < p.x + PW + 60); // the strand never runs through hanging thorns
+    const seen = new Set();
+    let fall = null;
+    for (const x0 of pri) {
+      const x = Math.round(x0); if (seen.has(x)) continue; seen.add(x);
+      for (const y of ys) {
+        if (thorny(x, y)) { no('thorns'); continue; }
+        if (gp && !clearOf(gp, x, y)) { no('gold'); continue; }
+        const CV = compile(withVines(c, [{ id: 'probe', x, y }]));
+        if (base && base.done) { const r = runLog(CV, c.builderLog); if (!r.done || r.tvg.length || Math.round(r.t * 1000) !== Math.round(base.t * 1000)) { no('replay'); continue; } }
+        const sv = vineSaves(CV, x, y); if (sv < 3) no('saves' + sv);
+        if (sv >= 3) return { x, y, z };
+        if (sv >= 1 && !fall) fall = { x, y, z };
+      }
+    }
+    return fall;
+  }
+  // which vines a replayed run actually swung on (so its ghost can be redrawn later from just those)
+  function vinesUsed(r, vines) { const ids = new Set((r && r.tvg) || []); return (vines || []).filter(v => ids.has(String(v.id))).map(v => ({ id: String(v.id), x: v.x, y: v.y })); }
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
   // ---------- run-screen helpers (pure, so they're unit-tested alongside the physics) ----------
@@ -1049,7 +1275,7 @@
       totalT += r.t;
       const breached = r.done && (need === 0 || r.impact >= need);
       const isClean = r.done && r.impact >= baseWv && (i > 0 || !(cracks0 > 0));
-      legs.push({ id: rawC.id, done: r.done, dead: r.dead, t: Math.round(r.t * 1000) / 1000, impact: r.impact, baseWv, need, breached, clean: isClean, y: Math.round(r.y), vx: Math.round(r.vx), flow: r.flow, acorns: r.acorns || 0, fork: r.fork || 0 });
+      legs.push({ id: rawC.id, done: r.done, dead: r.dead, t: Math.round(r.t * 1000) / 1000, impact: r.impact, baseWv, need, breached, clean: isClean, y: Math.round(r.y), vx: Math.round(r.vx), flow: r.flow, acorns: r.acorns || 0, fork: r.fork || 0, tvg: r.tvg || [] });
       if (i < logs.length - 1) {
         if (!breached) {
           // Graceful truncation on crack-count desync: never throw away a verified Layer 0 clear or earlier breaches!
@@ -1071,6 +1297,7 @@
   }
 
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
+    VINE_SLOTS, VINE_REACH, VINE_LEN, VINE_HALF, VINE_UP, VINE_DOWN, VINE_CAP, VINE_CAP_GOLD, VINE_GOLD, VINE_WITHER, VINE_TEXT, withVines, vineZones, vineZoneOf, placeVine, vinesUsed,
     DIVE_SHIFT, DIVE_MAX_LAYERS, impactOf, wallThreshold, breachNeeded, deriveCarry, diveCourse, verifyDive,
     rng, compile, segOf, hookPos, hookPosY, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, lastVine, vineNo, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2, pathTimeAt, nearMiss };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;
@@ -1196,7 +1423,44 @@
       .sort((a, b) => (b.at || 0) - (a.at || 0));
   }
 
-  const api = { STRIP, REPORT_REASONS, diveCommentText, NEMESIS_MIN_FALLERS, NEMESIS_MIN_ON_VINE, stripRow, throneOf, duelMeta, rivalries, nemesisLine, calloutText, calledOut, held };
+  // ---------- Thread Vines: "Fall. Comment. Become the vine." ----------
+  // One short line of plain text: no newlines/control chars, collapsed spaces, at most 60 characters (by code point).
+  const VINE_MAX = 60;
+  // Invisible fillers (Hangul/Braille blanks, joiners, soft hyphens, BOM...) and links never make it into a vine; stacked
+  // combining marks (Zalgo) are cut to one; a line with nothing visible left is no line at all.
+  const VINE_INVIS = /[\u0000-\u001f\u007f-\u00a0\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3000\u3164\ufeff\uffa0]/g;
+  function cleanVineText(s) {
+    const t = String(s == null ? '' : s).replace(VINE_INVIS, ' ').replace(/([\u0300-\u036f\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f])[\u0300-\u036f\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+/g, '$1')
+      .replace(/\b(?:https?:\/\/|www\.)\S*/gi, ' ').replace(/\s+/g, ' ').trim();
+    const out = Array.from(t).slice(0, VINE_MAX).join('').trim();
+    return /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(out) ? out : '';
+  }
+  const mdEsc = s => String(s || '').replace(/[\\`*_~[\]()<>#|^]/g, '\\<!--SCRIPTS-->').replace(/(^|[^\w\\])([urUR])\/(?=\w)/g, '$1$2\\/'); // no u/ pings or r/ links from a vine
+  // The comment a player posts (as themselves) when they hang a vine where they fell. Their words lead; one quiet line explains.
+  function vineCommentText(o) {
+    const pct = Math.max(1, Math.min(99, Math.round(o.pct || 0)));
+    return `🌿 ${mdEsc(cleanVineText(o.text))}\n\n*Fell ${pct}% of the way in (stretch ${(o.z || 0) + 1} of 3). Upvote it and this hangs there as a rescue vine for everyone who falls after me.*`;
+  }
+  // Native fallback: a top-level comment that starts with 🌿 from someone who fell today becomes their vine.
+  function vineTextFromBody(body) {
+    const b = String(body || '').trim();
+    if (!/^🌿/u.test(b)) return null;
+    const first = b.replace(/^🌿\s*/u, '').split(/\n/)[0].replace(/\\([\\`*_~[\]()<>#|^/])/g, '$1');
+    const t = cleanVineText(first);
+    return t || null;
+  }
+  // the app's own call-out comment ("🌿 **7.50s** on **Course**") is never a vine, even though it starts with 🌿
+  const isCalloutBody = body => /^\s*\S{1,3}\s*\*\*\d+\.\d{2}s\*\*/u.test(String(body || ''));
+  // How a vine is doing, in a few words (shared by the in-run tag and the Today card so they never disagree)
+  function vineState(v) {
+    if (!v) return '';
+    const left = Math.max(0, (v.cap || 25) - (v.grabs || 0));
+    if (left <= 0) return 'snapped';
+    if (left <= 5) return `fraying · ${left} grab${left === 1 ? '' : 's'} left`;
+    return `${left} grabs left`;
+  }
+
+  const api = { VINE_MAX, cleanVineText, isCalloutBody, vineCommentText, vineTextFromBody, vineState, STRIP, REPORT_REASONS, diveCommentText, NEMESIS_MIN_FALLERS, NEMESIS_MIN_ON_VINE, stripRow, throneOf, duelMeta, rivalries, nemesisLine, calloutText, calledOut, held };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VSOC = api;
 })(this);
 
@@ -2342,11 +2606,27 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const sub2 = isBedrock ? 'FINAL WALL' : (meta.nextDate ? `SHATTER → ${meta.nextDate}` : 'SHATTER WALL');
     g.font = `800 10.5px ${FONT}`; g.fillStyle = isBedrock ? '#e0b97a' : (dark ? '#ff8a5b' : '#d63b00');
     g.fillText(sub2.slice(0, 18), w / 2, 188);
+    // 👑 the post's owner, baked into the wall: shattering it shatters their name
+    const ow = meta.owner && meta.owner.by ? meta.owner : null;
+    if (ow) {
+      const fit = (txt, mw) => { let t0 = String(txt); if (g.measureText(t0).width <= mw) return t0; while (t0.length > 1 && g.measureText(t0 + '…').width > mw) t0 = t0.slice(0, -1); return t0 + '…'; };
+      g.fillStyle = ow.mine ? (dark || isBedrock ? '#4a3a12' : '#ffe9a8') : (dark || isBedrock ? '#262012' : '#fff6da');
+      rr(g, 18, 206, w - 36, 100, 12); g.fill();
+      g.strokeStyle = ow.mine ? '#ffd45e' : '#e0a526'; g.lineWidth = ow.mine ? 2.5 : 1.6; g.stroke();
+      g.textAlign = 'center';
+      g.font = `20px ${FONT}`; g.fillStyle = '#e0a526'; g.fillText('👑', w / 2, 233);
+      g.font = `900 9.5px ${FONT}`; g.fillStyle = dark || isBedrock ? '#e8c46a' : '#8a5e08';
+      g.fillText(ow.mine ? 'YOUR POST' : 'OWNED BY', w / 2, 251);
+      g.font = `900 14px ${FONT}`; g.fillStyle = dark || isBedrock ? '#fff4d6' : '#2b2010';
+      g.fillText(fit('u/' + ow.by, w - 50), w / 2, 270);
+      g.font = `800 11px ${FONT}`; g.fillStyle = dark || isBedrock ? '#d9c79a' : '#6f5523';
+      g.fillText(fit(`${(+ow.t || 0).toFixed(2)}s · 🛡 ${ow.defenses || 0} held off`, w - 46), w / 2, 292);
+    }
     g.fillStyle = dark || isBedrock ? 'rgba(255,255,255,0.09)' : 'rgba(31,43,34,0.08)';
-    for (let i = 0; i < 6; i++) {
+    for (let i = ow ? 2 : 0; i < 6; i++) {
       const rw = (w - 58) * (0.55 + 0.4 * hsh(i + 7));
-      rr(g, 26, 224 + i * 48, rw, 10, 5); g.fill();
-      rr(g, 26, 240 + i * 48, rw * 0.72, 8, 4); g.fill();
+      rr(g, 26, 224 + i * 48 + (ow ? 24 : 0), rw, 10, 5); g.fill();
+      rr(g, 26, 240 + i * 48 + (ow ? 24 : 0), rw * 0.72, 8, 4); g.fill();
     }
     if (meta.breaches > 0) {
       g.font = `800 11px ${FONT}`; g.fillStyle = dark || isBedrock ? '#ffd45e' : '#8a5e08';
@@ -2455,12 +2735,15 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     for (let i = 0; i < leaves.length; i++) leaf(ctx, v, leaves[i], t, o.leavesUsed & (1 << i));
     for (let i = 0; i < balls.length; i++) ball(ctx, v, balls[i], t);
     if (knots) for (let i = 0; i < knots.length; i++) { const n0 = knots[i], x = v.X(n0.x); if (x > -60 && x < v.W + 60) knotArt(ctx, x, v.Y(n0.y), k, th, false, { top: Math.max(-4, v.Y(canopyY(n0.x) - 4)) }); }
+    if (o.tvStubs) for (let i = 0; i < o.tvStubs.length; i++) vineStub(ctx, v, o.tvStubs[i], th);
+    if (cc.tvn) threadVines(ctx, v, cc, o, t, th);
 
     // Collect visible hooks once, then draw: (1) ALL stems in 1 single stroke, (2) pods via GPU sprites on desktop OR 4 batched fills on mobile!
     let nVis = 0;
     const snapped = o.snapped || 0, W = v.W;
     for (let i = 0; i < hooks.length; i++) {
       const h = hooks[i];
+      if (h.tv) continue; // Thread Vines draw themselves (threadVines)
       if (h.tw != null && snapped && (snapped & (1 << h.tw))) continue;
       const x = v.X(h.x); if (x < -80 || x > W + 80) continue;
       const py = V.hookPosY ? V.hookPosY(h, simT) : V.hookPos(h, simT)[1];
@@ -2556,6 +2839,109 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     if (o.wallTex) drawWall(ctx, v, cc, o.wallTex, o.wallGlow || 0); else finish(ctx, v, cc.len, o.crossed ? { _crossed: true } : null);
     ground(ctx, v, th);
+  }
+  // ---------- Thread Vines: community rescue vines (a top-voted fall comment hangs here) ----------
+  // Long orange-red strand from the canopy down to a low tip, with the comment as a pre-baked tag under the tip
+  // (baked once per vine/state/scale: no per-frame text). Gold when the comment is at +10. It frays near its grab cap.
+  const TV_COL = '#ff5a1f', TV_HI = '#ffb08a', TV_GOLD = '#e7a321', TV_GOLD_HI = '#ffe08a';
+  function ellip(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    const a = Array.from(text); let lo = 0, hi = a.length;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(a.slice(0, m).join('') + '…').width <= maxW) lo = m; else hi = m - 1; }
+    return a.slice(0, lo).join('').replace(/\s+$/, '') + '…';
+  }
+  // meta = {by, text, score, gold, left, cap, fell, mine}; returns {cv, w, h} in CSS px (canvas is scaled by s)
+  function bakeVineTag(meta, s, night) {
+    const MAXW = 188, PAD = 8, w0 = 120;
+    const p = measureCtx(); if (!p) return null;
+    const head = `u/${meta.by || 'someone'}`, score = meta.gold ? `★ ${meta.score}` : `▲ ${Math.max(0, meta.score | 0)}`;
+    p.font = `900 11.5px ${FONT}`; const hw = p.measureText(head).width;
+    p.font = `800 11px ${FONT}`; const sw = p.measureText(score).width;
+    const body = meta.text ? `“${meta.text}”` : '';
+    p.font = `700 12px ${FONT}`; const bw = body ? p.measureText(body).width : 0;
+    const foot = [meta.fell > 0 ? `☠ ${meta.fell} fell here` : '', meta.left <= 5 ? `fraying · ${meta.left} left` : `${meta.left} grabs left`].filter(Boolean).join(' · ');
+    p.font = `700 10px ${FONT}`; const fw = p.measureText(foot).width;
+    const w = Math.round(Math.min(MAXW, Math.max(w0, hw + sw + 14, bw, fw) + PAD * 2 + 3));
+    const h = body ? 62 : 46;
+    const cv = mkCv(Math.ceil(w * s), Math.ceil(h * s)); if (!cv) return null;
+    const ctx = cv.getContext('2d'); ctx.scale(s, s);
+    const edge = meta.gold ? TV_GOLD : TV_COL;
+    ctx.fillStyle = night ? '#16211bf0' : '#fffdf7f2'; rr(ctx, 0.5, 0.5, w - 1, h - 1, 10); ctx.fill();
+    ctx.strokeStyle = edge; ctx.lineWidth = meta.mine ? 2 : 1.2; rr(ctx, 0.5, 0.5, w - 1, h - 1, 10); ctx.stroke();
+    ctx.fillStyle = edge; rr(ctx, 0.5, 0.5, 4, h - 1, 2); ctx.fill();
+    const ink = night ? '#f0ece1' : '#1f2b22', ink2 = night ? '#c0cbc0' : '#4d5c4e', ink3 = night ? '#9eb09c' : '#6b7768';
+    const inner = w - PAD * 2 - 3, x0 = PAD + 3;
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.font = `800 11px ${FONT}`; ctx.fillStyle = meta.gold ? (night ? TV_GOLD_HI : '#9a6c10') : (night ? TV_HI : '#c2410c');
+    ctx.textAlign = 'right'; ctx.fillText(score, w - PAD, 17); ctx.textAlign = 'left';
+    ctx.font = `900 11.5px ${FONT}`; ctx.fillStyle = ink; ctx.fillText(ellip(ctx, head, inner - sw - 8), x0, 17);
+    let y = 17;
+    if (body) { ctx.font = `700 12px ${FONT}`; ctx.fillStyle = ink2; y += 17; ctx.fillText(ellip(ctx, body, inner), x0, y); }
+    ctx.font = `700 10px ${FONT}`; ctx.fillStyle = meta.left <= 5 ? (night ? '#ff9d66' : '#b84a14') : ink3; y += 16; ctx.fillText(ellip(ctx, foot, inner), x0, y);
+    return { cv, w, h };
+  }
+  // o.tv = {meta: Map vid -> {left, cap, gold}, tags: Map vid -> baked tag}, o.target / o.hook = hook indices
+  function threadVines(ctx, v, cc, o, t, th) {
+    const k = v.k, kk = Math.max(0.7, k), tv = o.tv || null, tvIdx = cc.tvIdx, hooks = cc.hooks;
+    const count = tvIdx ? tvIdx.length : hooks.length;
+    for (let idx = 0; idx < count; idx++) {
+      const i = tvIdx ? tvIdx[idx] : idx, h = hooks[i]; if (!h || !h.tv) continue;
+      // h.y = the canopy knot you swing from, h.tip = the leafy hammock that catches you (V.VINE_HALF either side)
+      const hw = V.VINE_HALF * k, x = v.X(h.x), y = v.Y(h.y), yt = v.Y(h.tip); if (x + hw < -220 || x - hw > v.W + 220) continue;
+      const m = tv && tv.meta ? tv.meta.get(h.vid) : null, gold = !!(m && m.gold), left = m ? m.left : 25, cap = m ? m.cap : 25;
+      const taut = o.hook === i, sway = taut ? 0 : Math.sin(t / 1300 + h.x * 0.013) * 14 * k;
+      const sy0 = Math.max(-4, v.Y((h._cy != null ? h._cy : (h._cy = canopyY(h.x) - 4)))), col = gold ? TV_GOLD : TV_COL, dark = th.night ? '#2a1408' : '#5a2a10';
+      // strand: a dark core + bright braid, thinner as it frays. Canopy -> knot always; knot -> hammock unless it's in your hands
+      const wear = Math.max(0.35, Math.min(1, left / Math.max(1, cap) + 0.25)), lw = Math.max(2, 4.6 * k * wear), lb = Math.max(1.3, 2.6 * k * wear);
+      const hx = x + sway * 0.6, hy = yt - V.VINE_UP * 0.35 * k; // the hammock hangs off the strand's end
+      ctx.lineCap = 'round';
+      // Build strand + hammock path ONCE and stroke twice (core + bright braid, 0 per-vine tuple allocations!)
+      ctx.beginPath();
+      ctx.moveTo(x - sway * 0.3, sy0); ctx.quadraticCurveTo(x + sway * 0.4, (y + sy0) * 0.5, x, y);
+      if (!taut) {
+        ctx.quadraticCurveTo(x + sway, (y + hy) * 0.5, hx, hy);
+        ctx.moveTo(hx - hw, hy - 8 * k); ctx.quadraticCurveTo(hx, yt + 34 * k, hx + hw, hy - 8 * k);
+      }
+      ctx.strokeStyle = dark; ctx.globalAlpha = 0.55; ctx.lineWidth = lw; ctx.stroke();
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.95; ctx.lineWidth = lb; ctx.stroke();
+      if (!taut) { // 7 leaves along the hammock batched into 1 single path/fill!
+        ctx.fillStyle = th.night ? '#4f7a3a' : '#6e9f45'; ctx.globalAlpha = 0.9;
+        const r7 = 7 * k, r34 = 3.4 * k, hy8 = hy - 8 * k, yt34 = yt + 34 * k;
+        ctx.beginPath();
+        for (let j = 0; j < 7; j++) {
+          const u = (j + 0.5) / 7, om = 1 - u, lx = hx - hw + 2 * hw * u, ly = hy8 * om * om + 2 * om * u * yt34 + u * u * hy8 + 4 * k;
+          ctx.moveTo(lx + r7, ly); ctx.ellipse(lx, ly, r7, r34, (j & 1 ? 0.7 : -0.7), 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      if (left <= 5) { // frayed fibres near the top
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 1.2 * k); ctx.globalAlpha = 0.8;
+        const fy = sy0 + (y - sy0) * 0.4;
+        ctx.beginPath(); ctx.moveTo(x - sway * 0.1, fy); ctx.lineTo(x - sway * 0.1 - 7 * k, fy + 10 * k); ctx.moveTo(x - sway * 0.1, fy); ctx.lineTo(x - sway * 0.1 + 8 * k, fy + 7 * k); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+      // the knot: a small tie, deliberately unlike a pod (you can't reach for it; the hammock is what catches you)
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(x, y, 6.5 * k, 4.5 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, 2 * k); ctx.stroke();
+      if (taut && o.hookFlash) { ctx.strokeStyle = `rgba(255,176,138,${o.hookFlash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (16 + (1 - o.hookFlash) * 26) * kk, 0, Math.PI * 2); ctx.stroke(); }
+      const tg = tv && tv.tags ? tv.tags.get(h.vid) : null;
+      if (tg && tg.cv) {
+        const sc = Math.max(0.72, Math.min(1.1, k)), dw = tg.w * sc, dh = tg.h * sc;
+        // never cover a hazard: decided ONCE per vine in world units (a generous box), so the tag never flips sides mid-zoom
+        if (h._tagUp == null) { const bw = 110, top = h.tip - V.VINE_UP - 150, bot = h.tip - V.VINE_UP + 10; h._tagUp = cc.pillars.some(p => p.x + V.PW > h.x - bw && p.x < h.x + bw && p.y < bot) || cc.balls.some(b => Math.abs(b.x - h.x) < bw + 30 && b.y + 30 > top && b.y - 30 < bot); }
+        // the tag sits on the strand just above the hammock (where your eye is when you're falling); higher up if thorns are there
+        const ty = h._tagUp || taut ? y - dh - 22 * kk : v.Y(h.tip - V.VINE_UP) - dh - 26 * k; // swinging on it: above the knot, off your rope
+        ctx.globalAlpha = taut ? 1 : 0.94; ctx.drawImage(tg.cv, x - dw / 2, ty, dw, dh); ctx.globalAlpha = 1;
+      }
+    }
+  }
+  // a vine that snapped (or whose comment was deleted): a short frayed stump hanging from the canopy, nothing to grab
+  function vineStub(ctx, v, sb, th) {
+    const x = v.X(sb.x); if (x < -60 || x > v.W + 60) return;
+    const k = v.k, sy0 = Math.max(-4, v.Y(canopyY(sb.x) - 4)), y1 = sy0 + 120 * k;
+    ctx.strokeStyle = sb.why === 'deleted' ? (th.night ? '#6b6b6b' : '#9a8f80') : (th.night ? '#8a4a2a' : '#c0643a');
+    ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(1.2, 2.4 * k); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, sy0); ctx.lineTo(x + 2 * k, y1); ctx.moveTo(x + 2 * k, y1); ctx.lineTo(x - 5 * k, y1 + 9 * k); ctx.moveTo(x + 2 * k, y1); ctx.lineTo(x + 8 * k, y1 + 7 * k); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   }
   // Today's Nemesis Vine: a small warm tally tag on the pod that claimed the most real runners today. It carries the vine's
   // public number (#N), so it reads as the same "Vine #N" the thread and the fall line talk about. One tag, never more.
@@ -2782,7 +3168,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     ctx.fillStyle = '#d4412f'; cc.mush.forEach(m => { ctx.beginPath(); ctx.ellipse(m.x * sx, Ty(V.FLOOR - 26), 5, 3.5, 0, Math.PI, 0); ctx.fill(); });
     ctx.fillStyle = '#8a3b2a'; cc.balls.forEach(b => { ctx.beginPath(); ctx.arc(b.x * sx, Ty(b.y), 3.4, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#4fa047'; cc.leaves.forEach(L => { ctx.beginPath(); ctx.ellipse(L.x * sx, Ty(L.y), 4.5, 2.5, -0.5, 0, Math.PI * 2); ctx.fill(); });
-    cc.hooks.forEach(hk => { ctx.strokeStyle = th.stem; ctx.globalAlpha = 0.5; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(hk.x * sx, 0); ctx.lineTo(hk.x * sx, Ty(hk.y)); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = hk.tw != null ? '#c8a77a' : hk.a ? '#6d4a8a' : th.pod; ctx.beginPath(); ctx.arc(hk.x * sx, Ty(hk.y), 2.6, 0, Math.PI * 2); ctx.fill(); });
+    cc.hooks.forEach(hk => { if (hk.tv) return; ctx.strokeStyle = th.stem; ctx.globalAlpha = 0.5; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(hk.x * sx, 0); ctx.lineTo(hk.x * sx, Ty(hk.y)); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = hk.tw != null ? '#c8a77a' : hk.a ? '#6d4a8a' : th.pod; ctx.beginPath(); ctx.arc(hk.x * sx, Ty(hk.y), 2.6, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#e0a425'; cc.acorns.forEach(A => { ctx.beginPath(); ctx.arc(A.x * sx, Ty(A.y), 2.2, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#6b4a2c'; (cc.knots || []).forEach(n => { ctx.beginPath(); ctx.arc(n.x * sx, Ty(n.y), 2.4, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = '#8a5a36'; ctx.fillRect(V.START.x * sx - 3, Ty(V.START.y + 20), 6, h); ctx.fillRect(cc.len * sx, 0, 2, h); ctx.fillRect(cc.len * sx + 9, 0, 2, h);
@@ -2802,7 +3188,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     else if (t === 'leaf') leaf(ctx, { k: k * 0.95, W: s, H: s, X: () => c - 4, Y: () => c }, { x: 0, y: 0 }, 0, 0);
     else if (t === 'acorn') acorn(ctx, { k: k * 1.4, W: s, H: s, X: () => c, Y: () => c + 2 }, { x: 0, y: 0 }, 0);
   }
-  root.VR = { TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, pathAtOut, view, view2, setView2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, popSprite, clockPillSprite, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips, drawPartSprite, warmThemes, uploadWarm, bakeWall, drawWall, drawShards, drawEntryScars };
+  root.VR = { bakeVineTag, threadVines, TOP, VH, FONT, THEMES, SKIES, themeOf, rr, pathAt, pathAtOut, view, view2, setView2, world, relayMark, vine, hedgehog, hedgehogAt, hat, tag, popSprite, clockPillSprite, strip, icon, pegArt, twigArt, knotArt, backdrop, ground, sign, hsh, nemesisMark, flowRays, sweetPath, usesStrips: useStrips, drawPartSprite, warmThemes, uploadWarm, bakeWall, drawWall, drawShards, drawEntryScars };
 })(this);
 
 </script>
@@ -2822,6 +3208,16 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   const HAT_AT = { sprig: 2, acorn: 3, daisy: 4, beanie: 5, bow: 6, shroom: 7 };
   const ccCache = new Map();
   const cc = c => { let x = ccCache.get(c); if (!x || x.__v !== c.items.length + ':' + c.len) { x = V.compile(c); x.__v = c.items.length + ':' + c.len; ccCache.set(c, x); } return x; };
+  // a course compiled with a given set of Thread Vines (cached by vine ids + positions; bare course when none)
+  const tvCache = new Map();
+  const tvKey = tv => (tv || []).map(v => v.id + '@' + v.x + ',' + v.y).join('|');
+  function cct(c, tv) {
+    if (!c || !Array.isArray(tv) || !tv.length) return cc(c);
+    const k = c.id + '|' + c.items.length + '|' + tvKey(tv);
+    let x = tvCache.get(k);
+    if (!x) { x = V.compile(V.withVines(c, tv)); if (tvCache.size > 40) tvCache.clear(); tvCache.set(k, x); }
+    return x;
+  }
 
   // Real UTC calendar day & 21-day daily schedule (mirrors devvit/src/server/logic.ts exactly)
   // Anchored at Dec 9, 2026 so the 8 hand-crafted showcase courses headline Dec 9–16 judging week!
@@ -2904,7 +3300,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
             const med = c0 && c0.builderT ? (Math.round(mineRow.t * 100) <= Math.round(c0.builderT * 100) ? 3 : mineRow.t <= c0.builderT * 1.25 ? 2 : 1) : 1;
             S.runs[cid] = Object.assign({ best: null, plan: null, acorns: 0, mask: 0, tries: 1, medal: 0, day: utcDay() }, cur || {}, {
               best: mineRow.t, acorns: Math.max((cur && cur.acorns) || 0, mineRow.ac || 0), medal: Math.max((cur && cur.medal) || 0, med),
-              log: mineRow.log || (cur && cur.log) || null,
+              log: mineRow.log || (cur && cur.log) || null, tv: mineRow.log ? (mineRow.tv || null) : (cur && cur.tv) || null,
             });
             S.tut = true;
           }
@@ -3178,10 +3574,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (!c || c.id !== dailyId()) return false;
     return !HOSTED || (LOGGED_IN && !!(H && H.canComment && H.courses && H.courses[c.id]));
   }
-  function postCallout(c, log, target, rule, cb) {
+  function postCallout(c, log, target, rule, cb, tvPlayed) {
+    const tvP = Array.isArray(tvPlayed) ? tvPlayed.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(c);
     if (HOSTED) {
       if (!LOGGED_IN || !H || !H.canComment) { cb && cb({ error: 'Log in on Reddit to post a call-out' }); return; }
-      H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null })
+      H.post('/api/callout', { id: c.id, log, h: S.me.hat, targetId: target ? target.id : null, rule: rule || null, tv: tvP })
         .then(r => {
           if (r && r.ok) {
             H.thread = r.thread || H.thread; if (typeof r.threadCount === 'number') H.threadCount = r.threadCount; H.pickId = r.pickId ?? H.pickId; if ('throneId' in r) H.throneId = r.throneId;
@@ -3193,7 +3590,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       return;
     }
     // Offline prototype local call-out
-    const C = cc(c), r = V.runLog(C, log);
+    const C = cct(c, tvP), r = V.runLog(C, log), usedTv = tvP.filter(v => (r.tvg || []).indexOf(String(v.id)) >= 0);
     if (!r.done) { cb && cb({ error: 'run did not finish' }); return; }
     const t = Math.round(r.t * 1000) / 1000, meta = duelMeta(c, t, target);
     const entry = {
@@ -3202,6 +3599,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       fork: r.fork || 0, rule: target && target.rule ? target.rule : (rule || null),
       day: curDay(), at: Date.now(), parentId: target ? target.id : null,
       beatUser: target ? target.by : null, beatBy: target ? +(target.t - t).toFixed(2) : null, score: 1, mine: true,
+      tv: usedTv.length ? usedTv : undefined,
     };
     const d = curDay();
     const byDay = (S.callouts || (S.callouts = {}))[d] || (S.callouts[d] = {});
@@ -3217,6 +3615,58 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (me && me.best) { faster = ps.filter(x => x.t < me.best - 1e-6).length; mine = { n: S.me.name, h: S.me.hat, t: me.best, ac: me.acorns, rank: faster + 1, me: true }; }
     const rows = ps.map((x, i) => ({ n: x.n, h: x.h, t: x.t, ac: x.ac, rank: i + 1 + (mine && i >= faster ? 1 : 0), sim: x }));
     return { rows, mine, total: stats(c).finishes };
+  }
+  // ---------- 👑 Every post has one owner: the fastest redditor on that day's course ----------
+  // On Reddit the server is the source of truth (H.owner / H.owned, refreshed by every run). The client predicts the
+  // result of a run the instant it finishes (so the card never waits on the network) and the server's verdict replaces it.
+  function postLabel(cap) { const t = HOSTED && H && H.isArchive ? dayInfo().dateStr + "'s post" : "today's post"; return cap ? t[0].toUpperCase() + t.slice(1) : t; }
+  function ownerOf(c) {
+    c = c || daily();
+    if (HOSTED) return c.id === dailyId() && H && H.owner ? Object.assign({}, H.owner, { mine: !!(LOGGED_IN && H.owner.by === S.me.name) }) : null;
+    const bd = board(c), top = bd.rows[0], me = bd.mine;
+    const o = me && (!top || me.t < top.t) ? { by: me.n, t: me.t, h: me.h || 'none', mine: true } : top ? { by: top.n, t: top.t, h: top.h || 'none', mine: false } : null;
+    if (o) { o.defenses = bd.rows.filter(x => x.t > o.t + 1e-6).length; o.since = 0; o.from = null; }
+    return o;
+  }
+  function lostPosts() { return HOSTED && LOGGED_IN && H && Array.isArray(H.lost) ? H.lost.filter(e => !(H.owner && H.owner.by === S.me.name && e.day === curDay())) : []; }
+  function owned() {
+    if (HOSTED) return (H && H.owned) || { mine: 0, total: 0, days: [] };
+    const d = curDay(), days = [];
+    const seen = new Set(); // the offline schedule repeats every 21 days: count each course once
+    for (let k = 0; k < 30; k++) { const c0 = byId(dailyId(d - k)); if (c0 && !seen.has(c0.id) && S.runs[c0.id] && S.runs[c0.id].best) { seen.add(c0.id); const o = ownerOf(c0); if (o && o.mine) days.push(d - k); } }
+    return { mine: days.length, total: seen.size, days };
+  }
+  // what a finished run (t) or a fall (t = null) does to the post, given its owner BEFORE the run (same rules as the server)
+  function contest(own0, t) {
+    t = t != null ? Math.round(t * 1000) / 1000 : null; // the server stores ms-rounded times: compare the same way (ties defend)
+    if (HOSTED && !LOGGED_IN) return own0 ? { held: true, guest: true, by: own0.by, t: own0.t, defenses: own0.defenses || 0, gap: t != null ? t - own0.t : null } : null;
+    if (t != null && (!own0 || t < own0.t)) {
+      if (own0 && own0.mine) return { kept: true, improved: true, t };
+      return { took: true, from: own0 ? own0.by : null, fromT: own0 ? own0.t : null, broke: own0 ? own0.defenses || 0 : 0, t };
+    }
+    if (!own0) return null;
+    if (own0.mine) return { kept: true, t: own0.t };
+    return { held: true, by: own0.by, t: own0.t, h: own0.h || 'none', defenses: own0.defenses || 0, gap: t != null ? Math.round((t - own0.t) * 1000) / 1000 : null, guess: true };
+  }
+  // apply a predicted (or the server's) contest result to the hosted owner so every screen agrees right away
+  function applyOwn(own) {
+    if (!HOSTED || !LOGGED_IN || !own) return;
+    if (own.took) {
+      H.owner = { by: S.me.name, t: own.t, h: S.me.hat, defenses: 0, since: Date.now(), from: own.from || null, mine: true };
+      const o = H.owned || (H.owned = { mine: 0, total: 0, days: [] }), d = curDay();
+      if (o.days.indexOf(d) < 0) { o.days.unshift(d); o.mine++; if (!own.from) o.total++; }
+    } else if (own.improved && H.owner) H.owner.t = own.t;
+    else if (own.held && H.owner && H.owner.by === own.by && typeof own.defenses === 'number') H.owner.defenses = Math.max(H.owner.defenses || 0, own.defenses);
+  }
+  // a prediction the server never confirmed (rejected run, 4xx/5xx, offline) is rolled back so no screen keeps a fake crown
+  function ownSnap() { return HOSTED && H ? { owner: H.owner ? Object.assign({}, H.owner) : H.owner, owned: H.owned ? Object.assign({}, H.owned, { days: (H.owned.days || []).slice() }) : H.owned } : null; }
+  function ownUndo(snap, id) { if (!snap) return; H.owner = snap.owner; H.owned = snap.owned; emit({ kind: 'own', id, own: null, undo: true }); emit({ kind: 'me' }); }
+  // the server's word on a run: replaces the prediction and tells the open finish card
+  function ownFromServer(r2, id) {
+    if (!r2 || !HOSTED) return;
+    if (r2.owner) H.owner = r2.owner;
+    if (r2.owned) H.owned = r2.owned;
+    if (r2.own) emit({ kind: 'own', id, own: r2.own });
   }
   function medalFor(c, t) { if (t == null) return 0; if (c.builderT && Math.round(t * 100) <= Math.round(c.builderT * 100)) return 3; if (c.builderT && t <= c.builderT * 1.25) return 2; return 1; }
   function forkStats(c) {
@@ -3243,8 +3693,20 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
 
   let lastFallSent = 0;
-  function recordFall(c, x, log) {
+  function recordFall(c, x, log, tvg, tvPlayed) {
     if (!c || !Number.isFinite(x)) return;
+    const tv = Array.isArray(tvPlayed) ? tvPlayed.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(c);
+    if (c.id === dailyId() && log && log.length) {
+      const lf = lastFall = { cid: c.id, day: curDay(), x, log, tv, spot: undefined };
+      // can a vine hang where you fell? (the server runs the same deterministic check) Off the death frame, once per fall
+      setTimeout(() => { if (lastFall === lf) { try { lf.spot = V.placeVine(c, x, cc(c)); } catch (e) { lf.spot = null; } if (lf.spot) emit({ kind: 'vines' }); } }, 0); // ~1ms typical, ready long before the 0.42s respawn reads it
+      if (!HOSTED) {
+        const L = localVines(curDay()), z = V.vineZoneOf(c, x);
+        L.fall = { x: Math.round(x), z, at: Date.now() };
+        if (!(L.fellMe || (L.fellMe = {}))[z]) { L.fellMe[z] = 1; L.fell[z] = (L.fell[z] || 0) + 1; }
+        if (tvg && tvg.length) localVineRun(c, tvg, false);
+      }
+    }
     if (c.relay && c.relay.segs) {
       const seg = V.segOf(c, x), pct = Math.max(0, Math.min(99, Math.round(100 * (x - V.START.x) / Math.max(1, c.len - V.START.x))));
       const prev = (S.relayBest || (S.relayBest = {}))[c.id];
@@ -3253,7 +3715,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (HOSTED) {
       if (LOGGED_IN && log && log.length && H.courses && H.courses[c.id] && Date.now() - lastFallSent > 1400) {
         lastFallSent = Date.now();
-        H.post('/api/fall', { id: c.id, log }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; if (r && r.ok && 'nemesis' in r && c.id === dailyId()) H.nemesis = r.nemesis; }).catch(() => { });
+        H.post('/api/fall', { id: c.id, log, tv }).then(r => { if (r && r.ok && r.falls) (H.falls || (H.falls = {}))[c.id] = r.falls; if (r && r.ok && 'nemesis' in r && c.id === dailyId()) H.nemesis = r.nemesis; if (r && r.ok && r.vines) setVines(r.vines); if (r && r.ok && r.own && c.id === dailyId()) { if (r.owner) H.owner = r.owner; else applyOwn(r.own); } }).catch(() => { });
       }
       return;
     }
@@ -3295,6 +3757,107 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     nemCache.set(key, out); return out;
   }
 
+
+  // ---------- Thread Vines: "Fall. Comment. Become the vine." ----------
+  // On Reddit everything comes from the server (H.vines); a viewer never sees a simulated vine there.
+  // Offline (standalone prototype) a small local simulation stands in: two seeded vines + yours.
+  const SEED_VINES = [
+    { by: 'clrke', text: 'hold through the dip, let go on the way up', f: 0.2, score: 7 },
+    { by: 'maya_swings', text: 'too early every time. wait for it', f: 0.83, score: 4 },
+  ];
+  function localVines(d) {
+    const all = S.vinesLocal || (S.vinesLocal = {});
+    for (const k of Object.keys(all)) if (+k < d - 3) delete all[k];
+    let L = all[d];
+    if (!L) {
+      L = all[d] = { cands: [], grabs: {}, saves: {}, fell: {}, mine: null, fall: null, pure: 0, pureMe: false };
+      const c = byId(scheduleId(d));
+      if (c) SEED_VINES.forEach((sv, i) => {
+        const x = V.START.x + (c.len - V.START.x) * sv.f, p = V.placeVine(c, x, cc(c));
+        if (p) { L.cands.push({ id: `sim_v${d}_${i}`, by: sv.by, text: sv.text, x: p.x, y: p.y, z: p.z, score: sv.score, at: i, src: 'sim' }); L.fell[p.z] = (L.fell[p.z] || 0) + 9 - 4 * i; }
+      });
+    }
+    return L;
+  }
+  function stateFrom(c, L, d) {
+    const zs = V.vineZones(c), order = (a, b) => (b.score - a.score) || (a.at - b.at);
+    const cands = L.cands.map(v => {
+      const grabs = L.grabs[v.id] || 0, gold = v.score >= V.VINE_GOLD, cap = gold ? V.VINE_CAP_GOLD : V.VINE_CAP;
+      return Object.assign({}, v, { grabs, gold, cap, saves: L.saves[v.id] || 0, snapped: grabs >= cap, withered: v.score <= V.VINE_WITHER });
+    });
+    const zones = zs.map(Z => {
+      const inZ = cands.filter(v => v.z === Z.z), lv = inZ.filter(v => !v.snapped && !v.withered).sort(order);
+      return { z: Z.z, x0: Z.x0, x1: Z.x1, fell: L.fell[Z.z] || 0, comments: inZ.length, queue: Math.max(0, lv.length - 1), next: lv[1] ? lv[1].by : null, vine: lv[0] ? lv[0].id : null };
+    });
+    const vines = zones.filter(Z => Z.vine).map(Z => cands.find(v => v.id === Z.vine));
+    const stubs = []; for (const Z of zones) { const sn = cands.filter(v => v.z === Z.z && v.snapped)[0]; if (sn) stubs.push({ x: sn.x, y: sn.y, z: sn.z, by: sn.by, why: 'snapped', saves: sn.saves }); }
+    const mv = L.mine ? cands.find(v => v.id === L.mine) : null;
+    return {
+      day: d, cid: c.id, vines, zones, stubs, pure: L.pure, comments: cands.length, open: true, local: true,
+      mine: { left: !!L.mine, vine: mv ? Object.assign({}, mv, { hanging: vines.some(v => v.id === mv.id), ahead: cands.filter(v => v.z === mv.z && !v.snapped && !v.withered && order(v, mv) < 0).length }) : null, fall: L.fall },
+    };
+  }
+  // today's whole vine picture: {vines, zones, stubs, mine, pure, comments, open}. null when there is no daily course.
+  function vineInfo() {
+    if (HOSTED) return H && H.vines && H.vines.cid ? H.vines : null;
+    const c = daily(); if (!c || c.relay) return null;
+    return stateFrom(c, localVines(curDay()), curDay());
+  }
+  // the vines hanging on a course right now ([] for every course except today's Course of the Day)
+  function vinesFor(c) {
+    if (!c || c.relay || c.id !== dailyId()) return [];
+    const vi = vineInfo();
+    return vi && vi.cid === c.id && Array.isArray(vi.vines) ? vi.vines.filter(v => v && Number.isFinite(v.x) && Number.isFinite(v.y)).slice(0, V.VINE_SLOTS) : [];
+  }
+  const tvClaim = c => vinesFor(c).map(v => ({ id: v.id, x: v.x, y: v.y }));
+  function vcc(c) { return cct(c, tvClaim(c)); }
+  function setVines(v) { if (HOSTED && H && v && v.cid) { H.vines = v; emit({ kind: 'vines' }); } }
+  // yesterday's bridge: the vines the subreddit hung on yesterday's course (for the Today card & the Dive)
+  function bridge() {
+    if (HOSTED) return Array.isArray(H && H.bridge) ? H.bridge : [];
+    const L = S.vinesLocal && S.vinesLocal[curDay() - 1], c = byId(scheduleId(curDay() - 1));
+    return L && c ? stateFrom(c, L, curDay() - 1).vines.map(v => ({ by: v.by, text: v.text, z: v.z, score: v.score, saves: v.saves })) : [];
+  }
+  // the fall you could hang a vine from (this session, today's course only), or null
+  let lastFall = null;
+  function vineFall(c) {
+    if (!c || !lastFall || lastFall.cid !== c.id || lastFall.day !== curDay() || c.id !== dailyId() || !lastFall.spot) return null; // no offer where no vine can hang
+    const vi = vineInfo(); if (!vi || vi.mine && vi.mine.left || vi.open === false) return null;
+    if (HOSTED && (H.isArchive || !LOGGED_IN)) return HOSTED && !LOGGED_IN ? Object.assign({ guest: true }, lastFall) : null;
+    return lastFall;
+  }
+  function vineFallPct(c, f) { return Math.max(1, Math.min(99, Math.round(100 * (f.x - V.START.x) / Math.max(1, c.len - V.START.x)))); }
+  function hangVine(c, text, cb) {
+    const f = vineFall(c), t = SOC.cleanVineText(text);
+    if (!f || f.guest) { cb && cb({ error: f && f.guest ? 'Log in on Reddit to hang a vine' : 'Fall on today\'s course first' }); return; }
+    if (!t) { cb && cb({ error: 'Say something for the next faller' }); return; }
+    if (HOSTED) {
+      H.post('/api/vine', { id: c.id, log: f.log, text: t, tv: f.tv || [] }).then(r => {
+        if (r && r.vines) setVines(r.vines);
+        if (r && r.ok) { lastFall = null; emit({ kind: 'vines' }); }
+        cb && cb(r || { error: 'network error' });
+      }).catch(() => cb && cb({ error: 'Network hiccup. Your fall is still saved, try again' }));
+      return;
+    }
+    const L = localVines(curDay());
+    if (L.mine) { cb && cb({ error: 'You already hung today\'s vine (1 a day)' }); return; }
+    const p = V.placeVine(c, f.x, cc(c));
+    if (!p) { cb && cb({ error: 'No safe spot for a vine right there. Fall somewhere else' }); return; }
+    const id = 'loc_v' + Date.now().toString(36);
+    L.cands.push({ id, by: S.me.name, text: t, x: p.x, y: p.y, z: p.z, score: 1, at: Date.now(), src: 'local' });
+    L.mine = id; lastFall = null; save(); emit({ kind: 'vines' });
+    const vi = vineInfo();
+    cb && cb({ ok: true, posted: true, local: true, vine: vi.mine.vine, text: SOC.vineCommentText({ text: t, pct: vineFallPct(c, f), z: p.z }), vines: vi });
+  }
+  // local bookkeeping of a run on today's vines (offline only: the server does this for real on Reddit)
+  function localVineRun(c, used, finished) {
+    if (HOSTED || !c || c.id !== dailyId()) return;
+    const L = localVines(curDay());
+    for (const id of used) { L.grabs[id] = (L.grabs[id] || 0) + 1; if (finished) L.saves[id] = (L.saves[id] || 0) + 1; }
+    if (finished && !used.length && vinesFor(c).length && !L.pureMe) { L.pureMe = true; L.pure++; }
+    save();
+  }
+
   // ---------- progression (quiet hats only — no XP clutter on finish card) ----------
   function level(xp) { xp = xp == null ? S.me.xp : xp; let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; }
   function levelInfo() { const l = level(), lo = LEVELS[l - 1], hi = LEVELS[l] || lo + 600; return { l, xp: S.me.xp, lo, hi, frac: (S.me.xp - lo) / (hi - lo) }; }
@@ -3314,14 +3877,24 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   let pendingRun = null;
   function submitRun(c, res) {
     const out = { newBest: false, prev: null, medal: 0, prevMedal: 0, newHat: null, daily: false, firstClear: false, beatBuilder: false, overtook: null };
+    // Thread Vines on the card: a Pure clear (vines hung, none touched) or the vine(s) that saved you
+    if (res.done && c.id === dailyId()) {
+      const hanging = Array.isArray(res.tv) ? res.tv : vinesFor(c), used = res.tvg || [];
+      if (used.length) out.savedBy = hanging.filter(v => used.indexOf(String(v.id)) >= 0).map(v => ({ id: v.id, by: v.by, text: v.text }));
+      else if (hanging.length) out.pure = true;
+      localVineRun(c, used, true);
+    }
+    const own0 = c.id === dailyId() ? ownerOf(c) : null;
     const r = S.runs[c.id] || (S.runs[c.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: curDay() });
     r.tries += res.tries || 1;
     if (!res.done) { save(); return out; }
+    let oSnap = null;
+    if (c.id === dailyId()) { out.own = contest(own0, res.t); out.own0 = own0; oSnap = ownSnap(); applyOwn(out.own); }
     S.me.clears = (S.me.clears || 0) + 1;
     const prevRival = rivalFor(c, r.best);
     out.prev = r.best; out.prevMedal = r.medal;
     if (!r.best) { out.firstClear = true; gainXP(35, out); }
-    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; if (res.fork) r.fork = res.fork; }
+    if (!r.best || res.t < r.best) { out.newBest = !!r.best; r.best = res.t; r.plan = res.plan; r.log = res.log || null; r.tv = res.tvg && res.tvg.length ? (Array.isArray(res.tv) ? res.tv : tvClaim(c)).filter(v => res.tvg.indexOf(String(v.id)) >= 0).map(v => ({ id: v.id, x: v.x, y: v.y })) : null; if (res.fork) r.fork = res.fork; }
     else if (res.fork && !r.fork) r.fork = res.fork;
     if (prevRival && res.t < prevRival.t - 1e-4 && (!out.prev || out.prev >= prevRival.t - 1e-4)) {
       out.overtook = { n: prevRival.n, by: prevRival.t - res.t };
@@ -3342,7 +3915,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     save(); emit({ kind: 'me' });
     if (LOGGED_IN && res.log && H.courses && H.courses[c.id]) {
-      pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat }).then(r2 => {
+      pendingRun = H.post('/api/run', { id: c.id, log: res.log, h: S.me.hat, tv: Array.isArray(res.tv) ? res.tv.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(c) }).then(r2 => {
+        if (r2 && r2.vines) setVines(r2.vines);
+        if (r2 && r2.ok) ownFromServer(r2, c.id); else ownUndo(oSnap, c.id);
         if (r2 && r2.ok) {
           r2.board && ((H.real || (H.real = {}))[c.id] = r2.board);
           r2.total && ((H.realN || (H.realN = {}))[c.id] = r2.total);
@@ -3350,8 +3925,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
           emit({ kind: 'sim', id: c.id });
         }
-      }).catch(() => { });
-    }
+      }).catch(() => ownUndo(oSnap, c.id));
+    } else if (oSnap && HOSTED) ownUndo(oSnap, c.id); // not sent (logged out / no log): nothing changed on the server
     return out;
   }
   function setHat(h) { if (S.me.hats.includes(h)) { S.me.hat = h; save(); emit({ kind: 'me' }); } }
@@ -3400,13 +3975,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // ---------- ghosts & preview crowd ----------
   function ghosts(c, rivalName, callout) {
     const C = cc(c), out = [], me = S.runs[c.id], ps = players(c), fin = ps.filter(p => p.t).sort((a, b) => a.t - b.t);
-    const replay = (p, tryIdx) => p.log ? V.runLog(C, p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
-    const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, done: res.done, t: res.t, col, kind }); };
+    const replay = (p, tryIdx) => p.log ? V.runLog(cct(c, p.tv), p.log, { path: true }) : p.sd != null ? V.simAttempt(C, c.com.plans[p.pi] || c.builderPlan, { seed: p.sd, skill: p.sk }, tryIdx) : null;
+    const add = (label, p, res, col, kind) => { if (!res || !res.path) return; if (out.some(o => o.label === label)) return; out.push({ label, hat: p ? p.h : S.me.hat, path: res.path, hooks: res.hooks, done: res.done, t: res.t, col, kind }); };
     // Racing a Call-out comment: race that exact verified comment's ghost!
-    if (callout && callout.log) add('u/' + callout.by, { h: callout.h || 'none' }, V.runLog(C, callout.log, { path: true }), '#2c8fb8', 'target');
+    if (callout && callout.log) add('u/' + callout.by, { h: callout.h || 'none' }, V.runLog(cct(c, callout.tv), callout.log, { path: true }), '#2c8fb8', 'target');
     const target = (rivalName && fin.find(p => p.n === rivalName)) || (me && me.best ? fin.filter(p => p.t < me.best - 1e-4).pop() : fin[0]);
     if (target) add('u/' + target.n, target, replay(target, target.bt), '#2c8fb8', 'target');
-    if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(C, me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
+    if (me && (me.log || me.plan)) add('your best', { h: S.me.hat }, me.log ? V.runLog(cct(c, me.tv), me.log, { path: true }) : V.runPlan(C, me.plan, { path: true }), '#3f8a42', 'pb');
     // Always provide the verified Gold benchmark ghost (honestly labelled "Gold · Vineswing" on built-in courses)
     // so solo players & early judges always have a real ghost to race from run #1!
     if (!c.mine) {
@@ -3426,13 +4001,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const seen = new Set();
     const take = (p, tryIdx, lead) => {
       if (p.n && seen.has(p.n)) return;
-      const r = p.log ? V.runLog(C, p.log, { path: true }) : V.simAttempt(C, (c.com.plans[p.pi] || c.builderPlan), { seed: p.sd, skill: p.sk }, tryIdx);
-      if (r && r.path) { if (p.n) seen.add(p.n); out.push({ path: r.path, done: r.done, hat: p.h || 'none', n: p.n || '', lead }); }
+      const r = p.log ? V.runLog(cct(c, p.tv), p.log, { path: true }) : V.simAttempt(C, (c.com.plans[p.pi] || c.builderPlan), { seed: p.sd, skill: p.sk }, tryIdx);
+      if (r && r.path) { if (p.n) seen.add(p.n); out.push({ path: r.path, hooks: r.hooks, done: r.done, hat: p.h || 'none', n: p.n || '', lead }); }
     };
     // On Reddit: animate today's top Call-out thread ghosts racing each other, then real leaderboard runs, then verified Gold ghost
     if (HOSTED) {
       const thEntries = (H && H.thread || []).filter(e => e.cid === c.id && e.log);
-      thEntries.slice(0, Math.min(n, 4)).forEach((e, i) => take({ log: e.log, h: e.h || 'none', n: e.by }, 0, i === 0));
+      thEntries.slice(0, Math.min(n, 4)).forEach((e, i) => take({ log: e.log, h: e.h || 'none', n: e.by, tv: e.tv }, 0, i === 0));
       realPs.slice(0, Math.max(0, n - out.length)).forEach((p, i) => take(p, 0, out.length === 0 && i === 0));
       if (!out.length && (c.builderLog || c.builderPlan)) {
         const r = c.builderLog ? V.runLog(C, c.builderLog, { path: true }) : V.runPlan(C, c.builderPlan, { path: true });
@@ -3456,6 +4031,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     return out;
   }
+  // the courses the Dive is actually verified on: layer 0 carries today's vines
+  function diveVerifyCourses() { const cs = diveCourses(); cs[0] = V.withVines(cs[0], tvClaim(cs[0])); return cs; }
   function diveInfo() {
     const d = curDay();
     if (HOSTED && H && H.dive) return H.dive;
@@ -3467,7 +4044,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         layer: k, day, id: c0.id, title: c0.title, sky: c0.sky || 'day', dateStr: di.dateStr,
         bedrock: k === V.DIVE_MAX_LAYERS - 1, wallWv: V.wallThreshold(c0, cc(c0)),
         postId: null, url: null, breaches: k === 0 ? (dl.breaches || 0) : 0,
-        inBreaches: k === 1 ? (dl.breaches || 0) : 0, scars: (dl.scars && dl.scars[day]) || [],
+        inBreaches: k === 1 ? (dl.breaches || 0) : 0, scars: (dl.scars && dl.scars[day]) || [], bridge: k === 1 ? bridge() : [],
+        owner: ownerOf(c0),
       };
     });
     return {
@@ -3478,20 +4056,24 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function submitDive(legs, res0, cb) {
     const d = curDay(), courses = diveCourses(), info = diveInfo();
     const cracks0 = Math.min(2, info.cracks || 0);
-    const ver = V.verifyDive(courses, legs, cracks0);
+    const tv0 = res0 && Array.isArray(res0.tv) ? res0.tv.map(v => ({ id: v.id, x: v.x, y: v.y })) : tvClaim(courses[0]);
+    const vcs = courses.slice(); vcs[0] = V.withVines(vcs[0], tv0);
+    const ver = V.verifyDive(vcs, legs, cracks0);
     // Update local Layer 0 clear stats immediately (without firing duplicate /api/run when hosted — /api/dive records both!)
     const c0 = courses[0];
     let runOut = { newBest: false, prev: null, medal: 0, prevMedal: 0, newHat: null, daily: false, firstClear: false, beatBuilder: false, overtook: null };
+    let diveSnap = null;
     if (res0 && res0.done) {
       const savedLoggedIn = HOSTED && LOGGED_IN;
       if (!savedLoggedIn) runOut = submitRun(c0, res0);
       else {
+        const own0 = ownerOf(c0); runOut.own = contest(own0, res0.t); runOut.own0 = own0; diveSnap = ownSnap(); applyOwn(runOut.own);
         const r = S.runs[c0.id] || (S.runs[c0.id] = { best: null, plan: null, acorns: 0, mask: 0, tries: 0, medal: 0, day: d });
         r.tries += res0.tries || 1;
         S.me.clears = (S.me.clears || 0) + 1;
         runOut.prev = r.best; runOut.prevMedal = r.medal;
         if (!r.best) { runOut.firstClear = true; gainXP(35, runOut); }
-        if (!r.best || res0.t < r.best) { runOut.newBest = !!r.best; r.best = res0.t; r.plan = res0.plan; r.log = res0.log || null; if (res0.fork) r.fork = res0.fork; }
+        if (!r.best || res0.t < r.best) { runOut.newBest = !!r.best; r.best = res0.t; r.plan = res0.plan; r.log = res0.log || null; r.tv = res0.tvg && res0.tvg.length ? (Array.isArray(res0.tv) ? res0.tv : tvClaim(c0)).filter(v => res0.tvg.indexOf(String(v.id)) >= 0).map(v => ({ id: v.id, x: v.x, y: v.y })) : null; if (res0.fork) r.fork = res0.fork; } // keep the vines a PB swung on, so its ghost replays exactly
         const newMask = r.mask | (res0.acornMask || 0), gained = V.bits(newMask) - V.bits(r.mask); r.mask = newMask; r.acorns = V.bits(newMask);
         if (gained > 0) gainXP(10 * gained, runOut);
         const m = medalFor(c0, r.best); runOut.medal = m;
@@ -3501,8 +4083,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       }
     }
     if (HOSTED && LOGGED_IN) {
-      H.post('/api/dive', { legs, h: S.me.hat }).then(r2 => {
+      H.post('/api/dive', { legs, h: S.me.hat, tv: tv0 }).then(r2 => {
         if (r2 && r2.ok) {
+          ownFromServer(r2, c0.id);
           if (!H.dive) H.dive = info;
           H.dive.cracks = typeof r2.cracks === 'number' ? r2.cracks : H.dive.cracks;
           if (r2.spine) { H.dive.spine = r2.spine; H.dive.breaches = r2.spine[0] ? r2.spine[0].breaches : H.dive.breaches; }
@@ -3512,9 +4095,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           }
           if (typeof r2.streak === 'number') { H.streak = S.me.streak = r2.streak; S.me.bestStreak = Math.max(S.me.bestStreak, r2.bestStreak || 0); }
           emit({ kind: 'me' });
-        }
+          H.post('/api/vines', {}).then(v => v && v.vines && setVines(v.vines)).catch(() => { });
+        } else ownUndo(diveSnap, c0.id);
         cb && cb(r2 || ver, runOut);
-      }).catch(() => cb && cb(ver, runOut));
+      }).catch(() => { ownUndo(diveSnap, c0.id); cb && cb(ver, runOut); });
       return { ver, runOut };
     }
     // Offline local Dive persistence (for standalone testing & Mac perf runs)
@@ -3577,12 +4161,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     who, author, relaySegAuthor, rankText, HOSTED, LOGGED_IN, H, curDay, dayInfo, kindOf, tierOf, get S() { return S; },
     real, realRank, ensureCourse, SUB: H && H.sub ? 'r/' + H.sub : 'r/Vineswing', LEVELS, HAT_AT,
     cc, all, byId, players, stats, ageText, list, daily, dailyId, yesterdayId, yesterdayInfo,
-    diveInfo, diveCourses, submitDive, postDiveComment, reportUgc, openPost,
+    ownerOf, owned, lostPosts, postLabel, diveInfo, diveCourses, diveVerifyCourses, submitDive, cct, vcc, vinesFor, vineInfo, vineFall, vineFallPct, hangVine, bridge, tvClaim, postDiveComment, reportUgc, openPost,
     board, medalFor, level, levelInfo, unlockedPieces, submitRun, setHat, setFlairOptIn, markTip,
     forkStats, rivalFor, recordFall, fallsAll, falls, nemesis, duelMeta, rivalries,
     thread, calledOut, clears, canCallout, beatableCallout, postCallout, ruleText, ruleOk, ruleLive, rulesFor,
     extendRelay, relayChain, relayKids, newDraft, saveDraft, deleteDraft, publish, nextDay, reset, ghosts, crowd, save,
-    on: f => listeners.add(f),
+    on: f => { listeners.add(f); return () => listeners.delete(f); },
   };
 })(this);
 
@@ -3885,11 +4469,24 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     if (!B.H || c.hosted) return '';
     const L = B.real(c).map(x => ({ n: x.n, h: x.h, t: x.t })); if (r && r.best) L.push({ n: B.S.me.name, h: B.S.me.hat, t: r.best, me: true });
     L.sort((a, b) => a.t - b.t);
-    return `<div class="sec" style="margin-top:0">Redditors</div><div class="card lb" style="margin:0 14px">${L.length ? L.slice(0, 15).map((x, i) => `<div class="r real${x.me ? ' me' : ''}" ${x.me ? '' : `data-rival="${esc(x.n)}"`}><span class="k">${i + 1}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('') : '<div class="empty">No real redditor has finished this one yet. Be first.</div>'}</div>`;
+    return `<div class="sec" style="margin-top:0">Redditors</div><div class="card lb" style="margin:0 14px">${L.length ? L.slice(0, 15).map((x, i) => `<div class="r real${x.me ? ' me' : ''}" ${x.me ? '' : `data-rival="${esc(x.n)}"`}><span class="k">${i + 1}</span><canvas class="av" data-av="${esc(x.h || 'none')}"></canvas><span class="n">${x.me ? 'You' : 'u/' + esc(x.n)}</span><span class="tm">${fmt(x.t)}</span></div>`).join('') : '<div class="empty">No real redditor has finished this one yet. Be first.</div>'}</div>`;
   }
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  // Thread Vines: tag sprites + state for R.world (shared by the hero preview and the run screen). Baked once per state.
+  function vineDraw(list, night, scale, noTags) {
+    const vi = B.vineInfo(), zones = (vi && vi.zones) || [], meta = new Map(), tags = new Map();
+    const sc = scale || Math.min(3, (root.devicePixelRatio || 1) * 1.25);
+    for (const q of list || []) {
+      const cap = q.cap || V.VINE_CAP, left = Math.max(0, cap - (q.grabs || 0)), z = zones.find(zz => zz.z === q.z);
+      const mm = { by: q.by, text: q.text, score: q.score || 0, gold: !!q.gold, left, cap, fell: z ? z.fell : 0, mine: q.by === B.S.me.name };
+      meta.set(String(q.id), mm);
+      if (!noTags && R.bakeVineTag) { const tg = R.bakeVineTag(mm, sc, night); if (tg) tags.set(String(q.id), tg); }
+    }
+    return { meta, tags, stubs: vi && Array.isArray(vi.stubs) && vi.stubs.length ? vi.stubs : null };
+  }
   function preview(cv, c) {
-    const C = B.cc(c); let crowd = [];
+    const isDaily = !!(c && c.id === B.dailyId()), tvL = isDaily ? B.vinesFor(c) : [];
+    const C = isDaily ? B.vcc(c) : B.cc(c); let crowd = [];
     try { crowd = B.crowd(c, 22); } catch (e) { console.error(e); }
     const lead = crowd.find(g => g.lead) || crowd[0] || null; crowd.forEach((g, i) => { g.delay = g === lead ? 0 : 0.08 + (i % 9) * 0.07; });
     let nem = null; try { nem = B.nemesis(c); } catch (e) { }
@@ -3899,10 +4496,12 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       wallTex = R.bakeWall({
         key: c.id + ':pv', sub: B.SUB, dateStr: sp0 ? sp0.dateStr : B.dayInfo().dateStr,
         nextDate: sp1 ? sp1.dateStr : B.dayInfo(B.curDay() - 1).dateStr,
-        title: c.title, breaches: (dv0 && dv0.breaches) || 0, cracks: (dv0 && dv0.cracks) || 0, bedrock: false,
+        title: c.title, breaches: (dv0 && dv0.breaches) || 0, cracks: (dv0 && dv0.cracks) || 0, bedrock: false, owner: B.ownerOf(c),
       }, R.themeOf(c), Math.min(2, root.devicePixelRatio || 1));
     }
     const P0 = { cv, ctx: IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false }), c, C, crowd, lead, nem, wallTex, th: R.themeOf(c), t0: performance.now(), camX: 0, camY: null, w: 0, h: 0 };
+    // hero: strands only (the title overlay sits where the tags would); tags show in the run and on the Vines card
+    if (isDaily && (tvL.length || ((B.vineInfo() || {}).stubs || []).length)) P0.tv = vineDraw(tvL, P0.th.night, Math.min(2, root.devicePixelRatio || 1) * 1.25, true);
     const measure = () => { const r = cv.getBoundingClientRect(); P0.w = r.width; P0.h = r.height; };
     measure();
     if (typeof ResizeObserver === 'function') { P0.ro = new ResizeObserver(measure); P0.ro.observe(cv); }
@@ -3930,14 +4529,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (t < 0.05 || P0.camY == null) { P0.camX = wantX; P0.camY = wantY; }
       P0.camX += (wantX - P0.camX) * 0.08; P0.camY += (wantY - P0.camY) * 0.06;
       const v = R.view2(w, h0, P0.camX, P0.camY, k);
-      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls, nemesis: P0.nem && GHOSTS.on ? P0.nem : null, wallTex: P0.wallTex, wallGlow: P0.wallTex && p.x > P0.C.len - 650 ? 0.72 : 0 });
+      R.world(ctx, v, P0.c, P0.C, { t: now, simT: tt, theme: P0.th, falls: P0.falls, nemesis: P0.nem && GHOSTS.on ? P0.nem : null, wallTex: P0.wallTex, wallGlow: P0.wallTex && p.x > P0.C.len - 650 ? 0.72 : 0, tv: P0.tv || null, tvStubs: P0.tv ? P0.tv.stubs : null });
       for (const q of P0.crowd) {
         if (q === g) continue; const a = at(q, tt);
         if (a.end) { if (!q.done && tt * 30 - q.path.length / 3 < 20) { ctx.globalAlpha = 0.6; ctx.fillStyle = '#c8452f'; ctx.beginPath(); ctx.arc(v.X(a.x), v.Y(a.y), 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } continue; }
-        if (a.hk >= 0 && P0.C.hooks[a.hk]) { const [px, py] = V.hookPos(P0.C.hooks[a.hk], tt); R.vine(ctx, v, px, py, a.x, a.y, 0.25, '#ffffff'); }
+        const qh = q.hooks || P0.C.hooks; if (a.hk >= 0 && qh[a.hk]) { const hk = qh[a.hk]; R.vine(ctx, v, hk.x, V.hookPosY(hk, tt), a.x, a.y, 0.25, '#ffffff'); }
         R.hedgehog(ctx, v, a.x, a.y, a.x / V.R, 0.85, 0.5, { hat: q.hat, tint: P0.th.night ? '#cbb7a0' : null });
       }
-      if (g) { if (p.hk >= 0 && P0.C.hooks[p.hk]) { const [px, py] = V.hookPos(P0.C.hooks[p.hk], tt); R.vine(ctx, v, px, py, p.x, p.y, 1); } R.hedgehog(ctx, v, p.x, p.y, p.x / V.R, 1, 1, { hat: g.hat }); }
+      if (g) { const ph = g.hooks || P0.C.hooks; if (p.hk >= 0 && ph[p.hk]) { const hk = ph[p.hk]; R.vine(ctx, v, hk.x, V.hookPosY(hk, tt), p.x, p.y, 1); } R.hedgehog(ctx, v, p.x, p.y, p.x / V.R, 1, 1, { hat: g.hat }); }
     }
     if (previews.size) pvRaf = requestAnimationFrame(drawPreviews);
   }
@@ -4075,6 +4674,43 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     });
   }
 
+  // ---------- Thread Vines on Today: "Fall. Comment. Become the vine." ----------
+  // One row per stretch (always 3, so the picture never changes shape): the vine hanging there with its comment, or an
+  // open stretch with how many fell there. Then ONE line about you. Real data only on Reddit; never a fake vine.
+  function vinesCard(c) {
+    const vi = B.vineInfo(); if (!vi || !Array.isArray(vi.zones) || !vi.zones.length) return '';
+    const me = B.S.me.name, mine = vi.mine || null;
+    const rows = vi.zones.map(Z => {
+      const v = (vi.vines || []).find(q => q.z === Z.z);
+      const over = vi.open === false, fellTxt = Z.fell ? `☠ ${num(Z.fell)} fell here` : over ? 'nobody fell here' : 'nobody fell here yet';
+      if (v) {
+        const left = Math.max(0, (v.cap || V.VINE_CAP) - (v.grabs || 0)), isMe = v.by === me;
+        const stateTx = left <= 5 ? `<span class="hot">fraying · ${left} left</span>` : `${left} grabs left`;
+        return `<div class="vrow${v.gold ? ' gold' : ''}${isMe ? ' me' : ''}"><span class="vz" aria-label="Stretch ${Z.z + 1}">${Z.z + 1}</span><div class="vt">
+          <div class="v1"><span class="nm">${isMe ? 'Your vine' : `u/${esc(String(v.by))}`}</span><span class="vsc">${v.gold ? '★' : '▲'} ${Math.max(0, v.score | 0)}</span></div>
+          ${v.text ? `<div class="v2">“${esc(v.text)}”</div>` : ''}
+          <div class="v3">${fellTxt} · ${stateTx}${v.saves ? ` · saved ${num(v.saves)}` : ''}${Z.queue ? ` · ${num(Z.queue)} in line` : ''}</div></div></div>`;
+      }
+      return `<div class="vrow open"><span class="vz">${Z.z + 1}</span><div class="vt">
+        <div class="v1"><span class="nm">Open stretch</span></div>
+        <div class="v3">${fellTxt}${Z.comments ? ` · ${num(Z.comments)} vine${Z.comments === 1 ? '' : 's'} snapped or withered` : over ? '' : ' · fall here and yours hangs first'}</div></div></div>`;
+    }).join('');
+    let you = '';
+    const mv = mine && mine.vine;
+    if (mv) you = mv.hanging ? `Your vine hangs in stretch ${mv.z + 1}${mv.saves ? ` · it saved ${num(mv.saves)} ${mv.saves === 1 ? 'run' : 'runs'}` : ''}`
+      : mv.snapped ? `Your vine snapped after ${num(mv.grabs || 0)} grabs${mv.saves ? ` · it saved ${num(mv.saves)}` : ''}. Hang a new one tomorrow`
+      : mv.withered ? 'Your vine withered (downvoted). New day, new vine'
+      : `Your vine is ${mv.ahead > 1 ? `#${mv.ahead} in line` : 'next in line'} in stretch ${mv.z + 1} · upvotes move it up`; // ahead counts the hanging vine, which isn't "in line"
+    else if (mine && mine.left) you = 'Your vine came down. Hang a new one tomorrow';
+    else if (B.HOSTED && !B.LOGGED_IN) you = 'Log in on Reddit to hang a vine where you fall';
+    else if (B.HOSTED && B.H && B.H.isArchive) you = 'This day is over: its vines are frozen';
+    else you = 'Fall on today\'s course, then tap 🌿 to hang your vine';
+    const pure = vi.pure ? `<span>🌅 ${num(vi.pure)} pure ${vi.pure === 1 ? 'clear' : 'clears'}</span>` : '';
+    const di0 = vi.open === false && B.dayInfo ? B.dayInfo() : null;
+    return `<div class="sec">${vi.open === false ? `${esc(di0 && di0.dateStr ? di0.dateStr : 'This day')}'s Vines <small>frozen · what this day's fallers left</small>` : `Today's Vines <small>fall · comment · become the vine</small>`}</div>
+      <div class="card vines">${rows}<div class="vfoot"><span class="vyou">${esc(you)}</span>${pure}</div></div>
+      <div class="tiny" style="margin:8px 18px">Fall into an orange vine and it catches you. The top-voted comment from each stretch's fallers hangs there.</div>`;
+  }
   // ---------- home: three calm tabs + your avatar ----------
   let tab = 'today';
   const root0 = h(`<div class="layer" id="home"><div class="top"><div class="brand"><canvas id="logo"></canvas>Vineswing<small>${VB.SUB}</small></div><div class="sp"></div>
@@ -4097,7 +4733,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   }
   function renderBoardCard(c, limit) {
     const bd = B.board(c), r = B.S.runs[c.id];
-    const rows = bd.rows.slice(0, limit).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+    const rows = bd.rows.slice(0, limit).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${esc(x.h || 'none')}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
     if (bd.mine) {
       const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r && r.medal || 0)}<span class="tm">${fmt(bd.mine.t)}</span></div>`;
       const i = bd.rows.slice(0, limit).findIndex(x => x.t > bd.mine.t);
@@ -4122,6 +4758,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       return `<button class="ds-node${i === 0 ? ' now' : ''}${sp.bedrock ? ' bed' : ''}${done || reached ? ' hit' : ''}" data-sp-idx="${i}" ${linked ? `data-sp-pid="${esc(sp.postId || '')}" data-sp-url="${esc(sp.url || '')}"` : ''}>
         <span class="ds-d">${sp.bedrock ? '🪨 ' : i === 0 ? '🌿 ' : ''}${esc(sp.dateStr)}</span>
         <span class="ds-t">${esc(sp.title)}</span>
+        ${(() => { const o = i === 0 ? B.ownerOf(c) : sp.owner, mn = o && (i === 0 || o.mine ? !!o.mine : (!B.HOSTED || B.LOGGED_IN) && o.by === me.name); return o && o.by ? `<span class="ds-o${mn ? ' mine' : ''}">👑 ${mn ? 'You' : esc(o.by)}</span>` : ''; })()}
         <span class="ds-s">${i === 0 ? (dv.cracks ? `Crack ${dv.cracks}/2` : (dv.breaches ? `💥 ×${dv.breaches}` : 'Today')) : sp.bedrock ? 'Bedrock' : (linked ? '↗ Post' : `Depth ${i}`)}</span>
       </button>`;
     }).join('')}</div>` : '';
@@ -4146,15 +4783,17 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       : `Play Today's Dive`;
     return `<div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas>
         <span class="chip">${me.streak ? `${I('flame')} ${me.streak} · ` : ''}${di.wd}${di.tier ? ' · ' + di.tier.name : ''}</span><span class="chip r">${B.HOSTED && B.H && B.H.isArchive ? di.dateStr : `${I('clock')} ${untilMidnight()}`}</span>
-        <div class="over"><div class="kick">The Dive · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">Swing through today's post into ${prevSp ? esc(prevSp.dateStr) + '\'s' : 'yesterday\'s'}</div></div></div>
+        <div class="over"><div class="kick">The Dive · ${di.dateStr}</div><h1>${esc(c.title)}</h1><div class="by">${B.vinesFor(c).length ? (B.HOSTED && B.H && B.H.isArchive ? `🌿 ${B.vinesFor(c).length} redditor ${B.vinesFor(c).length === 1 ? 'vine' : 'vines'} hung on this day · frozen` : `🌿 ${B.vinesFor(c).length} redditor ${B.vinesFor(c).length === 1 ? 'vine hangs' : 'vines hang'} today · fall, and yours could be next`) : `Fall, comment, become the vine · dive into ${prevSp ? esc(prevSp.dateStr) + '\'s' : 'yesterday\'s'} post`}</div></div></div>
       ${archiveBanner}${offlineBanner}
+      ${ownStrip(c, r)}
       <div class="play-row"><div class="meta">${meta}</div></div>
       ${r && r.best ? `<div class="mine-line">${medal(r.medal)}<span>Today best <b>${fmt(r.best)}</b>${dv.myBest ? ` · Best Dive <b>${dv.myBest.bedrock ? '🪨 Bedrock' : 'Depth ' + dv.myBest.depth}</b>` : ''}</span></div>` : ''}
       <div class="pad mt"><button class="btn" id="b-daily">${I('play')} ${esc(ctaTxt)}</button></div>
+      ${vinesCard(c)}
       ${spineHtml}
       ${arrSec}
       ${diveBoardSec}
-      <div class="sec">Today's Thread <small>every comment is a ghost</small></div>
+      <div class="sec">Ghost Thread <small>race a redditor's run</small></div>
       ${spotlight(c, th)}${threadHtml}
       ${boardSec}
       ${yesterday()}
@@ -4165,7 +4804,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   function yesterday() {
     const y = B.yesterdayInfo(); if (!y || !y.course) return '';
     const r = B.S.runs[y.course.id];
-    const line = y.winner ? `won by u/${esc(y.winner.n)} · ${fmt(y.winner.t)}${r && r.best ? ` · you ${fmt(r.best)}` : ''}` : `Yesterday's daily course${r && r.best ? ` · your best ${fmt(r.best)}` : ''}`;
+    const br = B.bridge().filter(b => b && b.by);
+    const line = (y.winner ? `won by u/${esc(y.winner.n)} · ${fmt(y.winner.t)}${r && r.best ? ` · you ${fmt(r.best)}` : ''}` : `Yesterday's daily course${r && r.best ? ` · your best ${fmt(r.best)}` : ''}`) + (br.length ? ` · 🌿 vines by ${br.slice(0, 3).map(b => 'u/' + esc(String(b.by))).join(', ')}` : '');
     return `<div class="sec">Yesterday</div><div class="list">${listItem(y.course, line)}</div>`;
   }
   function viewCourses() {
@@ -4235,6 +4875,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
   // ---------- you (profile) ----------
   function openYou() {
     const el = h('<div></div>');
+    function ownTally() {
+      if (B.HOSTED && !B.LOGGED_IN) return '';
+      const o = B.owned(), lost = B.lostPosts(), dl = d => esc(B.dayInfo(d).dateStr);
+      const chips = (o.days || []).slice(0, 8).map(d => `<span class="ot-chip">👑 ${dl(d)}</span>`).join('') + lost.map(e => `<span class="ot-chip lost">⚔ ${esc(e.dateStr)} · u/${esc(e.by)}</span>`).join('');
+      return `<div class="own-tally"><div class="ot-k">👑 You own <b>${num(o.mine || 0)}</b> ${o.mine === 1 ? 'post' : 'posts'} on ${esc(VB.SUB)}</div>
+        <small>${o.mine ? 'Each one is yours until someone runs its course faster. Old posts stay up for grabs.' : 'Be the fastest on any day\'s course and that post is yours. Old posts stay up for grabs.'}</small>
+        ${chips ? `<div class="ot-chips">${chips}</div>` : ''}</div>`;
+    }
     function render() {
       const me = B.S.me, li = B.levelInfo(), runs = Object.values(B.S.runs).filter(r => !r.builder);
       const golds = runs.filter(r => r.medal === 3).length, fin = runs.filter(r => r.best).length, ac = runs.reduce((a, r) => a + (r.acorns || 0), 0);
@@ -4249,6 +4897,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       el.innerHTML = `<div class="top"><button class="ib" id="x" aria-label="Back">${I('back')}</button><div class="ttl">${B.HOSTED && !B.LOGGED_IN ? 'Guest' : 'u/' + esc(me.name)}<small>${me.streak ? `🔥 ${me.streak}d streak · ` : ''}${golds} gold</small></div><div class="sp"></div></div>
         <div class="scroll"><div style="display:flex;justify-content:center;margin-top:6px"><canvas data-av="${me.hat}" data-s="96" style="width:96px;height:96px"></canvas></div>
         <div class="grid mt"><div class="st"><b>${fin}</b><span>finished</span></div><div class="st"><b>${golds}</b><span>gold</span></div><div class="st"><b>${ac}</b><span>acorns</span></div><div class="st"><b>${me.bestStreak}</b><span>best streak</span></div></div>
+        ${ownTally()}
         <div class="sec">Hats <small>shown on your ghost</small></div>
         <div class="hats">${['none', 'sprig', 'acorn', 'daisy', 'beanie', 'bow', 'shroom', 'crown'].map(hh => { const own = me.hats.includes(hh); return `<button data-hat="${hh}" class="${me.hat === hh ? 'on' : ''} ${own ? '' : 'lock'}"><canvas data-av="${hh}" data-s="52"></canvas>${own ? hatName[hh] : hatReq(hh)}</button>`; }).join('')}</div>
         <div class="sec">Sound</div>
@@ -4282,7 +4931,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function render() {
       const st = B.stats(c), bd = B.board(c), r = B.S.runs[c.id], isDaily = c.id === B.dailyId(), C = B.cc(c), base = c.remixOf ? B.byId(c.remixOf) : null;
       const th = B.thread(c), ti = B.tierOf(c);
-      const rows = bd.rows.slice(0, 12).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${x.h}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
+      const rows = bd.rows.slice(0, 12).map(x => `<div class="r${x.sim && x.sim.real ? ' real' : ''}" data-rival="${esc(x.n)}"><span class="k">${x.rank}</span><canvas class="av" data-av="${esc(x.h || 'none')}"></canvas><span class="n">u/${esc(x.n)}</span>${x.ac ? `<span class="tiny">${'🌰'.repeat(x.ac)}</span>` : ''}<span class="tm">${fmt(x.t)}</span></div>`);
       if (bd.mine) { const mr = `<div class="r me"><span class="k">${bd.mine.rank}</span><canvas class="av" data-av="${B.S.me.hat}"></canvas><span class="n">You</span>${medal(r.medal)}<span class="tm">${fmt(bd.mine.t)}</span></div>`; const i = bd.rows.slice(0, 12).findIndex(x => x.t > bd.mine.t); if (i >= 0) { rows.splice(i, 0, mr); rows.length = Math.min(rows.length, 13); } else rows.push(...(rows.length ? ['<div class="gap">···</div>'] : []), mr); }
       const boardHtml = `<div class="card lb" style="margin:0 14px">${rows.join('') || '<div class="empty">No redditor has finished yet. Be first.</div>'}</div><div class="tiny" style="margin:8px 18px">Tap anyone to race their verified ghost.</div>`;
       const threadHtml = `${folkLine(c, th)}${renderThreadCard(c, th, 20)}<div class="tiny" style="margin:8px 18px">Tap a ghost to race it. Beat their time to reply and call them out in the Reddit thread.</div>`;
@@ -4337,7 +4986,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       <button class="btn ${r && r.best ? '' : 'alt'} sm mt" id="extend" style="width:100%">${I('plus')} Add part ${c.relay.part + 1}${kids.length ? ` (${kids.length} already did)` : ''}</button></div>`;
   }
 
-  B.on(ev => { if ((ev.kind === 'sim' || ev.kind === 'me') && !stack.length) refresh(); });
+  B.on(ev => { if ((ev.kind === 'sim' || ev.kind === 'me' || ev.kind === 'vines') && !stack.length) refresh(); });
 
   // ---------- run flow ----------
   function startRun(c, opts) {
@@ -4379,17 +5028,48 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     edLoading.then(() => { stop(); if (root.VE) root.VE.open(draft); }, () => { stop(); toast('Could not load course builder', '', 2200); });
   }
 
-  root.VA = { get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, openEditor, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
+  root.VA = { vineDraw, get depth() { return stack.length; }, GHOSTS, $, h, esc, fmt, num, pct, I, medal, acornRow, MEDAL_NAME, SFX, push, pop, popAll, toast, toastWhenClear, busy, avatar, hydrate, refresh, openCourse, startRun, openEditor, feedCard, listItem, wireOpen, preview, tutorial, openYou, templateSheet, TEMPLATES };
 
+  // 👑 Today's owner strip, under the hero: who owns this post, how long their reign has held, and what it takes
+  function ownStrip(c, r) {
+    const ow = B.ownerOf(c), P = B.postLabel(), lost = B.lostPosts();
+    const ago = ms => { const m = Math.max(1, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+    const lostRow = lost.length ? `<div class="own-lost">⚔ <b>u/${esc(lost[0].by)}</b> took your <b>${esc(lost[0].dateStr)}</b> post${lost.length > 1 ? ` <small>+${lost.length - 1} more</small>` : ''}</div>` : '';
+    if (!ow) return `<div class="own-strip empty"><span class="os-crown">👑</span><div class="os-tx"><b>Nobody owns ${P} yet</b><small>Finish first and it's yours. Every slower run defends it.</small></div></div>${lostRow}`;
+    const def = ow.defenses || 0, reign = ow.since ? ` · ${ago(ow.since)} reign` : '';
+    const gap = !ow.mine && r && r.best ? r.best - ow.t : null;
+    const right = ow.mine ? `<span class="os-pill mine">Yours</span>` : gap != null && gap > 0 ? `<span class="os-pill">−${gap < 0.01 ? '0.01' : gap.toFixed(2)}s</span>` : `<span class="os-pill">beat ${fmt(ow.t)}</span>`;
+    const line2 = ow.mine
+      ? `${fmt(ow.t)} · 🛡 ${num(def)} held off${reign}${ow.from ? ` · taken from u/${esc(ow.from)}` : ''}`
+      : `owns ${P} · 🛡 ${num(def)} held off${reign}`;
+    return `<div class="own-strip${ow.mine ? ' mine' : ''}"><canvas class="av" data-s="34" data-av="${esc(ow.h || 'none')}"></canvas><div class="os-tx"><b>👑 ${ow.mine ? `You own ${P}` : `u/${esc(ow.by)}`}</b><small>${line2}</small></div>${right}</div>${lostRow}`;
+  }
   // Inline feed card: powered by ultra-fast /api/splash + lightweight data-splash.js (zero fake counts, zero scroll)
   // The feed card's one-line daily hook, from real data only: "Take it back" if someone beat you, then today's #1 Call-out, or an honest empty state
   function inlineHolder(c) {
     const H0 = B.H || {}, nem = B.nemesis(c), folk = nem ? `<div class="folk in"><span class="nem">☠ ${esc(SOC.nemesisLine(nem))}</span></div>` : '';
     const wrap = (big, small) => `<div class="flb"><div class="holder">${big}<small>${small}</small></div>${folk}</div>`;
     const dv = H0.dive || null;
+    // 👑 a post someone took from you leads: it's the reason to come back
+    const lost = B.lostPosts()[0];
+    if (lost) return wrap(`👑 <b>u/${esc(lost.by)}</b> took your <b>${esc(lost.dateStr)}</b> post`, `Their ${fmt(lost.t)} stands · take it back`);
     if (B.HOSTED && H0.calledOut && B.LOGGED_IN && H0.calledOut.by && H0.calledOut.by !== B.S.me.name) {
       const tb = H0.calledOut;
       return wrap(`⚔ <b>u/${esc(tb.by)}</b> beat your <b>${tb.myT != null ? fmt(tb.myT) : 'ghost'}</b> by <b>${Number(tb.beatBy || 0.01).toFixed(2)}s</b>`, `Take it back · beat ${fmt(tb.t)} to reply in today's thread`);
+    }
+    // Thread Vines: the social hook leads the feed card whenever a real vine hangs (or names the mechanic when none does)
+    const vi = B.vineInfo(), hv = vi && Array.isArray(vi.vines) ? vi.vines : [];
+    // 👑 today's post has one owner: the fastest redditor on it. Every slower run is a defense of their reign.
+    const ow = B.HOSTED ? B.ownerOf(c) : null;
+    if (ow) {
+      const P = B.postLabel(), def = ow.defenses || 0, vn = hv.length && !H0.isArchive ? ` · 🌿 ${hv.length}` : '';
+      return ow.mine
+        ? wrap(`👑 <b>You</b> own ${P}`, `${fmt(ow.t)} · 🛡 ${num(def)} held off${vn} · defend it`)
+        : wrap(`👑 <b>u/${esc(ow.by)}</b> owns ${P}`, `🛡 ${num(def)} held off${vn} · beat ${fmt(ow.t)} to take it`);
+    }
+    if (hv.length && !(B.HOSTED && H0.isArchive)) {
+      const top = hv.slice().sort((a, b) => (b.score | 0) - (a.score | 0))[0], fell = (vi.zones || []).reduce((a, z) => a + (z.fell || 0), 0);
+      return wrap(`🌿 <b>u/${esc(String(top.by))}</b>'s vine${hv.length > 1 ? ` + ${hv.length - 1} more` : ''} hang${hv.length > 1 ? '' : 's'} today`, `${top.text ? `“${esc(Array.from(top.text).length > 34 ? Array.from(top.text).slice(0, 33).join('').trimEnd() + '…' : top.text)}” · ` : ''}${fell ? `${num(fell)} fell · ` : ''}fall, comment, become the vine`);
     }
     if (B.HOSTED && H0.isArchive && dv && dv.inBreaches > 0) {
       return wrap(`🕳 <b>${num(dv.inBreaches)}</b> ${dv.inBreaches === 1 ? 'redditor' : 'redditors'} crashed into this post`, `Broken through from the next day's Dive`);
@@ -4408,7 +5088,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         : wrap(`Beat <b>u/${esc(ld.n)}</b>'s <b>${fmt(ld.t)}</b>`, `${nAll || nB} ${(nAll || nB) === 1 ? 'redditor' : 'redditors'} played · shatter the wall into ${esc((dv && dv.prevDateStr) || 'yesterday')}`);
     }
     const prevDate = (dv && dv.prevDateStr) || B.dayInfo(B.curDay() - 1).dateStr;
-    return wrap(`Shatter today's wall into <b>${esc(prevDate)}'s post</b>`, `Hold to swing · build momentum to break through`);
+    return wrap(`Fall. Comment. <b>Become the vine.</b>`, `Your fall comment can hang as a rescue vine · or shatter into ${esc(prevDate)}'s post`);
   }
   if (root.VS_INLINE) {
     const c = B.daily(), r = B.S.runs[c.id], di = B.dayInfo(), dv = (B.H && B.H.dive) || null;
@@ -4416,7 +5096,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const el = h(`<div class="layer inline"><div class="hero" id="hero"><canvas class="cv" id="hero-cv"></canvas><span class="chip">${di.wd} · ${di.dateStr}</span>
         <div class="over"><div class="kick">The Dive · Vineswing</div><h1>${esc(c.title)}</h1><div class="by">Swing through today's post into ${esc(prevDate)}'s</div></div></div>
       ${inlineHolder(c)}
-      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Dive again · best ${fmt(r.best)}` : 'Play Today\'s Dive'}</button><div class="tiny hint">Hold to swing · let go to fly · hit the wall fast</div></div></div>`);
+      <div class="pad"><button class="btn" id="b-play">${I('play')} ${r && r.best ? `Dive again · best ${fmt(r.best)}` : 'Play Today\'s Dive'}</button><div class="tiny hint">Hold to swing · let go to fly · grab orange vines if you fall</div></div></div>`);
     app.appendChild(el); hydrate(el); preview($('#hero-cv', el), c);
     if (B.H && B.H.journey) B.H.journey.ready();
     const go = ev => { try { root.VS_HOST && root.VS_HOST.expand ? root.VS_HOST.expand(ev) : location.reload(); } catch (e) { console.error(e); } };
@@ -4462,7 +5142,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const diveInfo0 = diveOn ? B.diveInfo() : null;
     const diveRaw = diveOn ? B.diveCourses() : null;
     const diveLayers = diveOn ? diveRaw.map((rc, i) => i === 0 ? rc : V.diveCourse(rc)) : null;
-    const diveCompiled = diveOn ? diveLayers.map((lc, i) => i === 0 ? B.cc(lc) : V.compile(lc)) : null;
+    const diveCompiled = diveOn ? diveLayers.map((lc, i) => i === 0 ? B.vcc(lc) : V.compile(lc)) : null;
     const diveBaseWv = diveOn ? diveRaw.map((rc, i) => V.wallThreshold(rc, i === 0 ? diveCompiled[0] : B.cc(rc))) : null;
     const diveSpine = diveOn ? diveInfo0.spine : null;
     const diveScars = diveOn ? diveSpine.map(sp => (sp.scars || []).map((n, bi) => n > 0 ? { y: 248 + bi * 16, n } : null).filter(Boolean)) : null;
@@ -4471,7 +5151,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     let diveWalls = [], shards = [], shardTex = null, yOffset = 0, warmedW = 0, gpuWarmed = false, wallDirty = false, shatterFlash = 0;
 
     let c = diveOn ? diveLayers[0] : c0;
-    let C = diveOn ? diveCompiled[0] : (live ? B.cc(c0) : V.compile(c0));
+    let C = diveOn ? diveCompiled[0] : (live ? B.vcc(c0) : V.compile(c0));
     let th = R.themeOf(c);
     const el = h(`<div class="run${th.night ? ' dark' : ''}">
       <canvas id="cv"></canvas>
@@ -4481,6 +5161,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
+      ${live && !opts.practice && c0.id === B.dailyId() ? `<button class="vchip" id="vchip" hidden><span class="vc-ic">🌿</span><span class="vc-tx"><b>Hang a vine</b> where you fell</span></button>` : ''}
       <div class="perf-hud" id="perf" hidden></div>
     </div>`);
     function flushPartialDive() {
@@ -4489,10 +5170,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const res0 = leg0 ? {
         done: true, t: leg0.t, plan: V.planFromLog(diveCompiled[0], leg0.log), log: leg0.log,
         acornMask: leg0.acorns || 0, fork: leg0.fork || 0, tries: attemptsSinceSubmit,
-        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats,
+        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats, tvg: leg0.tvg || [], tv: playedTv(),
       } : null;
       attemptsSinceSubmit = 0;
-      B.submitDive(diveLegs.slice(), res0);
+      const sd = B.submitDive(diveLegs.slice(), res0), ro0 = sd && sd.runOut;
+      if (alive && ro0 && ro0.own && (ro0.own.took || ro0.own.improved)) rebakeWalls();
       return true;
     }
     let alive = true, started = false, covered = false, rafId = 0;
@@ -4507,7 +5189,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       else if (!covered) wakeRun();
     }
     A.push(el, () => {
-      alive = false; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
+      alive = false; offOwn && offOwn(); if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       el.removeEventListener('lostpointercapture', up);
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', liftAll); document.removeEventListener('visibilitychange', vis);
@@ -4533,6 +5215,24 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     let relayKill = null;
     if (live && c.relay) { const fa = B.fallsAll(c), tot = fa.reduce((q, f) => q + f.n, 0) || 1, sg = c.relay.segs; relayKill = sg.map((g, i) => Math.round(100 * fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((q, f) => q + f.n, 0) / tot)); }
     const falls = live ? B.falls(c) : [];
+    // ---------- Thread Vines (today's course only): the community's rescue vines + "hang yours where you fell" ----------
+    // C is compiled WITH the vines (tvList). Both are swapped together, and only between attempts (refreshVines in reset),
+    // so a run always claims exactly the vines it was played on (the server re-verifies that claim).
+    const vineLive = live && !opts.practice && c0.id === B.dailyId();
+    let tvList = vineLive ? B.vinesFor(c0) : [], tvDraw = null;
+    const tvKeyOf = L => { const vi = B.vineInfo() || {}; return L.map(q => `${q.id}:${q.x}:${q.y}:${q.grabs | 0}:${q.score | 0}:${q.cap | 0}`).join('|') + '#' + (vi.zones || []).map(z => z.fell | 0).join(',') + '#' + (vi.stubs || []).length; }; // tags show fall counts + stubs too
+    let tvKey0 = tvKeyOf(tvList), chipWant = vineLive && !!B.vineFall(c0), chipOn = false, vineSheetOpen = false;
+    const playedTv = () => vineLive ? tvList.map(q => ({ id: q.id, x: q.x, y: q.y, by: q.by, text: q.text })) : [];
+    function tvBuild() { tvDraw = A.vineDraw ? A.vineDraw(tvList, th.night) : null; }
+    function refreshVines() {
+      if (!vineLive) return;
+      chipWant = !!B.vineFall(c0);
+      const nl = B.vinesFor(c0), key = tvKeyOf(nl);
+      if (key === tvKey0) return;
+      const C2 = B.vcc(c0);
+      if (diveOn) { diveCompiled[0] = C2; if (layerIdx === 0) C = C2; } else C = C2;
+      tvKey0 = key; tvList = nl; tvDraw = null;
+    }
     // today's real Nemesis Vine (social cue: shown only while ghost runners are on, so learners get a clean canopy)
     const nem = live ? B.nemesis(c) : null, nemHook = nem && C.hooks[nem.hk] ? C.hooks[nem.hk] : null;
     let heldHk = -1; // the vine you're on (or last held), for the Nemesis fall line
@@ -4577,7 +5277,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     let trailHead = 0, trailLen = 0;
     const viewObj = R.view2(1, 1, 0, -300, 0.6);
     const ghostPt = { x: 0, y: 0, hk: -1, end: false };
-    const worldOpts = { t: 0, simT: 0, theme: th, wind: 0, crossed: false, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target: -1, hook: -1, sweet: false, hookFlash: 0, squash, acornsGot: 0, leavesUsed: 0, snapped: 0, falls: null, nemesis: null, shakeHook: 0, wallTex: null, wallGlow: 0, entryScars: null };
+    const worldOpts = { t: 0, simT: 0, theme: th, wind: 0, crossed: false, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target: -1, hook: -1, sweet: false, hookFlash: 0, squash, acornsGot: 0, leavesUsed: 0, snapped: 0, falls: null, nemesis: null, shakeHook: 0, wallTex: null, wallGlow: 0, entryScars: null, tv: null, tvStubs: null };
     const hedgeScarf = { vx: 0, vy: 0, t: 0, col: '#d9483a', edge: '#9c2b22' };
     const hedgeOpts = { hat: B.S.me.hat, tilt: 0, stretch: 0, dir: 0, ruffle: 0, scarf: hedgeScarf, face: null, hang: null, curl: false };
     const ghostHedgeOpts = { hat: 'none', tint: null };
@@ -4596,12 +5296,20 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const kick = (v0) => { ssv += v0; };
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c0.id];
+    // each wall carries its post's owner: today's from the live owner (moves the moment someone takes it), older days from the spine
+    function ownerAt(i) {
+      if (i === 0) return B.ownerOf(diveRaw[0]);
+      const o = diveSpine[i] && diveSpine[i].owner;
+      return o ? Object.assign({}, o, { mine: !!o.mine || ((!B.HOSTED || B.LOGGED_IN) && o.by === B.S.me.name) }) : null;
+    }
+    const ownKey = o => o ? `${o.by}|${o.t}|${o.defenses || 0}|${o.mine ? 1 : 0}` : '';
+    function rebakeWalls() { if (!diveOn) return; if (!s.started || finished) bakeDiveWalls(dpr); else wallDirty = true; }
     function bakeDiveWalls(curDpr) {
       if (!diveOn) return;
       // Keep iOS WKWebView offscreen wall surfaces lean (1x = ~1.2MB total across 3 walls) per PERF Invariant 4
       const wDpr = IS_IOS ? 1 : curDpr;
       diveWalls = diveRaw.map((rc, i) => i === diveRaw.length - 1 ? null : R.bakeWall({
-        key: rc.id + ':' + (i === 0 ? diveCracks : 0), sub: B.SUB,
+        key: rc.id + ':' + (i === 0 ? diveCracks : 0) + ':' + ownKey(ownerAt(i)), sub: B.SUB, owner: ownerAt(i),
         dateStr: diveSpine[i].dateStr, nextDate: diveSpine[i + 1].dateStr,
         title: rc.title, breaches: diveSpine[i].breaches || 0,
         cracks: i === 0 ? diveCracks : 0, bedrock: i === diveRaw.length - 2,
@@ -4627,6 +5335,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     }
     function reset() {
       el.classList.remove('fin-open');
+      refreshVines();
       if (diveOn) {
         layerIdx = 0; diveLegs = []; diveLegStats = []; diveTotalT = 0; diveClean = 0; diveBedrock = false;
         shards = []; shardTex = null; yOffset = 0; shatterFlash = 0;
@@ -4692,7 +5401,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         while (clkTaps.length && t0 - clkTaps[0] > 1200) clkTaps.shift();
         if (clkTaps.length >= 5) { clkTaps.length = 0; perfHudOn = !perfHudOn; lastPerfDraw = 0; if (perfEl) perfEl.hidden = !perfHudOn; }
       }
-      if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault();
+      if (finished || e.target.closest('.rb') || e.target.closest('.vchip') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault();
     };
     const up = e => {
       if (e && e.pointerId != null) {
@@ -4721,7 +5430,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         }
         if (!el.querySelector('.modal')) press('key');
       }
-      if (e.code === 'KeyR' && !e.repeat && !typing(e)) restart();
+      if (e.code === 'KeyR' && !e.repeat && !typing(e) && !el.querySelector('.modal')) restart();
     };
     const ku = e => { if (e.code === 'Space') { if (typing(e)) return; e.preventDefault(); lift('key'); } };
     el.addEventListener('pointerdown', down); el.addEventListener('lostpointercapture', up); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', liftAll); document.addEventListener('visibilitychange', vis);
@@ -4733,7 +5442,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const splitEl = $('#split', el), hintEl = $('#hint', el), perfEl = $('#perf', el);
+    const splitEl = $('#split', el), hintEl = $('#hint', el), perfEl = $('#perf', el), vchipEl = $('#vchip', el);
+    if (vchipEl) vchipEl.onclick = () => { SFX.tap(); openVineSheet(); };
     if (perfEl) perfEl.hidden = !perfHudOn;
     let lastPerfDraw = 0;
     let lastFlow = -1, lastHint = '';
@@ -4745,6 +5455,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     const ruleStats = { hooks: 0, bounces: 0, perfects: 0, whips: 0, acorns: 0, skips: 0 };
     function hud() {
       // Live clock & flow pips are drawn on <canvas> in drawClockHud() so active gameplay performs ZERO per-frame DOM mutations!
+      // The vine chip only flips on state changes (idle after a fall), never in flight.
+      if (vchipEl) { const want = chipWant && !s.started && !finished && deadT === 0 && !vineSheetOpen; if (want !== chipOn) { chipOn = want; vchipEl.hidden = !want; } }
       if (ruleEl && co && co.rule && s.started) {
         ruleStats.hooks = s.nHooks; ruleStats.bounces = s.nBounce; ruleStats.perfects = s.perfects;
         ruleStats.whips = s.nWhip; ruleStats.acorns = s.acorns; ruleStats.skips = s.nSkip;
@@ -4773,11 +5485,14 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         if (!tips.mush) { for (let i = 0; i < C.mush.length; i++) { const m0 = C.mush[i]; if (m0.x > s.x - 40 && m0.x < s.x + 360) { nearMush = m0; break; } } }
         const nearFork = !tips.fork && C.fork && s.x > C.fork.x - 760 && s.x < C.fork.x - 60;
         const onTwig = !tips.twig && s.hook >= 0 && C.hooks[s.hook] && C.hooks[s.hook].tw != null;
+        let nearTv = null;
+        if (vineLive && !tips.tv && (!diveOn || layerIdx === 0)) { for (let i = 0; i < tvList.length; i++) { const q = tvList[i]; if (q.x > s.x - 40 && q.x < s.x + 460) { nearTv = q; break; } } }
         if (s.t < skipTipUntil) hint('<b>Sky skip!</b> Fewer grabs, faster line');
         else if (onTwig) { hint('<b>Twig!</b> Let go quick before it snaps'); B.markTip('twig'); }
         else if (nearKnot) { hint('Keep holding: the vine <b>wraps the knot</b> to whip'); if (s.x > nearKnot.x) B.markTip('knot'); }
         else if (nearMush) { hint('<b>Hold mid-air</b> to curl onto mushrooms for a super bounce'); if (s.x > nearMush.x) B.markTip('mush'); }
         else if (nearFork) { hint(`Fork ahead: <b>${esc(C.fork.hi)}</b> is faster · ${esc(C.fork.lo)} is safer`); if (s.x > C.fork.x - 120) B.markTip('fork'); }
+        else if (nearTv) { hint('<b>Orange vines</b> are redditors\' comments · fall into one and it <b>catches you</b>'); if (s.x > nearTv.x) B.markTip('tv'); }
         else hint('');
       } else hint('');
     }
@@ -4785,7 +5500,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function onFinish() {
       finished = true; liftAll();
       const winLog = log.slice(), finT = s.t, Cfin = C;
-      const res = { done: true, t: finT, plan: null, log: winLog, acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip } };
+      const res = { done: true, t: finT, plan: null, log: winLog, acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip }, tvg: s.tvg || [], tv: playedTv() };
       // Defer planFromLog + single combined runLog (used for BOTH verification and swarm) off the active finish frame!
       if (!opts.practice) {
         setTimeout(() => {
@@ -4810,7 +5525,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const res0 = leg0 ? {
         done: true, t: leg0.t, plan: V.planFromLog(diveCompiled[0], leg0.log), log: leg0.log,
         acornMask: leg0.acorns || 0, fork: leg0.fork || 0, tries: attemptsSinceSubmit,
-        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats,
+        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats, tvg: leg0.tvg || [], tv: playedTv(),
       } : null;
       const depth = diveBedrock ? diveLayers.length : layerIdx;
       const snap = {
@@ -4837,11 +5552,11 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       for (const r of swarm.runs) {
         const q = R.pathAt(r.path, t);
         if (q.end) { if (!r.done) { const a = Math.min(1, (t * 30 - r.path.length / 3) / 6); ctx.globalAlpha = 0.75 * Math.max(0, a); ctx.strokeStyle = '#c8452f'; ctx.lineWidth = 3; const X = v.X(q.x), Y = v.Y(q.y), z = 7; ctx.beginPath(); ctx.moveTo(X - z, Y - z); ctx.lineTo(X + z, Y + z); ctx.moveTo(X + z, Y - z); ctx.lineTo(X - z, Y + z); ctx.stroke(); ctx.globalAlpha = 1; } continue; }
-        if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], t); R.vine(ctx, v, px, py, q.x, q.y, 0.3, '#ffffff'); }
+        const rh = r.hooks || C.hooks; if (q.hk >= 0 && rh[q.hk]) { const hkR = rh[q.hk]; R.vine(ctx, v, hkR.x, V.hookPosY(hkR, t), q.x, q.y, 0.3, '#ffffff'); }
         R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.85, 0.45, { tint: th.night ? '#cbb7a0' : null });
       }
       const w = R.pathAt(swarm.win.path, t);
-      if (w.hk >= 0 && C.hooks[w.hk]) { const [px, py] = V.hookPos(C.hooks[w.hk], t); R.vine(ctx, v, px, py, w.x, w.y, 1); }
+      const wh = swarm.win.hooks || C.hooks; if (w.hk >= 0 && wh[w.hk]) { const hkW = wh[w.hk]; R.vine(ctx, v, hkW.x, V.hookPosY(hkW, t), w.x, w.y, 1); }
       R.hedgehog(ctx, v, w.x, w.y, w.x / V.R, 1, 1, { hat: B.S.me.hat });
     }
 
@@ -4865,7 +5580,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const duelT = callTarget || co || null;
       const meta = B.canCallout(c) || co ? B.duelMeta(c, res.t, callTarget) : null;
       const dethrone = meta && meta.dethroned;
-      const headline = wonCallout ? (dethrone && dethrone.n === co.by ? `Dethroned u/${co.by} by ${callDiff}s!` : `You beat u/${co.by} by ${callDiff}s!`) : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
+      const own = out.own || null;
+      const headline = wonCallout ? (dethrone && dethrone.n === co.by ? `Dethroned u/${co.by} by ${callDiff}s!` : `You beat u/${co.by} by ${callDiff}s!`) : own && own.took ? (own.from ? 'You took the post!' : 'The post is yours') : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       const fk = B.forkStats(c);
       const fkNote = fk && res.fork ? (res.fork === 1 ? fk.hiLabel : fk.loLabel) : '';
       const near = finishNearMiss(c, res, m, out, co, beat, ahead, r);
@@ -4885,7 +5601,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       else if (co && beat) chaseHtml = `<div class="fin-chase">${I('target')}<span><b>${Math.max(0.01, res.t - co.t).toFixed(2)}s</b> short of <b>u/${esc(co.by)}</b></span></div>`;
       else if (out.overtook) chaseHtml = `<div class="fin-rival won"><div class="tx">${I('crown')} Passed <b>${esc(B.who(out.overtook))}</b> by <b>${out.overtook.by < 0.01 ? 'a hair' : out.overtook.by.toFixed(2) + 's'}</b>${ahead ? ` · next: <b>${esc(B.who(ahead))}</b>` : ''}</div>${ahead ? `<button class="rb2" id="race-rv">Race</button>` : ''}</div>`;
       else if (ahead) chaseHtml = `<div class="fin-rival"><div class="tx">${I('target')} <b>${(r.best - ahead.t) < 0.01 ? 'A hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind <b>${esc(B.who(ahead))}</b></div><button class="rb2" id="race-rv">Race</button></div>`;
-      else chaseHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
+      else if (!own || !(own.took || own.kept)) chaseHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
 
       // ONE gold button on the card: the Call-out (daily Course of the Day only, keeps today's thread focused)
       const canCallout = B.canCallout(c);
@@ -4897,12 +5613,16 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${esc(headline)}</div><div class="fin-sub">${esc(subBits)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${res.skips ? `<span>${res.skips} ${res.skips === 1 ? 'skip' : 'skips'}</span>` : ''}${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
+        ${ownLineHtml(own)}
+        ${vineLineHtml(c, res)}
         ${chaseHtml}
         ${duelT && duelT.log ? duelHtml(res, duelT) : stripHtml(res.log)}
         ${calloutHtml}
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} ${near ? 'One more' : 'Retry'}</button>${c.relay ? `<button class="btn alt" id="ext-rl">${I('plus')} Add Part ${c.relay.part + 1}</button>` : next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
         <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="cp">${I('copy')} Share</button></div>`);
 
+      ownCard = own ? d : null; ownPred = own; if (own) d.dataset.cid = c.id;
+      if (own && own.took) { buzz && buzz([12, 40, 18]); }
       if (out.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       if ($('#race-rv', d) && ahead) $('#race-rv', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(c, { mode: 'play', rival: ahead.n }), 180); };
@@ -4980,6 +5700,10 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           <div class="torn-stack">${cards}</div>`;
       }
 
+      const br = snap.depth >= 1 && diveSpine[1] && Array.isArray(diveSpine[1].bridge) ? diveSpine[1].bridge.filter(b => b && b.by) : [];
+      bodyHtml += ownLineHtml(runOut && runOut.own);
+      bodyHtml += vineLineHtml(diveRaw[0], snap.res0);
+      if (br.length) bodyHtml += `<div class="fin-vine bridge"><span class="fv-ic">🌉</span><span class="fv-tx">${esc(diveSpine[1].dateStr)}'s vines: ${br.slice(0, 3).map(b => `<b>u/${esc(String(b.by))}</b>`).join(' · ')}</span></div>`;
       const canCallout0 = snap.res0 && B.canCallout(diveRaw[0]);
       const canArrival = snap.depth >= 1 && B.canCallout(diveRaw[0]);
       const hasArchivePost = !!(deepestSp && (deepestSp.postId || deepestSp.url));
@@ -4995,6 +5719,8 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         </div>
         <div class="fin-btns dive-primary"><button class="btn dive-again" id="ag">${I('restart')} Swing Again</button></div>`);
 
+      if (runOut && runOut.own && (runOut.own.took || runOut.own.improved)) rebakeWalls();
+      if (runOut && runOut.own) { ownCard = dEl; ownPred = runOut.own; dEl.dataset.cid = diveRaw[0].id; dEl.classList.add('dive'); }
       const openedAt = performance.now();
       const guarded = fn => e => { if (performance.now() - openedAt < 300) return; fn(e); };
       if (runOut && runOut.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
@@ -5035,7 +5761,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     // head-to-head: your swings vs theirs, square by square (both straight from verified input logs). Each row is capped
     // at 12 symbols + "…" so it stays on one line on a 390px phone
     function duelHtml(res, tg) {
-      const mine = V.runStrip(C, res.log), theirs = V.runStrip(C, tg.log), won = Math.round(res.t * 100) < Math.round(tg.t * 100);
+      const mine = V.runStrip(C, res.log), theirs = V.runStrip(B.cct(c0, tg.tv), tg.log), won = Math.round(res.t * 100) < Math.round(tg.t * 100);
       const row = (who, keys, t, me, win) => `<div class="dr${me ? ' me' : ''}${win ? ' win' : ''}"><b>${who}</b><span class="ds">${SOC.stripRow(keys, 12)}</span><span class="dt">${t.toFixed(2)}</span></div>`;
       return `<div class="duel" title="Green: perfect release · yellow: good · white: loose · 💨 sky skip">${row('You', mine, res.t, true, won)}${row('u/' + esc(tg.by), theirs, tg.t, false, !won)}</div>`;
     }
@@ -5074,10 +5800,113 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const effRule = target && target.rule ? target.rule : rule;
       return SOC.calloutText({
         t: Math.round(res.t * 1000) / 1000, title: c.title, medal: medalE, me: B.S.me.name, meta: B.duelMeta(c, res.t, target), now: Date.now(),
-        target: target ? { by: target.by, t: target.t } : null, mine: V.runStrip(C, res.log), theirs: target && target.log ? V.runStrip(C, target.log) : null,
+        target: target ? { by: target.by, t: target.t } : null, mine: V.runStrip(C, res.log), theirs: target && target.log ? V.runStrip(B.cct(c0, target.tv), target.log) : null,
         route, acorns: C.acorns.length ? { got: V.bits(res.acornMask || 0), total: C.acorns.length } : null, perfects: res.perfects || 0,
         rule: effRule ? B.ruleText(effRule) : '',
       });
+    }
+
+    // ---------- Thread Vines UI ----------
+    // in flight: one banner when a community vine catches you (an occasional event, like a split; never per frame)
+    function vineCaught(hk1) {
+      const m = tvList.find(q => String(q.id) === hk1.vid);
+      setBanner(`🌿 Caught by ${m && m.by ? `<b>u/${esc(String(m.by).length > 15 ? String(m.by).slice(0, 14) + '…' : String(m.by))}</b>'s` : 'a community'} vine`, 'vine', 1800);
+      buzz(10); SFX.place && SFX.place();
+      for (let i = 0; i < 10; i++) parts.push({ x: hk1.x, y: hk1.y, vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 260, t: 0, d: 0.5, col: i % 2 ? '#ff5a1f' : '#ffb08a', r: 2.5, leaf: true });
+    }
+    // finish cards: a Pure clear (vines hung, none touched) or the vine that saved you. One line, never wraps.
+    function vineLineHtml(cc0, res) {
+      if (!vineLive || !cc0 || cc0.id !== c0.id || !res) return '';
+      const hanging = Array.isArray(res.tv) ? res.tv : []; if (!hanging.length) return '';
+      const used = hanging.filter(q => (res.tvg || []).indexOf(String(q.id)) >= 0);
+      if (used.length) return `<div class="fin-vine saved"><span class="fv-ic">🌿</span><span class="fv-tx">Saved by <b>u/${esc(String(used[0].by || 'someone'))}</b>'s vine${used.length > 1 ? ` +${used.length - 1}` : ''}</span></div>`;
+      return `<div class="fin-vine pure"><span class="fv-ic">🌅</span><span class="fv-tx"><b>Pure</b> · no community vine touched</span></div>`;
+    }
+    // 👑 the post's owner on the finish card: you took it, kept it, or their wall held (and you're now one of its defenses)
+    function ownLineHtml(own) {
+      if (!own) return '';
+      const P = B.postLabel(), u = n => `<b>u/${esc(String(n))}</b>`, sh = n => `🛡 ${n}`;
+      const by = g => g < 0.0005 ? 'a tie' : g < 0.01 ? 'a hair' : fmt(g); // never "0.00s
+      let cls = 'kept', ic = '👑', tx = '', sub = '';
+      if (own.took && own.from) { cls = 'took'; tx = `You took ${P} from ${u(own.from)}`; sub = own.broke ? `Ended a ${sh(own.broke)} reign by ${by(own.fromT - own.t)}` : `Beat their ${fmt(own.fromT)} by ${by(own.fromT - own.t)}`; }
+      else if (own.took) { cls = 'took'; tx = `<b>${esc(B.postLabel(true))} is yours</b>`; sub = 'Everyone who runs it slower counts as a 🛡 defense'; }
+      else if (own.improved) tx = `Still yours · tightened to <b>${fmt(own.t)}</b>`;
+      else if (own.kept) tx = `Still yours · your <b>${fmt(own.t)}</b> stands`;
+      else if (own.guest) { cls = 'held'; tx = `${u(own.by)} owns ${P}`; sub = 'Log in on Reddit to take it'; }
+      else if (own.held) {
+        cls = 'held'; ic = '🧱';
+        tx = `${u(own.by)}'s post held${own.gap == null ? '' : own.gap < 0.0005 ? ' · <b>tied</b> · ties go to the owner' : ` · <b>${by(own.gap)}</b> short`}`;
+        sub = own.guess ? `Beat ${fmt(own.t)} to take it` : `You're defense 🛡 #${own.defenses} of their reign · beat ${fmt(own.t)}`;
+      }
+      return `<div class="fin-own ${cls}"><span class="fo-ic">${ic}</span><span class="fo-tx"><span class="fo-k">${tx}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></div>`;
+    }
+    // the server's verdict replaces the prediction on whichever finish card is open
+    let ownCard = null, ownPred = null;
+    const offOwn = B.on(ev => {
+      if (!alive || ev.kind !== 'own') return;
+      if (ev.id === c0.id) rebakeWalls(); // the wall carries the owner even when the card is already gone (fast retry)
+      if (!ownCard || !ownCard.isConnected || ev.id !== ownCard.dataset.cid) return;
+      const line = $('.fin-own', ownCard);
+      if (ev.undo) { if (line) line.remove(); if (ownPred && ownPred.took) { const k = $('.fin-k', ownCard); if (k && !ownCard.classList.contains('dive')) k.textContent = 'Finished'; } ownPred = null; return; }
+      const html = ownLineHtml(ev.own);
+      if (line && html) line.outerHTML = html;
+      if (ownPred && ownPred.took && !(ev.own && ev.own.took)) { const k = $('.fin-k', ownCard); if (k && !ownCard.classList.contains('dive')) k.textContent = 'Beaten to it'; }
+      ownPred = ev.own;
+    });
+    // the composer: one short line, posted as the player's own comment on today's post. Never blocks a retry.
+    function openVineSheet() {
+      const f = B.vineFall(c0); if (!f) { chipWant = false; return; }
+      if (f.guest) { A.toast('Log in on Reddit to hang a vine where you fell', '', 2800); return; }
+      const vi = B.vineInfo() || {}, pct = B.vineFallPct(c0, f), z = V.vineZoneOf(c0, f.x);
+      const Z = (vi.zones || []).find(q => q.z === z), hanging = (vi.vines || []).find(q => q.z === z);
+      vineSheetOpen = true; if (vchipEl) { vchipEl.hidden = true; chipOn = false; }
+      const MAX = SOC.VINE_MAX || 60;
+      const md = h(`<div class="modal vmodal"><div class="sheet vsheet" role="dialog" aria-labelledby="vs-h">
+        <h2 id="vs-h">🌿 Hang a vine where you fell</h2>
+        <div class="vs-where"><span>${pct}% in · stretch ${z + 1} of 3</span>${Z && Z.fell ? `<span>☠ ${num(Z.fell)} fell here today</span>` : ''}</div>
+        <label class="vs-lab" for="vs-tx">A tip for the next person who falls here</label>
+        <div class="vs-box"><textarea id="vs-tx" rows="2" placeholder="e.g. let go a beat later" enterkeyhint="send" autocomplete="off" spellcheck="true"></textarea><span class="vs-n" id="vs-n">0/${MAX}</span></div>
+        <div class="vs-how">${hanging ? `<b>u/${esc(String(hanging.by))}</b>'s vine hangs here now (▲${Math.max(0, hanging.score | 0)}). Outvote it, or be next when it snaps.` : 'No vine hangs here yet: yours goes up right away.'} The top-voted comment in each stretch is the vine. One a day.</div>
+        <div class="co-err" id="vs-err" role="alert" hidden></div>
+        <div class="sh-btns mt"><button class="btn gold" id="vs-go" disabled>🌿 Hang it</button><button class="btn alt" id="vs-cn">Not now</button></div>
+        <div class="tiny mt2 vs-foot">${B.HOSTED ? `Posted as a comment from u/${esc(B.S.me.name)}` : 'Offline mode: your vine hangs locally'}</div>
+      </div></div>`);
+      el.appendChild(md); liftAll(); // a finger already down (or a held key) must not launch a run behind the sheet
+      const tx = $('#vs-tx', md), cnt = $('#vs-n', md), go = $('#vs-go', md), err = $('#vs-err', md);
+      // keep the sheet above an on-screen keyboard: iOS shrinks only the visual viewport
+      const vv = window.visualViewport, fit = () => { if (!vv || !md.isConnected) return; md.style.height = vv.height + 'px'; md.style.top = vv.offsetTop + 'px'; md.classList.toggle('short', vv.height <= 520); };
+      if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+      const clean = () => SOC.cleanVineText(tx.value);
+      let busy = false, locked = false; // one post at a time; a 409 (already hung) locks the sheet for good
+      const paint = () => { tx.style.height = 'auto'; const sh = (window.innerHeight || 800) <= 520; const hi = sh ? 96 : 140; tx.style.height = Math.max(sh ? 64 : 88, Math.min(hi, tx.scrollHeight + 2)) + 'px'; tx.style.overflowY = tx.scrollHeight + 2 > hi ? 'auto' : 'hidden'; let cp = Array.from(tx.value); if (cp.length > MAX) { cp = cp.slice(0, MAX); tx.value = cp.join(''); } const n = cp.length; cnt.textContent = `${n}/${MAX}`; cnt.classList.toggle('hot', n >= MAX - 8); go.disabled = busy || locked || !clean(); };
+      const close = dismissed => { md.remove(); vineSheetOpen = false; if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); } if (dismissed) chipWant = false; };
+      tx.addEventListener('input', paint);
+      tx.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!go.disabled) go.click(); } else if (e.key === 'Escape') close(true); });
+      md.addEventListener('pointerdown', e => { if (e.target === md) close(true); });
+      $('#vs-cn', md).onclick = () => { SFX.tap(); close(true); };
+      setTimeout(() => { try { tx.focus({ preventScroll: true }); } catch (e) { } }, 60);
+      go.onclick = () => {
+        const t0 = clean(); if (!t0) return;
+        SFX.tap(); busy = true; tx.readOnly = true; go.disabled = true; go.textContent = 'Hanging…'; err.hidden = true;
+        B.hangVine(c0, t0, r => {
+          busy = false; tx.readOnly = false;
+          if (!md.isConnected) return;
+          if (r && r.ok) {
+            close(false); chipWant = false; SFX.place && SFX.place();
+            if (B.H && B.H.journey) B.H.journey.interact('vine');
+            refreshVines();
+            const mine = r.vines && r.vines.mine && r.vines.mine.vine;
+            if (r.posted === false) A.toast('🌿 Your vine hangs, but Reddit didn\'t take the comment. Comment “🌿 your tip” on the post to add your words.', '', 5200);
+            else if (mine && mine.hanging) A.toast(`🌿 Your vine hangs in stretch ${z + 1}. Upvotes keep it there.`, 'lv', 3600);
+            else A.toast(`🌿 Posted! ${mine && mine.ahead ? `${mine.ahead} ahead of you here.` : ''} Upvotes decide what hangs.`, 'lv', 3600);
+          } else {
+            err.innerHTML = `<b>Couldn't hang it</b>${r && r.error ? `<small>${esc(r.error)}</small>` : ''}`;
+            err.hidden = false; go.disabled = !clean(); go.textContent = '🌿 Try again';
+            if (r && r.status === 409) { locked = true; go.disabled = true; chipWant = false; }
+          }
+        });
+      };
+      paint();
     }
     // the comment as Reddit will render it: **bold**, *italic*, line and paragraph breaks
     const mdLite = t => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>').replace(/ {2}\n/g, '<br>').replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
@@ -5127,13 +5956,13 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
             errEl.innerHTML = `<b>Couldn't post comment</b> · your time is still on today's board${why ? `<small>${esc(why)}</small>` : ''}`;
             errEl.hidden = false; goBtn.disabled = false; goBtn.innerHTML = `${I('restart')} Retry`;
           }
-        });
+        }, res.tv);
       };
     }
 
     // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
     const STRIP = SOC.STRIP;
-    function strip(log) { if (!log || !V.runStrip) return ''; const a = V.runStrip(C, log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
+    function strip(log, tv) { if (!log || !V.runStrip) return ''; const a = V.runStrip(tv === undefined ? C : B.cct(c0, tv), log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
     function stripHtml(log) { const t = strip(log); return t ? `<div class="fin-strip" title="Green: perfect release · yellow: good · white: loose · 💨 sky skip">${t.replace('\n', '<br>')}</div>` : ''; }
     function shareText(c, C, r) {
       const isDaily = c.id === B.dailyId(), di = B.dayInfo(), kind = B.kindOf(c), tier = B.tierOf(c);
@@ -5143,8 +5972,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       const fkTxt = fk && r.fork ? `${r.fork === 1 ? fk.hiLabel : fk.loLabel}` : '';
       const rank = B.rankText(c);
       const l2 = [`${medalE} ${fmt(r.best)}`, fkTxt, nAc && r.acorns ? `🌰 ${r.acorns}/${nAc}` : '', `${r.tries} ${r.tries === 1 ? 'try' : 'tries'}`].filter(Boolean).join(' · ');
-      const l4 = [rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
-      return [head, l2, strip(r.log), l4].filter(Boolean).join('\n');
+      const ow = isDaily ? B.ownerOf(c) : null;
+      const l4 = [ow && ow.mine ? `👑 I own ${B.postLabel()}` : '', rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
+      return [head, l2, strip(r.log, r.tv || null), l4].filter(Boolean).join('\n');
     }
     let farX = 0, tslow = 1; // farX: farthest you've fallen this session, marked on the progress line
     function testCard(res) {
@@ -5195,6 +6025,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
     function predictSweet() {
       if (s.hook < 0 || s.dead || s.done || finished) return null;
       const h0 = C.hooks[s.hook], K = sweetCache;
+      if (h0 && h0.tv) return null;
       // include s.nHooks so a quick re-grab of the exact same pod always recomputes a fresh telegraph
       const key = s.nHooks + ':' + s.hook + ':' + (s.wraps ? s.wraps.length : 0) + ':' + (h0 && h0.a ? Math.floor(s.t / (V.BOBP / 8)) : 0);
       if (K.key !== key || n > K.until) {
@@ -5350,7 +6181,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         if (n % 4 === 0) routeArr.push(Math.round(s.x), Math.round(s.y));
         thornSkim();
         if (auto) auto.after(ev);
-        if (ev === 'hook') { const hp = V.hookPos(C.hooks[s.hook], s.t); SFX.hook(s.len, panOf(hp[0])); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; kick(-3.2); sweetFired = false; buzz(6); heldHk = s.hook; }
+        if (ev === 'hook') { const hp = V.hookPos(C.hooks[s.hook], s.t); SFX.hook(s.len, panOf(hp[0])); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; kick(-3.2); sweetFired = false; buzz(6); heldHk = s.hook; const hk1 = C.hooks[s.hook]; if (hk1 && hk1.tv) vineCaught(hk1); }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
         else if (ev === 'whip') { SFX.whip(s.flow); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; kick(4); punchTgt = Math.max(punchTgt, 0.028); setFace('focus', 0.5); if (s.flow >= V.FLOWMAX && fl0 < V.FLOWMAX) feverStart(); }
         else if (ev === 'superbounce') { SFX.superbounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 3.5; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); kick(6); punchTgt = Math.max(punchTgt, 0.032); setFace('joy', 0.6); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
@@ -5386,7 +6217,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
             deadT = 0; hitstop = 0; onDiveFinish(false);
           } else {
             tries.push(V.runLog(C, log.slice(), { path: true })); if (tries.length > 18) tries.shift();
-            if (live) B.recordFall(c, s.x, log.slice());
+            if (live) B.recordFall(c, s.x, log.slice(), s.tvg || [], (!diveOn || layerIdx === 0) ? playedTv() : []);
             if (live && c.relay && c.relay.segs) {
               const seg = V.segOf(c, s.x), killer = c.relay.segs[seg];
               if (killer) info({ x: s.x, y: s.y - 50, text: `Stopped by ${B.relaySegAuthor(killer)}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
@@ -5415,7 +6246,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
             diveLegStats.push({
               layer: layerIdx, id: diveRaw[layerIdx].id, title: diveRaw[layerIdx].title, dateStr: diveSpine[layerIdx].dateStr,
               t: s.t, impact: imp, baseWv, need, breached, clean: isClean, dead: false, done: true, log: log.slice(),
-              flow: s.flow, y: s.y, acorns: s.acorns, fork: s.fork || 0, perfects: s.perfects, skips: s.nSkip,
+              flow: s.flow, y: s.y, acorns: s.acorns, fork: s.fork || 0, perfects: s.perfects, skips: s.nSkip, tvg: s.tvg || [],
               stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip },
             });
             diveTotalT += s.t;
@@ -5539,7 +6370,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       if (!gpuWarmed && !s.started) { gpuWarmed = true; R.uploadWarm && R.uploadWarm(ctx, diveOn ? diveLayers : [c], diveOn ? diveWalls : null, W); }
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
-      const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
+      const isSweet = s.hook >= 0 && !(hkObj && hkObj.tv) && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
       if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
       let wallGlow = 0;
@@ -5561,6 +6392,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       worldOpts.shakeHook = hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0;
       worldOpts.wallTex = curWallTex; worldOpts.wallGlow = wallGlow;
       worldOpts.entryScars = diveOn && layerIdx > 0 ? diveScars[layerIdx] : null;
+      if (vineLive && tvDraw === null) { if (tvList.length || ((B.vineInfo() || {}).stubs || []).length) tvBuild(); if (!tvDraw) tvDraw = false; } // false = checked, nothing to draw (no per-frame lookups)
+      const tvd = vineLive && (!diveOn || layerIdx === 0) ? (tvDraw || null) : null;
+      worldOpts.tv = tvd; worldOpts.tvStubs = tvd ? tvd.stubs : null;
       R.world(ctx, v, c, C, worldOpts);
       if (shards.length && shardTex) {
         for (let i = shards.length - 1; i >= 0; i--) {
@@ -5588,7 +6422,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
           }
         }
         const near = Math.abs(q.x - s.x) < 420, alG = s.started ? 0.42 : 0.3;
-        if (q.hk >= 0 && C.hooks[q.hk]) { const ghk = C.hooks[q.hk], py = V.hookPosY(ghk, gt); R.vine(ctx, v, ghk.x, py, q.x, q.y, alG * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
+        const gh = g.hooks || C.hooks; if (q.hk >= 0 && gh[q.hk]) { const ghk = gh[q.hk], py = V.hookPosY(ghk, gt); R.vine(ctx, v, ghk.x, py, q.x, q.y, alG * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
         ghostHedgeOpts.hat = g.hat; ghostHedgeOpts.tint = th.night ? '#cbb7a0' : null;
         R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.9, alG, ghostHedgeOpts);
         const ty = v.Y(q.y) - 34 * Math.max(0.62, k), tx = v.X(q.x);
@@ -5619,7 +6453,7 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
       drawRibbon(v);
       if (s.hook < 0) sweet = null;
       if (!sw && s.hook >= 0) {
-        const hkC = C.hooks[s.hook], px = hkC.x, py = V.hookPosY(hkC, gt), gr = V.grade(s.vx, s.vy);
+        const hkC = C.hooks[s.hook], px = hkC.x, py = V.hookPosY(hkC, gt), gr = hkC.tv ? 1 : V.grade(s.vx, s.vy);
         // the release telegraph (learners only): the gold stretch of this swing where letting go is a Perfect
         sweet = telegraph ? predictSweet() : null;
         if (sweet) { sweetOpts.near = Math.max(0, Math.min(1, 1 - sweet.eta / 45)); sweetOpts.inside = sweet.eta === 0; sweetOpts.t = now; sweetOpts.night = th.night; R.sweetPath(ctx, v, sweet.pts, sweetOpts); }
@@ -5628,9 +6462,9 @@ window.VS_AUDIO = {"grab":{"vol":0.42,"data":"data:audio/wav;base64,UklGRtBBAABX
         // in the Perfect window the whole vine glows gold, so you can time the release out of the corner of your eye
         if (gr === 2 && vineU >= 1) { vineGlowOpts.u = vineU; vineGlowOpts.wob = wob; vineGlowOpts.t = now; vineGlowOpts.wraps = s.wraps; vineGlowOpts.w = 3.6; R.vine(ctx, v, px, py, rx, ry, 0.9, '#ffd45e', vineGlowOpts); }
         vineMainOpts.u = vineU; vineMainOpts.wob = wob; vineMainOpts.t = now; vineMainOpts.coil = s.wraps ? 0 : s.len0 - s.len; vineMainOpts.wraps = s.wraps;
-        R.vine(ctx, v, px, py, rx, ry, 1, null, vineMainOpts);
+        R.vine(ctx, v, px, py, rx, ry, 1, hkC.tv ? '#ff5a1f' : null, vineMainOpts);
         // where you'd fly if you let go now: gold when it's a Perfect release (batched into 2 alpha tiers: 4 fills instead of 14!)
-        const m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
+        const m = hkC.tv ? 1 : gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
         if (vx > 0) {
           const rr0 = (gr === 2 ? 3.4 : 2.4) * Math.max(0.75, k), rrOut = rr0 + 1.6, baseA = gr === 2 ? 0.95 : 0.55;
           const dotCol = gr === 2 ? '#ffd45e' : '#ffffff';

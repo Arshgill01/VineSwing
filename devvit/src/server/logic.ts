@@ -198,6 +198,8 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       const m = raws[i] ? JSON.parse(raws[i]!) : {}
       const row: Json = {n: x.member, t: x.score, h: m.h || 'none', ac: m.ac || 0, fk: m.fk || 0, real: 1}
       if (withLogs && m.log) row.log = m.log
+      if (withLogs && Array.isArray(m.tv) && m.tv.length) row.tv = m.tv
+      if (m.tv && m.tv.length) row.v = 1
       return row
     })
   }
@@ -384,7 +386,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     if (!u) return []
     return SOC.calledOut(all, u.name).slice(0, 3).map((e: Json) => ({
       id: e.id, cid: e.cid, by: e.by, t: e.t, log: e.log, h: e.h || 'none', rule: e.rule || null, parentId: e.parentId || null,
-      beatUser: e.beatUser, beatBy: e.beatBy, myT: e.myT, at: e.at, depth: e.depth, rally: e.rally,
+      beatUser: e.beatUser, beatBy: e.beatBy, myT: e.myT, at: e.at, depth: e.depth, rally: e.rally, ...(e.tv ? {tv: e.tv} : {}),
     }))
   }
 
@@ -429,24 +431,142 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       }
     })
   }
-  async function diveSpine(d: number): Promise<Json[]> {
+  // ---------- 👑 Every post has one owner: the fastest redditor on that day's course ----------
+  // own:{d}   JSON {by, t, h, since, from, broke}: the current reign (no TTL, like `owners`) (from = who they took it from, broke = that reign's defenses)
+  // ownd:{d}  defenses this reign: +1 per distinct challenger who ran it (finished slower or fell) while it stood
+  // owndu:{d} hash "{owner}@{since}|{challenger}" -> 1, the dedupe guard (a new reign gets a new prefix, so no reset needed)
+  // ownlost:{name} hash day -> {by,t,at}: posts someone took from this redditor (cleared when they take it back)
+  // owners    hash day -> owner name: how many of the sub's posts a player owns. Old posts stay up for grabs (archive runs).
+  async function ownerOf(d: number): Promise<Json> {
+    const raw = await db.get(`own:${d}`)
+    if (raw) { try { return JSON.parse(raw) } catch { } }
+    const top = (await dailyBoard(d, false))[0] // a day that ran before ownership existed: its #1 is its owner
+    return top ? {by: top.n, t: top.t, h: top.h || 'none', since: 0, from: null, broke: 0} : null
+  }
+  async function ownerView(d: number, u: User | null): Promise<Json> {
+    const [raw, defRaw] = await Promise.all([db.get(`own:${d}`), db.get(`ownd:${d}`)])
+    let o: Json = null
+    if (raw) { try { o = JSON.parse(raw) } catch { } }
+    if (!o) {
+      const top = (await dailyBoard(d, false))[0]
+      if (!top) return null
+      o = {by: top.n, t: top.t, h: top.h || 'none', since: 0, from: null, broke: 0}
+    }
+    return {by: o.by, t: o.t, h: o.h || 'none', defenses: +(defRaw || 0), since: o.since || 0, from: o.from || null, mine: !!(u && u.name === o.by)}
+  }
+  async function postsOwned(u: User | null): Promise<{mine: number; total: number; days: number[]}> {
+    const all = await db.hGetAll('owners')
+    const days = Object.entries(all).filter(([, n]) => u && n === u.name).map(([dd]) => +dd).sort((a, b) => b - a)
+    return {mine: days.length, total: Object.keys(all).length, days: days.slice(0, 12)}
+  }
+  async function ownLost(u: User | null): Promise<Json[]> {
+    if (!u) return []
+    const all = await db.hGetAll(`ownlost:${u.name}`)
+    const ents = Object.entries(all).map(([dd, raw]) => { let e: Json = null; try { e = JSON.parse(raw) } catch { } return [dd, e] as [string, Json] })
+      .sort((a, b) => ((b[1] && b[1].at) || 0) - ((a[1] && a[1].at) || 0))
+    if (!ents.length) return []
+    const owners = await Promise.all(ents.map(([dd, e]) => e ? ownerOf(+dd) : Promise.resolve(null)))
+    const out: Json[] = [], stale: string[] = []
+    for (let i = 0; i < ents.length; i++) {
+      const [dd, e] = ents[i]!, o = owners[i]
+      if (!e || !o || o.by === u.name) { stale.push(dd); continue } // taken back
+      if (out.length < 3) out.push({day: +dd, dateStr: dayLabel(+dd), by: o.by, t: o.t, at: e.at || 0})
+    }
+    if (stale.length) await db.hDel(`ownlost:${u.name}`, stale)
+    return out.sort((a, b) => b.at - a.at).slice(0, 3)
+  }
+  // Called with the owner as it stood BEFORE this run was written to the day's board. Returns what the run did to the post.
+  // One contest at a time per post (a short Redis lock), with the owner read INSIDE the lock: two concurrent steals can't
+  // clobber each other and a late defense can't land in the next reign. own:/ownd: persist like the `owners` hash
+  // (one small key per day; archive posts stay contestable forever); only the per-challenger dedupe expires.
+  async function contestPost(d: number, u: User, t: number | null, hat: string): Promise<Json> {
+    const lk = `ownlock:${d}`
+    for (let i = 0; i < 25; i++) {
+      if ((await db.incrBy(lk, 1)) === 1) {
+        try {
+          const [, raw, defRaw] = await Promise.all([db.expire(lk, 5), db.get(`own:${d}`), db.get(`ownd:${d}`)])
+          let own0: Json = null
+          if (raw) { try { own0 = JSON.parse(raw) } catch { } }
+          if (!own0) {
+            const top = await topOneFrom(`lb:d:${d}`, `log:d:${d}`)
+            if (top) own0 = {by: top.n, t: top.t, h: top.h || 'none', since: 0, from: null, broke: 0}
+          }
+          return await contestLocked(d, u, t, hat, own0, +(defRaw || 0), !!raw)
+        } finally { if (db.del) await db.del(lk) }
+      }
+      await new Promise(r => setTimeout(r, 40))
+    }
+    const [raw, defRaw] = await Promise.all([db.get(`own:${d}`), db.get(`ownd:${d}`)])
+    let own0: Json = null
+    if (raw) { try { own0 = JSON.parse(raw) } catch { } }
+    if (!own0) {
+      const top = await topOneFrom(`lb:d:${d}`, `log:d:${d}`)
+      if (top) own0 = {by: top.n, t: top.t, h: top.h || 'none', since: 0, from: null, broke: 0}
+    }
+    return contestLocked(d, u, t, hat, own0, +(defRaw || 0), !!raw) // a stuck lock (crashed holder) never drops a verified run
+  }
+  async function contestLocked(d: number, u: User, t: number | null, hat: string, own0: Json, preDef: number, hasOwnKey: boolean): Promise<Json> {
+    if (t != null && (!own0 || t < own0.t)) {
+      if (own0 && own0.by === u.name) { // faster again: same reign, better time
+        await Promise.all([
+          db.set(`own:${d}`, JSON.stringify({...own0, t, h: hat})),
+          db.hSet('owners', {[String(d)]: u.name}), // a pre-ownership #1 becomes a counted owner here too
+        ])
+        return {kept: true, improved: true, t}
+      }
+      const broke = own0 ? preDef : 0
+      const ps: Promise<unknown>[] = [
+        db.set(`own:${d}`, JSON.stringify({by: u.name, t, h: hat, since: nowFn(), from: own0 ? own0.by : null, broke})),
+        db.set(`ownd:${d}`, '0'),
+        db.hSet('owners', {[String(d)]: u.name}),
+        db.hDel(`ownlost:${u.name}`, [String(d)]),
+      ]
+      if (own0 && own0.by !== u.name) { // the dethroned redditor sees it next time they open any post: "u/x took your Dec 7 post"
+        ps.push(
+          db.hSet(`ownlost:${own0.by}`, {[String(d)]: JSON.stringify({by: u.name, t, at: nowFn()})}),
+          db.expire(`ownlost:${own0.by}`, DIVE_TTL),
+        )
+      }
+      await Promise.all(ps)
+      return {took: true, from: own0 ? own0.by : null, fromT: own0 ? own0.t : null, broke, t}
+    }
+    if (!own0) return null
+    if (own0.by === u.name) return {kept: true, t: own0.t}
+    const chN = await db.hIncrBy(`owndu:${d}`, `${own0.by}@${own0.since || 0}|${u.name}`, 1)
+    let def = preDef
+    const ps: Promise<unknown>[] = [db.expire(`owndu:${d}`, DIVE_TTL)]
+    if (!own0.since && !hasOwnKey) {
+      ps.push(db.set(`own:${d}`, JSON.stringify(own0)), db.hSet('owners', {[String(d)]: own0.by}))
+    }
+    if (chN === 1) {
+      const [newDef] = await Promise.all([db.incrBy(`ownd:${d}`, 1), ...ps])
+      def = newDef
+    } else {
+      await Promise.all(ps)
+    }
+    return {held: true, by: own0.by, t: own0.t, h: own0.h || 'none', defenses: def, gap: t != null ? Math.round((t - own0.t) * 1000) / 1000 : null}
+  }
+
+  async function diveSpine(d: number, u: User | null = null): Promise<Json[]> {
     return Promise.all(Array.from({length: VS.DIVE_MAX_LAYERS}, async (_, k) => {
       const day = d - k
       const cid = dailyIdFor(day)
       const c = BUILT[cid]
-      const [cc, post, brRaw, inRaw, scars] = await Promise.all([
+      const [cc, post, brRaw, inRaw, scars, bridge, owner] = await Promise.all([
         c ? compiledCourse(cid) : Promise.resolve(null),
         dayPost(day),
         db.get(`brchn:${day}`),
         db.get(`inbrchn:${day}`),
         scarsFor(day),
+        k > 0 ? yesterdayBridge(day) : Promise.resolve([]),
+        ownerView(day, u),
       ])
       return {
         layer: k, day, id: cid, title: c ? c.title : 'Course of the Day', sky: c ? (c.sky || 'day') : 'day',
         dateStr: dayLabel(day), bedrock: k === VS.DIVE_MAX_LAYERS - 1,
         wallWv: c ? VS.wallThreshold(c, cc) : 1180,
         postId: post ? post.postId : null, url: post ? post.url : null,
-        breaches: +(brRaw || 0), inBreaches: +(inRaw || 0), scars,
+        breaches: +(brRaw || 0), inBreaches: +(inRaw || 0), scars, bridge, owner,
       }
     }))
   }
@@ -473,15 +593,14 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       await Promise.all([db.set(`fldirty:${d}`, '1'), db.expire(`fldirty:${d}`, DAY_TTL)])
       return
     }
-    const [, , brRaw, inRaw, dTopArr, dvTopArr] = await Promise.all([
+    const [, , brRaw, inRaw, ow, dvTopArr] = await Promise.all([
       db.expire(thKey, FLAIR_THROTTLE_S),
       db.del ? db.del(`fldirty:${d}`) : Promise.resolve(),
       db.get(`brchn:${d}`),
       db.get(`inbrchn:${d}`),
-      db.zRange(`lb:d:${d}`, 0, 0, {by: 'rank'}),
+      ownerView(d, null), // the post's owner, never the (expiring) daily board's #1
       db.zRange(`dive:lb:${d}`, 0, 0, {by: 'rank'}),
     ])
-    const topDailyOne = dTopArr && dTopArr[0] ? {n: dTopArr[0].member, t: dTopArr[0].score} : null
     const topDiveOneRes = dvTopArr && dvTopArr[0]
       ? {n: dvTopArr[0].member, depth: Math.max(1, VS.DIVE_MAX_LAYERS - Math.floor(dvTopArr[0].score / 1e7))}
       : null
@@ -489,15 +608,15 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     let text = '', bg = '#2b7836'
     if (d < today && inBr > 0) {
       text = `🕳 ${inBr} broke in from ${dayLabel(d + 1)}`
-      if (topDailyOne) text += ` · 👑 u/${topDailyOne.n.slice(0, 14)}`
+      if (ow) text += ` · 👑 u/${ow.by.slice(0, 14)}`
       bg = '#8c4b14'
     } else if (br > 0) {
       const lead = topDiveOneRes ? `🪨 u/${topDiveOneRes.n.slice(0, 14)} D${topDiveOneRes.depth}`
-        : topDailyOne ? `👑 u/${topDailyOne.n.slice(0, 14)} ${topDailyOne.t.toFixed(1)}s` : `⬇ ${dayLabel(d - 1)}`
+        : ow ? `👑 u/${ow.by.slice(0, 14)} ${(+ow.t).toFixed(1)}s` : `⬇ ${dayLabel(d - 1)}`
       text = `💥 Breached x${br} · ${lead}`
       bg = '#b84a14'
-    } else if (topDailyOne) {
-      text = `👑 u/${topDailyOne.n.slice(0, 16)} ${topDailyOne.t.toFixed(2)}s`
+    } else if (ow) {
+      text = `👑 u/${ow.by.slice(0, 16)} owns it · ${(+ow.t).toFixed(2)}s${ow.defenses ? ` · 🛡 ${ow.defenses}` : ''}`
     } else {
       return
     }
@@ -505,11 +624,11 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     try { await acts.setPostFlair(postId, text, bg) } catch (e) { console.error(`setPostFlair failed; ${e}`) }
   }
 
-  // Ultra-fast splash endpoint for the inline feed card: ZERO save blob, ZERO Reddit API calls, strictly 2 RTT waves!
+  // Ultra-fast splash endpoint for the inline feed card: ZERO save blob, ZERO Reddit API calls, strictly 1-2 RTT waves!
   async function splash(): Promise<Json> {
     const [u, {d, today, isArchive}] = await Promise.all([whoami(), postDay()])
     const dId = dailyIdFor(d)
-    const [th, dailyCount, allTimeCount, brRaw, inRaw, cracksRaw, dvTopArr, nem, dTopArr, aTopArr] = await Promise.all([
+    const [th, dailyCount, allTimeCount, brRaw, inRaw, cracksRaw, dvTopArr, nem, dTopArr, aTopArr, vinesData, owner, lost] = await Promise.all([
       threadList(d, false), // uses cached scores only
       db.zCard(`lb:d:${d}`),
       db.zCard(`lb:${dId}`),
@@ -520,6 +639,9 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       nemesisFor(d, dId),
       db.zRange(`lb:d:${d}`, 0, 0, {by: 'rank'}),
       db.zRange(`lb:${dId}`, 0, 0, {by: 'rank'}),
+      vineState(d, u, false),
+      ownerView(d, u),
+      ownLost(u),
     ])
     const topTh = th.entries[0] || null
     const dTop = dTopArr && dTopArr[0] ? {n: dTopArr[0].member, t: dTopArr[0].score} : null
@@ -542,6 +664,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       todayTitle: isArchive && todayCourse ? todayCourse.title : null,
       dailyCount, allTimeCount, threadCount: th.all.length, holder, pickId: th.pickId, canComment: !!acts,
       nemesis: nem, calledOut: calledOutFor(u, th.all)[0] || null,
+      vines: vinesData, owner, lost,
       dive: {
         day: d, dateStr: dayLabel(d), prevDateStr: dayLabel(d - 1), prevTitle: prevCourse ? prevCourse.title : 'Yesterday',
         breaches: +(brRaw || 0), inBreaches: +(inRaw || 0), cracks: Math.min(2, +(cracksRaw || 0)),
@@ -553,7 +676,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function init(): Promise<Json> {
     const [u, {d, today, isArchive}] = await Promise.all([whoami(), postDay()])
     const dId = dailyIdFor(d), yId = dailyIdFor(d - 1)
-    // Run user-course feed + lb-count branch IN PARALLEL with all daily/dive/thread/user reads (2 total waves when postDay is cached!)
+    // Run user-course feed + lb-count branch IN PARALLEL with all daily/dive/thread/user/vines/owner reads!
     const feedBranch = (async () => {
       const [feed, hiddenMap, lbidsMap] = await Promise.all([
         db.zRange('uc:t', 0, FEED - 1, {by: 'rank', reverse: true}),
@@ -572,6 +695,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const [
       {raws, counts, lbIds}, merged, yTop, dFk, dFl, thread, st, flairOptInRaw, saveRaw,
       spine, dBoard, cracksRaw, myDiveRaw, dirtyFlair, arrMap, nem,
+      vinesData, bridge, owner, owned, lost,
     ] = await Promise.all([
       feedBranch,
       mergedDailyBoard(d, dId, true),
@@ -582,13 +706,18 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       streakInfo(u),
       u ? db.get(`flopt:${u.id}`) : Promise.resolve(undefined),
       u ? db.get(`save:${u.id}`) : Promise.resolve(undefined),
-      diveSpine(d),
+      diveSpine(d, u),
       diveBoard(d),
       u ? db.get(`wcrk:${u.id}:${d}`) : Promise.resolve(undefined),
       u ? db.hGet(`dive:meta:${d}`, u.name) : Promise.resolve(undefined),
       db.get(`fldirty:${d}`),
       db.hGetAll(`dive:arr:${d}`),
       nemesisFor(d, dId),
+      vineState(d, u, true),
+      yesterdayBridge(d - 1),
+      ownerView(d, u),
+      postsOwned(u),
+      ownLost(u),
     ])
     const ucourses = raws.map(r => { try { return r ? JSON.parse(r) : null } catch { return null } }).filter(Boolean)
     const known = new Set([...Object.keys(BUILT), ...ucourses.map((c: Json) => c.id)])
@@ -628,6 +757,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
       thread: thread.entries, threadCount: thread.all.length, pickId: thread.pickId, throneId: thread.throneId, stickyId: thread.stickyId, canComment: !!acts, flairOptIn,
       nemesis: nem, calledOut: calledOutFor(u, thread.all),
+      vines: vinesData, bridge, owner, owned, lost,
       dive: {
         day: d, cracks: Math.min(2, +(cracksRaw || 0)),
         breaches: spine[0] ? spine[0].breaches : 0,
@@ -652,6 +782,257 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     return {ok: true, id, board: bd, total, falls: fl, forkStats: fk}
   }
 
+  // ---------- Thread Vines: "Fall. Comment. Become the vine." ----------
+  // Every day the course has 3 stretches. Anyone who fell in a stretch today can hang ONE comment a day; the top-voted
+  // live comment in each stretch IS the rescue vine there for everyone (a hook you can only grab once the course's own
+  // hooks are out of reach, so it rescues and never hijacks a route). Vines fray and snap after VINE_CAP grabs (40 if
+  // golden at +10), withered at -2 drop out, deleted/removed comments leave a stub, and the next comment in line hangs.
+  const VINE_GRABS_PER_USER = 3
+  const vineCourseCache = new Map<string, unknown>()
+  async function vineClaim(d: number, cid: string, claim: unknown): Promise<{vines: Json[]; bad: boolean}> {
+    if (cid !== dailyIdFor(d) || !Array.isArray(claim) || !claim.length) return {vines: [], bad: false}
+    if (claim.length > VS.VINE_SLOTS) return {vines: [], bad: true}
+    const ids = claim.map((v: Json) => String((v && v.id) || '').slice(0, 48))
+    if (ids.some(id => !id) || new Set(ids).size !== ids.length) return {vines: [], bad: true}
+    const [raws, dels, grabs, c] = await Promise.all([db.hMGet(`tvseen:${d}`, ids), db.hMGet(`tvdel:${d}`, ids), db.hMGet(`tvg:${d}`, ids), course(cid)])
+    const out: Json[] = [], zs = new Set<number>()
+    for (let i = 0; i < ids.length; i++) {
+      const raw = raws[i], cv = claim[i] as Json
+      if (!raw || dels[i]) return {vines: [], bad: true} // never served, or its comment was removed
+      if (+(grabs[i] || 0) >= VS.VINE_CAP_GOLD + 5) return {vines: [], bad: true} // long snapped (a few grabs of grace for runs already in flight)
+      const [x, y] = raw.split(',').map(Number)
+      if (Math.round(Number(cv.x)) !== x || Math.round(Number(cv.y)) !== y) return {vines: [], bad: true}
+      const z = c ? VS.vineZoneOf(c, x) : i
+      if (zs.has(z)) return {vines: [], bad: true} // at most one vine per stretch ever hangs at once
+      zs.add(z); out.push({id: ids[i], x, y})
+    }
+    return {vines: out, bad: false}
+  }
+  async function replayOn(d: number, cid: string, log: number[], claim: unknown): Promise<Json> {
+    const [c, C, vc] = await Promise.all([course(cid), compiledCourse(cid), vineClaim(d, cid, claim)])
+    if (!c || !C) return {error: 'unknown course', status: 400}
+    if (vc.vines.length) {
+      const key = `${cid}|${vc.vines.map((v: Json) => `${v.id}@${v.x},${v.y}`).join('|')}`
+      let CV = vineCourseCache.get(key)
+      const cv = VS.withVines(c, vc.vines)
+      if (!CV) { CV = VS.compile(cv); if (vineCourseCache.size > 96) vineCourseCache.clear(); vineCourseCache.set(key, CV) }
+      const r = VS.runLog(CV, log)
+      return {r, c: cv, C: CV, base: c, baseC: C, vines: vc.vines, used: VS.vinesUsed(r, vc.vines), stale: false}
+    }
+    return {r: VS.runLog(C, log), c, C, base: c, baseC: C, vines: [], used: [], stale: vc.bad}
+  }
+  // a past day's vines are frozen: grabs, saves, Pure clears and falls only count on the real current day
+  async function vineGrabs(d: number, name: string, used: Json[], finished: boolean): Promise<void> {
+    if (d !== realDay() || !used.length) return
+    await Promise.all(used.map(async v => {
+      const [gn, sn] = await Promise.all([
+        db.hIncrBy(`tvgu:${d}`, `${name}:${v.id}`, 1),
+        finished ? db.hIncrBy(`tvsvu:${d}`, `${name}:${v.id}`, 1) : Promise.resolve(0),
+      ])
+      const ps: Promise<unknown>[] = []
+      if (gn <= VINE_GRABS_PER_USER) ps.push(db.hIncrBy(`tvg:${d}`, v.id, 1))
+      if (finished && sn === 1) ps.push(db.hIncrBy(`tvsv:${d}`, v.id, 1))
+      if (ps.length) await Promise.all(ps)
+    }))
+    await Promise.all([db.expire(`tvgu:${d}`, DAY_TTL), db.expire(`tvg:${d}`, DAY_TTL), db.expire(`tvsvu:${d}`, DAY_TTL), db.expire(`tvsv:${d}`, DAY_TTL)])
+  }
+  async function vinePure(d: number, name: string): Promise<void> {
+    if (d !== realDay()) return
+    const first = await db.hIncrBy(`tvpu:${d}`, name, 1)
+    const ps: Promise<unknown>[] = [db.expire(`tvpu:${d}`, DAY_TTL), db.expire(`tvpn:${d}`, DAY_TTL)]
+    if (first === 1) ps.push(db.incrBy(`tvpn:${d}`, 1))
+    await Promise.all(ps)
+  }
+  async function vineFall(d: number, c: Json, u: User, r: Json): Promise<void> {
+    if (d !== realDay()) return
+    const z = VS.vineZoneOf(c, r.x)
+    const [, fu] = await Promise.all([
+      db.hSet(`tvf:${d}`, {[u.id]: JSON.stringify({x: Math.round(r.x), y: Math.round(r.y), z, at: nowFn()})}),
+      db.hIncrBy(`tvfu:${d}`, `${u.id}:${z}`, 1),
+    ])
+    const ps: Promise<unknown>[] = [db.expire(`tvf:${d}`, DAY_TTL), db.expire(`tvfu:${d}`, DAY_TTL), db.expire(`tvfz:${d}`, DAY_TTL)]
+    if (fu === 1) ps.push(db.hIncrBy(`tvfz:${d}`, String(z), 1))
+    await Promise.all(ps)
+  }
+  async function vineScores(d: number, ids: string[], live: boolean, preCached?: string, preLast?: Record<string, string>): Promise<Record<string, number>> {
+    const real = ids.filter(id => /^t1_/.test(id))
+    if (!real.length) return {}
+    const k = `tvsc:${d}`, kl = `tvscl:${d}`
+    const [cached, lr] = (preCached !== undefined || preLast !== undefined)
+      ? [preCached, preLast || {}]
+      : await Promise.all([db.get(k), db.hGetAll(kl).catch(() => ({} as Record<string, string>))])
+    const last: Record<string, number> = {}
+    for (const [id, v] of Object.entries(lr)) if (/^-?\d+$/.test(String(v))) last[id] = +v
+    if (cached) { try { return {...last, ...JSON.parse(cached)} } catch { } }
+    if (!live || !acts || !acts.scores || d !== realDay()) return last
+    try {
+      const m = await acts.scores(real, null), out: Record<string, number> = {}
+      for (const id of real) if (typeof m[id] === 'number') out[id] = m[id]!
+      if (Object.keys(out).length) {
+        await Promise.all([
+          db.set(k, JSON.stringify(out)), db.expire(k, 60),
+          db.hSet(kl, Object.fromEntries(Object.entries(out).map(([id, v]) => [id, String(v)]))), db.expire(kl, DIVE_TTL),
+        ])
+      }
+      return {...last, ...out}
+    } catch { return last }
+  }
+  // Today's vines, stretches and queue: the whole shared state in 1 parallel read wave (<= 3 vines, 3 stretches)
+  async function vineState(d: number, u: User | null, live = true): Promise<Json> {
+    const cid = dailyIdFor(d), c = await course(cid)
+    if (!c) return null
+    const isToday = d === realDay()
+    const [candRaw, grabRaw, saveRaw, fellRaw, delRaw, pureRaw, scCached, scLastRaw, winRaw, myVid, myFallRaw] = await Promise.all([
+      db.hGetAll(`tvc:${d}`), db.hGetAll(`tvg:${d}`), db.hGetAll(`tvsv:${d}`), db.hGetAll(`tvfz:${d}`), db.hGetAll(`tvdel:${d}`), db.get(`tvpn:${d}`),
+      db.get(`tvsc:${d}`), db.hGetAll(`tvscl:${d}`).catch(() => ({} as Record<string, string>)),
+      isToday ? db.get(`tvwin:${d}`) : Promise.resolve(undefined),
+      u ? db.hGet(`tvu:${d}`, u.id) : Promise.resolve(undefined),
+      u ? db.hGet(`tvf:${d}`, u.id) : Promise.resolve(undefined),
+    ])
+    const cands: Json[] = Object.values(candRaw).map(x => { try { return JSON.parse(x) } catch { return null } }).filter(Boolean)
+    const sc = await vineScores(d, cands.filter(x => +(grabRaw[x.id] || 0) < VS.VINE_CAP_GOLD).sort((a, b) => (+(b.score || 0)) - (+(a.score || 0))).map(x => x.id), live, scCached, scLastRaw)
+    for (const v of cands) {
+      v.score = typeof sc[v.id] === 'number' ? sc[v.id] : typeof v.score === 'number' ? v.score : v.src === 'game' ? 0 : 1
+      v.grabs = +(grabRaw[v.id] || 0)
+      v.saves = +(saveRaw[v.id] || 0)
+      v.gold = v.score >= VS.VINE_GOLD
+      v.cap = v.gold ? VS.VINE_CAP_GOLD : VS.VINE_CAP
+      v.snapped = v.grabs >= v.cap
+      v.withered = v.score <= VS.VINE_WITHER
+    }
+    const order = (a: Json, b: Json) => (b.score - a.score) || ((a.at || 0) - (b.at || 0)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    const zones = VS.vineZones(c).map((Z: Json) => {
+      const inZ = cands.filter(v => v.z === Z.z)
+      const live2 = inZ.filter(v => !v.snapped && !v.withered).sort(order)
+      return {z: Z.z, x0: Z.x0, x1: Z.x1, fell: +(fellRaw[String(Z.z)] || 0), comments: inZ.length, queue: Math.max(0, live2.length - 1),
+        next: live2[1] ? live2[1].by : null, vine: live2[0] ? live2[0].id : null}
+    })
+    const pub = (v: Json) => ({id: v.id, x: v.x, y: v.y, z: v.z, by: v.by, text: v.src === 'game' ? '' : v.text, score: v.score, grabs: v.grabs, cap: v.cap, gold: v.gold, saves: v.saves, src: v.src})
+    const vines = zones.filter((Z: Json) => Z.vine).map((Z: Json) => pub(cands.find(v => v.id === Z.vine)))
+    const ps: Promise<unknown>[] = []
+    if (vines.length) {
+      ps.push(db.hSet(`tvseen:${d}`, Object.fromEntries(vines.map((v: Json) => [v.id, `${v.x},${v.y}`]))), db.expire(`tvseen:${d}`, DAY_TTL))
+    }
+    if (isToday) {
+      const win = JSON.stringify(vines.map((v: Json) => ({by: v.by, text: v.text, z: v.z, score: v.score, saves: v.saves, gold: v.gold})))
+      if ((vines.length || winRaw != null) && winRaw !== win) ps.push(db.set(`tvwin:${d}`, win), db.expire(`tvwin:${d}`, DIVE_TTL))
+    }
+    if (ps.length) await Promise.all(ps)
+    const stubs: Json[] = []
+    for (const Z of zones) {
+      const sn = cands.filter(v => v.z === Z.z && v.snapped).sort((a, b) => (b.at || 0) - (a.at || 0))[0]
+      if (sn) stubs.push({x: sn.x, y: sn.y, z: sn.z, by: sn.by, why: 'snapped', saves: sn.saves})
+    }
+    for (const raw of Object.values(delRaw)) { try { const o = JSON.parse(raw); if (stubs.length < 6 && !vines.some((v: Json) => v.z === o.z && Math.abs(v.x - o.x) < 60)) stubs.push({x: o.x, y: o.y, z: o.z, by: null, why: 'deleted'}) } catch { } }
+    let mine: Json = null
+    if (u) {
+      let fall: Json = null
+      try { fall = myFallRaw ? JSON.parse(myFallRaw) : null } catch { }
+      const mv = myVid ? cands.find(v => v.id === myVid) : null
+      mine = {left: !!myVid && myVid !== 'pending', vine: mv ? {...pub(mv), snapped: mv.snapped, withered: mv.withered, hanging: vines.some((v: Json) => v.id === mv.id),
+        ahead: mv.snapped || mv.withered ? 0 : cands.filter(v => v.z === mv.z && !v.snapped && !v.withered && order(v, mv) < 0).length} : null, fall}
+    }
+    return {day: d, cid, vines, zones, stubs, mine, pure: +(pureRaw || 0), comments: cands.length, open: isToday}
+  }
+  async function yesterdayBridge(d: number): Promise<Json[]> {
+    const raw = await db.get(`tvwin:${d}`)
+    if (!raw) return []
+    try { const a = JSON.parse(raw); return Array.isArray(a) ? a.slice(0, VS.VINE_SLOTS) : [] } catch { return [] }
+  }
+  async function storeVine(d: number, cand: Json): Promise<void> {
+    const ps: Promise<unknown>[] = [
+      db.hSet(`tvc:${d}`, {[cand.id]: JSON.stringify(cand)}),
+      db.hSet(`tvu:${d}`, {[cand.uid]: cand.id}),
+      db.expire(`tvc:${d}`, DAY_TTL),
+      db.expire(`tvu:${d}`, DAY_TTL),
+    ]
+    if (/^t1_/.test(cand.id)) ps.push(db.hSet('co:map', {[cand.id]: `tv:${d}`}))
+    if (db.del) ps.push(db.del(`tvsc:${d}`))
+    await Promise.all(ps)
+  }
+  async function hangVine(b: Json): Promise<Json> {
+    const [u, {d, isArchive}] = await Promise.all([whoami(), postDay()])
+    if (!u) return {error: 'log in on Reddit to hang a vine', status: 401}
+    const cid = String((b && b.id) || ''), log = b && b.log
+    if (isArchive) return {error: 'this day is over: its vines are frozen. Hang yours on today\'s post', status: 400}
+    if (cid !== dailyIdFor(d)) return {error: 'vines hang on today\'s Course of the Day', status: 400}
+    const text = SOC.cleanVineText(b && b.text)
+    if (!text) return {error: 'say something for the next faller (up to 60 characters)', status: 400}
+    if (!okLog(log)) return {error: 'bad fall', status: 400}
+    const prev = await db.hGet(`tvu:${d}`, u.id)
+    if (prev && prev !== 'pending') return {error: 'you already hung today\'s vine (1 a day)', status: 409, vines: await vineState(d, u)}
+    const lk = `tvlock:${d}:${u.id}`
+    if ((await db.incrBy(lk, 1)) > 1) return {error: 'your vine is already going up', status: 409}
+    await db.expire(lk, 30)
+    try { return await hangVineLocked(b, u, d, cid, log, text, prev) } finally { if (db.del) await db.del(lk) }
+  }
+  async function hangVineLocked(b: Json, u: User, d: number, cid: string, log: number[], text: string, prev0: string | null | undefined): Promise<Json> {
+    const prev = await db.hGet(`tvu:${d}`, u.id)
+    if (prev && prev !== 'pending' && prev !== prev0) return {error: 'you already hung today\'s vine (1 a day)', status: 409, vines: await vineState(d, u)}
+    const rp = await replayOn(d, cid, log, b && b.tv)
+    if (rp.error) return rp
+    if (!rp.r.dead) return {error: rp.stale ? 'the vines changed: fall again to hang yours' : 'that run did not fall', status: 422}
+    const spot = VS.placeVine(rp.base, rp.r.x, rp.baseC)
+    if (!spot) return {error: 'no safe spot for a vine right there. Fall somewhere else and try again', status: 422}
+    const ck = `cmn:${u.id}:${realDay()}`, cnt = await db.incrBy(ck, 1)
+    await db.expire(ck, 172_800)
+    if (cnt > COMMENTS_PER_DAY) { await db.incrBy(ck, -1); return {error: 'daily comment limit reached (6/day)', status: 429} }
+    await Promise.all([vineFall(d, rp.base, u, rp.r), db.hSet(`tvu:${d}`, {[u.id]: 'pending'})])
+    const pct = 100 * (rp.r.x - VS.START.x) / Math.max(1, rp.base.len - VS.START.x)
+    const body = SOC.vineCommentText({text, pct, z: spot.z})
+    let commentId: string | null = null
+    const postId = acts ? acts.postId() : null
+    if (acts && postId) { try { commentId = await acts.reply(postId, body) } catch (e) { console.error(`vine comment failed; ${e}`) } }
+    if (!commentId) {
+      const cur = await db.hGet(`tvu:${d}`, u.id)
+      if (cur && /^t1_/.test(cur)) {
+        return {ok: true, posted: true, vine: {id: cur, by: u.name, uid: u.id, text, x: spot.x, y: spot.y, z: spot.z}, text: body, vines: await vineState(d, u, false)}
+      }
+      await db.incrBy(ck, -1)
+    }
+    const cand = {id: commentId || `g_${u.id}`, by: u.name, uid: u.id, text, x: spot.x, y: spot.y, z: spot.z, pct: Math.round(pct), at: nowFn(), src: commentId ? 'app' : 'game'}
+    await storeVine(d, cand)
+    return {ok: true, posted: !!commentId, vine: cand, text: body, vines: await vineState(d, u, false)}
+  }
+  async function adoptVineComment(ev: Json): Promise<Json> {
+    const cm = ev && ev.comment, au = ev && ev.author
+    if (!cm || !au || !cm.id || !au.id || !au.name) return {ok: true}
+    const postId = String(cm.postId || ''), parentId = String(cm.parentId || '')
+    if (!/^t3_/.test(postId) || parentId !== postId) return {ok: true}
+    const text = SOC.vineTextFromBody(cm.body)
+    if (!text || SOC.isCalloutBody(cm.body)) return {ok: true}
+    const [mapped, raw] = await Promise.all([db.hGet('co:map', cm.id), db.get(`postday:${postId}`)])
+    if (mapped && !/^tv:/.test(mapped)) return {ok: true}
+    const today = realDay()
+    let d = raw != null && /^\d+$/.test(raw) ? +raw : -1
+    if (d < 0) { const dp = await dayPost(today); if (dp && dp.postId === postId) d = today }
+    if (d !== today) return {ok: true}
+    const [prev, fallRaw] = await Promise.all([db.hGet(`tvu:${d}`, au.id), db.hGet(`tvf:${d}`, au.id)])
+    if (prev && prev !== 'pending' && !/^g_/.test(prev)) return {ok: true}
+    let fall: Json = null
+    try { fall = fallRaw ? JSON.parse(fallRaw) : null } catch { }
+    if (!fall) return {ok: true}
+    const [c, C] = await Promise.all([course(dailyIdFor(d)), compiledCourse(dailyIdFor(d))])
+    const spot = c && C ? VS.placeVine(c, fall.x, C) : null
+    if (!spot) return {ok: true}
+    let at = nowFn(), sx = spot.x, sy = spot.y, sz = spot.z
+    if (prev && /^g_/.test(prev)) {
+      const [gRaw, gnRaw, snRaw] = await Promise.all([db.hGet(`tvc:${d}`, prev), db.hGet(`tvg:${d}`, prev), db.hGet(`tvsv:${d}`, prev)])
+      try { const g = JSON.parse(gRaw || 'null'); if (g) { sx = g.x; sy = g.y; sz = g.z; at = g.at || at } } catch { }
+      const ps: Promise<unknown>[] = [db.hDel(`tvc:${d}`, [prev])]
+      if (+(gnRaw || 0)) ps.push(db.hSet(`tvg:${d}`, {[cm.id]: String(+gnRaw!)}), db.expire(`tvg:${d}`, DAY_TTL))
+      if (+(snRaw || 0)) ps.push(db.hSet(`tvsv:${d}`, {[cm.id]: String(+snRaw!)}), db.expire(`tvsv:${d}`, DAY_TTL))
+      await Promise.all(ps)
+    }
+    const pct = 100 * (fall.x - VS.START.x) / Math.max(1, c.len - VS.START.x)
+    await storeVine(d, {id: cm.id, by: au.name, uid: au.id, text, x: sx, y: sy, z: sz, pct: Math.round(pct), at, src: prev === 'pending' ? 'app' : 'native'})
+    return {ok: true, adopted: cm.id}
+  }
+  async function vines(): Promise<Json> {
+    const [u, {d}] = await Promise.all([whoami(), postDay()])
+    return {ok: true, vines: await vineState(d, u)}
+  }
+
   async function saveGame(b: Json): Promise<Json> {
     const u = await whoami()
     if (!u) return {error: 'not logged in', status: 401}
@@ -664,19 +1045,22 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function submitRun(b: Json): Promise<Json> {
     const id = String(b && b.id), log = b && b.log
     if (!okLog(log)) return {error: 'bad log', status: 400}
-    const [u, {d}, C] = await Promise.all([whoami(), postDay(), compiledCourse(id)])
+    const [u, {d}] = await Promise.all([whoami(), postDay()])
     if (!u) return {error: 'not logged in', status: 401}
-    if (!C) return {error: 'unknown course', status: 400}
     const isDaily = id === dailyIdFor(d)
-    const r = VS.runLog(C, log)
-    if (!r.done) return {error: 'run does not finish', status: 422}
+    const rp = await replayOn(d, id, log, b && b.tv)
+    if (rp.error) return rp
+    const r = rp.r
+    if (!r.done) return {error: rp.stale ? 'the vines changed mid-run: run it again' : 'run does not finish', status: 422}
     const t = Math.round(r.t * 1000) / 1000
     const ac = VS.bits(r.acorns || 0)
-    const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
-    const meta = JSON.stringify({log, h: hat, ac, fk: r.fork || 0})
+    const hat = typeof b.h === 'string' && VS.HATS.includes(b.h) ? b.h : 'none'
+    const used: Json[] = rp.used
+    const meta = JSON.stringify(used.length ? {log, h: hat, ac, fk: r.fork || 0, tv: used} : {log, h: hat, ac, fk: r.fork || 0})
+    const pure = isDaily && rp.vines.length > 0 && !used.length
 
-    // Wave 1 (cached postDay): read existing bests + opt-in flair + daily runner + dayPost + streak keys in 1 parallel wave
-    const [prev, prevD, flOpt, rnrFirst, dPost, dlyMap, bstRaw] = await Promise.all([
+    // Wave 1 (cached postDay): read existing bests + opt-in flair + daily runner + dayPost + streak keys + contestPost (BEFORE lb:d write!)
+    const [prev, prevD, flOpt, rnrFirst, dPost, dlyMap, bstRaw, own] = await Promise.all([
       db.zScore(`lb:${id}`, u.name),
       isDaily ? db.zScore(`lb:d:${d}`, u.name) : Promise.resolve(undefined),
       db.get(`flopt:${u.id}`),
@@ -684,6 +1068,8 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       isDaily && acts && acts.setPostFlair ? dayPost(d) : Promise.resolve(null),
       db.hGetAll(`dly:${u.id}`),
       db.get(`bst:${u.id}`),
+      isDaily ? contestPost(d, u, t, hat) : Promise.resolve(null),
+      isDaily && used.length ? vineGrabs(d, u.name, used, true) : pure ? vinePure(d, u.name) : Promise.resolve(),
     ])
     let best = prev ?? t
     const writes: Promise<unknown>[] = []
@@ -720,12 +1106,15 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     if (writes.length) await Promise.all(writes)
 
     // Post-write reads + optional flair sync in parallel (no redundant streakInfo wave!)
-    const [rank, fkStats, boardRes] = await Promise.all([
+    const [rank, fkStats, boardRes, , , vinesData, owner, owned] = await Promise.all([
       db.zRank(`lb:${id}`, u.name),
       (r.fork === 1 || r.fork === 2) ? forkStats(id) : Promise.resolve(null),
       isDaily ? mergedDailyBoard(d, id, true) : Promise.all([board(id, true), db.zCard(`lb:${id}`)]),
       flOpt === '1' ? syncFlair(u, st) : Promise.resolve(),
       isDaily ? composeDailyFlair(d, d, dPost) : Promise.resolve(),
+      isDaily ? vineState(d, u, false) : Promise.resolve(null),
+      isDaily ? ownerView(d, u) : Promise.resolve(null),
+      isDaily ? postsOwned(u) : Promise.resolve(null),
     ])
     let bd: Json[], total: number
     if (isDaily) {
@@ -737,7 +1126,8 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       bd = rows
       total = cnt
     }
-    return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: bd, fork: r.fork || 0, forkStats: fkStats, streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone}
+    return {ok: true, t, best, rank: (rank ?? 0) + 1, total, board: bd, fork: r.fork || 0, forkStats: fkStats, streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
+      pure, savedBy: used.length ? used.map(v => v.id) : null, vines: vinesData, own, owner, owned}
   }
 
   // Centerpiece: Post your verified ghost to this post's thread OR call out a commenter whose ghost you just beat!
@@ -748,11 +1138,12 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     if (!acts) return {error: 'not on Reddit', status: 400}
     const {d} = await postDay(), rd = realDay(), pk = postKey(), cid = String(b && b.id), log = b && b.log
     if (cid !== dailyIdFor(d)) return {error: 'call-outs are for this post\'s Course of the Day', status: 400}
-    const c = await course(cid), C = await compiledCourse(cid)
-    if (!c || !C) return {error: 'unknown course', status: 400}
+    const c = await course(cid), C0 = await compiledCourse(cid)
+    if (!c || !C0) return {error: 'unknown course', status: 400}
     if (!okLog(log)) return {error: 'bad log', status: 400}
-    const r = VS.runLog(C, log)
-    if (!r.done) return {error: 'run does not finish', status: 422}
+    const rp = await replayOn(d, cid, log, b && b.tv)
+    const r = rp.r, C = rp.C, cUsed: Json[] = rp.used
+    if (!r.done) return {error: rp.stale ? 'the vines changed mid-run: run it again' : 'run does not finish', status: 422}
     const t = Math.round(r.t * 1000) / 1000
     const rule = b && b.rule && okRule(b.rule) ? {k: String(b.rule.k), n: Number(b.rule.n)} : null
     if (rule && !RULES[rule.k]!.ok(statsOf(r), rule.n)) return {error: 'your run does not match that tag', status: 422}
@@ -790,7 +1181,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     const text = SOC.calloutText({
       t, title: cleanTitle(c.title) || 'Course of the Day', medal, me: u.name, meta, now: nowFn(),
       target: target ? {by: target.by, t: target.t} : null,
-      mine: VS.runStrip(C, log), theirs: target && okLog(target.log) ? VS.runStrip(C, target.log) : null,
+      mine: VS.runStrip(C, log), theirs: target && okLog(target.log) ? VS.runStrip(target.tv && target.tv.length ? VS.compile(VS.withVines(c, target.tv)) : C0, target.log) : null,
       route, acorns: C && (C as Json).acorns.length ? {got: VS.bits(r.acorns || 0), total: (C as Json).acorns.length} : null,
       perfects: r.perfects || 0, rule: effRule ? RULES[effRule.k]!.name(effRule.n) : '',
     })
@@ -807,12 +1198,13 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
     try { commentId = await acts.reply(parentId, text) } catch (e) { console.error(`callout comment failed; ${e}`) }
     if (!commentId) { await db.incrBy(ck, -1); return {error: 'could not post comment to Reddit', status: 502} }
 
-    const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
+    const hat = typeof b.h === 'string' && VS.HATS.includes(b.h) ? b.h : 'none'
     const entry = {
       id: commentId, cid, by: u.name, t, log, h: hat, fork: r.fork || 0, rule: effRule,
       day: d, at: nowFn(), parentId: targetId || null, beatUser: target ? target.by : null, beatBy: target ? +diff.toFixed(2) : null, score: 1,
       depth: meta.depth, rally: meta.rally, dethroned: meta.dethroned ? {n: meta.dethroned.n, by: meta.dethroned.by} : null, first: meta.first,
-    }
+    } as Json
+    if (cUsed.length) entry.tv = cUsed
     await db.hSet(`co:${pk}:${d}`, {[commentId]: JSON.stringify(entry)})
     await db.expire(`co:${pk}:${d}`, 7_776_000)
     await db.hSet('co:map', {[commentId]: `${pk}:${d}`})
@@ -824,10 +1216,11 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function recordFall(b: Json): Promise<Json> {
     const cid = String(b && b.id), log = b && b.log
     if (!okLog(log)) return {error: 'bad fall', status: 400}
-    const [u, {d}, C] = await Promise.all([whoami(), postDay(), compiledCourse(cid)])
+    const [u, {d}] = await Promise.all([whoami(), postDay()])
     if (!u) return {error: 'not logged in', status: 401}
-    if (!C) return {error: 'bad fall', status: 400}
-    const r = VS.runLog(C, log)
+    const rp = await replayOn(d, cid, log, b && b.tv)
+    if (rp.error) return {error: 'bad fall', status: 400}
+    const r = rp.r, C = rp.C
     if (!r.dead) return {error: 'run did not fall', status: 422}
     const flKey = `fln:${u.id}:${realDay()}`
     const [n] = await Promise.all([db.incrBy(flKey, 1), db.expire(flKey, 172_800)])
@@ -840,16 +1233,21 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       db.hSet(`fll:${cid}`, {[bx]: JSON.stringify({by: u.name, at: nowFn()})}),
       db.hSet('flids', {[cid]: '1'}),
     ]
+    let ownP: Promise<Json> = Promise.resolve(null)
     if (isDaily) {
-      writes.push(countRunner(d, u.name))
-      if (hk >= 0 && (C as Json).hooks[hk]) writes.push(countVineFall(d, u.name, hk))
+      writes.push(countRunner(d, u.name), vineFall(d, rp.base, u, r))
+      if (rp.used.length) writes.push(vineGrabs(d, u.name, rp.used, false))
+      if (hk >= 0 && (C as Json).hooks[hk] && !(C as Json).hooks[hk].tv) writes.push(countVineFall(d, u.name, hk))
+      ownP = contestPost(d, u, null, 'none')
     }
-    await Promise.all(writes)
-    const [falls, nemesis] = await Promise.all([
+    const [own] = await Promise.all([ownP, ...writes])
+    const [falls, nemesis, tv, owner] = await Promise.all([
       fallStats(cid),
       isDaily ? nemesisFor(d, cid) : Promise.resolve(null),
+      isDaily ? vineState(d, u, false) : Promise.resolve(null),
+      own ? ownerView(d, u) : Promise.resolve(null),
     ])
-    return {ok: true, falls, nemesis}
+    return {ok: true, falls, nemesis, vines: tv, own, owner}
   }
 
   // Player-built courses & Pass the Vine parts: verified server-side, markdown-sanitized titles
@@ -938,7 +1336,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       courses.push(c)
     }
     const d0 = courses[0].id, dvKey = `dvn:${u.id}:${rd}`, crackKey = `wcrk:${u.id}:${d}`
-    const [dvn, , cracksRaw, prevA, prevD, prevDiveScore, flOpt, rnrFirst, dPost0, dPost1, dlyMap, bstRaw] = await Promise.all([
+    const [dvn, , cracksRaw, prevA, prevD, prevDiveScore, flOpt, rnrFirst, dPost0, dPost1, dlyMap, bstRaw, vc] = await Promise.all([
       db.incrBy(dvKey, 1),
       db.expire(dvKey, 172_800),
       db.get(crackKey),
@@ -951,17 +1349,27 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       acts && acts.setPostFlair ? dayPost(d - 1) : Promise.resolve(null),
       db.hGetAll(`dly:${u.id}`),
       db.get(`bst:${u.id}`),
+      vineClaim(d, d0, b && b.tv),
     ])
     if (dvn > DIVES_PER_DAY) return {error: 'daily dive limit reached', status: 429}
+    if (vc.vines.length) courses[0] = VS.withVines(courses[0], vc.vines)
     const cracks0 = Math.min(2, +(cracksRaw || 0))
     const res = VS.verifyDive(courses, legs, cracks0)
     if (!res.ok) return {error: res.error || 'invalid dive', status: 422}
     const leg0 = res.legs && res.legs[0]
     if (!leg0 || !leg0.done || leg0.dead) return {error: 'run did not finish today\'s course', status: 422}
 
-    const hat = typeof b.h === 'string' && b.h.length < 16 ? b.h : 'none'
+    const hat = typeof b.h === 'string' && VS.HATS.includes(b.h) ? b.h : 'none'
     const t0 = leg0.t
-    const meta0 = JSON.stringify({log: legs[0], h: hat, ac: VS.bits(leg0.acorns || 0), fk: leg0.fork || 0})
+    const used0: Json[] = vc.vines.length ? VS.vinesUsed(leg0, vc.vines) : []
+    const m0: Json = {log: legs[0], h: hat, ac: VS.bits(leg0.acorns || 0), fk: leg0.fork || 0}
+    if (used0.length) m0.tv = used0
+    const meta0 = JSON.stringify(m0)
+    // Run contestPost BEFORE writing lb:d:{d} so legacy pre-ownership days still see the prior owner!
+    const [own0] = await Promise.all([
+      contestPost(d, u, t0, hat),
+      used0.length ? vineGrabs(d, u.name, used0, true) : vc.vines.length ? vinePure(d, u.name) : Promise.resolve(),
+    ])
     const writes: Promise<unknown>[] = []
     if (rnrFirst === 1) {
       writes.push(db.expire(`rnr:${d}`, DAY_TTL), db.incrBy(`rnrn:${d}`, 1), db.expire(`rnrn:${d}`, DAY_TTL))
@@ -995,16 +1403,19 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       cracks = Math.min(2, cracks0 + 1)
       writes.push(db.set(crackKey, String(cracks)), db.expire(crackKey, 172_800))
       await Promise.all(writes)
-      const [spine, dBoard] = await Promise.all([
-        diveSpine(d),
+      const [spine, dBoard, , , owner, owned] = await Promise.all([
+        diveSpine(d, u),
         diveBoard(d),
         composeDailyFlair(d, d, dPost0),
         flOpt === '1' ? syncFlair(u, st) : Promise.resolve(),
+        ownerView(d, u),
+        postsOwned(u),
       ])
       return {
         ok: true, day: d, depth: 0, bedrock: false, cleanCount: 0, totalT: res.totalT,
         cracked: true, cracks, legs: res.legs, spine, diveBoard: dBoard,
         streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
+        own: own0, owner, owned,
       }
     }
 
@@ -1053,12 +1464,14 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       })())
     }
     await Promise.all(writes)
-    const [spine, dBoard] = await Promise.all([
-      diveSpine(d),
+    const [spine, dBoard, , , , owner, owned] = await Promise.all([
+      diveSpine(d, u),
       diveBoard(d),
       composeDailyFlair(d, d, dPost0),
       boundaries >= 1 ? composeDailyFlair(d - 1, d, dPost1) : Promise.resolve(),
       flOpt === '1' ? syncFlair(u, st) : Promise.resolve(),
+      ownerView(d, u),
+      postsOwned(u),
     ])
     const spDeep = spine[deepestOffset]
     const deepestPost = spDeep && spDeep.postId ? {postId: spDeep.postId, url: spDeep.url} : null
@@ -1067,6 +1480,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
       totalT: res.totalT, cracked: false, cracks, isPb, legs: res.legs,
       spine, diveBoard: dBoard, deepestDay, deepestPost,
       streak: st.streak, bestStreak: st.bestStreak, dailyDone: st.dailyDone,
+      own: own0, owner, owned,
     }
   }
 
@@ -1188,9 +1602,21 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   async function deleteComment(commentId: string): Promise<Json> {
     if (!commentId) return {ok: true}
     const loc = await db.hGet('co:map', commentId)
-    if (loc) {
-      await db.hDel(`co:${loc}`, [commentId])
+    if (loc && /^tv:\d+$/.test(loc)) {
+      // a vine's comment was deleted or removed: the vine comes down (a stub stays) and the next comment in line hangs
+      const d = +loc.slice(3), raw = await db.hGet(`tvc:${d}`, commentId)
+      if (raw) {
+        const hung = await db.hGet(`tvseen:${d}`, commentId)
+        const ps: Promise<unknown>[] = [db.hDel(`tvc:${d}`, [commentId])]
+        if (hung) { try { const v = JSON.parse(raw); ps.push(db.hSet(`tvdel:${d}`, {[commentId]: JSON.stringify({x: v.x, y: v.y, z: v.z})}), db.expire(`tvdel:${d}`, DAY_TTL)) } catch { } }
+        if (db.del) ps.push(db.del(`tvsc:${d}`))
+        // removed words never outlive the comment: the day's "bridge" (shown tomorrow) is rebuilt without it
+        try { const w = await db.get(`tvwin:${d}`); if (w) { const v = JSON.parse(raw); const a = (JSON.parse(w) as Json[]).filter(x => !(x.by === v.by && x.z === v.z)); ps.push(db.set(`tvwin:${d}`, JSON.stringify(a)), db.expire(`tvwin:${d}`, DIVE_TTL)) } } catch { }
+        await Promise.all(ps)
+      }
       await db.hDel('co:map', [commentId])
+    } else if (loc) {
+      await Promise.all([db.hDel(`co:${loc}`, [commentId]), db.hDel('co:map', [commentId])])
     }
     return {ok: true}
   }
@@ -1211,7 +1637,7 @@ export function makeApi(db: Db, whoami: () => Promise<User | null>, sub: () => s
   }
 
   return {
-    splash, init, courseData, saveGame, submitRun, submitDive, postDiveComment, postCallout, recordFall, postCourse,
+    splash, init, courseData, saveGame, submitRun, hangVine, adoptVineComment, vines, submitDive, postDiveComment, postCallout, recordFall, postCourse,
     reportUgc, listReports, resolveReport,
     setFlairOptIn, listUserCourses, removeCourse, deleteComment, deletePost,
     setDailySticky, hasDailySticky, bindPostDay, dayPost, bindDayPost, dailyIdFor, nemesisFor, folklore, composeDailyFlair,

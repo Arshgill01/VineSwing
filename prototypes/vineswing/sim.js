@@ -19,6 +19,15 @@
   const RANGE2 = RANGE * RANGE, REACH_A = RANGE + ASSIST, REACH_A2 = REACH_A * REACH_A;
   const BALL_R = BALL + R - 5, LEAF_R2 = (LEAF + R) * (LEAF + R), ACORN_R2 = (ACORN + R) * (ACORN + R), BALL_R2 = BALL_R * BALL_R;
   const START = { x: 110, y: 455 };
+  // Thread Vines ("Fall. Comment. Become the vine."): at most 3 community rescue vines a day, one per stretch of the course.
+  // Each is the top-voted comment left by someone who fell in that stretch. A vine frays and snaps after VINE_CAP grabs
+  // (VINE_CAP_GOLD for a well-upvoted one) and the next comment in line takes its place.
+  const VINE_SLOTS = 3, VINE_REACH = 330, VINE_MUSH = 380, VINE_CAP = 25, VINE_CAP_GOLD = 40, VINE_GOLD = 10, VINE_WITHER = -2, VINE_TEXT = 60;
+  // Catch the vine: a Thread Vine hangs from a canopy knot (VINE_LEN above its tip) down to a broad leafy tuft just above the
+  // forest floor. Fall into the tuft (within VINE_HALF either side, VINE_UP above / VINE_DOWN below the tip) while holding and
+  // you catch it and swing from the knot. Contact is local and visible, so it works on dense courses too; the tuft sits in the
+  // band only falls reach, and placement keeps it VINE_PAD clear of the Gold line.
+  const VINE_LEN = 300, VINE_HALF = 160, VINE_UP = 44, VINE_DOWN = 56, VINE_VYMIN = 60, VINE_PAD = 24, VINE_FLOORGAP = 44, VINE_SLING = 1100, VINE_CATCH = VINE_UP;
   const MINLEN = 1400, MAXLEN = 6400, MAXITEMS = 90, RELAY_MAXLEN = 9800, RELAY_MAXITEMS = 140;
   // piece catalogue: what the builder offers. lvl = player level that unlocks it.
   const PIECES = [
@@ -40,7 +49,7 @@
   // ---------- course compile ----------
   // course = { id, title, by, len, items:[{t,x,y,a?}], fork?:{x,y,hi?,lo?} }
   function compile(c) {
-    const cc = { len: c.len, twigs: 0, knots: [], wraps: [], hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [], fork: c.fork ? { x: c.fork.x, y: c.fork.y, hi: c.fork.hi || 'High Road', lo: c.fork.lo || 'Low Road' } : null };
+    const cc = { len: c.len, tvn: 0, tvIdx: [], twigs: 0, knots: [], wraps: [], hooks: [], mush: [], pillars: [], hangs: [], balls: [], leaves: [], acorns: [], fork: c.fork ? { x: c.fork.x, y: c.fork.y, hi: c.fork.hi || 'High Road', lo: c.fork.lo || 'Low Road' } : null };
     for (const it of c.items) {
       if (it.t === 'peg') cc.hooks.push({ x: it.x, y: it.y, a: 0 });
       else if (it.t === 'bob') cc.hooks.push({ x: it.x, y: it.y, a: it.a || 70 });
@@ -52,6 +61,9 @@
       else if (it.t === 'leaf') cc.leaves.push({ x: it.x, y: it.y });
       else if (it.t === 'acorn') cc.acorns.push({ x: it.x, y: it.y });
       else if (it.t === 'knot') cc.knots.push({ x: it.x, y: it.y });
+      // Thread Vine: a community rescue vine (a top-voted fall comment). Appended after every course item by withVines,
+      // so every course hook keeps its index; target() never reaches for one: you catch it by touching it (strand()).
+      else if (it.t === 'tv') { if (cc.tvn < VINE_SLOTS) { cc.tvIdx.push(cc.hooks.length); cc.hooks.push({ x: it.x, y: it.y - VINE_LEN, a: 0, tv: 1, tvi: cc.tvn, tip: it.y, vid: String(it.id || '') }); cc.tvn++; } } // y = the knot you swing from, tip = the end you catch
     }
     // what a vine can catch on
     for (const k of cc.knots) cc.wraps.push([k.x, k.y]); // only knots: a friendly pivot you can read at a glance
@@ -101,7 +113,7 @@
   function hookPosY(h, t) { return h.a ? h.y + bobOff(t, h.a) : h.y; }
 
   function newState(s0) {
-    const s = { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, lastHook: -1, skipX: -1e9, nSkip: 0, chain: 0, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null };
+    const s = { x: START.x, y: START.y, vx: 0, vy: 0, hook: -1, lastHook: -1, skipX: -1e9, nSkip: 0, chain: 0, len: 0, len0: 0, hookT: 0, lock: false, wraps: null, whipped: null, airHold: 0, curl: false, nHooks: 0, nBounce: 0, nWhip: 0, snap: 0, flow: 0, grade: -1, perfects: 0, fork: 0, started: false, dead: false, done: false, t: 0, tick: 0, rot: 0, boost: 0, leaves: 0, acorns: 0, deathBy: null, tvg: null };
     if (s0) {
       s.started = true;
       s.x = s0.x; s.y = s0.y; s.vx = s0.vx; s.vy = s0.vy;
@@ -123,7 +135,7 @@
       const hx = hX[j];
       if (hx > xHi) break;
       const i = hIdx[j], hk = hooks[i];
-      if (hk.tw != null && (snap & (1 << hk.tw))) continue;
+      if (hk.tv || (hk.tw != null && (snap & (1 << hk.tw)))) continue;
       const dx = hx - sx;
       const py = hk.a ? hk.y + bobOff(st, hk.a) : hk.y, dy = py - sy, d2 = dx * dx + dy * dy;
       // a little magnetism toward pegs you're flying at
@@ -131,6 +143,18 @@
       if (d2 > r2) continue;
       const score = Math.sqrt(d2) + (hx < sx - 40 ? 400 : 0);
       if (score < bd || (score === bd && i < best)) { bd = score; best = i; }
+    }
+    return best;
+  }
+  // the Thread Vine whose tuft you're falling through, -1 if none (nearest to the strand wins)
+  function strand(cc, s) {
+    let best = -1, bd = 1e9;
+    const tvIdx = cc.tvIdx, hooks = cc.hooks, used = s.tvUsed || 0, sx = s.x, sy = s.y;
+    for (let j = 0, len = tvIdx.length; j < len; j++) {
+      const i = tvIdx[j], hk = hooks[i];
+      if (used & (1 << hk.tvi)) continue;
+      const dx = sx - hk.x; if (dx > VINE_HALF || dx < -VINE_HALF || sy < hk.tip - VINE_UP || sy > hk.tip + VINE_DOWN) continue;
+      const d = dx < 0 ? -dx : dx; if (d < bd) { bd = d; best = i; }
     }
     return best;
   }
@@ -142,11 +166,30 @@
     let ev = null;
     if (!s.started) { if (!hold) return null; s.started = true; s.vx = 260; s.vy = -120; }
     if (!hold) s.lock = false;
-    if (hold && s.hook < 0 && !s.lock) { const t = target(cc, s); if (t >= 0) { const hk0 = cc.hooks[t], px = hk0.x, py = hookPosY(hk0, s.t); s.hook = t; s.lastHook = t; s.chain = 0; s.len = s.len0 = Math.sqrt(sq(px - s.x) + sq(py - s.y)); s.hookT = 0; s.wraps = null; s.whipped = null; s.curl = false; s.airHold = 0; s.nHooks++; ev = 'hook'; } }
-    if (!hold && s.hook >= 0) {
-      s.hook = -1; s.wraps = null; const gr = grade(s.vx, s.vy), m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02; s.grade = gr;
+    if (hold && s.tvHang) s.tvHang = false; // pressing takes a vine that caught you in hand: let go to leave it, as usual
+    // a Thread Vine catches you when you fall into its tuft, held or not (once per vine per run); course pods need a hold
+    const sv = cc.tvn && s.hook < 0 && s.vy >= VINE_VYMIN ? strand(cc, s) : -1; // even right after a twig snaps under you
+    if (sv >= 0 || (hold && s.hook < 0 && !s.lock)) {
+      const t = sv >= 0 ? sv : target(cc, s);
+      if (t >= 0) {
+        const hk0 = cc.hooks[t], px = hk0.x, py = hookPosY(hk0, s.t);
+        s.hook = t; s.lastHook = t; s.chain = 0; s.len = s.len0 = Math.sqrt(sq(px - s.x) + sq(py - s.y));
+        if (sv >= 0) {
+          s.len = s.len0 = Math.min(s.len, FLOOR - R - VINE_FLOORGAP - py); // a vine never swings you into the floor
+          const ddx = s.x - px, ddy = s.y - py, dd = Math.sqrt(ddx * ddx + ddy * ddy) || 1, sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy), w = sp > VINE_SLING ? sp : VINE_SLING;
+          s.vx = ddy / dd * w; s.vy = -ddx / dd * w; if (s.vx < 0) { s.vx = -s.vx; s.vy = -s.vy; } // and it slings you back up to the canopy: forward along the swing
+          s.tvHang = !hold; s.tvUsed = (s.tvUsed || 0) | (1 << hk0.tvi);
+        }
+        s.hookT = 0; s.wraps = null; s.whipped = null; s.curl = false; s.airHold = 0; s.nHooks++; ev = 'hook';
+        if (hk0.tv) s.tvg = s.tvg ? s.tvg.concat([hk0.vid]) : [hk0.vid];
+      }
+    }
+    if (!hold && s.hook >= 0 && !s.tvHang) {
+      // a Thread Vine is a rescue, not a launcher: leaving one is never graded (no x1.10, no +flow, no Perfect)
+      const tvRel = !!cc.hooks[s.hook].tv;
+      s.hook = -1; s.wraps = null; const gr = tvRel ? 1 : grade(s.vx, s.vy), m = tvRel ? 1 : gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02; s.grade = gr;
       s.vx *= m; s.vy *= m;
-      if (gr === 2) { s.flow = Math.min(FLOWMAX, s.flow + 1); s.perfects++; } else if (gr === 0) s.flow = 0;
+      if (tvRel) { } else if (gr === 2) { s.flow = Math.min(FLOWMAX, s.flow + 1); s.perfects++; } else if (gr === 0) s.flow = 0;
       ev = 'release';
     }
     // curl: holding in the air with nothing to grab (after a short grace so an early press still just grabs)
@@ -232,7 +275,7 @@
         const hx = hX[j];
         if (hx > curX) break;
         const i = hIdx[j], hk = hooks[i];
-        if (i === lastHk || (hk.tw != null && (snap & (1 << hk.tw)))) continue;
+        if (hk.tv || i === lastHk || (hk.tw != null && (snap & (1 << hk.tw)))) continue;
         const hy = hk.a ? hk.y + bobOff(curT, hk.a) : hk.y;
         const dhy = hy - curY;
         if (dhy * dhy > RANGE2) continue;
@@ -315,7 +358,9 @@
       if (path && n % 4 === 0) path.push(Math.round(s.x), Math.round(s.y), s.hook);
     }
     if (path) path.push(Math.round(s.x), Math.round(s.y), -1);
-    return { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, vx: s.vx, vy: s.vy, flow: s.flow, boost: s.boost, holdEnd: hold, impact: impactOf(s), acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, lastHook: s.lastHook };
+    const out = { done: s.done, dead: s.dead, t: s.t, x: s.x, y: s.y, vx: s.vx, vy: s.vy, flow: s.flow, boost: s.boost, holdEnd: hold, impact: impactOf(s), acorns: s.acorns, fork: s.fork, deathBy: s.deathBy, path, perfects: s.perfects, hooks: s.nHooks, bounces: s.nBounce, whips: s.nWhip, skips: s.nSkip, lastHook: s.lastHook, tvg: s.tvg || [] };
+    if (path) out.hooks = cc.hooks; // a path's hook indices belong to THIS course (with its vines): draw ghosts against these
+    return out;
   }
   // convert a recorded human input log (ticks where hold flipped) into a plan
   function planFromLog(cc, log) {
@@ -431,9 +476,89 @@
   // a vine's public number: counted left to right as you meet them (1-based), stable for every player
   function vineNo(cc, hk) {
     const h = cc && cc.hooks && cc.hooks[hk]; if (!h) return 0;
-    let n = 1; for (let i = 0; i < cc.hooks.length; i++) { const o = cc.hooks[i]; if (o.x < h.x || (o.x === h.x && i < hk)) n++; }
+    let n = 1; for (let i = 0; i < cc.hooks.length; i++) { const o = cc.hooks[i]; if (o.tv) continue; if (o.x < h.x || (o.x === h.x && i < hk)) n++; }
     return n;
   }
+  // ---------- Thread Vines ----------
+  // a course with community vines hung on it (vines: [{id, x, y}]). Same object back when there are none, so callers can cache.
+  function withVines(c, vines) {
+    if (!c || !Array.isArray(vines) || !vines.length) return c;
+    const tv = vines.slice(0, VINE_SLOTS).filter(v => v && Number.isFinite(v.x) && Number.isFinite(v.y)).map(v => ({ t: 'tv', x: Math.round(v.x), y: Math.round(v.y), id: String(v.id || '') }));
+    if (!tv.length) return c;
+    return Object.assign({}, c, { items: c.items.filter(it => it.t !== 'tv').concat(tv) });
+  }
+  // the 3 stretches of a course, left to right: [{z, x0, x1}]. A fall in a stretch can become that stretch's vine.
+  function vineZones(c) {
+    const a = START.x + 380, b = Math.max(a + 600, (c && c.len ? c.len : 3000) - 220), w = (b - a) / VINE_SLOTS, out = [];
+    for (let z = 0; z < VINE_SLOTS; z++) out.push({ z, x0: Math.round(a + w * z), x1: Math.round(a + w * (z + 1)) });
+    return out;
+  }
+  function vineZoneOf(c, x) { const zs = vineZones(c); for (const zz of zs) if (x < zz.x1) return zz.z; return VINE_SLOTS - 1; }
+  // Where a fall's vine hangs: a little before the spot you hit the ground (so it crosses the same arc), with its leafy catch
+  // part low, in the band you only reach when you're falling. A spot is used only if (1) the catch part stays VINE_PAD clear
+  // of the Gold line (and the Gold replay is byte-identical with the vine hung), and (2) it really saves people: of a fan of
+  // canned falls through it, most grab it and swing on safely (no thorns, no floor). If no spot in the stretch works: null.
+  function goldPath(C0, log) {
+    if (C0._gp && C0._gpLog === log) return C0._gp;
+    const s = newState(), pts = []; let hold = false, li = 0;
+    for (let n = 0; n < 120 * 90 && !s.dead && !s.done; n++) { while (li < log.length && log[li] <= n) { hold = !hold; li++; } step(C0, s, hold); pts.push(s.x, s.y); }
+    C0._gp = pts; C0._gpLog = log; return pts;
+  }
+  function clearOf(pts, x, y) { // does a path stay VINE_PAD clear of the tuft box around (x, y)?
+    const x0 = x - VINE_HALF - VINE_PAD, x1 = x + VINE_HALF + VINE_PAD, y0 = y - VINE_UP - VINE_PAD, y1 = y + VINE_DOWN + VINE_PAD;
+    for (let i = 0; i < pts.length; i += 2) if (pts[i] > x0 && pts[i] < x1 && pts[i + 1] > y0 && pts[i + 1] < y1) return false;
+    return true;
+  }
+  // canned falls through a vine at (x, y): drop in from behind at a few speeds, hands off; once caught take it in hand, let go on the way up,
+  // then grab the next pod. Returns how many of them end up safe (still alive, moving on) a second and a half later.
+  function vineSaves(CV, x, y) {
+    let ok = 0;
+    for (const [dx, vx, vy] of [[-150, 300, 520], [-110, 460, 700], [-60, 260, 860], [-170, 560, 420], [-30, 380, 620]]) {
+      const s = newState({ x: x + dx, y: y - VINE_UP - 40, vx, vy }); let caught = false, rel = -1, n = 0;
+      for (; n < 240 && !s.dead && !s.done; n++) {
+        const hold = !caught ? false : rel < 0 ? true : n > rel + 14; // falling hands-off, take it in hand, let go rising, grab on
+        step(CV, s, hold);
+        if (s.hook >= 0 && CV.hooks[s.hook].tv) caught = true;
+        if (caught && rel < 0 && s.hook >= 0 && s.hookT > 0.3 && s.vy < -120 && s.vx > 0) { step(CV, s, false); rel = ++n; }
+        if (!caught && n > 30) break;
+      }
+      if (caught && !s.dead && s.x > x + 150) ok++;
+    }
+    return ok;
+  }
+  function placeVine(c, fallX, cc0, why) { // why: optional {reason: count} tally of rejected spots (tests/tuning)
+    const no = k => { if (why) why[k] = (why[k] || 0) + 1; };
+    if (!c) return null;
+    const C0 = cc0 || cachedCompile(c), zs = vineZones(c), z = vineZoneOf(c, fallX), Z = zs[z];
+    const hasGold = Array.isArray(c.builderLog) && c.builderLog.length, gp = hasGold ? goldPath(C0, c.builderLog) : null;
+    const base = hasGold ? runLog(C0, c.builderLog) : null;
+    const clamp = x => Math.max(Z.x0 + 40, Math.min(Z.x1 - 40, x));
+    const xs = [clamp(fallX - 60), clamp(fallX - 150), clamp(fallX + 20), clamp(fallX - 240)];
+    // fallback of the fallback: anywhere in the stretch, nearest to the fall first
+    for (let x = Z.x0 + 60; x < Z.x1 - 40; x += 70) xs.push(x);
+    const pri = xs.map((x, i) => [i < 4 ? i - 1e6 : Math.abs(x - fallX), x]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+    const ys = [660, 652, 644, 636];
+    // the tuft never overlaps thorns or sits where people curl-dive onto a mushroom; whether a catch then swings you clear of
+    // the thorns around it is vineSaves' job
+    const thorny = (x, y) => C0.pillars.some(p => x + VINE_HALF > p.x - 16 && x - VINE_HALF < p.x + PW + 16 && y + VINE_DOWN > p.y - 30) || C0.balls.some(b => Math.abs(b.x - x) < VINE_HALF + BALL + 30 && b.y + BALL > y - VINE_UP - 40) || C0.mush.some(m => x > m.x - VINE_HALF - 150 && x < m.x + VINE_HALF + 150) || C0.hangs.some(p => x > p.x - 60 && x < p.x + PW + 60); // the strand never runs through hanging thorns
+    const seen = new Set();
+    let fall = null;
+    for (const x0 of pri) {
+      const x = Math.round(x0); if (seen.has(x)) continue; seen.add(x);
+      for (const y of ys) {
+        if (thorny(x, y)) { no('thorns'); continue; }
+        if (gp && !clearOf(gp, x, y)) { no('gold'); continue; }
+        const CV = compile(withVines(c, [{ id: 'probe', x, y }]));
+        if (base && base.done) { const r = runLog(CV, c.builderLog); if (!r.done || r.tvg.length || Math.round(r.t * 1000) !== Math.round(base.t * 1000)) { no('replay'); continue; } }
+        const sv = vineSaves(CV, x, y); if (sv < 3) no('saves' + sv);
+        if (sv >= 3) return { x, y, z };
+        if (sv >= 1 && !fall) fall = { x, y, z };
+      }
+    }
+    return fall;
+  }
+  // which vines a replayed run actually swung on (so its ghost can be redrawn later from just those)
+  function vinesUsed(r, vines) { const ids = new Set((r && r.tvg) || []); return (vines || []).filter(v => ids.has(String(v.id))).map(v => ({ id: String(v.id), x: v.x, y: v.y })); }
   function bits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
 
   // ---------- run-screen helpers (pure, so they're unit-tested alongside the physics) ----------
@@ -545,7 +670,7 @@
       totalT += r.t;
       const breached = r.done && (need === 0 || r.impact >= need);
       const isClean = r.done && r.impact >= baseWv && (i > 0 || !(cracks0 > 0));
-      legs.push({ id: rawC.id, done: r.done, dead: r.dead, t: Math.round(r.t * 1000) / 1000, impact: r.impact, baseWv, need, breached, clean: isClean, y: Math.round(r.y), vx: Math.round(r.vx), flow: r.flow, acorns: r.acorns || 0, fork: r.fork || 0 });
+      legs.push({ id: rawC.id, done: r.done, dead: r.dead, t: Math.round(r.t * 1000) / 1000, impact: r.impact, baseWv, need, breached, clean: isClean, y: Math.round(r.y), vx: Math.round(r.vx), flow: r.flow, acorns: r.acorns || 0, fork: r.fork || 0, tvg: r.tvg || [] });
       if (i < logs.length - 1) {
         if (!breached) {
           // Graceful truncation on crack-count desync: never throw away a verified Layer 0 clear or earlier breaches!
@@ -567,6 +692,7 @@
   }
 
   const api = { WHIP, ACORN_SURGE, DT, G, RANGE, ASSIST, REEL, MINROPE, TWIG_T, FLOWMAX, FLOWV, grade, VMAX, FLOOR, CEIL, R, PW, BALL, LEAF, ACORN, MUSH, START, MINLEN, MAXLEN, MAXITEMS, RELAY_MAXLEN, RELAY_MAXITEMS, PIECES, HATS, BOBP,
+    VINE_SLOTS, VINE_REACH, VINE_LEN, VINE_HALF, VINE_UP, VINE_DOWN, VINE_CAP, VINE_CAP_GOLD, VINE_GOLD, VINE_WITHER, VINE_TEXT, withVines, vineZones, vineZoneOf, placeVine, vinesUsed,
     DIVE_SHIFT, DIVE_MAX_LAYERS, impactOf, wallThreshold, breachNeeded, deriveCarry, diveCourse, verifyDive,
     rng, compile, segOf, hookPos, hookPosY, bobOff, newState, clone, target, step, runPlan, runLog, CURL_DELAY, KNOT, planFromLog, runStrip, lastVine, vineNo, plan, simPlayer, simAttempt, name, gauss, bits, A1, A2, pathTimeAt, nearMiss };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VS = api;

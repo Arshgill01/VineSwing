@@ -24,7 +24,7 @@
     const diveInfo0 = diveOn ? B.diveInfo() : null;
     const diveRaw = diveOn ? B.diveCourses() : null;
     const diveLayers = diveOn ? diveRaw.map((rc, i) => i === 0 ? rc : V.diveCourse(rc)) : null;
-    const diveCompiled = diveOn ? diveLayers.map((lc, i) => i === 0 ? B.cc(lc) : V.compile(lc)) : null;
+    const diveCompiled = diveOn ? diveLayers.map((lc, i) => i === 0 ? B.vcc(lc) : V.compile(lc)) : null;
     const diveBaseWv = diveOn ? diveRaw.map((rc, i) => V.wallThreshold(rc, i === 0 ? diveCompiled[0] : B.cc(rc))) : null;
     const diveSpine = diveOn ? diveInfo0.spine : null;
     const diveScars = diveOn ? diveSpine.map(sp => (sp.scars || []).map((n, bi) => n > 0 ? { y: 248 + bi * 16, n } : null).filter(Boolean)) : null;
@@ -33,7 +33,7 @@
     let diveWalls = [], shards = [], shardTex = null, yOffset = 0, warmedW = 0, gpuWarmed = false, wallDirty = false, shatterFlash = 0;
 
     let c = diveOn ? diveLayers[0] : c0;
-    let C = diveOn ? diveCompiled[0] : (live ? B.cc(c0) : V.compile(c0));
+    let C = diveOn ? diveCompiled[0] : (live ? B.vcc(c0) : V.compile(c0));
     let th = R.themeOf(c);
     const el = h(`<div class="run${th.night ? ' dark' : ''}">
       <canvas id="cv"></canvas>
@@ -43,6 +43,7 @@
         <div class="rcol"><button class="rb" id="rs" aria-label="Restart">${I('restart')}</button>${live ? `<button class="rb gh" id="gh" aria-label="Ghost runners">${I('ghost')}</button>` : ''}</div>
       </div>
       <div class="run-hint" id="hint"></div>
+      ${live && !opts.practice && c0.id === B.dailyId() ? `<button class="vchip" id="vchip" hidden><span class="vc-ic">🌿</span><span class="vc-tx"><b>Hang a vine</b> where you fell</span></button>` : ''}
       <div class="perf-hud" id="perf" hidden></div>
     </div>`);
     function flushPartialDive() {
@@ -51,10 +52,11 @@
       const res0 = leg0 ? {
         done: true, t: leg0.t, plan: V.planFromLog(diveCompiled[0], leg0.log), log: leg0.log,
         acornMask: leg0.acorns || 0, fork: leg0.fork || 0, tries: attemptsSinceSubmit,
-        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats,
+        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats, tvg: leg0.tvg || [], tv: playedTv(),
       } : null;
       attemptsSinceSubmit = 0;
-      B.submitDive(diveLegs.slice(), res0);
+      const sd = B.submitDive(diveLegs.slice(), res0), ro0 = sd && sd.runOut;
+      if (alive && ro0 && ro0.own && (ro0.own.took || ro0.own.improved)) rebakeWalls();
       return true;
     }
     let alive = true, started = false, covered = false, rafId = 0;
@@ -69,7 +71,7 @@
       else if (!covered) wakeRun();
     }
     A.push(el, () => {
-      alive = false; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
+      alive = false; offOwn && offOwn(); if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } ro && ro.disconnect(); SFX.setWind(0); SFX.setFlow && SFX.setFlow(0); SFX.music('menu');
       el.removeEventListener('lostpointercapture', up);
       removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', liftAll); document.removeEventListener('visibilitychange', vis);
@@ -95,6 +97,24 @@
     let relayKill = null;
     if (live && c.relay) { const fa = B.fallsAll(c), tot = fa.reduce((q, f) => q + f.n, 0) || 1, sg = c.relay.segs; relayKill = sg.map((g, i) => Math.round(100 * fa.filter(f => f.x >= g.x0 && (i === sg.length - 1 || f.x < sg[i + 1].x0)).reduce((q, f) => q + f.n, 0) / tot)); }
     const falls = live ? B.falls(c) : [];
+    // ---------- Thread Vines (today's course only): the community's rescue vines + "hang yours where you fell" ----------
+    // C is compiled WITH the vines (tvList). Both are swapped together, and only between attempts (refreshVines in reset),
+    // so a run always claims exactly the vines it was played on (the server re-verifies that claim).
+    const vineLive = live && !opts.practice && c0.id === B.dailyId();
+    let tvList = vineLive ? B.vinesFor(c0) : [], tvDraw = null;
+    const tvKeyOf = L => { const vi = B.vineInfo() || {}; return L.map(q => `${q.id}:${q.x}:${q.y}:${q.grabs | 0}:${q.score | 0}:${q.cap | 0}`).join('|') + '#' + (vi.zones || []).map(z => z.fell | 0).join(',') + '#' + (vi.stubs || []).length; }; // tags show fall counts + stubs too
+    let tvKey0 = tvKeyOf(tvList), chipWant = vineLive && !!B.vineFall(c0), chipOn = false, vineSheetOpen = false;
+    const playedTv = () => vineLive ? tvList.map(q => ({ id: q.id, x: q.x, y: q.y, by: q.by, text: q.text })) : [];
+    function tvBuild() { tvDraw = A.vineDraw ? A.vineDraw(tvList, th.night) : null; }
+    function refreshVines() {
+      if (!vineLive) return;
+      chipWant = !!B.vineFall(c0);
+      const nl = B.vinesFor(c0), key = tvKeyOf(nl);
+      if (key === tvKey0) return;
+      const C2 = B.vcc(c0);
+      if (diveOn) { diveCompiled[0] = C2; if (layerIdx === 0) C = C2; } else C = C2;
+      tvKey0 = key; tvList = nl; tvDraw = null;
+    }
     // today's real Nemesis Vine (social cue: shown only while ghost runners are on, so learners get a clean canopy)
     const nem = live ? B.nemesis(c) : null, nemHook = nem && C.hooks[nem.hk] ? C.hooks[nem.hk] : null;
     let heldHk = -1; // the vine you're on (or last held), for the Nemesis fall line
@@ -139,7 +159,7 @@
     let trailHead = 0, trailLen = 0;
     const viewObj = R.view2(1, 1, 0, -300, 0.6);
     const ghostPt = { x: 0, y: 0, hk: -1, end: false };
-    const worldOpts = { t: 0, simT: 0, theme: th, wind: 0, crossed: false, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target: -1, hook: -1, sweet: false, hookFlash: 0, squash, acornsGot: 0, leavesUsed: 0, snapped: 0, falls: null, nemesis: null, shakeHook: 0, wallTex: null, wallGlow: 0, entryScars: null };
+    const worldOpts = { t: 0, simT: 0, theme: th, wind: 0, crossed: false, relayKill, me: B.S.me.name, segAuthor: B.relaySegAuthor, target: -1, hook: -1, sweet: false, hookFlash: 0, squash, acornsGot: 0, leavesUsed: 0, snapped: 0, falls: null, nemesis: null, shakeHook: 0, wallTex: null, wallGlow: 0, entryScars: null, tv: null, tvStubs: null };
     const hedgeScarf = { vx: 0, vy: 0, t: 0, col: '#d9483a', edge: '#9c2b22' };
     const hedgeOpts = { hat: B.S.me.hat, tilt: 0, stretch: 0, dir: 0, ruffle: 0, scarf: hedgeScarf, face: null, hang: null, curl: false };
     const ghostHedgeOpts = { hat: 'none', tint: null };
@@ -158,12 +178,20 @@
     const kick = (v0) => { ssv += v0; };
     const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // no flashes or zoom kicks
     const myRun = live && B.S.runs[c0.id];
+    // each wall carries its post's owner: today's from the live owner (moves the moment someone takes it), older days from the spine
+    function ownerAt(i) {
+      if (i === 0) return B.ownerOf(diveRaw[0]);
+      const o = diveSpine[i] && diveSpine[i].owner;
+      return o ? Object.assign({}, o, { mine: !!o.mine || ((!B.HOSTED || B.LOGGED_IN) && o.by === B.S.me.name) }) : null;
+    }
+    const ownKey = o => o ? `${o.by}|${o.t}|${o.defenses || 0}|${o.mine ? 1 : 0}` : '';
+    function rebakeWalls() { if (!diveOn) return; if (!s.started || finished) bakeDiveWalls(dpr); else wallDirty = true; }
     function bakeDiveWalls(curDpr) {
       if (!diveOn) return;
       // Keep iOS WKWebView offscreen wall surfaces lean (1x = ~1.2MB total across 3 walls) per PERF Invariant 4
       const wDpr = IS_IOS ? 1 : curDpr;
       diveWalls = diveRaw.map((rc, i) => i === diveRaw.length - 1 ? null : R.bakeWall({
-        key: rc.id + ':' + (i === 0 ? diveCracks : 0), sub: B.SUB,
+        key: rc.id + ':' + (i === 0 ? diveCracks : 0) + ':' + ownKey(ownerAt(i)), sub: B.SUB, owner: ownerAt(i),
         dateStr: diveSpine[i].dateStr, nextDate: diveSpine[i + 1].dateStr,
         title: rc.title, breaches: diveSpine[i].breaches || 0,
         cracks: i === 0 ? diveCracks : 0, bedrock: i === diveRaw.length - 2,
@@ -189,6 +217,7 @@
     }
     function reset() {
       el.classList.remove('fin-open');
+      refreshVines();
       if (diveOn) {
         layerIdx = 0; diveLegs = []; diveLegStats = []; diveTotalT = 0; diveClean = 0; diveBedrock = false;
         shards = []; shardTex = null; yOffset = 0; shatterFlash = 0;
@@ -254,7 +283,7 @@
         while (clkTaps.length && t0 - clkTaps[0] > 1200) clkTaps.shift();
         if (clkTaps.length >= 5) { clkTaps.length = 0; perfHudOn = !perfHudOn; lastPerfDraw = 0; if (perfEl) perfEl.hidden = !perfHudOn; }
       }
-      if (finished || e.target.closest('.rb') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault();
+      if (finished || e.target.closest('.rb') || e.target.closest('.vchip') || e.target.closest('.shade') || e.target.closest('.modal')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; try { el.setPointerCapture(e.pointerId); } catch (er) { } press('p' + e.pointerId); if (e.cancelable) e.preventDefault();
     };
     const up = e => {
       if (e && e.pointerId != null) {
@@ -283,7 +312,7 @@
         }
         if (!el.querySelector('.modal')) press('key');
       }
-      if (e.code === 'KeyR' && !e.repeat && !typing(e)) restart();
+      if (e.code === 'KeyR' && !e.repeat && !typing(e) && !el.querySelector('.modal')) restart();
     };
     const ku = e => { if (e.code === 'Space') { if (typing(e)) return; e.preventDefault(); lift('key'); } };
     el.addEventListener('pointerdown', down); el.addEventListener('lostpointercapture', up); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', liftAll); document.addEventListener('visibilitychange', vis);
@@ -295,7 +324,8 @@
     const ghBtn = $('#gh', el), ghPaint = () => ghBtn && ghBtn.classList.toggle('off', !ghostsOn); ghPaint();
     if (ghBtn) ghBtn.onclick = e => { e.stopPropagation(); e.currentTarget.blur(); SFX.tap(); ghostsOn = !ghostsOn; A.GHOSTS.set(ghostsOn); ghPaint(); A.toast(ghostsOn ? `${I('ghost')} Ghost runners on` : `${I('ghost')} Ghost runners off · their marks stay on the top line`, '', 1800); };
 
-    const splitEl = $('#split', el), hintEl = $('#hint', el), perfEl = $('#perf', el);
+    const splitEl = $('#split', el), hintEl = $('#hint', el), perfEl = $('#perf', el), vchipEl = $('#vchip', el);
+    if (vchipEl) vchipEl.onclick = () => { SFX.tap(); openVineSheet(); };
     if (perfEl) perfEl.hidden = !perfHudOn;
     let lastPerfDraw = 0;
     let lastFlow = -1, lastHint = '';
@@ -307,6 +337,8 @@
     const ruleStats = { hooks: 0, bounces: 0, perfects: 0, whips: 0, acorns: 0, skips: 0 };
     function hud() {
       // Live clock & flow pips are drawn on <canvas> in drawClockHud() so active gameplay performs ZERO per-frame DOM mutations!
+      // The vine chip only flips on state changes (idle after a fall), never in flight.
+      if (vchipEl) { const want = chipWant && !s.started && !finished && deadT === 0 && !vineSheetOpen; if (want !== chipOn) { chipOn = want; vchipEl.hidden = !want; } }
       if (ruleEl && co && co.rule && s.started) {
         ruleStats.hooks = s.nHooks; ruleStats.bounces = s.nBounce; ruleStats.perfects = s.perfects;
         ruleStats.whips = s.nWhip; ruleStats.acorns = s.acorns; ruleStats.skips = s.nSkip;
@@ -335,11 +367,14 @@
         if (!tips.mush) { for (let i = 0; i < C.mush.length; i++) { const m0 = C.mush[i]; if (m0.x > s.x - 40 && m0.x < s.x + 360) { nearMush = m0; break; } } }
         const nearFork = !tips.fork && C.fork && s.x > C.fork.x - 760 && s.x < C.fork.x - 60;
         const onTwig = !tips.twig && s.hook >= 0 && C.hooks[s.hook] && C.hooks[s.hook].tw != null;
+        let nearTv = null;
+        if (vineLive && !tips.tv && (!diveOn || layerIdx === 0)) { for (let i = 0; i < tvList.length; i++) { const q = tvList[i]; if (q.x > s.x - 40 && q.x < s.x + 460) { nearTv = q; break; } } }
         if (s.t < skipTipUntil) hint('<b>Sky skip!</b> Fewer grabs, faster line');
         else if (onTwig) { hint('<b>Twig!</b> Let go quick before it snaps'); B.markTip('twig'); }
         else if (nearKnot) { hint('Keep holding: the vine <b>wraps the knot</b> to whip'); if (s.x > nearKnot.x) B.markTip('knot'); }
         else if (nearMush) { hint('<b>Hold mid-air</b> to curl onto mushrooms for a super bounce'); if (s.x > nearMush.x) B.markTip('mush'); }
         else if (nearFork) { hint(`Fork ahead: <b>${esc(C.fork.hi)}</b> is faster · ${esc(C.fork.lo)} is safer`); if (s.x > C.fork.x - 120) B.markTip('fork'); }
+        else if (nearTv) { hint('<b>Orange vines</b> are redditors\' comments · fall into one and it <b>catches you</b>'); if (s.x > nearTv.x) B.markTip('tv'); }
         else hint('');
       } else hint('');
     }
@@ -347,7 +382,7 @@
     function onFinish() {
       finished = true; liftAll();
       const winLog = log.slice(), finT = s.t, Cfin = C;
-      const res = { done: true, t: finT, plan: null, log: winLog, acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip } };
+      const res = { done: true, t: finT, plan: null, log: winLog, acornMask: s.acorns, fork: s.fork || 0, tries: attemptsSinceSubmit, perfects: s.perfects, skips: s.nSkip, stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip }, tvg: s.tvg || [], tv: playedTv() };
       // Defer planFromLog + single combined runLog (used for BOTH verification and swarm) off the active finish frame!
       if (!opts.practice) {
         setTimeout(() => {
@@ -372,7 +407,7 @@
       const res0 = leg0 ? {
         done: true, t: leg0.t, plan: V.planFromLog(diveCompiled[0], leg0.log), log: leg0.log,
         acornMask: leg0.acorns || 0, fork: leg0.fork || 0, tries: attemptsSinceSubmit,
-        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats,
+        perfects: leg0.perfects || 0, skips: leg0.skips || 0, stats: leg0.stats, tvg: leg0.tvg || [], tv: playedTv(),
       } : null;
       const depth = diveBedrock ? diveLayers.length : layerIdx;
       const snap = {
@@ -399,11 +434,11 @@
       for (const r of swarm.runs) {
         const q = R.pathAt(r.path, t);
         if (q.end) { if (!r.done) { const a = Math.min(1, (t * 30 - r.path.length / 3) / 6); ctx.globalAlpha = 0.75 * Math.max(0, a); ctx.strokeStyle = '#c8452f'; ctx.lineWidth = 3; const X = v.X(q.x), Y = v.Y(q.y), z = 7; ctx.beginPath(); ctx.moveTo(X - z, Y - z); ctx.lineTo(X + z, Y + z); ctx.moveTo(X + z, Y - z); ctx.lineTo(X - z, Y + z); ctx.stroke(); ctx.globalAlpha = 1; } continue; }
-        if (q.hk >= 0 && C.hooks[q.hk]) { const [px, py] = V.hookPos(C.hooks[q.hk], t); R.vine(ctx, v, px, py, q.x, q.y, 0.3, '#ffffff'); }
+        const rh = r.hooks || C.hooks; if (q.hk >= 0 && rh[q.hk]) { const hkR = rh[q.hk]; R.vine(ctx, v, hkR.x, V.hookPosY(hkR, t), q.x, q.y, 0.3, '#ffffff'); }
         R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.85, 0.45, { tint: th.night ? '#cbb7a0' : null });
       }
       const w = R.pathAt(swarm.win.path, t);
-      if (w.hk >= 0 && C.hooks[w.hk]) { const [px, py] = V.hookPos(C.hooks[w.hk], t); R.vine(ctx, v, px, py, w.x, w.y, 1); }
+      const wh = swarm.win.hooks || C.hooks; if (w.hk >= 0 && wh[w.hk]) { const hkW = wh[w.hk]; R.vine(ctx, v, hkW.x, V.hookPosY(hkW, t), w.x, w.y, 1); }
       R.hedgehog(ctx, v, w.x, w.y, w.x / V.R, 1, 1, { hat: B.S.me.hat });
     }
 
@@ -427,7 +462,8 @@
       const duelT = callTarget || co || null;
       const meta = B.canCallout(c) || co ? B.duelMeta(c, res.t, callTarget) : null;
       const dethrone = meta && meta.dethroned;
-      const headline = wonCallout ? (dethrone && dethrone.n === co.by ? `Dethroned u/${co.by} by ${callDiff}s!` : `You beat u/${co.by} by ${callDiff}s!`) : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
+      const own = out.own || null;
+      const headline = wonCallout ? (dethrone && dethrone.n === co.by ? `Dethroned u/${co.by} by ${callDiff}s!` : `You beat u/${co.by} by ${callDiff}s!`) : own && own.took ? (own.from ? 'You took the post!' : 'The post is yours') : out.overtook ? `Passed ${B.who(out.overtook)}!` : out.beatBuilder ? 'You beat the builder' : out.newBest && out.prev ? 'New best' : MEDAL_NAME[m];
       const fk = B.forkStats(c);
       const fkNote = fk && res.fork ? (res.fork === 1 ? fk.hiLabel : fk.loLabel) : '';
       const near = finishNearMiss(c, res, m, out, co, beat, ahead, r);
@@ -447,7 +483,7 @@
       else if (co && beat) chaseHtml = `<div class="fin-chase">${I('target')}<span><b>${Math.max(0.01, res.t - co.t).toFixed(2)}s</b> short of <b>u/${esc(co.by)}</b></span></div>`;
       else if (out.overtook) chaseHtml = `<div class="fin-rival won"><div class="tx">${I('crown')} Passed <b>${esc(B.who(out.overtook))}</b> by <b>${out.overtook.by < 0.01 ? 'a hair' : out.overtook.by.toFixed(2) + 's'}</b>${ahead ? ` · next: <b>${esc(B.who(ahead))}</b>` : ''}</div>${ahead ? `<button class="rb2" id="race-rv">Race</button>` : ''}</div>`;
       else if (ahead) chaseHtml = `<div class="fin-rival"><div class="tx">${I('target')} <b>${(r.best - ahead.t) < 0.01 ? 'A hair' : (r.best - ahead.t).toFixed(2) + 's'}</b> behind <b>${esc(B.who(ahead))}</b></div><button class="rb2" id="race-rv">Race</button></div>`;
-      else chaseHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
+      else if (!own || !(own.took || own.kept)) chaseHtml = `<div class="fin-chase">${I('crown')} Fastest on this course</div>`;
 
       // ONE gold button on the card: the Call-out (daily Course of the Day only, keeps today's thread focused)
       const canCallout = B.canCallout(c);
@@ -459,12 +495,16 @@
       const d = shade(`<div class="fin-head">${medal(m, true)}<div><div class="fin-k">${esc(headline)}</div><div class="fin-sub">${esc(subBits)}</div></div></div>
         <div class="fin-time">${res.t.toFixed(2)}<small>s</small>${delta != null ? `<span class="fin-d ${delta < 0 ? 'good' : ''}">${delta < 0 ? '−' + Math.abs(delta).toFixed(2) : 'best ' + r.best.toFixed(2)}</span>` : ''}</div>
         <div class="fin-stats"><span>${res.tries} ${res.tries === 1 ? 'try' : 'tries'}</span><span>${res.perfects} perfect</span>${res.skips ? `<span>${res.skips} ${res.skips === 1 ? 'skip' : 'skips'}</span>` : ''}${C.acorns.length ? `<span>${V.bits(res.acornMask)}/${C.acorns.length} acorns</span>` : ''}</div>
+        ${ownLineHtml(own)}
+        ${vineLineHtml(c, res)}
         ${chaseHtml}
         ${duelT && duelT.log ? duelHtml(res, duelT) : stripHtml(res.log)}
         ${calloutHtml}
         <div class="fin-btns"><button class="btn" id="ag">${I('restart')} ${near ? 'One more' : 'Retry'}</button>${c.relay ? `<button class="btn alt" id="ext-rl">${I('plus')} Add Part ${c.relay.part + 1}</button>` : next ? `<button class="btn alt" id="nx">Next ${I('next')}</button>` : ''}</div>
         <div class="fin-links"><button id="lb">${I('people')} Board</button><button id="cp">${I('copy')} Share</button></div>`);
 
+      ownCard = own ? d : null; ownPred = own; if (own) d.dataset.cid = c.id;
+      if (own && own.took) { buzz && buzz([12, 40, 18]); }
       if (out.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
       $('#ag', d).onclick = () => { SFX.tap(); again(d); };
       if ($('#race-rv', d) && ahead) $('#race-rv', d).onclick = () => { SFX.tap(); A.pop(); setTimeout(() => open(c, { mode: 'play', rival: ahead.n }), 180); };
@@ -542,6 +582,10 @@
           <div class="torn-stack">${cards}</div>`;
       }
 
+      const br = snap.depth >= 1 && diveSpine[1] && Array.isArray(diveSpine[1].bridge) ? diveSpine[1].bridge.filter(b => b && b.by) : [];
+      bodyHtml += ownLineHtml(runOut && runOut.own);
+      bodyHtml += vineLineHtml(diveRaw[0], snap.res0);
+      if (br.length) bodyHtml += `<div class="fin-vine bridge"><span class="fv-ic">🌉</span><span class="fv-tx">${esc(diveSpine[1].dateStr)}'s vines: ${br.slice(0, 3).map(b => `<b>u/${esc(String(b.by))}</b>`).join(' · ')}</span></div>`;
       const canCallout0 = snap.res0 && B.canCallout(diveRaw[0]);
       const canArrival = snap.depth >= 1 && B.canCallout(diveRaw[0]);
       const hasArchivePost = !!(deepestSp && (deepestSp.postId || deepestSp.url));
@@ -557,6 +601,8 @@
         </div>
         <div class="fin-btns dive-primary"><button class="btn dive-again" id="ag">${I('restart')} Swing Again</button></div>`);
 
+      if (runOut && runOut.own && (runOut.own.took || runOut.own.improved)) rebakeWalls();
+      if (runOut && runOut.own) { ownCard = dEl; ownPred = runOut.own; dEl.dataset.cid = diveRaw[0].id; dEl.classList.add('dive'); }
       const openedAt = performance.now();
       const guarded = fn => e => { if (performance.now() - openedAt < 300) return; fn(e); };
       if (runOut && runOut.newHat) A.toastWhenClear(`${I('sparkle')} New hat unlocked — check You`, 'lv', 3000);
@@ -597,7 +643,7 @@
     // head-to-head: your swings vs theirs, square by square (both straight from verified input logs). Each row is capped
     // at 12 symbols + "…" so it stays on one line on a 390px phone
     function duelHtml(res, tg) {
-      const mine = V.runStrip(C, res.log), theirs = V.runStrip(C, tg.log), won = Math.round(res.t * 100) < Math.round(tg.t * 100);
+      const mine = V.runStrip(C, res.log), theirs = V.runStrip(B.cct(c0, tg.tv), tg.log), won = Math.round(res.t * 100) < Math.round(tg.t * 100);
       const row = (who, keys, t, me, win) => `<div class="dr${me ? ' me' : ''}${win ? ' win' : ''}"><b>${who}</b><span class="ds">${SOC.stripRow(keys, 12)}</span><span class="dt">${t.toFixed(2)}</span></div>`;
       return `<div class="duel" title="Green: perfect release · yellow: good · white: loose · 💨 sky skip">${row('You', mine, res.t, true, won)}${row('u/' + esc(tg.by), theirs, tg.t, false, !won)}</div>`;
     }
@@ -636,10 +682,113 @@
       const effRule = target && target.rule ? target.rule : rule;
       return SOC.calloutText({
         t: Math.round(res.t * 1000) / 1000, title: c.title, medal: medalE, me: B.S.me.name, meta: B.duelMeta(c, res.t, target), now: Date.now(),
-        target: target ? { by: target.by, t: target.t } : null, mine: V.runStrip(C, res.log), theirs: target && target.log ? V.runStrip(C, target.log) : null,
+        target: target ? { by: target.by, t: target.t } : null, mine: V.runStrip(C, res.log), theirs: target && target.log ? V.runStrip(B.cct(c0, target.tv), target.log) : null,
         route, acorns: C.acorns.length ? { got: V.bits(res.acornMask || 0), total: C.acorns.length } : null, perfects: res.perfects || 0,
         rule: effRule ? B.ruleText(effRule) : '',
       });
+    }
+
+    // ---------- Thread Vines UI ----------
+    // in flight: one banner when a community vine catches you (an occasional event, like a split; never per frame)
+    function vineCaught(hk1) {
+      const m = tvList.find(q => String(q.id) === hk1.vid);
+      setBanner(`🌿 Caught by ${m && m.by ? `<b>u/${esc(String(m.by).length > 15 ? String(m.by).slice(0, 14) + '…' : String(m.by))}</b>'s` : 'a community'} vine`, 'vine', 1800);
+      buzz(10); SFX.place && SFX.place();
+      for (let i = 0; i < 10; i++) parts.push({ x: hk1.x, y: hk1.y, vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 260, t: 0, d: 0.5, col: i % 2 ? '#ff5a1f' : '#ffb08a', r: 2.5, leaf: true });
+    }
+    // finish cards: a Pure clear (vines hung, none touched) or the vine that saved you. One line, never wraps.
+    function vineLineHtml(cc0, res) {
+      if (!vineLive || !cc0 || cc0.id !== c0.id || !res) return '';
+      const hanging = Array.isArray(res.tv) ? res.tv : []; if (!hanging.length) return '';
+      const used = hanging.filter(q => (res.tvg || []).indexOf(String(q.id)) >= 0);
+      if (used.length) return `<div class="fin-vine saved"><span class="fv-ic">🌿</span><span class="fv-tx">Saved by <b>u/${esc(String(used[0].by || 'someone'))}</b>'s vine${used.length > 1 ? ` +${used.length - 1}` : ''}</span></div>`;
+      return `<div class="fin-vine pure"><span class="fv-ic">🌅</span><span class="fv-tx"><b>Pure</b> · no community vine touched</span></div>`;
+    }
+    // 👑 the post's owner on the finish card: you took it, kept it, or their wall held (and you're now one of its defenses)
+    function ownLineHtml(own) {
+      if (!own) return '';
+      const P = B.postLabel(), u = n => `<b>u/${esc(String(n))}</b>`, sh = n => `🛡 ${n}`;
+      const by = g => g < 0.0005 ? 'a tie' : g < 0.01 ? 'a hair' : fmt(g); // never "0.00s
+      let cls = 'kept', ic = '👑', tx = '', sub = '';
+      if (own.took && own.from) { cls = 'took'; tx = `You took ${P} from ${u(own.from)}`; sub = own.broke ? `Ended a ${sh(own.broke)} reign by ${by(own.fromT - own.t)}` : `Beat their ${fmt(own.fromT)} by ${by(own.fromT - own.t)}`; }
+      else if (own.took) { cls = 'took'; tx = `<b>${esc(B.postLabel(true))} is yours</b>`; sub = 'Everyone who runs it slower counts as a 🛡 defense'; }
+      else if (own.improved) tx = `Still yours · tightened to <b>${fmt(own.t)}</b>`;
+      else if (own.kept) tx = `Still yours · your <b>${fmt(own.t)}</b> stands`;
+      else if (own.guest) { cls = 'held'; tx = `${u(own.by)} owns ${P}`; sub = 'Log in on Reddit to take it'; }
+      else if (own.held) {
+        cls = 'held'; ic = '🧱';
+        tx = `${u(own.by)}'s post held${own.gap == null ? '' : own.gap < 0.0005 ? ' · <b>tied</b> · ties go to the owner' : ` · <b>${by(own.gap)}</b> short`}`;
+        sub = own.guess ? `Beat ${fmt(own.t)} to take it` : `You're defense 🛡 #${own.defenses} of their reign · beat ${fmt(own.t)}`;
+      }
+      return `<div class="fin-own ${cls}"><span class="fo-ic">${ic}</span><span class="fo-tx"><span class="fo-k">${tx}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></div>`;
+    }
+    // the server's verdict replaces the prediction on whichever finish card is open
+    let ownCard = null, ownPred = null;
+    const offOwn = B.on(ev => {
+      if (!alive || ev.kind !== 'own') return;
+      if (ev.id === c0.id) rebakeWalls(); // the wall carries the owner even when the card is already gone (fast retry)
+      if (!ownCard || !ownCard.isConnected || ev.id !== ownCard.dataset.cid) return;
+      const line = $('.fin-own', ownCard);
+      if (ev.undo) { if (line) line.remove(); if (ownPred && ownPred.took) { const k = $('.fin-k', ownCard); if (k && !ownCard.classList.contains('dive')) k.textContent = 'Finished'; } ownPred = null; return; }
+      const html = ownLineHtml(ev.own);
+      if (line && html) line.outerHTML = html;
+      if (ownPred && ownPred.took && !(ev.own && ev.own.took)) { const k = $('.fin-k', ownCard); if (k && !ownCard.classList.contains('dive')) k.textContent = 'Beaten to it'; }
+      ownPred = ev.own;
+    });
+    // the composer: one short line, posted as the player's own comment on today's post. Never blocks a retry.
+    function openVineSheet() {
+      const f = B.vineFall(c0); if (!f) { chipWant = false; return; }
+      if (f.guest) { A.toast('Log in on Reddit to hang a vine where you fell', '', 2800); return; }
+      const vi = B.vineInfo() || {}, pct = B.vineFallPct(c0, f), z = V.vineZoneOf(c0, f.x);
+      const Z = (vi.zones || []).find(q => q.z === z), hanging = (vi.vines || []).find(q => q.z === z);
+      vineSheetOpen = true; if (vchipEl) { vchipEl.hidden = true; chipOn = false; }
+      const MAX = SOC.VINE_MAX || 60;
+      const md = h(`<div class="modal vmodal"><div class="sheet vsheet" role="dialog" aria-labelledby="vs-h">
+        <h2 id="vs-h">🌿 Hang a vine where you fell</h2>
+        <div class="vs-where"><span>${pct}% in · stretch ${z + 1} of 3</span>${Z && Z.fell ? `<span>☠ ${num(Z.fell)} fell here today</span>` : ''}</div>
+        <label class="vs-lab" for="vs-tx">A tip for the next person who falls here</label>
+        <div class="vs-box"><textarea id="vs-tx" rows="2" placeholder="e.g. let go a beat later" enterkeyhint="send" autocomplete="off" spellcheck="true"></textarea><span class="vs-n" id="vs-n">0/${MAX}</span></div>
+        <div class="vs-how">${hanging ? `<b>u/${esc(String(hanging.by))}</b>'s vine hangs here now (▲${Math.max(0, hanging.score | 0)}). Outvote it, or be next when it snaps.` : 'No vine hangs here yet: yours goes up right away.'} The top-voted comment in each stretch is the vine. One a day.</div>
+        <div class="co-err" id="vs-err" role="alert" hidden></div>
+        <div class="sh-btns mt"><button class="btn gold" id="vs-go" disabled>🌿 Hang it</button><button class="btn alt" id="vs-cn">Not now</button></div>
+        <div class="tiny mt2 vs-foot">${B.HOSTED ? `Posted as a comment from u/${esc(B.S.me.name)}` : 'Offline mode: your vine hangs locally'}</div>
+      </div></div>`);
+      el.appendChild(md); liftAll(); // a finger already down (or a held key) must not launch a run behind the sheet
+      const tx = $('#vs-tx', md), cnt = $('#vs-n', md), go = $('#vs-go', md), err = $('#vs-err', md);
+      // keep the sheet above an on-screen keyboard: iOS shrinks only the visual viewport
+      const vv = window.visualViewport, fit = () => { if (!vv || !md.isConnected) return; md.style.height = vv.height + 'px'; md.style.top = vv.offsetTop + 'px'; md.classList.toggle('short', vv.height <= 520); };
+      if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+      const clean = () => SOC.cleanVineText(tx.value);
+      let busy = false, locked = false; // one post at a time; a 409 (already hung) locks the sheet for good
+      const paint = () => { tx.style.height = 'auto'; const sh = (window.innerHeight || 800) <= 520; const hi = sh ? 96 : 140; tx.style.height = Math.max(sh ? 64 : 88, Math.min(hi, tx.scrollHeight + 2)) + 'px'; tx.style.overflowY = tx.scrollHeight + 2 > hi ? 'auto' : 'hidden'; let cp = Array.from(tx.value); if (cp.length > MAX) { cp = cp.slice(0, MAX); tx.value = cp.join(''); } const n = cp.length; cnt.textContent = `${n}/${MAX}`; cnt.classList.toggle('hot', n >= MAX - 8); go.disabled = busy || locked || !clean(); };
+      const close = dismissed => { md.remove(); vineSheetOpen = false; if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); } if (dismissed) chipWant = false; };
+      tx.addEventListener('input', paint);
+      tx.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!go.disabled) go.click(); } else if (e.key === 'Escape') close(true); });
+      md.addEventListener('pointerdown', e => { if (e.target === md) close(true); });
+      $('#vs-cn', md).onclick = () => { SFX.tap(); close(true); };
+      setTimeout(() => { try { tx.focus({ preventScroll: true }); } catch (e) { } }, 60);
+      go.onclick = () => {
+        const t0 = clean(); if (!t0) return;
+        SFX.tap(); busy = true; tx.readOnly = true; go.disabled = true; go.textContent = 'Hanging…'; err.hidden = true;
+        B.hangVine(c0, t0, r => {
+          busy = false; tx.readOnly = false;
+          if (!md.isConnected) return;
+          if (r && r.ok) {
+            close(false); chipWant = false; SFX.place && SFX.place();
+            if (B.H && B.H.journey) B.H.journey.interact('vine');
+            refreshVines();
+            const mine = r.vines && r.vines.mine && r.vines.mine.vine;
+            if (r.posted === false) A.toast('🌿 Your vine hangs, but Reddit didn\'t take the comment. Comment “🌿 your tip” on the post to add your words.', '', 5200);
+            else if (mine && mine.hanging) A.toast(`🌿 Your vine hangs in stretch ${z + 1}. Upvotes keep it there.`, 'lv', 3600);
+            else A.toast(`🌿 Posted! ${mine && mine.ahead ? `${mine.ahead} ahead of you here.` : ''} Upvotes decide what hangs.`, 'lv', 3600);
+          } else {
+            err.innerHTML = `<b>Couldn't hang it</b>${r && r.error ? `<small>${esc(r.error)}</small>` : ''}`;
+            err.hidden = false; go.disabled = !clean(); go.textContent = '🌿 Try again';
+            if (r && r.status === 409) { locked = true; go.disabled = true; chipWant = false; }
+          }
+        });
+      };
+      paint();
     }
     // the comment as Reddit will render it: **bold**, *italic*, line and paragraph breaks
     const mdLite = t => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>').replace(/ {2}\n/g, '<br>').replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
@@ -689,13 +838,13 @@
             errEl.innerHTML = `<b>Couldn't post comment</b> · your time is still on today's board${why ? `<small>${esc(why)}</small>` : ''}`;
             errEl.hidden = false; goBtn.disabled = false; goBtn.innerHTML = `${I('restart')} Retry`;
           }
-        });
+        }, res.tv);
       };
     }
 
     // the run as a row of symbols: a square per swing (green = perfect release, yellow = good, white = loose), 🍄 bounce, 🌀 whip
     const STRIP = SOC.STRIP;
-    function strip(log) { if (!log || !V.runStrip) return ''; const a = V.runStrip(C, log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
+    function strip(log, tv) { if (!log || !V.runStrip) return ''; const a = V.runStrip(tv === undefined ? C : B.cct(c0, tv), log).map(k => STRIP[k]); return a.length > 12 ? a.slice(0, 12).join('') + '\n' + a.slice(12, 24).join('') : a.join(''); }
     function stripHtml(log) { const t = strip(log); return t ? `<div class="fin-strip" title="Green: perfect release · yellow: good · white: loose · 💨 sky skip">${t.replace('\n', '<br>')}</div>` : ''; }
     function shareText(c, C, r) {
       const isDaily = c.id === B.dailyId(), di = B.dayInfo(), kind = B.kindOf(c), tier = B.tierOf(c);
@@ -705,8 +854,9 @@
       const fkTxt = fk && r.fork ? `${r.fork === 1 ? fk.hiLabel : fk.loLabel}` : '';
       const rank = B.rankText(c);
       const l2 = [`${medalE} ${fmt(r.best)}`, fkTxt, nAc && r.acorns ? `🌰 ${r.acorns}/${nAc}` : '', `${r.tries} ${r.tries === 1 ? 'try' : 'tries'}`].filter(Boolean).join(' · ');
-      const l4 = [rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
-      return [head, l2, strip(r.log), l4].filter(Boolean).join('\n');
+      const ow = isDaily ? B.ownerOf(c) : null;
+      const l4 = [ow && ow.mine ? `👑 I own ${B.postLabel()}` : '', rank, B.S.me.streak ? '🔥' + B.S.me.streak : ''].filter(Boolean).join(' · ');
+      return [head, l2, strip(r.log, r.tv || null), l4].filter(Boolean).join('\n');
     }
     let farX = 0, tslow = 1; // farX: farthest you've fallen this session, marked on the progress line
     function testCard(res) {
@@ -757,6 +907,7 @@
     function predictSweet() {
       if (s.hook < 0 || s.dead || s.done || finished) return null;
       const h0 = C.hooks[s.hook], K = sweetCache;
+      if (h0 && h0.tv) return null;
       // include s.nHooks so a quick re-grab of the exact same pod always recomputes a fresh telegraph
       const key = s.nHooks + ':' + s.hook + ':' + (s.wraps ? s.wraps.length : 0) + ':' + (h0 && h0.a ? Math.floor(s.t / (V.BOBP / 8)) : 0);
       if (K.key !== key || n > K.until) {
@@ -912,7 +1063,7 @@
         if (n % 4 === 0) routeArr.push(Math.round(s.x), Math.round(s.y));
         thornSkim();
         if (auto) auto.after(ev);
-        if (ev === 'hook') { const hp = V.hookPos(C.hooks[s.hook], s.t); SFX.hook(s.len, panOf(hp[0])); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; kick(-3.2); sweetFired = false; buzz(6); heldHk = s.hook; }
+        if (ev === 'hook') { const hp = V.hookPos(C.hooks[s.hook], s.t); SFX.hook(s.len, panOf(hp[0])); hookFlash = 1; vineU = 0; wob = 1; stretch = 0.18; kick(-3.2); sweetFired = false; buzz(6); heldHk = s.hook; const hk1 = C.hooks[s.hook]; if (hk1 && hk1.tv) vineCaught(hk1); }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
         else if (ev === 'whip') { SFX.whip(s.flow); buzz(14); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.45, col: '#ffd45e', r0: 10, r1: 60 }); for (let i = 0; i < 10; i++) parts.push({ x: c0[0], y: c0[1], vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, t: 0, d: 0.5, col: i % 2 ? '#ffd45e' : '#fff3c4', r: 2.5 }); pops.push({ x: c0[0], y: c0[1] - 36, text: 'Whip!', col: '#b07b00', t: 0, small: true }); stretch = 0.26; kick(4); punchTgt = Math.max(punchTgt, 0.028); setFace('focus', 0.5); if (s.flow >= V.FLOWMAX && fl0 < V.FLOWMAX) feverStart(); }
         else if (ev === 'superbounce') { SFX.superbounce(); C.mush.forEach((m, i) => { if (Math.abs(s.x - m.x) < 70) squash[i] = 1.4; }); shake = 3.5; stretch = 0.32; pops.push({ x: s.x, y: s.y - 46, text: 'Super bounce', col: '#a3392b', t: 0, small: true }); kick(6); punchTgt = Math.max(punchTgt, 0.032); setFace('joy', 0.6); for (let i = 0; i < 14; i++) parts.push({ x: s.x, y: s.y + 20, vx: (Math.random() - 0.5) * 500, vy: -Math.random() * 300, t: 0, d: 0.6, col: i % 2 ? '#d4412f' : '#ffffff', r: 3 }); }
@@ -948,7 +1099,7 @@
             deadT = 0; hitstop = 0; onDiveFinish(false);
           } else {
             tries.push(V.runLog(C, log.slice(), { path: true })); if (tries.length > 18) tries.shift();
-            if (live) B.recordFall(c, s.x, log.slice());
+            if (live) B.recordFall(c, s.x, log.slice(), s.tvg || [], (!diveOn || layerIdx === 0) ? playedTv() : []);
             if (live && c.relay && c.relay.segs) {
               const seg = V.segOf(c, s.x), killer = c.relay.segs[seg];
               if (killer) info({ x: s.x, y: s.y - 50, text: `Stopped by ${B.relaySegAuthor(killer)}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
@@ -977,7 +1128,7 @@
             diveLegStats.push({
               layer: layerIdx, id: diveRaw[layerIdx].id, title: diveRaw[layerIdx].title, dateStr: diveSpine[layerIdx].dateStr,
               t: s.t, impact: imp, baseWv, need, breached, clean: isClean, dead: false, done: true, log: log.slice(),
-              flow: s.flow, y: s.y, acorns: s.acorns, fork: s.fork || 0, perfects: s.perfects, skips: s.nSkip,
+              flow: s.flow, y: s.y, acorns: s.acorns, fork: s.fork || 0, perfects: s.perfects, skips: s.nSkip, tvg: s.tvg || [],
               stats: { hooks: s.nHooks, bounces: s.nBounce, perfects: s.perfects, whips: s.nWhip, acorns: s.acorns, skips: s.nSkip },
             });
             diveTotalT += s.t;
@@ -1101,7 +1252,7 @@
       if (!gpuWarmed && !s.started) { gpuWarmed = true; R.uploadWarm && R.uploadWarm(ctx, diveOn ? diveLayers : [c], diveOn ? diveWalls : null, W); }
       const target = s.hook < 0 && !s.dead && !s.done && !s.lock ? V.target(C, s) : -1;
       const hkObj = s.hook >= 0 ? C.hooks[s.hook] : null;
-      const isSweet = s.hook >= 0 && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
+      const isSweet = s.hook >= 0 && !(hkObj && hkObj.tv) && !s.dead && !finished && V.grade(s.vx, s.vy) === 2;
       if (isSweet && !sweetFired && s.started) { sweetFired = true; SFX.sweet && SFX.sweet(); }
       const windAmt = s.started && !s.dead && !finished ? Math.max(s.flow >= 3 ? 0.35 + (s.flow - 3) * 0.25 : 0, Math.max(0, (spd - 1050) / 700)) : 0;
       let wallGlow = 0;
@@ -1123,6 +1274,9 @@
       worldOpts.shakeHook = hkObj && hkObj.tw != null ? Math.min(1, s.hookT / V.TWIG_T) : 0;
       worldOpts.wallTex = curWallTex; worldOpts.wallGlow = wallGlow;
       worldOpts.entryScars = diveOn && layerIdx > 0 ? diveScars[layerIdx] : null;
+      if (vineLive && tvDraw === null) { if (tvList.length || ((B.vineInfo() || {}).stubs || []).length) tvBuild(); if (!tvDraw) tvDraw = false; } // false = checked, nothing to draw (no per-frame lookups)
+      const tvd = vineLive && (!diveOn || layerIdx === 0) ? (tvDraw || null) : null;
+      worldOpts.tv = tvd; worldOpts.tvStubs = tvd ? tvd.stubs : null;
       R.world(ctx, v, c, C, worldOpts);
       if (shards.length && shardTex) {
         for (let i = shards.length - 1; i >= 0; i--) {
@@ -1150,7 +1304,7 @@
           }
         }
         const near = Math.abs(q.x - s.x) < 420, alG = s.started ? 0.42 : 0.3;
-        if (q.hk >= 0 && C.hooks[q.hk]) { const ghk = C.hooks[q.hk], py = V.hookPosY(ghk, gt); R.vine(ctx, v, ghk.x, py, q.x, q.y, alG * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
+        const gh = g.hooks || C.hooks; if (q.hk >= 0 && gh[q.hk]) { const ghk = gh[q.hk], py = V.hookPosY(ghk, gt); R.vine(ctx, v, ghk.x, py, q.x, q.y, alG * 0.6, th.night ? '#cfe0c8' : '#ffffff'); }
         ghostHedgeOpts.hat = g.hat; ghostHedgeOpts.tint = th.night ? '#cbb7a0' : null;
         R.hedgehog(ctx, v, q.x, q.y, q.x / V.R, 0.9, alG, ghostHedgeOpts);
         const ty = v.Y(q.y) - 34 * Math.max(0.62, k), tx = v.X(q.x);
@@ -1181,7 +1335,7 @@
       drawRibbon(v);
       if (s.hook < 0) sweet = null;
       if (!sw && s.hook >= 0) {
-        const hkC = C.hooks[s.hook], px = hkC.x, py = V.hookPosY(hkC, gt), gr = V.grade(s.vx, s.vy);
+        const hkC = C.hooks[s.hook], px = hkC.x, py = V.hookPosY(hkC, gt), gr = hkC.tv ? 1 : V.grade(s.vx, s.vy);
         // the release telegraph (learners only): the gold stretch of this swing where letting go is a Perfect
         sweet = telegraph ? predictSweet() : null;
         if (sweet) { sweetOpts.near = Math.max(0, Math.min(1, 1 - sweet.eta / 45)); sweetOpts.inside = sweet.eta === 0; sweetOpts.t = now; sweetOpts.night = th.night; R.sweetPath(ctx, v, sweet.pts, sweetOpts); }
@@ -1190,9 +1344,9 @@
         // in the Perfect window the whole vine glows gold, so you can time the release out of the corner of your eye
         if (gr === 2 && vineU >= 1) { vineGlowOpts.u = vineU; vineGlowOpts.wob = wob; vineGlowOpts.t = now; vineGlowOpts.wraps = s.wraps; vineGlowOpts.w = 3.6; R.vine(ctx, v, px, py, rx, ry, 0.9, '#ffd45e', vineGlowOpts); }
         vineMainOpts.u = vineU; vineMainOpts.wob = wob; vineMainOpts.t = now; vineMainOpts.coil = s.wraps ? 0 : s.len0 - s.len; vineMainOpts.wraps = s.wraps;
-        R.vine(ctx, v, px, py, rx, ry, 1, null, vineMainOpts);
+        R.vine(ctx, v, px, py, rx, ry, 1, hkC.tv ? '#ff5a1f' : null, vineMainOpts);
         // where you'd fly if you let go now: gold when it's a Perfect release (batched into 2 alpha tiers: 4 fills instead of 14!)
-        const m = gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
+        const m = hkC.tv ? 1 : gr === 2 ? 1.10 : gr === 1 ? 1.05 : 1.02, vx = s.vx * m, vy = s.vy * m;
         if (vx > 0) {
           const rr0 = (gr === 2 ? 3.4 : 2.4) * Math.max(0.75, k), rrOut = rr0 + 1.6, baseA = gr === 2 ? 0.95 : 0.55;
           const dotCol = gr === 2 ? '#ffd45e' : '#ffffff';

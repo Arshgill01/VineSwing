@@ -405,7 +405,7 @@
   .fin-sub-row .btn { flex:1; height:44px; font-size:15px; }
   .flb .holder { font-size:13.5px; font-weight:700; color:var(--ink); text-align:center; padding:4px 2px; line-height:1.35; }
   .flb .holder b { color:var(--leaf-t); }
-  .flb .holder small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; }
+  .flb .holder small { display:block; font-size:12px; font-weight:600; color:var(--ink3); margin-top:2px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
   /* Thread folklore + duels (all real data; hidden when empty) */
   .folk { display:flex; flex-wrap:wrap; gap:4px 12px; margin:-4px 18px 8px; font-size:12px; font-weight:700; color:var(--ink3); line-height:1.35; }
   .folk span { min-width:0; overflow-wrap:anywhere; }
@@ -442,6 +442,107 @@
   .co-err { margin-top:12px; padding:9px 12px; border-radius:12px; background:#c8452f14; color:var(--ink); font-size:13px; font-weight:700; line-height:1.35; }
   .co-err b { color:var(--red); }
   .co-err small { display:block; margin-top:2px; font-size:11.5px; font-weight:600; color:var(--ink3); }
+  /* ---------- Thread Vines: "Fall. Comment. Become the vine." (community orange-red = a redditor's thing) ---------- */
+  :root { --tv:#e2501a; --tv-t:#b8410f; --tv-soft:#ff5a1f14; --tv-line:#ff5a1f40; }
+  .split.vine { background:#ff5a1f; color:#fff; max-width:calc(100vw - 32px); overflow:hidden; text-overflow:ellipsis; } .split.vine b { color:#fff; }
+  .vchip { position:absolute; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:6; display:flex; align-items:center; gap:8px; max-width:calc(100% - 32px); padding:10px 16px 10px 12px; border-radius:999px; background:#fffdf7f2; color:#1f2b22; font-size:14.5px; font-weight:700; box-shadow:0 0 0 1.5px var(--tv), 0 6px 18px #0003; white-space:nowrap; will-change:opacity, transform; contain:layout style; animation:vchipIn .28s cubic-bezier(.2,.9,.25,1.1); }
+  .vchip[hidden] { display:none; }
+  .vchip .vc-ic { font-size:17px; flex:none; }
+  .vchip .vc-tx { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .vchip b { color:#b8410f; font-weight:900; } /* the chip is always light on day courses (even in OS dark mode) */
+  .vchip:active { transform:translateX(-50%) scale(.97); }
+  @keyframes vchipIn { from { opacity:0; transform:translate(-50%, 10px); } to { opacity:1; transform:translate(-50%, 0); } }
+  .run.dark .vchip { background:#1c261ff2; color:#f0ece1; } .run.dark .vchip b { color:#ff9d66; }
+  .vsheet h2 { overflow-wrap:anywhere; }
+  .vs-where { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:6px; font-size:12.5px; font-weight:700; color:var(--ink3); }
+  .vs-lab { display:block; margin-top:14px; font-size:13px; font-weight:800; color:var(--ink2); }
+  .vs-box { position:relative; margin-top:6px; }
+  .vs-box textarea { display:block; width:100%; box-sizing:border-box; height:88px; resize:none; overflow:hidden; padding:11px 12px; border-radius:14px; border:0; outline:0; background:var(--card); color:var(--ink); font:inherit; font-size:16px; font-weight:700; line-height:1.35; box-shadow:inset 0 0 0 1.5px var(--line); overflow-wrap:anywhere; }
+  .vs-box textarea:focus { box-shadow:inset 0 0 0 2px var(--tv); }
+  .vs-box textarea { user-select:text; -webkit-user-select:text; -webkit-touch-callout:default; touch-action:pan-y; } /* the page is unselectable; the composer must not be (caret, paste, select on iOS) */
+  .vs-box textarea::placeholder { color:var(--ink3); font-weight:600; }
+  .vs-n { display:block; text-align:right; margin-top:4px; font-size:11.5px; font-weight:800; color:var(--ink3); font-variant-numeric:tabular-nums; pointer-events:none; }
+  .vs-n.hot { color:var(--tv-t); }
+  .vs-how { margin-top:10px; font-size:12.5px; font-weight:600; line-height:1.45; color:var(--ink2); overflow-wrap:anywhere; }
+  .vs-how b { color:var(--ink); }
+  /* short viewports (phone keyboard up): keep "Hang it" above the fold */
+  @media (max-height: 520px) {
+    .vsheet .vs-how { display:none; }
+    .vsheet .vs-lab { margin-top:8px; }
+    .vs-box textarea { height:64px; padding:8px 10px; }
+    .vsheet .sh-btns { flex-direction:row; margin-top:8px; } .vsheet .sh-btns > * { flex:1; min-width:0; }
+  }
+  /* the same when an on-screen keyboard leaves < 520px (iOS shrinks only the visual viewport, so media queries never fire) */
+  .vmodal.short .vsheet .vs-how { display:none; }
+  .vmodal.short .vsheet .vs-lab { margin-top:8px; }
+  .vmodal.short .vs-box textarea { height:64px; padding:8px 10px; }
+  .vmodal.short .vsheet .sh-btns { flex-direction:row; margin-top:8px; } .vmodal.short .vsheet .sh-btns > * { flex:1; min-width:0; }
+  .vs-foot { text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-vine { display:flex; align-items:center; gap:8px; margin-top:8px; padding:7px 10px; border-radius:12px; font-size:13px; font-weight:700; color:var(--ink2); background:var(--soft); min-width:0; }
+  .fin-vine .fv-ic { flex:none; font-size:15px; }
+  .fin-vine .fv-tx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-vine b { color:var(--ink); }
+  .fin-vine.saved { background:var(--tv-soft); box-shadow:inset 0 0 0 1px var(--tv-line); } .fin-vine.saved b { color:var(--tv-t); }
+  .fin-vine.pure { background:#d99a1e17; box-shadow:inset 0 0 0 1px #d99a1e40; }
+  /* 👑 the post's owner: took (gold), kept (soft gold), held (their wall stood) */
+  :root { --own:#b7791f; --own-soft:#f2b8321c; --own-line:#d99a1e55; }
+  .fin-own { display:flex; align-items:center; gap:9px; margin-top:8px; padding:8px 11px; border-radius:12px; font-size:13px; font-weight:700; color:var(--ink2); background:var(--own-soft); box-shadow:inset 0 0 0 1px var(--own-line); min-width:0; }
+  .fin-own .fo-ic { flex:none; font-size:17px; line-height:1; }
+  .fin-own .fo-tx { min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .fin-own .fo-k { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-own small { font-size:11.5px; font-weight:700; color:var(--ink3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fin-own b { color:var(--ink); }
+  .fin-own.took { background:linear-gradient(90deg, #ffd45e40, #ffd45e14); box-shadow:inset 0 0 0 1.5px #e0a526; animation:ownpop .5s cubic-bezier(.2,1.4,.4,1) both; }
+  .fin-own.took .fo-ic { font-size:20px; }
+  .fin-own.took b { color:var(--own); }
+  .fin-own.held { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
+  @keyframes ownpop { from { transform:scale(.94); opacity:0; } to { transform:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .fin-own.took { animation:none; } }
+  @media (prefers-color-scheme: dark) { :root { --own:#ffce54; --own-soft:#ffce5414; --own-line:#ffce5440; } .fin-own.took { background:linear-gradient(90deg, #ffce5430, #ffce540d); box-shadow:inset 0 0 0 1.5px #ffce5499; } }
+  .own-strip { margin:12px 14px 0; display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:14px; background:var(--own-soft); box-shadow:inset 0 0 0 1px var(--own-line); min-width:0; }
+  .own-strip .av { width:34px; height:34px; border-radius:50%; background:var(--card); box-shadow:0 0 0 2px #e0a526; }
+  .own-strip .os-crown { flex:none; font-size:22px; line-height:1; }
+  .own-strip .os-tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .own-strip .os-tx b { font-size:14px; font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .own-strip .os-tx small { font-size:12px; font-weight:700; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .own-strip .os-pill { flex:none; padding:4px 9px; border-radius:99px; font-size:12px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--own); background:var(--card); box-shadow:inset 0 0 0 1px var(--own-line); }
+  .own-strip .os-pill.mine { color:#3b2a05; background:#ffd45e; box-shadow:none; }
+  .own-strip.mine { background:linear-gradient(90deg, #ffd45e38, #ffd45e10); box-shadow:inset 0 0 0 1.5px #e0a526; }
+  .own-strip.empty { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
+  .own-lost { margin:6px 14px 0; padding:7px 12px; border-radius:12px; font-size:12.5px; font-weight:700; color:var(--ink2); background:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .own-lost b { color:var(--ink); } .own-lost small { color:var(--ink3); font-weight:700; }
+  .ds-o { font-size:10px; font-weight:800; color:var(--own); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+  .ds-o.mine { color:#b7791f; }
+  .own-tally { margin:14px 14px 0; padding:12px 14px; border-radius:14px; background:var(--own-soft); box-shadow:inset 0 0 0 1px var(--own-line); }
+  .own-tally .ot-k { font-size:15px; font-weight:800; color:var(--ink); } .own-tally .ot-k b { color:var(--own); }
+  .own-tally small { display:block; margin-top:3px; font-size:12px; font-weight:600; color:var(--ink3); line-height:1.35; }
+  .ot-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .ot-chip { padding:3px 8px; border-radius:99px; font-size:11.5px; font-weight:800; color:var(--ink2); background:var(--card); box-shadow:inset 0 0 0 1px var(--own-line); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  .ot-chip.lost { color:var(--ink3); box-shadow:inset 0 0 0 1px var(--line); }
+  @media (prefers-color-scheme: dark) { .own-strip.mine { background:linear-gradient(90deg, #ffce542a, #ffce540a); box-shadow:inset 0 0 0 1.5px #ffce5499; } .ds-o.mine { color:#ffce54; } }
+  .card.vines { margin:0 14px; }
+  .vrow { display:flex; align-items:flex-start; gap:10px; padding:10px 14px; border-top:1px solid var(--line); min-width:0; }
+  .vrow:first-child { border-top:0; }
+  .vrow .vz { flex:none; width:22px; height:22px; margin-top:1px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:900; color:#fff; background:var(--tv); }
+  .vrow.open .vz { background:var(--soft); color:var(--ink3); box-shadow:inset 0 0 0 1.5px var(--line); }
+  .vrow.gold .vz { background:var(--gold); color:#231804; }
+  .vrow .vt { flex:1; min-width:0; }
+  .vrow .v1 { display:flex; align-items:baseline; gap:8px; font-size:14px; font-weight:800; color:var(--ink); min-width:0; }
+  .vrow .v1 .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .vrow.me .v1 .nm { color:var(--leaf-t); }
+  .vrow.open .v1 .nm { color:var(--ink3); }
+  .vrow .vsc { flex:none; font-size:12.5px; font-weight:900; color:var(--tv-t); font-variant-numeric:tabular-nums; }
+  .vrow.gold .vsc { color:#9a6c10; }
+  .vrow .v2 { margin-top:2px; font-size:13.5px; font-weight:700; color:var(--ink2); line-height:1.35; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .vrow .v3 { margin-top:3px; font-size:11.5px; font-weight:700; line-height:1.35; color:var(--ink3); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .vrow .v3 .hot { color:var(--tv-t); }
+  .vfoot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; padding:9px 14px; border-top:1px solid var(--line); background:var(--soft); font-size:12.5px; font-weight:700; color:var(--ink2); min-width:0; }
+  .vfoot .vyou { flex:1 1 200px; min-width:0; line-height:1.35; overflow-wrap:anywhere; }
+  .vfoot > span:last-child:not(.vyou) { flex:none; color:var(--ink3); }
+  @media (prefers-color-scheme: dark) {
+    :root { --tv:#ff6a33; --tv-t:#ff9d66; --tv-soft:#ff6a3320; --tv-line:#ff6a3355; }
+    .vrow.gold .vsc { color:#f3c25a; } .fin-vine.pure { background:#e6ab2e1f; }
+  }
   /* THE DIVE: 4-post spine, Momentum Meter Bar + golden shatter notch, Torn-Card Dive Receipt & fixed bottom SWING AGAIN */
   .dive-spine { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin:12px 14px 0; }
   .ds-node { display:flex; flex-direction:column; gap:2px; padding:8px 7px; border-radius:13px; background:var(--card); box-shadow:inset 0 0 0 1px var(--line); text-align:left; min-width:0; }

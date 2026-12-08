@@ -116,6 +116,43 @@
       .sort((a, b) => (b.at || 0) - (a.at || 0));
   }
 
-  const api = { STRIP, REPORT_REASONS, diveCommentText, NEMESIS_MIN_FALLERS, NEMESIS_MIN_ON_VINE, stripRow, throneOf, duelMeta, rivalries, nemesisLine, calloutText, calledOut, held };
+  // ---------- Thread Vines: "Fall. Comment. Become the vine." ----------
+  // One short line of plain text: no newlines/control chars, collapsed spaces, at most 60 characters (by code point).
+  const VINE_MAX = 60;
+  // Invisible fillers (Hangul/Braille blanks, joiners, soft hyphens, BOM...) and links never make it into a vine; stacked
+  // combining marks (Zalgo) are cut to one; a line with nothing visible left is no line at all.
+  const VINE_INVIS = /[\u0000-\u001f\u007f-\u00a0\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3000\u3164\ufeff\uffa0]/g;
+  function cleanVineText(s) {
+    const t = String(s == null ? '' : s).replace(VINE_INVIS, ' ').replace(/([\u0300-\u036f\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f])[\u0300-\u036f\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+/g, '$1')
+      .replace(/\b(?:https?:\/\/|www\.)\S*/gi, ' ').replace(/\s+/g, ' ').trim();
+    const out = Array.from(t).slice(0, VINE_MAX).join('').trim();
+    return /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(out) ? out : '';
+  }
+  const mdEsc = s => String(s || '').replace(/[\\`*_~[\]()<>#|^]/g, '\\$&').replace(/(^|[^\w\\])([urUR])\/(?=\w)/g, '$1$2\\/'); // no u/ pings or r/ links from a vine
+  // The comment a player posts (as themselves) when they hang a vine where they fell. Their words lead; one quiet line explains.
+  function vineCommentText(o) {
+    const pct = Math.max(1, Math.min(99, Math.round(o.pct || 0)));
+    return `🌿 ${mdEsc(cleanVineText(o.text))}\n\n*Fell ${pct}% of the way in (stretch ${(o.z || 0) + 1} of 3). Upvote it and this hangs there as a rescue vine for everyone who falls after me.*`;
+  }
+  // Native fallback: a top-level comment that starts with 🌿 from someone who fell today becomes their vine.
+  function vineTextFromBody(body) {
+    const b = String(body || '').trim();
+    if (!/^🌿/u.test(b)) return null;
+    const first = b.replace(/^🌿\s*/u, '').split(/\n/)[0].replace(/\\([\\`*_~[\]()<>#|^/])/g, '$1');
+    const t = cleanVineText(first);
+    return t || null;
+  }
+  // the app's own call-out comment ("🌿 **7.50s** on **Course**") is never a vine, even though it starts with 🌿
+  const isCalloutBody = body => /^\s*\S{1,3}\s*\*\*\d+\.\d{2}s\*\*/u.test(String(body || ''));
+  // How a vine is doing, in a few words (shared by the in-run tag and the Today card so they never disagree)
+  function vineState(v) {
+    if (!v) return '';
+    const left = Math.max(0, (v.cap || 25) - (v.grabs || 0));
+    if (left <= 0) return 'snapped';
+    if (left <= 5) return `fraying · ${left} grab${left === 1 ? '' : 's'} left`;
+    return `${left} grabs left`;
+  }
+
+  const api = { VINE_MAX, cleanVineText, isCalloutBody, vineCommentText, vineTextFromBody, vineState, STRIP, REPORT_REASONS, diveCommentText, NEMESIS_MIN_FALLERS, NEMESIS_MIN_ON_VINE, stripRow, throneOf, duelMeta, rivalries, nemesisLine, calloutText, calledOut, held };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.VSOC = api;
 })(this);

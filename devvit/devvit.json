@@ -85,6 +85,7 @@
     "onAppInstall": "/internal/on/app/install",
     "onPostDelete": "/internal/on/post/delete",
     "onCommentDelete": "/internal/on/comment/delete",
+    "onCommentCreate": "/internal/on/comment/create",
     "onModAction": "/internal/on/mod/action"
   },
   "scripts": {
