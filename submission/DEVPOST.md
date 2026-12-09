@@ -49,25 +49,26 @@ The tutorial takes ten seconds. Shaving tenths off a five-second course takes re
 Vanilla JavaScript, TypeScript, raw `node:http`, and Redis. No game framework, no Express, and no external CDNs.
 
 - **Shared 120 Hz Deterministic Physics:** `sim.js` runs fixed `1/120 s` ticks with no RNG or trig in the physics step on both client and server. Finishing a run or chaining a 4-layer Dive sends only the raw input tick log (`[pressTick, releaseTick, ...]`). The Devvit server replays the exact same module to verify your time, wall impact velocity, Thread Vine grabs, and ownership claims. Client times are never trusted, and Redis critical paths were compacted 3–8.6× (`/api/dive` cut from 43 round trips to 5).
-- **Paper & Canopy Art Direction:** Self-hosted `Fraunces` serif headings and `Nunito` UI type over warm archival paper and four hand-tuned skies (Dawn, Day, Dusk, Night), built for both Reddit's mobile feed card (**63.5 KB gzipped** JS/CSS/HTML + **56 KB** preloaded `woff2` fonts) and wide desktop play.
+- **Paper & Canopy Art Direction:** Self-hosted `Fraunces` serif headings and `Nunito` UI type over warm archival paper and four hand-tuned skies (Dawn, Day, Dusk, Night), built for both Reddit's mobile feed card (**63.7 KB gzipped** JS/CSS/HTML + **56.2 KB** preloaded `woff2` fonts) and wide desktop play.
 - **Full Devvit Platform Loop:** Uses Interactive Post entrypoints (`splash.html` + `game.html`), Redis sorted sets and atomic keys, `asUser` comments, live post and user flairs, Devvit Journeys telemetry, daily cron scheduling, UGC moderation forms (two distinct reports auto-hide a player course), and `onCommentCreate` / `onCommentDelete` / `onPostDelete` / `onModAction` triggers.
 
 ### Solving Real iPhone `WKWebView` 60 fps
 
 It ran locked at 120 fps on a MacBook, and headless Chromium reported 60 fps with zero drops the whole time. Then we opened the live post on a real iPhone inside the Reddit app and watched frames hitch whenever a popup appeared or a post wall shattered.
 
-Hardware profiling uncovered three iOS `WKWebView` bottlenecks:
+Hardware profiling and live 7-mode ablation on real iPhone hardware uncovered four iOS `WKWebView` bottlenecks:
 
-1. **Offscreen texture bloat:** Caching large parallax canvas strips blew past iOS backing-store limits and triggered 30–50 ms Metal compositor stalls. Splitting the renderer into two paths cleared the stalls: pre-baked strips and a single particle atlas on desktop (`!IS_IOS && W > 760`), and batched vectors with zero background strip surfaces on iOS and narrow mobile viewports.
-2. **CoreText glyph-cache stalls:** Scaling stroked `<canvas>` text during a 120 ms pop-in forced CoreText to re-rasterize glyphs every frame. Keeping mobile canvas text transforms constant and drawing the clock/flow HUD straight on canvas (no per-frame DOM writes) kept frame pacing flat.
-3. **1 ms timer quantization:** iOS Safari rounds `performance.now()` to whole milliseconds, causing fixed-timestep jitter unless frame deltas snap cleanly to vsync cadence.
+1. **10 Hz WebKit `GPUProcess` audio loop stalls:** A short silent `<audio loop>` keep-alive restarted AVFoundation `MediaPlayer` 10×/sec inside WebKit's shared `GPUProcess` (the same process handling Metal Canvas2D), causing periodic 36–43 ms hitches even on an empty canvas. Replacing it with native `navigator.audioSession.type = 'playback'` on iOS 17+ (zero `<audio>` elements, skipping entirely on desktop) eliminated the stalls completely.
+2. **Offscreen texture bloat:** Caching large parallax canvas strips blew past iOS backing-store limits and triggered 30–50 ms Metal compositor stalls. Splitting the renderer into two paths cleared the stalls: pre-baked strips and a single particle atlas on desktop (`!IS_IOS && W > 760`), and batched vectors with zero background strip surfaces on iOS and narrow mobile viewports.
+3. **CoreText glyph-cache stalls:** Scaling stroked `<canvas>` text during a 120 ms pop-in forced CoreText to re-rasterize glyphs every frame. Keeping mobile canvas text transforms constant and drawing the clock/flow HUD straight on canvas (no per-frame DOM writes) kept frame pacing flat.
+4. **1 ms timer quantization:** iOS Safari rounds `performance.now()` to whole milliseconds, causing fixed-timestep jitter unless frame deltas snap cleanly to vsync cadence.
 
 On a real iPhone inside Reddit, the game holds 60 fps with smooth zero-reload wall shatters. **Tap the clock 5× in-game** to open the live perf HUD and inspect frame pacing yourself.
 
 ### Verified Numbers
 - **14/14** server logic test scenarios (Dive chains, Thread Vines, Post Ownership, Call-outs, UGC moderation, archive isolation)
 - **2,728/2,728** deterministic sim & course checks across all 55 built-in courses (756/756 150 ms Dive entry corridors survived; live swap verified byte-identical to server replay)
-- **64.0 KB** gzipped cold feed splash JS/CSS/HTML (+ 56 KB self-hosted `woff2` fonts; 4.7 MB total webview bundle with 22 deferred CC0 audio clips across 5 sky/lobby music tracks)
+- **63.7 KB** gzipped cold feed splash JS/CSS/HTML (+ 56.2 KB self-hosted `woff2` fonts; 4.73 MB total webview bundle with 22 deferred CC0 audio clips across 5 sky/lobby music tracks)
 
 ### What's Next
 - **Weekly Subreddit Crowns:** Roll up daily ownership into a weekly tally (`👑 Most Posts Held This Week`).
@@ -94,4 +95,4 @@ On a real iPhone inside Reddit, the game holds 60 fps with smooth zero-reload wa
 | **Demo Video (<1 min)** | Upload `submission/vineswing-pitch.mp4` (`48.2s`, 1080p60) publicly to YouTube or Vimeo and paste the URL |
 | **GitHub Repository** | `https://github.com/Arshgill01/RedditGame` *(NOTE: flip repo from **Private → Public** on GitHub before submitting so judges can view it!)* |
 | **Best Ported Daily Game?** | **No** (original game built from scratch for Reddit) |
-| **Devvit Publish?** | Keep `v0.4.16` uploaded privately & installed on `r/vineswingg_dev` (do NOT run `devvit publish` during hackathon judging). Verify `r/vineswingg_dev` is **Public (<200 members)** or has `dr-admin-approve` installed. |
+| **Devvit Publish?** | Keep `v0.4.17` uploaded privately & installed on `r/vineswingg_dev` (do NOT run `devvit publish` during hackathon judging). Verify `r/vineswingg_dev` is **Public (<200 members)** or has `dr-admin-approve` installed. |

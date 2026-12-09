@@ -1,7 +1,8 @@
 {
   "private": true,
   "name": "vineswingg",
-  "version": "0.0.0",
+  "version": "0.4.17",
+  "description": "Smash through today's Reddit post into yesterday's in one unbroken swing. Comments hang as rescue vines, upvotes turn them gold, and the fastest run owns the post.",
   "license": "BSD-3-Clause",
   "type": "module",
   "scripts": {
