@@ -93,6 +93,6 @@ On a real iPhone inside Reddit, the game holds 60 fps with smooth zero-reload wa
 | **Thumbnail (3:2 PNG)** | `docs/assets/thumbnail-3x2.png` (`1800×1200`, exact 3:2) |
 | **Gallery Images** | `docs/assets/shot-shatter.png`, `docs/assets/shot-moonlit-run.png`, `docs/assets/shot-finish.png`, `docs/assets/shot-dashboard-wide.png`, `docs/assets/shot-mobile-iphone.png` |
 | **Demo Video (<1 min)** | Upload `submission/vineswing-pitch.mp4` (`48.2s`, 1080p60) publicly to YouTube or Vimeo and paste the URL |
-| **GitHub Repository** | `https://github.com/Arshgill01/RedditGame` *(NOTE: flip repo from **Private → Public** on GitHub before submitting so judges can view it!)* |
+| **GitHub Repository** | `https://github.com/Arshgill01/VineSwing` |
 | **Best Ported Daily Game?** | **No** (original game built from scratch for Reddit) |
 | **Devvit Publish?** | Keep `v0.4.17` uploaded privately & installed on `r/vineswingg_dev` (do NOT run `devvit publish` during hackathon judging). Verify `r/vineswingg_dev` is **Public (<200 members)** or has `dr-admin-approve` installed. |
