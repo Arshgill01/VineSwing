@@ -9,7 +9,7 @@
   const GHOST_ORDER = ['target', 'pb', 'builder', 'leader'];
   const SPLITS = [0.25, 0.5, 0.75];
   const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const VER = 'v2.2.1';
+  const VER = 'v2.4.0';
   const CROWN_STAMP = '<svg class="fd-stamp" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="16" stroke="var(--crown)" stroke-width="1.6" stroke-dasharray="2.5 2"/><path d="M10 22L8.5 13.5L14 17.5L18 11L22 17.5L27.5 13.5L26 22H10Z" fill="var(--crown-fill)" stroke="var(--crown)" stroke-width="1.2" stroke-linejoin="round"/><rect x="10" y="23.5" width="16" height="2" rx="1" fill="var(--crown)"/></svg>';
   const LEAF_SVG = '<svg class="i" style="width:17px;height:17px" viewBox="0 0 20 20" fill="none" stroke="var(--vine)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4C9.5 4.2 5 8.5 4.2 15.8C11.5 15 15.8 10.5 16 4Z"/><path d="M4.5 15.5L11.5 8.5"/></svg>';
   let sessionDprScale = 1, perfHudOn = false;
@@ -82,7 +82,8 @@
       opts.onClose && opts.onClose();
     }, onCover);
     const cv = $('#cv', el), ctx = IS_IOS ? cv.getContext('2d') : cv.getContext('2d', { alpha: false });
-    let padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music('run'), 80); };
+    const skyOf = cc => (cc && cc.sky) || 'dawn';
+    let padOn = false; const startPad = () => { if (padOn) return; padOn = true; setTimeout(() => alive && SFX.music(skyOf(c)), 80); };
 
     // ghosts: calm by default. In an explicit rival/call-out/gold duel show ONLY that 1 ghost; otherwise keep top ticks for up to 3 and draw only 1 focused rival on screen
     let GH = [];
@@ -108,7 +109,7 @@
     let tvKey0 = tvKeyOf(tvList), chipWant = vineLive && !!B.vineFall(c0), chipOn = false, vineSheetOpen = false;
     const playedTv = () => vineLive ? tvList.map(q => ({ id: q.id, x: q.x, y: q.y, by: q.by, text: q.text })) : [];
     function tvBuild() {
-      const sc = IS_IOS ? 1.5 : Math.min(2, root.devicePixelRatio || 1);
+      const sc = IS_IOS ? 1 : Math.min(2, root.devicePixelRatio || 1);
       tvDraw = A.vineDraw ? A.vineDraw(tvList, th.night, sc) : null;
     }
     function refreshVines() {
@@ -224,13 +225,16 @@
     }
     function reset() {
       el.classList.remove('fin-open');
+      const appEl = document.getElementById('app'); if (appEl) appEl.classList.remove('has-fin');
       runGen++; swarm = null; legCarry0 = null;
       refreshVines();
       if (diveOn) {
+        const wasDeep = layerIdx > 0;
         layerIdx = 0; diveLegs = []; diveLegStats = []; diveTotalT = 0; diveClean = 0; diveBedrock = false;
         shards = []; shardTex = null; yOffset = 0; shatterFlash = 0;
         c = diveLayers[0]; C = diveCompiled[0]; th = R.themeOf(c);
         if (wallDirty) { wallDirty = false; bakeDiveWalls(dpr); }
+        if (wasDeep && padOn) SFX.music(skyOf(c));
       }
       if (live && !duelMode) ghostsOn = A.GHOSTS.on;
       s = V.newState(); if (opts.practice) { s.x = opts.practice.x; s.y = opts.practice.y; }
@@ -246,7 +250,7 @@
       if (!nw || !nh) return;
       W = nw; H = nh;
       const baseDpr = Math.min(2, root.devicePixelRatio || 1);
-      // Floor at 1.5x on HiDPI displays so Retina phones stay crisp even if DPR steps down once
+      // Floor at 1.5x on HiDPI displays so Retina phones & desktops stay crisp & integer-aligned unless drops exceed 18%
       dpr = Math.max(Math.min(baseDpr, 1.5), +(baseDpr * dprScale).toFixed(2));
       const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
@@ -489,8 +493,8 @@
 
     // ---------- finish cards ----------
     // cardAt: when the card appeared (Space-to-retry arms 450ms later)
-    function shade(html, accent) { el.classList.add('fin-open'); const d = h(`<div class="shade"><div class="sheet fin ${accent || 'ac-leaf'}">${html}</div></div>`); el.appendChild(d); cardAt = performance.now(); return d; }
-    function again(d) { d.remove(); el.classList.remove('fin-open'); finished = false; attempts++; attemptsSinceSubmit = 1; reset(); }
+    function shade(html, accent) { el.classList.add('fin-open'); const appEl = document.getElementById('app'); if (appEl) appEl.classList.add('has-fin'); const d = h(`<div class="shade"><div class="sheet fin ${accent || 'ac-leaf'}">${html}</div></div>`); el.appendChild(d); cardAt = performance.now(); return d; }
+    function again(d) { d.remove(); el.classList.remove('fin-open'); const appEl = document.getElementById('app'); if (appEl) appEl.classList.remove('has-fin'); finished = false; attempts++; attemptsSinceSubmit = 1; reset(); }
     function playCard(res) {
       const out = B.submitRun(c, res); attemptsSinceSubmit = 0;
       if (B.H && B.H.journey) B.H.journey.end(true, true, Math.round(10000 / Math.max(0.5, res.t)));
@@ -1103,9 +1107,12 @@
         K.until = K.a >= 0 ? K.b : ended ? n + i : n + 40;
       }
       if (K.a < 0 || n > K.b) return null;
-      const from = Math.max(0, n - K.a) * 2, pts = K.pts.slice(from);
-      return pts.length >= 2 ? { pts: pts.length >= 4 ? pts : pts.concat(pts), eta: Math.max(0, K.a - n) } : null;
+      const from = Math.max(0, n - K.a) * 2;
+      if (K.pts.length - from < 2) return null;
+      sweetOut.pts = K.pts; sweetOut.from = from; sweetOut.eta = Math.max(0, K.a - n);
+      return sweetOut;
     }
+    const sweetOut = { pts: null, from: 0, eta: 0 };
     // non-critical info pops (double skips, +flow, folklore, overtakes) never pile up: at most one every 0.55s
     function info(p) { const t = performance.now(); if (t < popGate) return false; popGate = t + 550; pops.push(p); return true; }
     // thorn skim: pass a thorn by a whisker and the hedgehog notices (face, whoosh, a little kick; once per hazard per attempt)
@@ -1192,7 +1199,7 @@
     function frame(now) {
       rafId = 0;
       if (!alive || covered || document.hidden) return;
-      const pf0 = performance.now(), trackPerf = PERF.frames.length < 4000, mark = trackPerf ? {} : NOOP_MARK;
+      const pf0 = performance.now(), trackPerf = !!root.__vpTrackPerf && PERF.frames.length < 4000, mark = trackPerf ? {} : NOOP_MARK;
       const rawRdt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
       // Snap 1ms-quantized iOS/WebKit rAF timestamps (including 14ms and 19ms jitter frames) to clean vsync periods
       // so 60Hz runs exactly 2x V.DT (and 120Hz runs 1x) with zero 1-tick/3-tick phase oscillation!
@@ -1252,10 +1259,9 @@
           if (hk1 && hk1.tv) vineCaught(hk1);
           else {
             kickIdx = s.hook; kickV = 180;
-            // Tactile canopy leaf-drop on vine grab (uses existing PART_ATLAS colors: 0 new textures!)
-            for (let i = 0; i < 3; i++) parts.push({ x: hp[0] + (Math.random() - 0.5) * 18, y: hp[1] - 6, vx: (Math.random() - 0.5) * 90, vy: 20 + Math.random() * 65, t: 0, d: 0.72 + Math.random() * 0.25, col: i % 2 ? '#9ee07f' : '#7fbf5a', r: 2.6 + Math.random() * 1.4, leaf: true });
-            const cy0 = R.canopyY ? R.canopyY(hp[0]) : -10;
-            for (let i = 0; i < 2; i++) parts.push({ x: hp[0] + (Math.random() - 0.5) * 28, y: cy0 + 8, vx: (Math.random() - 0.5) * 70, vy: 35 + Math.random() * 75, t: 0, d: 0.85, col: '#7fbf5a', r: 2.8, leaf: true });
+            // Subtle tactile leaf-drop on vine grab (1 on iOS, 2 on desktop — zero particle bloat!)
+            const nLeaf = IS_IOS ? 1 : 2;
+            for (let i = 0; i < nLeaf; i++) parts.push({ x: hp[0] + (Math.random() - 0.5) * 18, y: hp[1] - 6, vx: (Math.random() - 0.5) * 90, vy: 20 + Math.random() * 65, t: 0, d: 0.72 + Math.random() * 0.25, col: i % 2 ? '#9ee07f' : '#7fbf5a', r: 2.6 + Math.random() * 1.4, leaf: true });
           }
         }
         else if (ev === 'wrap') { SFX.wrap(); buzz(8); const c0 = s.wraps[s.wraps.length - 1]; rings.push({ x: c0[0], y: c0[1], t: 0, d: 0.35, col: '#ffffff', r0: 8, r1: 34 }); stretch = 0.2; }
@@ -1300,10 +1306,10 @@
               if (killer) info({ x: s.x, y: s.y - 50, text: `Stopped by ${B.relaySegAuthor(killer)}'s Part ${seg + 1}`, col: '#a3392b', t: 0, small: true });
             } else {
               const near = falls.find(f => Math.abs(f.x - s.x) < 60);
-              if (nemHook && ghostsOn && heldHk === nem.hk) info({ x: s.x, y: s.y - 50, text: `☠ Vine #${nem.vine} strikes again · ${nem.pct}%`, col: '#a3392b', t: 0, small: true });
+              if (nemHook && ghostsOn && heldHk === nem.hk) info({ x: s.x, y: s.y - 50, text: `Vine #${nem.vine} strikes again · ${nem.pct}%`, col: '#a3392b', t: 0, small: true });
               else if (near && near.n >= 2) {
                 const victim = near.last && near.last !== B.S.me.name ? ` · last: u/${near.last}` : '';
-                info({ x: s.x, y: s.y - 50, text: `☠ ${num(near.n + 1)} fell${victim}`, col: '#a3392b', t: 0, small: true });
+                info({ x: s.x, y: s.y - 50, text: `× ${num(near.n + 1)} fell${victim}`, col: '#a3392b', t: 0, small: true });
               }
             }
             // a fall further than any before it this session: say how far, so a death still feels like progress
@@ -1347,6 +1353,7 @@
               log = []; lastHold = false; n = 0;
               spawnWallShards(oldWall, prevY);
               SFX.shatter && SFX.shatter(layerIdx);
+              if (padOn) SFX.music(skyOf(c));
               shake = 7; shatterFlash = 0.72; punchTgt = Math.max(punchTgt, 0.055); kick(6); buzz(24);
               rings.push({ x: s0.x + 20, y: prevY, t: 0, d: 0.55, col: '#ffd45e', r0: 18, r1: 120 });
               const spNext = diveSpine[layerIdx], nextLayer = layerIdx, gen = runGen;
@@ -1520,11 +1527,11 @@
         }
       }
       mark.ghosts = performance.now() - pf0;
-      // trail ribbon (gold when you're in flow; batched into 5 smooth stepped buckets from zero-alloc ring buffer)
+      // trail ribbon (gold when you're in flow; 3 bevel-join buckets on iOS for fast Metal raster, 5 round-join on desktop)
       if (trailLen > 2) {
         const hot = s.flow >= 3, rk = V.R * Math.max(0.62, k) * (hot ? 1.3 : 0.9), maxA = hot ? 0.75 : 0.5, L = trailLen - 1;
-        ctx.strokeStyle = hot ? '#ffce54' : th.night ? '#fff0c8' : '#ffffff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        const B = 5;
+        ctx.strokeStyle = hot ? '#ffce54' : th.night ? '#fff0c8' : '#ffffff'; ctx.lineCap = 'round'; ctx.lineJoin = IS_IOS ? 'bevel' : 'round';
+        const B = IS_IOS ? 3 : 5;
         for (let b = 0; b < B; b++) {
           const i0 = Math.floor(b * L / B), i1 = Math.floor((b + 1) * L / B); if (i1 <= i0) continue;
           const a = (b + 0.8) / B; ctx.globalAlpha = a * maxA; ctx.lineWidth = rk * a;
@@ -1541,9 +1548,9 @@
       if (s.hook < 0) sweet = null;
       if (!sw && s.hook >= 0) {
         const hkC = C.hooks[s.hook], px = hkC.x, py = V.hookPosY(hkC, gt) + (!hkC.tv && s.hook === kickIdx ? kickY : 0), gr = hkC.tv ? 1 : V.grade(s.vx, s.vy);
-        // Compute cached sweet window for ALL non-TV pods (drives 100ms pre-sweet shimmer & focus expression); gate the gold arc on learners
-        sweet = hkC.tv ? null : predictSweet();
-        if (telegraph && sweet) { sweetOpts.near = Math.max(0, Math.min(1, 1 - sweet.eta / 45)); sweetOpts.inside = sweet.eta === 0; sweetOpts.t = now; sweetOpts.night = th.night; R.sweetPath(ctx, v, sweet.pts, sweetOpts); }
+        // Only run 120-tick sweet-window lookahead when learner telegraph is active (exact v2.0.3 zero-cost path for experienced runners!)
+        sweet = (telegraph && !hkC.tv) ? predictSweet() : null;
+        if (telegraph && sweet) { sweetOpts.from = sweet.from; sweetOpts.near = Math.max(0, Math.min(1, 1 - sweet.eta / 45)); sweetOpts.inside = sweet.eta === 0; sweetOpts.t = now; sweetOpts.night = th.night; R.sweetPath(ctx, v, sweet.pts, sweetOpts); }
         // Canopy Fever & 100ms pre-sweet anticipation shimmer (never on ungraded Thread Vines)
         if (!hkC.tv && fever > 0.5 && gr !== 2 && vineU >= 1) { vineGlowOpts.u = vineU; vineGlowOpts.wob = wob; vineGlowOpts.t = now; vineGlowOpts.wraps = s.wraps; vineGlowOpts.w = 2.2; R.vine(ctx, v, px, py, rx, ry, 0.18 + 0.3 * beat, '#ffd45e', vineGlowOpts); }
         if (!hkC.tv && gr !== 2 && sweet && sweet.eta > 0 && sweet.eta <= 12 && vineU >= 1) { vineGlowOpts.u = vineU; vineGlowOpts.wob = wob; vineGlowOpts.t = now; vineGlowOpts.wraps = s.wraps; vineGlowOpts.w = 2.6; R.vine(ctx, v, px, py, rx, ry, 0.25 + 0.32 * (1 - sweet.eta / 12), '#ffd45e', vineGlowOpts); }
@@ -1607,7 +1614,8 @@
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      if (parts.length > 420) parts.splice(0, parts.length - 420);
+      const pCap = IS_IOS ? 96 : 280;
+      if (parts.length > pCap) parts.splice(0, parts.length - pCap);
       const usePartSpr = R.usesStrips && R.usesStrips(W);
       const flDr = Math.exp(-dt * 2.4);
       // Batch confetti quads (BOTH desktop & mobile) AND mobile circle/leaf particles into 3 alpha tiers per color!
@@ -1674,8 +1682,11 @@
             ctx.globalAlpha = TIER_A[ti]; ctx.beginPath();
             for (let j = 0; j < arr.length; j += 4) {
               const cx = arr[j], cy = arr[j + 1], pr = arr[j + 2], rot = arr[j + 3];
-              if (rot >= 0) { const rx0 = pr * 1.6; ctx.moveTo(cx + Math.cos(rot) * rx0, cy + Math.sin(rot) * rx0); ctx.ellipse(cx, cy, rx0, pr * 0.8, rot, 0, Math.PI * 2); }
-              else { ctx.moveTo(cx + pr, cy); ctx.arc(cx, cy, pr, 0, Math.PI * 2); }
+              if (rot >= 0) {
+                const rx0 = pr * 1.7, ry0 = pr * 0.85, cs = Math.cos(rot), sn = Math.sin(rot);
+                ctx.moveTo(cx + cs * rx0, cy + sn * rx0); ctx.lineTo(cx - sn * ry0, cy + cs * ry0);
+                ctx.lineTo(cx - cs * rx0, cy - sn * rx0); ctx.lineTo(cx + sn * ry0, cy - cs * ry0); ctx.closePath();
+              } else { ctx.moveTo(cx + pr, cy); ctx.arc(cx, cy, pr, 0, Math.PI * 2); }
             }
             ctx.fill();
           }
@@ -1791,8 +1802,8 @@
       hud();
       mark.total = performance.now() - pf0; mark.at = now; mark.rx = rx; mark.sx = s.x; if (trackPerf) PERF.frames.push(mark);
       if (winCount > 0) winJs[(winI + WIN_N - 1) % WIN_N] = mark.total;
-      // Debug 5-tap perf HUD stays in lightweight DOM (updates 4x/sec only when toggled on; avoids 60Hz CoreText font-switch stalls on iOS canvas)
-      if (perfHudOn && perfEl && now - lastPerfDraw > 250) {
+      // Debug 5-tap perf HUD stays in lightweight DOM (1Hz update so DOM commits never pollute p95 on iOS WKWebView!)
+      if (perfHudOn && perfEl && now - lastPerfDraw > 1000) {
         lastPerfDraw = now;
         const cnt = Math.max(1, winCount);
         const dts = Array.from(winDt.subarray(0, cnt)).sort((a, b) => a - b);

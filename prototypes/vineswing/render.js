@@ -533,9 +533,10 @@
         }
         ctx.lineTo(W + step, yEnd); ctx.closePath(); ctx.fill();
       };
-      layer(0.12, 470, 260, 0.0022, th.far, 'ridge', midBase, W > 600 ? 18 : 14);
-      layer(0.3, 600, 170, 0.011, th.mid, 'trees', nearBase, W > 600 ? 12 : 10);
-      layer(0.55, 690, 90, 0.02, th.near, 'bush', floorTop, W > 600 ? 12 : 10);
+      // On iOS/mobile, use wider vertex spacing (~45% fewer polygon vertices & trig/noise ops, visually identical smooth curves)
+      layer(0.12, 470, 260, 0.0022, th.far, 'ridge', midBase, IS_IOS ? 26 : (W > 600 ? 18 : 14));
+      layer(0.3, 600, 170, 0.011, th.mid, 'trees', nearBase, IS_IOS ? 18 : (W > 600 ? 12 : 10));
+      layer(0.55, 690, 90, 0.02, th.near, 'bush', floorTop, IS_IOS ? 18 : (W > 600 ? 12 : 10));
     }
     // drifting motes (pollen by day batched in 1 path; glowing fireflies at night batched into 3 alpha tiers, precomputed tables!)
     ctx.fillStyle = th.mote;
@@ -580,17 +581,17 @@
       tileStrip(ctx, st, ox, y0, twPx, thPx, W);
       return;
     }
-    // Mobile/iOS: compute canopyY(wx) ONCE into CAN_Y_BUF and share across all 3 foliage layers (3x less noise work!)
-    const cStep = W > 600 ? 12 : 10, invK = 1 / k;
+    // Mobile/iOS: compute canopyY(wx) ONCE into CAN_Y_BUF and share across foliage layers (and skip redundant 3rd layer + noise re-eval on iOS!)
+    const cStep = IS_IOS ? 22 : (W > 600 ? 12 : 10), invK = 1 / k;
     const nPts = Math.min(CAN_Y_BUF.length, Math.ceil((W + 16) / cStep) + 1);
     for (let pi = 0; pi < nPts; pi++) {
       const wx = camX + (-8 + pi * cStep) * invK;
       CAN_Y_BUF[pi] = canopyY(wx);
     }
-    const camY = v.camY;
-    for (let li = 0; li < 3; li++) {
+    const camY = v.camY, nLay = IS_IOS ? 2 : 3;
+    for (let li = 0; li < nLay; li++) {
       const off = li * 16, amp = 18 - li * 4, xShift = li * 23;
-      ctx.fillStyle = th.canopy[li]; ctx.beginPath(); ctx.moveTo(-8, -8);
+      ctx.fillStyle = th.canopy[IS_IOS && li === 1 ? 2 : li]; ctx.beginPath(); ctx.moveTo(-8, -8);
       for (let pi = 0; pi < nPts; pi++) {
         const sx = -8 + pi * cStep, wx = camX + sx * invK;
         let u = ((wx + xShift) / 46) % 1; if (u < 0) u += 1;
@@ -599,10 +600,12 @@
       }
       ctx.lineTo(-8 + (nPts - 1) * cStep, -8); ctx.closePath(); ctx.fill();
     }
-    ctx.fillStyle = th.canopy[2]; const st = 70 * k, o = ((camX * k) % st + st) % st;
-    ctx.beginPath();
-    for (let x = -o; x < W + st; x += st) { const wi = Math.round((x + camX * k) / st), wx = camX + x * invK, y0 = v.Y(canopyY(wx) + 4), L = (10 + 22 * hsh(wi)) * k, cx = x + 6 * k, cy = y0 + L; ctx.moveTo(cx + 5 * k, cy); ctx.ellipse(cx, cy, 5 * k, 9 * k, 0.3, 0, Math.PI * 2); }
-    ctx.fill();
+    if (!IS_IOS) {
+      ctx.fillStyle = th.canopy[2]; const st = 70 * k, o = ((camX * k) % st + st) % st;
+      ctx.beginPath();
+      for (let x = -o; x < W + st; x += st) { const wi = Math.round((x + camX * k) / st), wx = camX + x * invK, y0 = v.Y(canopyY(wx) + 4), L = (10 + 22 * hsh(wi)) * k, cx = x + 6 * k, cy = y0 + L; ctx.moveTo(cx + 5 * k, cy); ctx.ellipse(cx, cy, 5 * k, 9 * k, 0.3, 0, Math.PI * 2); }
+      ctx.fill();
+    }
   }
   // the bramble hedge you must never touch
   function ground(ctx, v, th) {
@@ -615,18 +618,19 @@
       tileStrip(ctx, st, ox, sy, twPx, thPx, W);
       return;
     }
-    const step = 34 * k, o = (camX * k) % step;
+    const step = (IS_IOS ? 44 : 34) * k, o = (camX * k) % step;
     ctx.fillStyle = th.ground; ctx.beginPath();
     for (let x = -o - step; x < W + step; x += step) { const wi = Math.round((x + camX * k) / step), rr0 = (16 + 6 * hsh(wi)) * k; ctx.moveTo(x - rr0, y0 + 10 * k); ctx.arc(x, y0 + 10 * k, rr0, Math.PI, 0); }
     ctx.fill();
-    ctx.fillStyle = th.thorn; const st2 = 15 * k, o2 = (camX * k) % st2;
+    ctx.fillStyle = th.thorn; const st2 = (IS_IOS ? 24 : 15) * k, o2 = (camX * k) % st2;
     ctx.beginPath();
     for (let x = -o2 - st2; x < W + st2; x += st2) { const wi = Math.round((x + camX * k) / st2), hgt = (9 + 7 * hsh(wi + 5)) * k, lean = (hsh(wi + 9) - 0.5) * 6 * k; ctx.moveTo(x - 3.5 * k, y0 + 2 * k); ctx.lineTo(x + lean, y0 - hgt); ctx.lineTo(x + 3.5 * k, y0 + 2 * k); ctx.closePath(); }
     ctx.fill();
   }
-  // Batched pillar/hang thorns: 1 path per pillar instead of 25-40 individual fills
+  // Batched pillar/hang thorns: 1 path per pillar instead of 25-40 individual fills (wider spacing on iOS cuts dense-pillar vertices ~35%)
   function addThornSides(ctx, x, w, y0, y1, k) {
-    for (let yy = y0 + 10 * k; yy < y1; yy += 22 * k) {
+    const step = (IS_IOS ? 34 : 22) * k;
+    for (let yy = y0 + 10 * k; yy < y1; yy += step) {
       ctx.moveTo(x, yy); ctx.lineTo(x - 8 * k, yy + 5 * k); ctx.lineTo(x, yy + 10 * k); ctx.closePath();
       ctx.moveTo(x + w, yy + 8 * k); ctx.lineTo(x + w + 8 * k, yy + 13 * k); ctx.lineTo(x + w, yy + 18 * k); ctx.closePath();
     }
@@ -648,15 +652,16 @@
     for (let i = 0; i < hangs.length; i++) { const p = hangs[i], x = v.X(p.x); if (x > W + 40 || x + w < -40) continue; const y = v.Y(p.y); rrPath(ctx, x + p5, -20, w - p10, y + 16 - 3 * k, r13); }
     ctx.fill();
     ctx.fillStyle = th.thorn; ctx.beginPath();
+    const capStep = (IS_IOS ? 22 : 14) * k;
     for (let i = 0; i < pillars.length; i++) {
       const p = pillars[i], x = v.X(p.x); if (x > W + 40 || x + w < -40) continue; const y = v.Y(p.y);
       addThornSides(ctx, x, w, y, yEnd, k);
-      for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.moveTo(xx, y + 2); ctx.lineTo(xx + p5, y - p10); ctx.lineTo(xx + p10, y + 2); ctx.closePath(); }
+      for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += capStep) { ctx.moveTo(xx, y + 2); ctx.lineTo(xx + p5, y - p10); ctx.lineTo(xx + p10, y + 2); ctx.closePath(); }
     }
     for (let i = 0; i < hangs.length; i++) {
       const p = hangs[i], x = v.X(p.x); if (x > W + 40 || x + w < -40) continue; const y = v.Y(p.y);
       addThornSides(ctx, x, w, yTop, y - p10, k);
-      for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += 14 * k) { ctx.moveTo(xx, y - 2); ctx.lineTo(xx + p5, y + p10); ctx.lineTo(xx + p10, y - 2); ctx.closePath(); }
+      for (let xx = x + 6 * k; xx < x + w - 4 * k; xx += capStep) { ctx.moveTo(xx, y - 2); ctx.lineTo(xx + p5, y + p10); ctx.lineTo(xx + p10, y - 2); ctx.closePath(); }
     }
     ctx.fill();
   }
@@ -860,10 +865,11 @@
         ctx.restore();
       } else {
         ctx.fillStyle = `rgb(${col})`;
+        const nRays = IS_IOS ? 4 : 6;
         const drawTier = (L, alpha) => {
           ctx.globalAlpha = alpha; ctx.beginPath();
-          for (let i = 0; i < 6; i++) {
-            const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * 0.13 + sway, wd = (0.042 + 0.028 * hsh(i + 61)) * (1 + 0.2 * fever);
+          for (let i = 0; i < nRays; i++) {
+            const sway = Math.sin(t / (2600 + i * 410) + i * 1.7) * 0.07, ang = 2.05 + i * (IS_IOS ? 0.19 : 0.13) + sway, wd = (0.042 + 0.028 * hsh(i + 61)) * (1 + 0.2 * fever);
             ctx.moveTo(sx, -40);
             ctx.lineTo(sx + Math.cos(ang - wd) * L, -40 + Math.sin(ang - wd) * L);
             ctx.lineTo(sx + Math.cos(ang + wd) * L, -40 + Math.sin(ang + wd) * L);
@@ -871,8 +877,8 @@
           }
           ctx.fill();
         };
-        drawTier(L1, baseA * 0.45);
-        drawTier(L2, baseA * 0.55);
+        drawTier(L1, baseA * (IS_IOS ? 0.65 : 0.45));
+        if (!IS_IOS) drawTier(L2, baseA * 0.55);
       }
     }
     if (fever > 0.01) {
@@ -881,8 +887,10 @@
       ctx.globalAlpha = a;
       ctx.fillStyle = e.top; ctx.fillRect(0, 0, W, bw);
       ctx.fillStyle = e.bot; ctx.fillRect(0, H - bw, W, bw);
-      ctx.fillStyle = e.left; ctx.fillRect(0, 0, bw, H);
-      ctx.fillStyle = e.right; ctx.fillRect(W - bw, 0, bw, H);
+      if (!IS_IOS) {
+        ctx.fillStyle = e.left; ctx.fillRect(0, 0, bw, H);
+        ctx.fillStyle = e.right; ctx.fillRect(W - bw, 0, bw, H);
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -899,22 +907,26 @@
   // Release telegraph: the stretch of your CURRENT swing where letting go is a Perfect, drawn on your real future path
   // (pts = world x,y pairs from the engine's own prediction). near 0..1 = how soon you get there, inside = you're in it.
   function sweetPath(ctx, v, pts, o) {
-    if (!pts || pts.length < 4) return; o = o || {};
+    o = o || {};
+    const from = o.from || 0;
+    if (!pts || pts.length - from < 2) return;
+    const len = pts.length - from;
     const k = Math.max(0.6, v.k), near = o.near || 0, inside = !!o.inside, pulse = 0.5 + 0.5 * Math.sin((o.t || 0) / 85);
-    const step = pts.length > 24 ? 4 : 2, lastI = pts.length - 2;
+    const step = len > 24 ? 4 : 2, lastI = pts.length - 2;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // Build the swing arc path ONCE and stroke 3x (Canvas2D stroke preserves current path -> 3x-6x fewer path calls!)
-    ctx.beginPath(); ctx.moveTo(v.X(pts[0]), v.Y(pts[1]));
-    let lastDrawn = 0;
-    for (let i = step; i <= lastI; i += step) { ctx.lineTo(v.X(pts[i]), v.Y(pts[i + 1])); lastDrawn = i; }
+    ctx.beginPath(); ctx.moveTo(v.X(pts[from]), v.Y(pts[from + 1]));
+    let lastDrawn = from;
+    for (let i = from + step; i <= lastI; i += step) { ctx.lineTo(v.X(pts[i]), v.Y(pts[i + 1])); lastDrawn = i; }
     if (lastDrawn < lastI) ctx.lineTo(v.X(pts[lastI]), v.Y(pts[lastI + 1]));
+    else if (len === 2) ctx.lineTo(v.X(pts[from]) + 0.1, v.Y(pts[from + 1]));
     const lw = 9 * k * (inside ? 1.15 + pulse * 0.2 : 0.8 + 0.3 * near), base = o.strength == null ? 1 : o.strength;
     // a dark under-stroke so gold reads on a pale dawn sky as well as at night
     ctx.globalAlpha = base * (0.18 + 0.2 * near + (inside ? 0.12 : 0)); ctx.strokeStyle = o.night ? '#000000' : '#5a4210'; ctx.lineWidth = lw + 4; ctx.stroke();
     ctx.globalAlpha = base * (0.22 + 0.35 * near + (inside ? 0.25 + 0.15 * pulse : 0)); ctx.strokeStyle = '#ffce54'; ctx.lineWidth = lw * 2.1; ctx.stroke();
     ctx.globalAlpha = base * (0.55 + 0.4 * near); ctx.strokeStyle = inside ? '#fff2c4' : '#ffd45e'; ctx.lineWidth = lw * 0.55; ctx.stroke();
     // a notch where the window opens, so you can see it coming
-    const x0 = v.X(pts[0]), y0 = v.Y(pts[1]); ctx.globalAlpha = base * (0.5 + 0.5 * near); ctx.fillStyle = '#fff6d8'; ctx.strokeStyle = '#8a6410'; ctx.lineWidth = 1.5;
+    const x0 = v.X(pts[from]), y0 = v.Y(pts[from + 1]); ctx.globalAlpha = base * (0.5 + 0.5 * near); ctx.fillStyle = '#fff6d8'; ctx.strokeStyle = '#8a6410'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(x0, y0, (3.2 + 1.6 * near) * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore(); ctx.globalAlpha = 1;
   }
@@ -1158,6 +1170,7 @@
     for (const sh of shards) {
       const a = Math.max(0, 1 - sh.t / sh.d); if (a <= 0.01) continue;
       const sx = v.X(sh.x), sy = v.Y(sh.y), dw = sh.sw * v.k, dh = sh.sh * v.k;
+      if (sx < -140 || sx > v.W + 140 || sy < -140 || sy > v.H + 140) continue;
       ctx.save(); ctx.globalAlpha = a; ctx.translate(sx, sy); ctx.rotate(sh.rot);
       ctx.drawImage(wallTex.cv, sh.ox * S, sh.oy * S, sh.sw * S, sh.sh * S, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
@@ -1419,13 +1432,19 @@
       }
       ctx.strokeStyle = dark; ctx.globalAlpha = 0.55; ctx.lineWidth = lw; ctx.stroke();
       ctx.strokeStyle = col; ctx.globalAlpha = 0.95; ctx.lineWidth = lb; ctx.stroke();
-      if (!taut) { // 7 leaves along the hammock batched into 1 single path/fill!
+      if (!taut) { // leaves along the hammock batched into 1 single path/fill (lightweight quads on iOS: zero rotated ellipse overhead!)
         ctx.fillStyle = th.night ? '#4f7a3a' : '#6e9f45'; ctx.globalAlpha = 0.9;
-        const r7 = 7 * k, r34 = 3.4 * k, hy8 = hy - 8 * k, yt34 = yt + 34 * k;
+        const r7 = 7 * k, r34 = 3.4 * k, hy8 = hy - 8 * k, yt34 = yt + 34 * k, nL = IS_IOS ? 5 : 7;
         ctx.beginPath();
-        for (let j = 0; j < 7; j++) {
-          const u = (j + 0.5) / 7, om = 1 - u, lx = hx - hw + 2 * hw * u, ly = hy8 * om * om + 2 * om * u * yt34 + u * u * hy8 + 4 * k;
-          ctx.moveTo(lx + r7, ly); ctx.ellipse(lx, ly, r7, r34, (j & 1 ? 0.7 : -0.7), 0, Math.PI * 2);
+        for (let j = 0; j < nL; j++) {
+          const u = (j + 0.5) / nL, om = 1 - u, lx = hx - hw + 2 * hw * u, ly = hy8 * om * om + 2 * om * u * yt34 + u * u * hy8 + 4 * k;
+          if (IS_IOS) {
+            const cs = 0.76, sn = (j & 1 ? 0.64 : -0.64);
+            ctx.moveTo(lx + cs * r7, ly + sn * r7); ctx.lineTo(lx - sn * r34, ly + cs * r34);
+            ctx.lineTo(lx - cs * r7, ly - sn * r7); ctx.lineTo(lx + sn * r34, ly - cs * r34); ctx.closePath();
+          } else {
+            ctx.moveTo(lx + r7, ly); ctx.ellipse(lx, ly, r7, r34, (j & 1 ? 0.7 : -0.7), 0, Math.PI * 2);
+          }
         }
         ctx.fill();
       }
@@ -1445,7 +1464,7 @@
         if (h._tagUp == null) { const bw = 110, top = h.tip - V.VINE_UP - 150, bot = h.tip - V.VINE_UP + 10; h._tagUp = cc.pillars.some(p => p.x + V.PW > h.x - bw && p.x < h.x + bw && p.y < bot) || cc.balls.some(b => Math.abs(b.x - h.x) < bw + 30 && b.y + 30 > top && b.y - 30 < bot); }
         // the tag sits on the strand just above the hammock (where your eye is when you're falling); higher up if thorns are there
         const ty = h._tagUp || taut ? y - dh - 22 * kk : v.Y(h.tip - V.VINE_UP) - dh - 26 * k; // swinging on it: above the knot, off your rope
-        ctx.globalAlpha = taut ? 1 : 0.94; ctx.drawImage(tg.cv, x - dw / 2, ty, dw, dh); ctx.globalAlpha = 1;
+        ctx.globalAlpha = IS_IOS || taut ? 1 : 0.94; ctx.drawImage(tg.cv, x - dw / 2, ty, dw, dh); ctx.globalAlpha = 1;
       }
     }
   }
@@ -1635,7 +1654,7 @@
       if (needRot) ctx.restore(); hat(ctx, o.hat, r * 1.05, o.tilt || 0, useSpr); ctx.restore(); ctx.globalAlpha = 1; return;
     }
     ctx.fillStyle = o.tint || '#6e4528'; ctx.beginPath();
-    if (o.ruffle) {
+    if (o.ruffle && !IS_IOS) {
       const rf = o.ruffle;
       for (let i = 0; i < 14; i++) { const sp = (1.35 + Math.sin(i * 2.3 + rf) * 0.08) * r; ctx.lineTo(SPINE14_C1[i] * sp, SPINE14_S1[i] * sp); ctx.lineTo(SPINE14_C2[i] * r, SPINE14_S2[i] * r); }
     } else {

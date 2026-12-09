@@ -686,7 +686,8 @@
   }
   // total finishes (older saves fall back to how many courses you've cleared): the release telegraph retires at 5
   function clears() { return Math.max(S.me.clears || 0, Object.values(S.runs || {}).filter(r => r && r.best).length); }
-  function markTip(k) { (S.seenTips || (S.seenTips = {}))[k] = true; save(); }
+  let tipSaveT = null;
+  function markTip(k) { (S.seenTips || (S.seenTips = {}))[k] = true; clearTimeout(tipSaveT); tipSaveT = setTimeout(save, 1500); }
 
   let pendingRun = null;
   function submitRun(c, res) {

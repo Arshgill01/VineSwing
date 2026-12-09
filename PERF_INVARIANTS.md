@@ -47,7 +47,7 @@ cd devvit && npm run build && npm run typecheck && npm test
 - **`public/js/splash-app.min.js` (~6.7 KB raw / ~3.3 KB gzip):** Dedicated `devvit/src/client/splash.js` inline feed card only (cuts `~74 KB` raw / `~26 KB` gzip off every Reddit feed impression; intent-prefetches `game-app.min.js` on pointerenter/touchstart).
 - **`public/js/game-app.min.js` (~143 KB raw / ~52.4 KB gzip):** `backend.js + app.js + play.js` (expanded view — `editor.js` is excluded from cold load!).
 - **`public/js/editor.min.js` (~15 KB raw / ~6.5 KB gzip):** Course Builder & Pass-the-Vine extender — lazy-loaded on demand via `VA.openEditor()` only when Build/Edit/Remix/Extend is tapped.
-- **`public/fonts/nunito-latin.woff2` + `public/audio/*` (19 CC0 clips):** Local assets, zero external network requests; audio prefetch respects `muted`/`musicOff`, defers `music_run.mp3` (`1.5 MB`) until run start, and defers editor SFX until `VA.openEditor()`.
+- **`public/fonts/nunito-latin.woff2` + `public/audio/*` (22 CC0 clips):** Local assets, zero external network requests; audio prefetch respects `muted`/`musicOff`, defers sky music tracks (`music_run`, `music_day`, `music_dusk`, `music_night`) until course open (warmed on idle before first swing), and defers editor SFX until `VA.openEditor()`.
 - Cold `splash.html` total is **`161.7 KB` raw (`56.7 KB` gz)** (-36.5% raw / -33.0% gz vs baseline); warm `splash → game` Play tap downloads only **`144.8 KB` raw (`53.5 KB` gz)** (`app.min.css`, `engine.min.js`, and font are already cached).
 
 ### Server Endpoints (`devvit/src/server/server.ts`)
@@ -154,6 +154,10 @@ Every rule below was proven through **real-hardware profiling and A/B ablation**
   - Keep `engine.min.js` + app bundle parallel-preloaded with `/api/init` in `boot.js`, local `.woff2` font, and audio prefetch deferred past first paint. Do **not** add heavy npm libraries (React, charting libs, giant icon packs) into the client bundles.
   - Keep independent Redis reads/writes in `devvit/src/server/logic.ts` parallelized with `Promise.all` + instance-local immutable `postday`/`post:day` caches (`/api/splash` ≤ 1 warm wave, `/api/init` ≤ 2–3, `/api/board` ≤ 2, `/api/run` ≤ 4, `/api/dive` ≤ 5, `/api/fall` ≤ 3) and preserve `sim.js`'s x-sorted spatial sweeps + `WeakMap` `wallThreshold`/`compile` caches so `verifyDive` stays sub-35µs.
   - Keep the rolling 90-frame adaptive DPR guard (`2.0× → 1.5×` crisp floor only if `>18%` of active frames exceed `21ms`), protecting mid-range Androids without ever blurring smooth iPhones or desktops.
+
+### Invariant 10 — NEVER Loop a Short `<audio>` Keepalive Tag Inside WebKit `GPUProcess`
+- **Rule:** In `SFX.keepAlive()` (`prototypes/vineswing/app.js`), do **nothing** on desktop (`!IS_IOS_A`), and on iOS 17+ use native `navigator.audioSession.type = 'playback'` **without** spawning an `<audio loop>` element. Only pre-iOS-17 devices without `navigator.audioSession` may fall back to a 10-second (`80,000` sample) silent WAV.
+- **Why (v2.4.0 real-iPhone ablation postmortem):** Live ablation on real iPhone (`M4:BARE` vs `M5:NO-AUD`) proved that even an empty 2-`fillRect` canvas (`js95: 0.0ms`) spiked to **`p95: 39–40ms (8%>20)`** while the legacy **`0.10s` (`800` samples @ `8 kHz`) `silentWav()` `<audio loop>`** was playing — restarting an AVFoundation `MediaPlayer` loop **10×/sec inside `WebKit GPUProcess`**, the same process executing Metal Canvas2D! Eliminating that `<audio loop>` + throttling the hidden debug `#perf` DOM HUD to `1 Hz` (`1000ms`) resolved the periodic `39–40ms` spikes on both iPhone and desktop.
 
 ### Invariant 9 — Real-Hardware Verification Gate (Before Every Devvit Upload!)
 - **Rule:** **Never trust headless Linux Chromium alone for smoothness sign-off.** Whenever a change touches `play.js`, `render.js`, `index.src.html` overlays, or hot-loop logic:

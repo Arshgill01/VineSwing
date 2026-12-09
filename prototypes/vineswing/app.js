@@ -48,14 +48,22 @@
     const LADDER = [0, 2, 4, 7, 9]; // a major-pentatonic climb, never more than a sixth up (higher turns the pluck plasticky)
     const last = {};
     function b64(u) { const s = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
-    // iOS: audio may only start inside a real user gesture (touchend/click count, pointerdown may not), Web Audio
-    // obeys the silent switch unless the page is in "playback" mode, so we ask for that and keep a silent <audio> going.
-    let tag = null;
-    function silentWav() { const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+    // iOS: audio may only start inside a real user gesture (touchend/click count, pointerdown may not).
+    // On iOS 17+, native navigator.audioSession.type='playback' bypasses the hardware silent switch with ZERO <audio> tag
+    // (avoiding a 10Hz AVFoundation <audio loop> inside WebKit GPUProcess that stalls Canvas2D frames to 40ms!).
+    const IS_IOS_A = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+    let tag = null, sessionSet = false;
+    function silentWav() { const n = 80000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
       w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
-      let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return 'data:audio/wav;base64,' + btoa(s); }
+      let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return 'data:audio/wav;base64,' + btoa(s); }
     function keepAlive() {
-      try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { }
+      if (!IS_IOS_A) return;
+      try {
+        if (navigator.audioSession) {
+          if (!sessionSet || navigator.audioSession.type !== 'playback') { navigator.audioSession.type = 'playback'; sessionSet = true; }
+          return;
+        }
+      } catch (e) { }
       try { if (!tag) { tag = document.createElement('audio'); tag.setAttribute('playsinline', ''); tag.setAttribute('x-webkit-airplay', 'deny'); tag.loop = true; tag.preload = 'auto'; tag.src = silentWav(); tag.volume = 0.01; }
         if (tag.paused) { const p = tag.play(); if (p && p.catch) p.catch(() => { }); } } catch (e) { }
     }
@@ -64,6 +72,9 @@
     const INLINE = Object.keys(A0).length > 0;
     let prefetch = null, manifestP = null;
     const fetchedClips = Object.create(null);
+    const decoding = Object.create(null);
+    const SKY_TRACK = { menu: 'music_menu', dawn: 'music_run', day: 'music_day', dusk: 'music_dusk', night: 'music_night', run: 'music_run' };
+    const trackFor = kind => SKY_TRACK[kind] || 'music_run';
     function fetchManifest() {
       if (manifestP || INLINE) return manifestP;
       const base = root.VS_AUDIO_URL; if (!base || !root.fetch) return null;
@@ -81,9 +92,9 @@
       return fetchedClips[k];
     }
     function ensureClip(k) {
-      if (INLINE || buf[k]) return;
+      if (INLINE || buf[k] || decoding[k]) return;
       const mp = fetchManifest(); if (!mp) return;
-      mp.then(M => { if (!M || !M[k]) return; return fetchClip(k).then(ab => ab && ac && decode(k, ab)); }).catch(() => { });
+      mp.then(M => { if (!M || !M[k] || buf[k] || decoding[k]) return; return fetchClip(k).then(ab => { if (!ab || !ac || buf[k] || decoding[k]) return; delete fetchedClips[k]; return decode(k, ab); }); }).catch(() => { });
     }
     function prefetchAll() {
       if (prefetch || INLINE) return prefetch;
@@ -104,11 +115,19 @@
     function load() {
       if (INLINE) return Promise.all(Object.keys(A0).map(k => decode(k, b64(A0[k].data))));
       const P = prefetchAll(); if (!P) return Promise.resolve();
-      const dec = ([k, p]) => p.then(ab => ab && decode(k, ab));
+      const dec = ([k, p]) => p.then(ab => { if (!ab || buf[k] || decoding[k]) return; delete fetchedClips[k]; return decode(k, ab); });
       return P.then(x => x && Promise.all(x.fx.map(dec)).then(() => x.mus).then(m => Promise.all(m.map(dec)))).catch(() => { });
     }
-    function decode(k, ab) { return new Promise(res => { try { const p = ac.decodeAudioData(ab, b => { buf[k] = b; res(); if (musicKind && k.startsWith('music')) startMusic(musicKind, true); }, () => res()); if (p && p.catch) p.catch(() => res()); } catch (e) { res(); } }); }
+    function decode(k, ab) {
+      if (buf[k] || decoding[k] || !ac) return Promise.resolve();
+      decoding[k] = true;
+      return new Promise(res => {
+        const done = b => { delete decoding[k]; if (b) { buf[k] = b; if (musicKind && k === trackFor(musicKind)) startMusic(musicKind, true); } res(); };
+        try { const p = ac.decodeAudioData(ab, done, () => done(null)); if (p && p.catch) p.catch(() => done(null)); } catch (e) { done(null); }
+      });
+    }
     function unlock() {
+      if (ac && ac.state === 'running' && (!IS_IOS_A || sessionSet)) return;
       keepAlive();
       if (ac) { if (ac.state !== 'running') { const p = ac.resume(); if (p && p.then) p.then(() => { if (musicKind && !music) startMusic(musicKind, true); }, () => { }); } return; }
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
@@ -145,9 +164,10 @@
     }
     function startMusic(kind, quiet) {
       musicKind = kind; if (!ok() || musicOff) return;
-      const want = kind === 'menu' ? 'music_menu' : 'music_run';
-      if (!buf[want] && !INLINE) { ensureClip(want); }
-      const k = kind === 'menu' && buf.music_menu ? 'music_menu' : 'music_run', b = buf[k]; if (!b) return;
+      const want = trackFor(kind);
+      if (!buf[want] && !INLINE) { ensureClip(want); if (A0[want] || !manifestP) return; }
+      const k = buf[want] ? want : (kind === 'menu' && buf.music_menu ? 'music_menu' : (buf.music_run ? 'music_run' : null));
+      const b = k ? buf[k] : null; if (!b) return;
       if (music && music.k === k) return;
       stopMusic(0.6);
       const m = A0[k] || {}, src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; src.loop = true;
@@ -220,6 +240,7 @@
       get muted() { return muted; }, get musicOff() { return musicOff; }, get levels() { return { sfx: sfxG ? sfxG.gain.value : null, music: musG ? musG.gain.value : null }; },
       toggle() { muted = !muted; try { localStorage.setItem('vs-muted', muted ? '1' : '0'); } catch (e) { } if (sfxG) sfxG.gain.value = muted ? 0 : 0.9; if (!muted && !INLINE) { prefetch = null; load(); } return muted; },
       toggleMusic() { musicOff = !musicOff; try { localStorage.setItem('vs-music', musicOff ? '0' : '1'); } catch (e) { } if (musG) { const t = ac.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.value = musicOff ? 0 : 1; } if (!musicOff && musicKind && !music) startMusic(musicKind, true); return musicOff; },
+      warmMusic(kind) { if (!musicOff) ensureClip(trackFor(kind)); },
       warmEditor() { ensureClip('place'); ensureClip('delete'); } };
     for (const k in play) api[k] = (...a) => { try { play[k](...a); } catch (e) { } };
     return api;
@@ -240,7 +261,10 @@
   }
   function syncLayers() {
     const top = stack.length ? stack[stack.length - 1].el : null;
-    const opaqueTop = !!(top && (top.classList.contains('run') || top.classList.contains('ed')));
+    const isRun = !!(top && top.classList.contains('run'));
+    const opaqueTop = !!(isRun || (top && top.classList.contains('ed')));
+    app.classList.toggle('has-run', isRun);
+    if (!isRun) app.classList.remove('has-fin');
     const home = $('#home');
     if (home) home.classList.toggle('covered', opaqueTop);
     for (let i = 0; i < stack.length; i++) {
