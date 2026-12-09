@@ -65,7 +65,7 @@ cd devvit && npx devvit playtest r/<your-test-subreddit>
 
 ## Architecture & Performance
 
-Vanilla JS Canvas2D client (**63.5 KB gzipped** JS/CSS/HTML cold splash + **56 KB** self-hosted `woff2` fonts; 3.4 MB total with 19 deferred CC0 audio clips) paired with a zero-framework TypeScript `node:http` + Redis Devvit server sharing the exact same physics module:
+Vanilla JS Canvas2D client (**64.0 KB gzipped** JS/CSS/HTML cold splash + **56 KB** self-hosted `woff2` fonts; 4.7 MB total with 22 deferred CC0 audio clips) paired with a zero-framework TypeScript `node:http` + Redis Devvit server sharing the exact same physics module:
 
 | Layer | File | Role |
 | :--- | :--- | :--- |
@@ -91,4 +91,4 @@ Hardware profiling rules live in [`PERF_INVARIANTS.md`](PERF_INVARIANTS.md):
 
 ## Credits
 
-All 19 sound effects and canopy music loops are CC0 assets documented in [`prototypes/vineswing/audio/CREDITS.md`](prototypes/vineswing/audio/CREDITS.md). Typography uses self-hosted **Fraunces** and **Nunito**.
+All 22 sound effects and sky-matched music loops (Lobby + Dawn, Day, Dusk, and Night) are CC0 assets documented in [`prototypes/vineswing/audio/CREDITS.md`](prototypes/vineswing/audio/CREDITS.md). Typography uses self-hosted **Fraunces** and **Nunito**.

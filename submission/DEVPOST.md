@@ -67,7 +67,7 @@ On a real iPhone inside Reddit, the game holds 60 fps with smooth zero-reload wa
 ### Verified Numbers
 - **14/14** server logic test scenarios (Dive chains, Thread Vines, Post Ownership, Call-outs, UGC moderation, archive isolation)
 - **2,728/2,728** deterministic sim & course checks across all 55 built-in courses (756/756 150 ms Dive entry corridors survived; live swap verified byte-identical to server replay)
-- **63.5 KB** gzipped cold feed splash JS/CSS/HTML (+ 56 KB self-hosted `woff2` fonts; 3.4 MB total webview bundle with 19 deferred CC0 audio clips)
+- **64.0 KB** gzipped cold feed splash JS/CSS/HTML (+ 56 KB self-hosted `woff2` fonts; 4.7 MB total webview bundle with 22 deferred CC0 audio clips across 5 sky/lobby music tracks)
 
 ### What's Next
 - **Weekly Subreddit Crowns:** Roll up daily ownership into a weekly tally (`👑 Most Posts Held This Week`).
@@ -91,7 +91,7 @@ On a real iPhone inside Reddit, the game holds 60 fps with smooth zero-reload wa
 | **Demo Subreddit & Post Link** | `https://www.reddit.com/r/vineswingg_dev` + paste permalink to **`Vineswing · Dec 9 — Bramble Run (Course of the Day)`** (auto-posts at `00:00 UTC` = `4:00 PM PT` Dec 8 / `5:30 AM IST` Dec 9) |
 | **Thumbnail (3:2 PNG)** | `docs/assets/thumbnail-3x2.png` (`1800×1200`, exact 3:2) |
 | **Gallery Images** | `docs/assets/shot-shatter.png`, `docs/assets/shot-moonlit-run.png`, `docs/assets/shot-finish.png`, `docs/assets/shot-dashboard-wide.png`, `docs/assets/shot-mobile-iphone.png` |
-| **Demo Video (<1 min)** | Upload `submission/vineswing-pitch.mp4` (`48.2s`, 1080p30) publicly to YouTube or Vimeo and paste the URL |
+| **Demo Video (<1 min)** | Upload `submission/vineswing-pitch.mp4` (`48.2s`, 1080p60) publicly to YouTube or Vimeo and paste the URL |
 | **GitHub Repository** | `https://github.com/Arshgill01/RedditGame` *(NOTE: flip repo from **Private → Public** on GitHub before submitting so judges can view it!)* |
 | **Best Ported Daily Game?** | **No** (original game built from scratch for Reddit) |
-| **Devvit Publish?** | Keep `v0.4.12` uploaded privately & installed on `r/vineswingg_dev` (do NOT run `devvit publish` during hackathon judging). Verify `r/vineswingg_dev` is **Public (<200 members)** or has `dr-admin-approve` installed. |
+| **Devvit Publish?** | Keep `v0.4.16` uploaded privately & installed on `r/vineswingg_dev` (do NOT run `devvit publish` during hackathon judging). Verify `r/vineswingg_dev` is **Public (<200 members)** or has `dr-admin-approve` installed. |
