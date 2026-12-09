@@ -80,5 +80,26 @@
   "loopStart": 0.03,
   "loopEnd": 46.8,
   "start": 0.03
+ },
+ "music_day": {
+  "file": "music_day.mp3",
+  "vol": 0.18,
+  "loopStart": 0.03,
+  "loopEnd": 34.24,
+  "start": 0.03
+ },
+ "music_dusk": {
+  "file": "music_dusk.mp3",
+  "vol": 0.17,
+  "loopStart": 0.03,
+  "loopEnd": 37.6,
+  "start": 0.03
+ },
+ "music_night": {
+  "file": "music_night.mp3",
+  "vol": 0.17,
+  "loopStart": 0.03,
+  "loopEnd": 40.8,
+  "start": 0.03
  }
 }

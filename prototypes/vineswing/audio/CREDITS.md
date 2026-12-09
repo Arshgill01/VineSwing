@@ -12,5 +12,9 @@ Every sound is CC0 (public domain). Credit isn't required, but it's given here a
   - boings: whip.
   - gold-coin-6: acorn.
   - 75-cc0-breaking-falling-hit-sfx: snap.
-  - "A small fire will do" calming loop: music_run.
-  - "Short kalimba loop": music_menu.
+  - "A small fire will do" calming loop: music_run (Dawn canopy).
+  - "Short kalimba loop": music_menu (Lobby).
+- **Original CC0 compositions for Vineswing** (physically modeled acoustic instruments, public domain):
+  - `music_day.mp3`: Sunlit Canopy (G major, 112 BPM — marimba, acoustic nylon pluck, warm pad).
+  - `music_dusk.mp3`: Amber Bough (D Dorian, 102 BPM — Fender Rhodes, nylon guitar, upright bass).
+  - `music_night.mp3`: Moonlit Hollow (F# minor, 94 BPM — celesta, harp, moonlit pad).
